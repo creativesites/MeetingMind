@@ -42,6 +42,11 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Meeting handoff: list apps that accept a structured meeting (docs/MEETING_HANDOFF.md). -->
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="application/vnd.meetingmind.meeting+json" />
+        </intent>
     </queries>
 
     <application

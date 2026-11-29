@@ -999,6 +999,8 @@ class MeetingProcessingPipeline(
                 qualityMetricsJson = quality.toJson()
             )
             meetingDao.updateMeeting(updatedMeeting)
+            // Hand it to the app the person chose, if they turned that on (docs/MEETING_HANDOFF.md).
+            com.craftflowtechnologies.meetingmind.core.integrations.handoff.MeetingHandoffPrefs.autoSendIfEnabled(context, meetingId, recordingType.name)
             // Finished: the resume checkpoint has done its job.
             AsrCheckpointStore(asrCheckpointDir(context)).clear(meetingId)
             com.craftflowtechnologies.meetingmind.ai.transcription.TranscriptionCheckpoints(transcriptionRegionsDir(context)).clear(meetingId)
