@@ -1,7 +1,9 @@
 package com.craftflowtechnologies.meetingmind.core.integrations.handoff
 
+import android.app.BroadcastOptions
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.core.content.FileProvider
 import com.craftflowtechnologies.meetingmind.BuildConfig
 import com.craftflowtechnologies.meetingmind.core.database.ActionItemEntity
@@ -215,11 +217,18 @@ object MeetingHandoff {
         val file = writeFile(context, json)
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         context.grantUriPermission(targetPackage, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        context.sendBroadcast(Intent(ACTION_AUTO).apply {
+        val intent = Intent(ACTION_AUTO).apply {
             setPackage(targetPackage)
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        })
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // Lets the receiver check getSentFromPackage() and ignore anyone pretending to be us.
+            val options = BroadcastOptions.makeBasic().setShareIdentityEnabled(true)
+            context.sendBroadcast(intent, null, options.toBundle())
+        } else {
+            context.sendBroadcast(intent)
+        }
         return true
     }
 
