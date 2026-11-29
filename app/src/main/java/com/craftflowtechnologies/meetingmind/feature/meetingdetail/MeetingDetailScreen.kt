@@ -923,6 +923,7 @@ fun MeetingDetailScreen(
     var renameSpeakerText by remember { mutableStateOf("") }
     var showAddActionDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
+    var showHandoffSheet by remember { mutableStateOf(false) }
     var showSermonCirclePackSheet by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -1526,7 +1527,17 @@ fun MeetingDetailScreen(
                 ShareHelper.shareAudio(context, java.io.File(path), m.title)
             },
             shareAudioEnabled = meeting?.audioFilePath != null,
-            onExport = { showExportDialog = true }
+            onExport = { showExportDialog = true },
+            onSendToApp = if (meeting?.status == MeetingStatus.READY) {
+                { showHandoffSheet = true }
+            } else null
+        )
+    }
+
+    if (showHandoffSheet) {
+        com.craftflowtechnologies.meetingmind.feature.meetingdetail.components.MeetingHandoffSheet(
+            meetingId = viewModel.meetingId,
+            onDismiss = { showHandoffSheet = false }
         )
     }
 
