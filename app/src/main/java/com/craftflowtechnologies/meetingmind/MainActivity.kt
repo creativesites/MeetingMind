@@ -500,7 +500,10 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             }
         )
     }
+    // Glow: one "Your AI time" sheet for the whole app; every orb opens it (design/ai-meter).
+    val aiTimeSheet = com.craftflowtechnologies.meetingmind.feature.aitime.rememberAiTimeSheetState()
     androidx.compose.runtime.CompositionLocalProvider(
+        com.craftflowtechnologies.meetingmind.feature.aitime.LocalAiTimeSheet provides aiTimeSheet,
         com.craftflowtechnologies.meetingmind.core.navigation.LocalAppMenu provides appMenu.controller,
         com.craftflowtechnologies.meetingmind.feature.importing.LocalYouTubeSheet provides youTubeSheet.controller,
         com.craftflowtechnologies.meetingmind.feature.personal.LocalPersonalNav provides personalNav,
@@ -508,6 +511,14 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         com.craftflowtechnologies.meetingmind.core.ui.mm.LocalAiOpenSettings provides { navController.navigate(Routes.SETTINGS) }
     ) {
     Box(modifier = Modifier.fillMaxSize()) {
+    com.craftflowtechnologies.meetingmind.feature.aitime.AiTimeHost(
+        state = aiTimeSheet,
+        orb = { time, size -> com.craftflowtechnologies.meetingmind.core.ui.mm.glow.GlowOrb(time = time, size = size, working = false) },
+        onSeePlans = { aiTimeSheet.dismiss(); navController.navigate(Routes.paywallRoute("USAGE_EXHAUSTED")) },
+        onManage = { aiTimeSheet.dismiss(); navController.navigate(Routes.paywallRoute("PREMIUM_ACTION")) },
+        onOwnKey = { aiTimeSheet.dismiss(); navController.navigate(Routes.SETTINGS) },
+        closedTesting = com.craftflowtechnologies.meetingmind.core.billing.ClosedTesting.allAccess
+    )
     NavHost(
         navController = navController,
         startDestination = startRoute

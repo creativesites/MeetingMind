@@ -1,6 +1,14 @@
 # Status
 
-Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 53 (`1.0-v53`), Room schema 35.
+Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 55 (`1.0-v55`), Room schema 35.
+
+## Glow, the AI time meter (2026-12-02)
+- **Approved design:** `design/ai-meter/` (canvas "MeetingMind: AI meter"). Model: `core/usage/AiTime.kt` (AiTime, GlowMood, AiActivity).
+- **Header:** the home switcher is replaced by Glow (`core/ui/mm/glow`: GlowOrb, GlowButton, GlowPeekCard, AiWorkingStrip). Tap: peek card; resting: the out-of-time sheet. "Switch home" moved to the app menu and a long-press on the avatar.
+- **Sheets:** `feature/aitime` (Your AI time, When the time runs out), one app-wide host in MainActivity (`LocalAiTimeSheet`). Usage ledger on the phone only (`core/usage/AiUsageLedger.kt`, started in MeetingMindApp) for "Where it went"; estimates in `AiTimeEstimates.kt`.
+- **Routing:** per-meeting ProcessingChoice CLOUD / HYBRID (phone transcribes, cloud writes: actions, not minutes) / PHONE (`core/usage/AiRoutingPrefs.kt`, pipeline + worker). Pre-flight before long cloud jobs; "Make it last" switches (AiTimeStore) drive routing. Unasked long jobs with too few minutes default to HYBRID.
+- **Defaults taken (founder to confirm):** free 30 min refills monthly (server); the 30 free actions stay a second meter; Switch home in menu + avatar long-press.
+- **Not verified on a device.** The notification-stop path skips the pre-flight (uses the default rule).
 
 ## Learning homes, study studio, titles and questions (2026-12-02)
 - **Approved design:** `design/learning-homes/` (canvas "MeetingMind: Learning homes redesign"). Every Learning screen works in light and dark.

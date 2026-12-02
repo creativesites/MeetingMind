@@ -501,7 +501,13 @@ fun ProcessingScreen(
                     }
                 },
                 onSeePlans = onSeePlans,
-                onBack = onNavigateBack
+                onBack = onNavigateBack,
+                orb = {
+                    com.craftflowtechnologies.meetingmind.core.ui.mm.glow.GlowOrb(
+                        time = com.craftflowtechnologies.meetingmind.core.ui.mm.glow.rememberAiTime(),
+                        size = 70.dp, working = false
+                    )
+                }
             )
             return
         }

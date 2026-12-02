@@ -342,7 +342,12 @@ internal fun TopRow(
                 }
                 // Glow: the AI time orb. Tap opens the peek card anchored under it; outside tap closes it.
                 Box(Modifier.wrapContentSize()) {
-                    GlowButton(time = aiTime, working = job != null, onClick = { peekOpen = !peekOpen })
+                    val aiSheet = com.craftflowtechnologies.meetingmind.feature.aitime.LocalAiTimeSheet.current
+                    GlowButton(time = aiTime, working = job != null, onClick = {
+                        // Resting: the orb explains the refill straight away; otherwise a quick peek first.
+                        if (aiTime.mood == com.craftflowtechnologies.meetingmind.core.usage.GlowMood.RESTING && aiSheet != null) aiSheet.orbTapped(aiTime)
+                        else peekOpen = !peekOpen
+                    })
                     if (peekOpen) Popup(
                         alignment = Alignment.TopEnd,
                         offset = IntOffset(0, with(LocalDensity.current) { 56.dp.roundToPx() }),
@@ -352,7 +357,7 @@ internal fun TopRow(
                         GlowPeekCard(
                             time = aiTime,
                             working = job != null,
-                            onSeeWhereItWent = { peekOpen = false; onOpenAiTime() }
+                            onSeeWhereItWent = { peekOpen = false; onOpenAiTime(); aiSheet?.showAiTime() }
                         )
                     }
                 }

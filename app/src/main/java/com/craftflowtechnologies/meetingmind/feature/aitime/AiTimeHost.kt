@@ -44,6 +44,9 @@ class AiTimeSheetState {
 @Composable
 fun rememberAiTimeSheetState(): AiTimeSheetState = remember { AiTimeSheetState() }
 
+/** The app's one "Your AI time" host, so any Glow orb can open it. Null outside the app (tests, previews). */
+val LocalAiTimeSheet = androidx.compose.runtime.staticCompositionLocalOf<AiTimeSheetState?> { null }
+
 /**
  * Hosts the two sheets and the once-per-period "time ran out" note. Draws nothing in place; put it
  * anywhere in the screen. [orb] draws Glow (the main session passes GlowOrb). It also starts the
