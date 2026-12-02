@@ -262,7 +262,7 @@ private fun MenuRow(entry: MenuEntry, tint: Color, onClick: () -> Unit) {
     }
 }
 
-private fun iconFor(icon: MenuIcon): ImageVector = when (icon) {
+internal fun iconFor(icon: MenuIcon): ImageVector = when (icon) {
     MenuIcon.HOME -> Icons.Rounded.Home
     MenuIcon.PULSE -> Icons.Rounded.Insights
     MenuIcon.TASKS -> Icons.Rounded.TaskAlt

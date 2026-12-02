@@ -371,6 +371,22 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             }
         }
     }
+    // Faith's places on its space bar. A place pops back to the Faith screen, so the back stack
+    // does not grow when moving between Faith, Bible, Prayer and Plans.
+    val openFaithPlace: (String) -> Unit = { key ->
+        val route = when (key) {
+            "bible" -> Routes.BIBLE_HOME
+            "prayer" -> Routes.PRAYER_LIST
+            "plans" -> Routes.PLANS
+            else -> Routes.FAITH
+        }
+        navController.navigate(route) {
+            popUpTo(Routes.FAITH)
+            launchSingleTop = true
+        }
+    }
+    // Home on a space bar leaves the space for the main home, the way the main bar's Home does.
+    val goHome: () -> Unit = { navigateToPrimary(com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.HOME) }
     val openNewNote: (openMediaPicker: Boolean) -> Unit = { media ->
         recoveryScope.launch {
             val note = noteRepository.createNote(draft = true)
@@ -698,7 +714,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         composable(Routes.LEARN) {
             LearnHomeHost(
                 navController = navController,
-                onNavigateBottomNav = null
+                onNavigateBottomNav = null,
+                onHome = goHome
             )
         }
 
@@ -848,17 +865,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         // FAITH — one view model shared by the space and its two sub-pages, all behind the optional lock.
         composable(Routes.FAITH) {
             val vm: com.craftflowtechnologies.meetingmind.feature.faith.FaithViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
-            // Faith keeps the app bar, so the other spaces, Notes and New are one tap away inside it.
-            androidx.compose.material3.Scaffold(
-                contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-                bottomBar = {
-                    com.craftflowtechnologies.meetingmind.core.ui.AppBottomNavigationBar(
-                        current = com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.FAITH,
-                        onNavigate = { if (it != com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.FAITH) navigateToPrimary(it) }
-                    )
-                }
-            ) { faithBar ->
-            Box(Modifier.padding(bottom = faithBar.calculateBottomPadding())) {
+            FaithSpaceScaffold(selected = "faith", onSelect = openFaithPlace, onHome = goHome) {
             com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = { navController.popBackStack() }) {
                 com.craftflowtechnologies.meetingmind.feature.faith.FaithScreen(
                     viewModel = vm,
@@ -879,7 +886,6 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                     onOpenFellowship = { navController.navigate(Routes.FELLOWSHIP) },
                     onOpenTestimonies = { navController.navigate(Routes.TESTIMONIES) }
                 )
-            }
             }
             }
         }
@@ -981,11 +987,13 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         }
         composable(Routes.PLANS) {
             val vm: com.craftflowtechnologies.meetingmind.feature.faith.FaithExtrasViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
+            FaithSpaceScaffold(selected = "plans", onSelect = openFaithPlace, onHome = goHome) {
             com.craftflowtechnologies.meetingmind.feature.faith.ReadingPlansScreen(
                 vm, onNavigateBack = { navController.popBackStack() }, onRead = { navController.navigate(Routes.bibleRoute(it.passageId())) },
                 // A plan day opens as a guided session, not just text; finishing it ticks the day off.
                 onReadDay = { plan, day -> navController.navigate(Routes.bibleSessionRoute(plan.days[day].first().passageId(), "plan", plan = plan.id, day = day)) }
             )
+            }
         }
         composable(com.craftflowtechnologies.meetingmind.feature.settings.companion.CompanionSettingsRoute) {
             com.craftflowtechnologies.meetingmind.feature.settings.companion.CompanionSettingsScreen(onNavigateBack = { navController.popBackStack() })
@@ -1024,6 +1032,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         }
         composable(Routes.PRAYER_LIST) {
             val vm: com.craftflowtechnologies.meetingmind.feature.faith.FaithExtrasViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
+            FaithSpaceScaffold(selected = "prayer", onSelect = openFaithPlace, onHome = goHome) {
             com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = { navController.popBackStack() }) {
                 com.craftflowtechnologies.meetingmind.feature.faith.PrayerListScreen(
                     vm,
@@ -1033,6 +1042,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                         navController.navigate(Routes.SHARE)
                     }
                 )
+            }
             }
         }
         composable(Routes.SHARE) {
@@ -1119,6 +1129,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         }
         composable(Routes.BIBLE_HOME) {
             val vm: com.craftflowtechnologies.meetingmind.feature.bible.BibleHomeViewModel = viewModel()
+            FaithSpaceScaffold(selected = "bible", onSelect = openFaithPlace, onHome = goHome) {
             com.craftflowtechnologies.meetingmind.feature.bible.BibleHomeScreen(
                 vm,
                 com.craftflowtechnologies.meetingmind.feature.bible.BibleHomeActions(
@@ -1136,6 +1147,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                     onJournal = { navController.navigate(Routes.BIBLE_JOURNAL) }
                 )
             )
+            }
         }
         composable(
             Routes.BIBLE_SESSION,
@@ -1823,10 +1835,42 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
     }
 }
 
+/**
+ * A top-level Faith screen (Faith, Bible, Prayer, Plans) with the space bar every space uses
+ * ([com.craftflowtechnologies.meetingmind.core.ui.SpaceBar]). [selected] is the place this screen is.
+ * A screen keeps its own back arrow, if it has one.
+ */
+@Composable
+private fun FaithSpaceScaffold(
+    selected: String,
+    onSelect: (String) -> Unit,
+    onHome: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val items = listOf(
+        com.craftflowtechnologies.meetingmind.core.ui.work.VerticalBarItem("faith", "Faith", com.craftflowtechnologies.meetingmind.core.navigation.iconFor(com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.FAITH)),
+        com.craftflowtechnologies.meetingmind.core.ui.work.VerticalBarItem("bible", "Bible", com.craftflowtechnologies.meetingmind.core.navigation.iconFor(com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.BIBLE)),
+        com.craftflowtechnologies.meetingmind.core.ui.work.VerticalBarItem("prayer", "Prayer", com.craftflowtechnologies.meetingmind.core.navigation.iconFor(com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.PRAYER_LIST)),
+        com.craftflowtechnologies.meetingmind.core.ui.work.VerticalBarItem("plans", "Plans", com.craftflowtechnologies.meetingmind.core.navigation.iconFor(com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.PLANS))
+    )
+    androidx.compose.material3.Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            com.craftflowtechnologies.meetingmind.core.ui.SpaceBar(
+                space = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.FAITH,
+                items = items, selected = selected, onSelect = onSelect, onHome = onHome
+            )
+        }
+    ) { bar ->
+        Box(Modifier.padding(bottom = bar.calculateBottomPadding())) { content() }
+    }
+}
+
 @Composable
 private fun LearnHomeHost(
     navController: NavHostController,
-    onNavigateBottomNav: ((com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination) -> Unit)? = null
+    onNavigateBottomNav: ((com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination) -> Unit)? = null,
+    onHome: (() -> Unit)? = null
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val vm: com.craftflowtechnologies.meetingmind.feature.learning.LearnViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
@@ -1836,6 +1880,7 @@ private fun LearnHomeHost(
     com.craftflowtechnologies.meetingmind.feature.learning.space.LearningSpaceScreen(
         viewModel = vm,
         onNavigateBottomNav = onNavigateBottomNav,
+        onHome = onHome,
         actions = com.craftflowtechnologies.meetingmind.feature.learning.space.LearningSpaceActions(
             onBack = { navController.popBackStack() },
             onOpenSpace = { navController.navigate(Routes.LEARN) { launchSingleTop = true } },
