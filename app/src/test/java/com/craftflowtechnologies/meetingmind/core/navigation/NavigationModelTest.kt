@@ -89,13 +89,21 @@ class NavigationModelTest {
     }
 
     // ---- Homes.
-    @Test fun `a vertical's home falls back to Today while its space is off`() {
-        assertEquals(HomeStyle.TODAY, HomeStyle.PROFESSIONAL.effectiveFor(setOf(FAITH)))
-        assertEquals(HomeStyle.TODAY, HomeStyle.LEARNING.effectiveFor(setOf(WORK)))
+    @Test fun `a vertical's home falls back to Horizon while its space is off`() {
+        assertEquals(HomeStyle.HORIZON, HomeStyle.PROFESSIONAL.effectiveFor(setOf(FAITH)))
+        assertEquals(HomeStyle.HORIZON, HomeStyle.LEARNING.effectiveFor(setOf(WORK)))
         assertEquals(HomeStyle.PROFESSIONAL, HomeStyle.PROFESSIONAL.effectiveFor(setOf(WORK)))
-        assertEquals(listOf(HomeStyle.TODAY, HomeStyle.CALM), HomeStyle.selectableFor(setOf(FAITH)))
-        assertEquals(HomeStyle.TODAY, HomeStyle.PERSONAL.effectiveFor(setOf(WORK)))
-        assertEquals(listOf(HomeStyle.TODAY, HomeStyle.PERSONAL, HomeStyle.CALM), HomeStyle.selectableFor(setOf(com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.PERSONAL)))
+        assertEquals(listOf(HomeStyle.HORIZON, HomeStyle.TODAY, HomeStyle.CALM), HomeStyle.selectableFor(setOf(FAITH)))
+        assertEquals(HomeStyle.HORIZON, HomeStyle.PERSONAL.effectiveFor(setOf(WORK)))
+        assertEquals(listOf(HomeStyle.HORIZON, HomeStyle.TODAY, HomeStyle.PERSONAL, HomeStyle.CALM), HomeStyle.selectableFor(setOf(com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.PERSONAL)))
+    }
+
+    @Test fun `Horizon is usable with any spaces, including none`() {
+        assertTrue(HomeStyle.HORIZON.usableWith(emptySet()))
+        assertEquals(HomeStyle.HORIZON, HomeStyle.HORIZON.effectiveFor(emptySet()))
+        assertEquals(HomeStyle.HORIZON, HomeStyle.HORIZON.effectiveFor(setOf(FAITH)))
+        assertEquals(HomeStyle.HORIZON, HomeStyle.SELECTABLE.first())
+        assertEquals(HomeStyle.HORIZON, HomeStyle.selectableFor(emptySet()).first())
     }
 
     @Test fun `the Personal home leads the bar with Personal`() {

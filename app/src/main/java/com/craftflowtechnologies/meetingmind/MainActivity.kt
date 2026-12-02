@@ -133,7 +133,7 @@ class MainActivity : FragmentActivity() {
                     com.craftflowtechnologies.meetingmind.core.i18n.AppLocaleManager.applyLocale(applicationContext, savedLanguageTag)
                 }
             }
-            MeetMindTheme(darkTheme = dark, appearance = themePrefs?.appearance ?: com.craftflowtechnologies.meetingmind.ui.theme.Appearance(homeStyle = com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.TODAY)) {
+            MeetMindTheme(darkTheme = dark, appearance = themePrefs?.appearance ?: com.craftflowtechnologies.meetingmind.ui.theme.Appearance(homeStyle = com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.HORIZON)) {
                 // Who the app is for — spaces, look, name, avatar — available to every screen.
                 val identityContext = androidx.compose.ui.platform.LocalContext.current
                 val identity by remember { UserPreferencesManager(identityContext).preferencesFlow }
@@ -564,7 +564,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 .effectiveFor(com.craftflowtechnologies.meetingmind.core.identity.LocalAppIdentity.current.spaces)
             // The Circles card is on the Today and Work homes. Other homes never load circles, so no sign-in happens for them.
             val homeCirclesVm: com.craftflowtechnologies.meetingmind.feature.today.home.HomeCirclesViewModel? =
-                if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.TODAY ||
+                if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.HORIZON ||
+                    homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.TODAY ||
                     homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.EVERYDAY ||
                     homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.PROFESSIONAL ||
                     homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.PERSONAL) viewModel<com.craftflowtechnologies.meetingmind.feature.today.home.HomeCirclesViewModel>(
@@ -592,7 +593,45 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenSky = personalNav.onOpenSky,
                 onOpenNote = personalNav.onOpenNote
             ) else null
-            if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.EVERYDAY) com.craftflowtechnologies.meetingmind.feature.today.EverydayHome(
+            if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.HORIZON) com.craftflowtechnologies.meetingmind.feature.today.horizon.HorizonHome(
+                viewModel = vm,
+                onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                onOpenProcessing = openProcessing,
+                onRecord = { navController.navigate(Routes.RECORDING) },
+                onRecordType = { navController.navigate(Routes.recordTypeRoute(it)) },
+                onRecordEvent = { noteId, type, title, speakers -> navController.navigate(Routes.recordEventRoute(noteId, type, title, speakers)) },
+                onSearch = openSearch,
+                onNavigateBottomNav = navigateToPrimary,
+                onOpenDevotional = { navController.navigate(Routes.devotionalRoute()) },
+                onOpenStories = { navController.navigate(Routes.storiesRoute(it?.name)) },
+                onOpenFaith = { navController.navigate(Routes.FAITH) },
+                onOpenWork = { navController.navigate(Routes.WORK) },
+                onOpenStudy = { navController.navigate(Routes.LEARN) },
+                onOpenLearn = { navController.navigate(Routes.LEARN) },
+                onOpenPersonal = { navController.navigate(Routes.PERSONAL) },
+                onOpenTasks = { navController.navigate(Routes.TASKS) },
+                onOpenCircles = { navController.navigate(Routes.FELLOWSHIP) },
+                homeCircles = homeCircles,
+                onOpenCircle = { navController.navigate(Routes.circleDetailRoute(it)) },
+                onStartCircle = { navController.navigate(Routes.circleCreateRoute()) },
+                onRetryCircles = { homeCirclesVm?.retry() },
+                onOpenPrayer = { navController.navigate(Routes.prayRoute()) },
+                onOpenWord = { navController.navigate(Routes.devotionalRoute()) },
+                onOpenTestimonies = { navController.navigate(Routes.TESTIMONIES) },
+                onShare = { req ->
+                    com.craftflowtechnologies.meetingmind.feature.share.ShareRequests.pending = req
+                    navController.navigate(Routes.SHARE)
+                },
+                onNewNote = { openNewNote(false) },
+                onImport = { navController.navigate(Routes.IMPORT) },
+                setup = setupState,
+                setupSnoozed = setupSnoozedUntil > System.currentTimeMillis(),
+                // Home's one tap gets what transcription needs; the extras stay on the setup page.
+                onSetUp = { setupVm.setUp(listOf(com.craftflowtechnologies.meetingmind.core.setup.SetupPart.HEAR)) },
+                onOpenSetup = { navController.navigate(Routes.SETUP) },
+                onSnoozeSetup = { setupVm.snooze() },
+                tourEnabled = true
+            ) else if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.EVERYDAY) com.craftflowtechnologies.meetingmind.feature.today.EverydayHome(
                 viewModel = vm,
                 onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
                 onOpenProcessing = openProcessing,
