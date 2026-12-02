@@ -40,6 +40,22 @@ class Migration34To35Test {
                 "INSERT INTO learning_activities (id, sessionId, type, prompt, expectedAnswer, createdAt, updatedAt) " +
                     "VALUES ('a1', 's1', 'RECALL', 'What does Km tell you?', 'The substrate level at half Vmax', 1000, 1000)"
             )
+            // The rejected template cards and a placeholder concept, as older builds wrote them.
+            db.execSQL(
+                "INSERT INTO learning_activities (id, sessionId, type, prompt, expectedAnswer, createdAt, updatedAt) VALUES " +
+                    "('t1', 's1', 'RECALL', 'Define **Km** and explain its significance in Enzymes.', 'x', 1000, 1000), " +
+                    "('t2', 's1', 'MULTIPLE_CHOICE', 'Which of the following best describes Km in Enzymes?', 'x', 1000, 1000), " +
+                    "('t3', 's1', 'RECALL', 'Explain the significance of Vmax in this context.', 'x', 1000, 1000)"
+            )
+            db.execSQL(
+                "INSERT INTO learning_concepts (id, sessionId, name, definition, createdAt, updatedAt) VALUES " +
+                    "('c_bad', 's1', 'Enzyme', 'Key concept introduced in lecture regarding Enzyme.', 1000, 1000), " +
+                    "('c_ok', 's1', 'Km', 'The substrate level at half Vmax.', 1000, 1000)"
+            )
+            db.execSQL(
+                "INSERT INTO learning_activities (id, sessionId, conceptId, type, prompt, expectedAnswer, createdAt, updatedAt) VALUES " +
+                    "('t4', 's1', 'c_bad', 'RECALL', 'What is an enzyme?', 'x', 1000, 1000)"
+            )
         }
     }
 
@@ -63,6 +79,18 @@ class Migration34To35Test {
         val a = db.learningActivityDao().getById("a1")!!.toDomain()
         assertEquals("What does Km tell you?", a.prompt)
         assertEquals(ActivityExtras.NONE, a.extras)
+    }
+
+    @Test
+    fun rejectedTemplateCardsAndPlaceholderConceptsAreDismissedNotDeleted() = runBlocking {
+        val db = openMigrated()
+        val acts = db.learningActivityDao()
+        listOf("t1", "t2", "t3", "t4").forEach { id ->
+            assertEquals("$id dismissed", true, acts.getById(id)!!.isDismissed)
+        }
+        assertEquals(false, acts.getById("a1")!!.isDismissed)
+        assertEquals(true, db.learningConceptDao().getById("c_bad")!!.isDismissed)
+        assertEquals(false, db.learningConceptDao().getById("c_ok")!!.isDismissed)
     }
 
     @Test

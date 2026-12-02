@@ -837,9 +837,27 @@ abstract class MeetMindDatabase : RoomDatabase() {
         /** Exam-style questions (2026-12): numeric answers, steps, marks and lecture time on each activity. */
         val MIGRATION_34_35 = object : Migration(34, 35) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE learning_activities ADD COLUMN extrasJson TEXT NOT NULL DEFAULT '{}'")
+                MIGRATION_34_35_SQL.forEach { db.execSQL(it) }
             }
         }
+
+        /**
+         * The column, then retire the template cards the founder rejected (2026-12-02): "Define X and explain its
+         * significance", boilerplate "Which of the following best describes" and "Explain the significance of X in
+         * this context", and placeholder concepts "Key concept introduced in lecture regarding X". They are
+         * dismissed, not deleted, so attempts and history stay; new questions come from the subject-aware generator.
+         */
+        internal val MIGRATION_34_35_SQL: List<String> = listOf(
+            "ALTER TABLE learning_activities ADD COLUMN extrasJson TEXT NOT NULL DEFAULT '{}'",
+            "UPDATE learning_activities SET isDismissed = 1 WHERE " +
+                "(prompt LIKE 'Define **%** and explain its significance in %') OR " +
+                "(prompt LIKE 'Which of the following best describes % in %?') OR " +
+                "(prompt LIKE 'Explain the significance of % in this context.')",
+            "UPDATE learning_concepts SET isDismissed = 1 WHERE isUserEdited = 0 AND " +
+                "definition LIKE 'Key concept introduced in lecture regarding %'",
+            "UPDATE learning_activities SET isDismissed = 1 WHERE conceptId IN " +
+                "(SELECT id FROM learning_concepts WHERE isDismissed = 1 AND definition LIKE 'Key concept introduced in lecture regarding %')"
+        )
 
         val ALL_MIGRATIONS: Array<Migration> get() = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35)
 
