@@ -2,6 +2,11 @@
 
 Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 56 (`1.0-v56`), Room schema 35.
 
+## v56 (2026-12-02): four branches merged, navigation fixed
+- **Merged:** ccr-4eced482-bn5f1l (Personal alive: living garden, Zuri, planting, journal), ccr-82a8bf7e-2m3b8h (local transcription rebuild, Whisper fixes, Gemma 4 E2B notes model), ccr-1bf922a7-c023v3 (Notes redesign N1-N7), ccr-105552cf-fosvl8 (Horizon home, the default for new installs). Glow is in the Horizon header (shared `feature/aitime/GlowHeaderButton`).
+- **Navigation (founder, 2026-12-02):** every space the person uses has a place on the home bottom bar, Personal included (`BarConfig`: all selected spaces, up to four; Tasks/Search fill only below two; Settings only while there is room, always in the menu; a full bar tightens to fit 320 dp). Tests: NavigationModelTest, BottomBarTest.
+- **Tests:** full run 5,155 tests, 12 failures, all older than this work (Gemini transport/translation, ImportViewModel 3, MomentStage, NoteEditorUnveil, PrivacyNoCloudPath 2, ProcessingScheduler, ProcessingScreenshot, TranscriptToolEngine).
+
 ## Glow, the AI time meter (2026-12-02)
 - **Approved design:** `design/ai-meter/` (canvas "MeetingMind: AI meter"). Model: `core/usage/AiTime.kt` (AiTime, GlowMood, AiActivity).
 - **Header:** the home switcher is replaced by Glow (`core/ui/mm/glow`: GlowOrb, GlowButton, GlowPeekCard, AiWorkingStrip). Tap: peek card; resting: the out-of-time sheet. "Switch home" moved to the app menu and a long-press on the avatar.
