@@ -47,7 +47,9 @@ enum class PracticeFormat(val stage: PracticeStage) {
     ORDER(PracticeStage.APPLY),
     WORKED(PracticeStage.APPLY),
     SHORT(PracticeStage.APPLY),
-    EXPLAIN(PracticeStage.EXPLAIN);
+    EXPLAIN(PracticeStage.EXPLAIN),
+    /** A calculation answered by typing a number, checked within a tolerance, then the steps. */
+    NUMBER(PracticeStage.APPLY);
 
     /** Written to [ActivityAttempt.feedback], so the next session can rotate away from it. */
     val tag: String get() = "$TagPrefix$name"
@@ -102,6 +104,7 @@ data class MatchPair(val term: String, val meaning: String, val isPrimary: Boole
  * - [steps] and [displayOrder]: ORDER (shown in [displayOrder]); WORKED (revealed one by one).
  * - [pairs] and [displayOrder]: MATCH, meanings shown in [displayOrder].
  * - [keyPoints]: EXPLAIN and SHORT self-check.
+ * - [numericAnswer], [unit], [tolerance]: NUMBER, the typed number checked within [tolerance] (null: 1 per cent).
  */
 data class PracticeVariant(
     val activityId: String,
@@ -121,7 +124,10 @@ data class PracticeVariant(
     val keyPoints: List<String> = emptyList(),
     val stemIndex: Int = 0,
     /** Built from the concept (its definition or quotes) rather than from the activity's own question. */
-    val conceptDerived: Boolean = false
+    val conceptDerived: Boolean = false,
+    val numericAnswer: Double? = null,
+    val unit: String = "",
+    val tolerance: Double? = null
 ) {
     val stage: PracticeStage get() = format.stage
 }
@@ -175,6 +181,8 @@ fun inferredFormat(type: LearningActivityType): PracticeFormat = when (type) {
     LearningActivityType.MULTIPLE_CHOICE -> PracticeFormat.CHOICE
     LearningActivityType.APPLICATION -> PracticeFormat.SCENARIO
     LearningActivityType.WORKED_PROBLEM -> PracticeFormat.WORKED
+    LearningActivityType.ORDER -> PracticeFormat.ORDER
+    LearningActivityType.ARGUE, LearningActivityType.EXPLAIN_WHY -> PracticeFormat.EXPLAIN
     else -> PracticeFormat.SHORT
 }
 
@@ -281,6 +289,22 @@ data class VariantContext(
 fun nativeVariant(activity: LearningActivity): PracticeVariant {
     val correct = correctOptionIndex(activity)
     return when {
+        activity.type == LearningActivityType.ORDER && activity.options.size >= 3 -> PracticeVariant(
+            activity.id, PracticeFormat.ORDER, PracticePrompt.PUT_IN_ORDER,
+            body = activity.prompt, steps = activity.options, displayOrder = derangement(activity.options.size, mix(0L, activity.id)),
+            answer = activity.options.joinToString("\n")
+        )
+        // Argue and explain-why are written answers, marked by the rubric points the lecture supports.
+        activity.type == LearningActivityType.ARGUE || activity.type == LearningActivityType.EXPLAIN_WHY -> PracticeVariant(
+            activity.id, PracticeFormat.EXPLAIN, PracticePrompt.AS_WRITTEN,
+            body = activity.prompt, subject = activity.prompt, answer = activity.expectedAnswer,
+            keyPoints = activity.extras.rubricPoints.ifEmpty { keyPointsOf(activity.expectedAnswer) }
+        )
+        activity.type == LearningActivityType.WORKED_PROBLEM && activity.extras.numericAnswer != null -> PracticeVariant(
+            activity.id, PracticeFormat.NUMBER, PracticePrompt.AS_WRITTEN,
+            body = activity.prompt, answer = activity.expectedAnswer, steps = activity.extras.steps,
+            numericAnswer = activity.extras.numericAnswer, unit = activity.extras.unit.orEmpty(), tolerance = activity.extras.tolerance
+        )
         activity.type == LearningActivityType.RECALL -> PracticeVariant(
             activity.id, PracticeFormat.RECALL, PracticePrompt.AS_WRITTEN,
             body = activity.prompt, answer = activity.expectedAnswer
@@ -319,7 +343,8 @@ fun candidateVariants(activity: LearningActivity, ctx: VariantContext): List<Pra
 
     // Recall card from any item with a readable answer (a choice question asked without options).
     if (native.format != PracticeFormat.RECALL && answer.length >= 2 && !isBareLetter(answer) &&
-        activity.type != LearningActivityType.WORKED_PROBLEM && !activity.prompt.contains("following", ignoreCase = true)
+        activity.type !in setOf(LearningActivityType.WORKED_PROBLEM, LearningActivityType.ORDER, LearningActivityType.ARGUE, LearningActivityType.EXPLAIN_WHY) &&
+        !activity.prompt.contains("following", ignoreCase = true)
     ) {
         out += PracticeVariant(activity.id, PracticeFormat.RECALL, PracticePrompt.AS_WRITTEN, body = activity.prompt, answer = answer)
     }

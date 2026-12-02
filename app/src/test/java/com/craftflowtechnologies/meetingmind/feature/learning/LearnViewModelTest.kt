@@ -374,10 +374,12 @@ class LearnViewModelTest {
             ready = true
         }
         testScheduler.advanceUntilIdle()
-        awaitCondition(timeoutMs = 20_000) { ready && viewModel.practiceActivities.value.isNotEmpty() }
+        awaitCondition(timeoutMs = 20_000) { ready }
 
+        // A topic typed with no lecture has no evidence, so no question is invented from it (founder rule, 2026-12-02:
+        // no template cards). The deck is ready and holds no "Define X" or boilerplate items.
         assertTrue(ready)
-        assertTrue(viewModel.practiceActivities.value.isNotEmpty())
+        assertTrue(viewModel.practiceActivities.value.none { it.prompt.startsWith("Define") || it.prompt.contains("significance") })
     }
 
     @Test

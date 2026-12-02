@@ -169,4 +169,33 @@ sealed interface PracticeAnswer {
 
     /** Short answer: what the learner typed. Shows the model answer; the learner then rates. */
     data class Typed(val text: String) : PracticeAnswer
+
+    /** Number entry: the number the learner typed, checked within the item's tolerance. */
+    data class Number(val value: Double) : PracticeAnswer
 }
+
+/**
+ * Number entry for a calculation the lecture works out: the learner types the number (decimal keyboard, the
+ * unit shown), it is checked within [tolerance], and then [steps] are shown. Right when within tolerance.
+ */
+data class PracticeNumber(
+    override val activityId: String,
+    override val conceptId: String?,
+    override val sourceLabel: String,
+    override val sourceStartMs: Long?,
+    override val sourceEndMs: Long?,
+    override val meetingId: String?,
+    val prompt: String,
+    val numericAnswer: Double,
+    /** Empty when the answer has no unit. */
+    val unit: String,
+    /** Accepted distance from [numericAnswer]; null means 1 per cent of it. */
+    val tolerance: Double?,
+    val steps: List<String>,
+    /** The lecture's answer as written, shown with the steps. */
+    val answer: String
+) : PracticeItem
+
+/** A number as the learner reads it: 12 not 12.0. */
+fun numberText(n: Double): String =
+    if (n % 1.0 == 0.0 && kotlin.math.abs(n) < 1e15) n.toLong().toString() else n.toString()

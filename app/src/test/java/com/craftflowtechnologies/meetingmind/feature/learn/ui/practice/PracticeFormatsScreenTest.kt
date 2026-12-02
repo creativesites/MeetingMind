@@ -12,6 +12,7 @@ import com.craftflowtechnologies.meetingmind.feature.learn.PracticeExplain
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeFillGap
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeItem
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeMatch
+import com.craftflowtechnologies.meetingmind.feature.learn.PracticeNumber
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeOrder
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeShortAnswer
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeState
@@ -94,6 +95,22 @@ internal object FormatSamples {
         meetingId = null, prompt = "Explain Competitive inhibition in your own words.", subject = "Competitive inhibition",
         modelAnswer = "An inhibitor that competes with substrate for the active site.",
         keyPoints = listOf("competes with substrate", "active site")
+    )
+
+    fun number() = PracticeNumber(
+        activityId = "num", conceptId = "c-kin", sourceLabel = SRC, sourceStartMs = 58_000L, sourceEndMs = 66_000L,
+        meetingId = "m1", prompt = "A car covers 60 km in 1.5 h. What is its average speed?",
+        numericAnswer = 40.0, unit = "km/h", tolerance = 0.5,
+        steps = listOf("Speed = distance ÷ time.", "Speed = 60 km ÷ 1.5 h = 40 km/h."),
+        answer = "40 km/h"
+    )
+
+    fun argue() = PracticeExplain(
+        activityId = "argue", conceptId = "c-rev", sourceLabel = SRC, sourceStartMs = null, sourceEndMs = null,
+        meetingId = null, prompt = "To what extent did the 1832 Reform Act change who could vote? (4 marks)",
+        subject = "To what extent did the 1832 Reform Act change who could vote? (4 marks)",
+        modelAnswer = "It widened the franchise to male householders in boroughs, but most men and all women stayed out.",
+        keyPoints = listOf("names who gained the vote", "names who stayed excluded", "weighs the change against its limits")
     )
 
     fun state(item: PracticeItem, feedback: AnswerFeedback? = null, revealed: Boolean = false) = PracticeState(

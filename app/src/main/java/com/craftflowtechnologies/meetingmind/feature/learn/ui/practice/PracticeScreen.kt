@@ -25,6 +25,7 @@ import com.craftflowtechnologies.meetingmind.feature.learn.PracticeExplain
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeFillGap
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeItem
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeMatch
+import com.craftflowtechnologies.meetingmind.feature.learn.PracticeNumber
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeOrder
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeShortAnswer
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeTrueFalse
@@ -145,6 +146,7 @@ private fun PracticeItemView(
         is PracticeShortAnswer -> ShortAnswerItem(
             item, index, feedback, state.revealed, state.recallHints, onAnswer, onRate, onContinue, onPlaySource
         )
+        is PracticeNumber -> NumberItem(item, index, feedback, onAnswer, onNotSure, onContinue, onPlaySource)
         is PracticeExplain -> ExplainItem(
             item, index, feedback, state.revealed, state.recallHints, onReveal, onRate, onContinue, onPlaySource,
             onExplainAloud = item.conceptId?.let { id -> { onExplainAloud(id) } }

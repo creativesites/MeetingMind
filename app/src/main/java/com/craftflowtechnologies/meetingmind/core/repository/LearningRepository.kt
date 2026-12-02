@@ -12,6 +12,9 @@ import com.craftflowtechnologies.meetingmind.core.database.NotebookEntity
 import com.craftflowtechnologies.meetingmind.core.database.ReviewScheduleEntity
 import com.craftflowtechnologies.meetingmind.core.learning.SpokenNotationNormalizer
 import com.craftflowtechnologies.meetingmind.core.learning.SubjectDomain
+import com.craftflowtechnologies.meetingmind.core.learning.LectureQuestionGenerator
+import com.craftflowtechnologies.meetingmind.core.learning.LectureQuestions
+import com.craftflowtechnologies.meetingmind.feature.learn.style
 import com.craftflowtechnologies.meetingmind.core.model.ActivityAttempt
 import com.craftflowtechnologies.meetingmind.core.model.CourseProperties
 import com.craftflowtechnologies.meetingmind.core.model.DeterministicSpacedScheduler
@@ -1052,6 +1055,19 @@ class LearningRepository(
             }
         }
 
+        // Grounded questions from the lecture's own words (no AI needed). New ones only: deduplicated by prompt.
+        val groundedNow = groundedActivities(
+            sessionId = sessionId,
+            domain = domain,
+            segments = segments.map { it.startMs to it.text },
+            notePlainText = note?.plainText,
+            endMs = segments.maxOfOrNull { it.endMs ?: it.startMs ?: 0L } ?: 0L,
+            now = now
+        ).filter { g -> existingActivities.none { it.prompt == g.prompt } }
+        if (groundedNow.isNotEmpty()) {
+            saveConceptsAndActivities(sessionId = sessionId, concepts = emptyList(), activities = groundedNow, createInitialSchedules = true)
+        }
+
         if (concepts.isNotEmpty() && (existingActivities.isEmpty() || force)) {
             val generatedActivities = buildActivitiesFromConcepts(
                 sessionId = sessionId,
@@ -1276,6 +1292,29 @@ class LearningRepository(
         return results
     }
 
+    /**
+     * Questions the lecture itself supports, with no AI: dated events in order and worked examples the lecturer
+     * wrote out. Passed through the same validator as AI questions. Zero items is a valid answer.
+     */
+    private fun groundedActivities(
+        sessionId: String,
+        domain: SubjectDomain,
+        segments: List<Pair<Long?, String>>,
+        notePlainText: String?,
+        endMs: Long,
+        now: Long
+    ): List<LearningActivity> {
+        // Notes have no timestamps: their questions are grounded by quote. Lecture segments carry their time.
+        val fromNotes = notePlainText.orEmpty().split(Regex("""\n+""")).map { it.trim() }.filter { it.isNotEmpty() }
+            .map { null to it }
+        val timed = segments.filter { it.second.isNotBlank() }
+        val text = (timed.map { it.second } + fromNotes.map { it.second }).joinToString(" ")
+        val drafts = LectureQuestionGenerator.fromSegments(timed + fromNotes)
+        return LectureQuestions.validate(drafts, text, domain.style(), endMs).mapIndexed { idx, d ->
+            LectureQuestions.toActivity(d, "act_${UUID.randomUUID()}", sessionId, null, "MEDIUM", idx < 3, now + idx)
+        }
+    }
+
     private fun buildActivitiesFromConcepts(
         sessionId: String,
         sessionTitle: String,
@@ -1286,8 +1325,8 @@ class LearningRepository(
     ): List<LearningActivity> {
         val result = mutableListOf<LearningActivity>()
         concepts.forEachIndexed { idx, c ->
-            // 1. Active Recall Flashcard
-            if (existingActivities.none { it.conceptId == c.id && it.type == LearningActivityType.RECALL }) {
+            // 1. Recall only for a term the lecturer stressed (exam hint, high-yield). Others get no card.
+            if (c.examImportance != ExamImportance.NORMAL && existingActivities.none { it.conceptId == c.id && it.type == LearningActivityType.RECALL }) {
                 val expected = buildString {
                     append(c.definition.ifBlank { "Key concept from $sessionTitle." })
                     if (!c.formulaLatex.isNullOrBlank()) {
@@ -1300,7 +1339,7 @@ class LearningRepository(
                         sessionId = sessionId,
                         conceptId = c.id,
                         type = LearningActivityType.RECALL,
-                        prompt = "Define **${c.name}** and explain its significance in $sessionTitle.",
+                        prompt = "Your lecturer flagged **${c.name}** for the exam. What is it, in their words?",
                         expectedAnswer = expected,
                         difficulty = if (c.examImportance != ExamImportance.NORMAL) "HARD" else "MEDIUM",
                         isDiagnostic = idx < 3,
@@ -1336,35 +1375,30 @@ class LearningRepository(
         val primary = concepts.firstOrNull { it.examImportance != ExamImportance.NORMAL } ?: concepts.first()
 
         // Ensure at least one Multiple-Choice or Worked Problem activity
+        // Choice only with real options: the lecture's other sentences. No invented foils; with fewer than
+        // two other sentences there is no honest question, so none is made.
         if (existingActivities.none { it.type in setOf(LearningActivityType.MULTIPLE_CHOICE, LearningActivityType.WORKED_PROBLEM, LearningActivityType.APPLICATION) }) {
-            val correctOption = primary.definition.ifBlank { "Core principle of ${primary.name} in ${domain.displayName}" }
-            val otherDefs = concepts.filter { it.id != primary.id && it.definition.isNotBlank() }.map { it.definition }
-            val distractors = (otherDefs + listOf(
-                "An unrelated constant that remains invariant regardless of ${primary.name}",
-                "The inverse boundary condition that only applies outside ${domain.shortLabel}",
-                "A secondary side-effect rather than the governing definition of ${primary.name}"
-            )).distinct().filter { it != correctOption }.take(3)
-            val options = (listOf(correctOption) + distractors).shuffled()
-
-            supplemental.add(
-                LearningActivity(
-                    id = "act_${UUID.randomUUID()}",
-                    sessionId = sessionId,
-                    conceptId = primary.id,
-                    type = if (!primary.formulaLatex.isNullOrBlank()) LearningActivityType.WORKED_PROBLEM else LearningActivityType.MULTIPLE_CHOICE,
-                    prompt = if (!primary.formulaLatex.isNullOrBlank()) {
-                        "Apply ${primary.name} (${primary.formulaLatex}) to explain how a change in input affects the outcome in $sessionTitle."
-                    } else {
-                        "Which of the following best describes ${primary.name} in $sessionTitle?"
-                    },
-                    expectedAnswer = correctOption,
-                    options = options,
-                    difficulty = "MEDIUM",
-                    isDiagnostic = true,
-                    createdAt = now + 1,
-                    updatedAt = now + 1
+            val correctOption = primary.definition.trim()
+            val distractors = concepts.filter { it.id != primary.id && it.definition.isNotBlank() && it.definition.trim() != correctOption }
+                .map { it.definition.trim() }.distinct().take(3)
+            if (correctOption.isNotBlank() && distractors.size >= 2) {
+                val options = (listOf(correctOption) + distractors).shuffled()
+                supplemental.add(
+                    LearningActivity(
+                        id = "act_${UUID.randomUUID()}",
+                        sessionId = sessionId,
+                        conceptId = primary.id,
+                        type = LearningActivityType.MULTIPLE_CHOICE,
+                        prompt = "Which of these does your lecture say about **${primary.name}**?",
+                        expectedAnswer = correctOption,
+                        options = options,
+                        difficulty = "MEDIUM",
+                        isDiagnostic = true,
+                        createdAt = now + 1,
+                        updatedAt = now + 1
+                    )
                 )
-            )
+            }
         }
 
         // Ensure at least one Voice Teach-Back activity with rubric criteria

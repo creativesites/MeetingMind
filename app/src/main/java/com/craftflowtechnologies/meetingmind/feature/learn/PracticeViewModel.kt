@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.craftflowtechnologies.meetingmind.core.learning.DueCard
+import com.craftflowtechnologies.meetingmind.core.learning.NumberCheck
 import com.craftflowtechnologies.meetingmind.core.learning.RoundAnswer
 import com.craftflowtechnologies.meetingmind.core.learning.RoundComposer
 import com.craftflowtechnologies.meetingmind.core.learning.SessionSnapshot
@@ -196,6 +197,7 @@ class PracticeViewModel(
             is PracticeAnswer.Fill -> (item as? PracticeFillGap)?.let { gradeFill(it, answer.word) }
             is PracticeAnswer.Match -> (item as? PracticeMatch)?.let { gradeMatch(it, answer.termToMeaning) }
             is PracticeAnswer.Order -> (item as? PracticeOrder)?.let { gradeOrder(it, answer.order) }
+            is PracticeAnswer.Number -> (item as? PracticeNumber)?.let { gradeNumber(it, answer.value) }
             is PracticeAnswer.Typed -> if (item is PracticeShortAnswer) {
                 typedResponse = answer.text
                 _state.update { it.copy(revealed = true) }
@@ -286,6 +288,14 @@ class PracticeViewModel(
         val why = if (correct) "Each term goes with its meaning." else
             item.terms.indices.joinToString("\n") { "${item.terms[it]}: ${item.meanings[it]}" }
         grade(item, response = "matched ${termToMeaning.size} of ${item.terms.size}", correct = correct, rating = null, chosen = null, why = why)
+    }
+
+    /** Number entry: right within the item's tolerance; the steps are the reason either way. */
+    private fun gradeNumber(item: PracticeNumber, value: Double) {
+        val correct = NumberCheck.isWithin(value, item.numericAnswer, item.tolerance)
+        val expected = listOf(numberText(item.numericAnswer) + item.unit.let { if (it.isBlank()) "" else " $it" })
+        val why = (listOf("The answer is ${expected.first()}.") + item.steps).joinToString("\n")
+        grade(item, response = numberText(value), correct = correct, rating = null, chosen = null, why = why)
     }
 
     private fun gradeOrder(item: PracticeOrder, order: List<Int>) {
@@ -453,6 +463,7 @@ class PracticeViewModel(
         is PracticeFillGap -> item.fullLine
         is PracticeMatch -> item.terms.indices.joinToString("\n") { "${item.terms[it]}: ${item.meanings[it]}" }
         is PracticeOrder -> item.steps.joinToString("\n")
+        is PracticeNumber -> item.answer.ifBlank { "${numberText(item.numericAnswer)} ${item.unit}".trim() }
         is PracticeWorked -> item.answer
         is PracticeShortAnswer -> item.modelAnswer
         is PracticeExplain -> item.modelAnswer
