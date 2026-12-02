@@ -79,7 +79,10 @@ fun AttentionRow(
         }
         Spacer(Modifier.width(MM.space.m))
         Column(Modifier.weight(1f)) {
-            Text(text = kindLabel, style = MM.type.overline, color = toneColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // The section is already titled "Needs you": the row only names a kind that adds something.
+            if (kindLabel.isNotBlank() && !kindLabel.equals("Needs you", ignoreCase = true)) {
+                Text(text = kindLabel, style = MM.type.overline, color = toneColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             Text(
                 text = title,
                 style = MM.type.bodyStrong,
