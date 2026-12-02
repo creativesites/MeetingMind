@@ -69,7 +69,7 @@ fun BackgroundsSheet(onDismiss: () -> Unit, onPick: ((LibraryImage) -> Unit)? = 
         uris.forEach { BackgroundLibrary.add(context, it) }
         if (uris.isNotEmpty()) version++
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Color.White) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = com.craftflowtechnologies.meetingmind.ui.theme.MM.colors.surface) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             Text("Backgrounds", fontSize = 22.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(horizontal = 22.dp))
             Text("Used for your stories, devotional and share cards. Add your own photos — they stay on your phone.", fontSize = 13.sp, lineHeight = 18.sp, color = InkSecondary, modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp))

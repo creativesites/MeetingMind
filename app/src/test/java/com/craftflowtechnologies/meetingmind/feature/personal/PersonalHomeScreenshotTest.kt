@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.craftflowtechnologies.meetingmind.core.ui.mm.MMPreviewFrame
 import com.craftflowtechnologies.meetingmind.feature.personal.garden.PlantLook
 import com.craftflowtechnologies.meetingmind.ui.theme.GardenPhase
@@ -53,13 +54,20 @@ class PersonalHomeScreenshotTest {
     private fun state(phase: GardenPhase, withPlants: Boolean = true) = PersonalUiState(
         phase = phase, whenLine = "Thursday evening", questionLabel = "TONIGHT'S QUESTION",
         question = "What took more energy today than it should have?", lights = if (withPlants) 6 else 0,
-        plants = if (withPlants) plants else emptyList(), ideas = if (withPlants) 4 else 0, loaded = true
+        plants = if (withPlants) plants else emptyList(), ideas = if (withPlants) 4 else 0, loaded = true,
+        recent = if (withPlants) recent else emptyList()
+    )
+
+    private val recent = listOf(
+        RecentUi("j1", "What took more energy than it should have", "Journal", "Today 21:40", RecentKind.JOURNAL),
+        RecentUi("i1", "A reading corner by the window", "Idea", "Yesterday", RecentKind.IDEA),
+        RecentUi("m1", "", "Voice memo", "Monday", RecentKind.MEMO)
     )
 
     private fun shoot(name: String, dark: Boolean, s: PersonalUiState) {
         rule.setContent {
             MMPreviewFrame(dark) {
-                PersonalHomeScreen(s, animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = {}, onPlantNew = {}, onOpenPlace = {}, onCaptureIdea = {})
+                PersonalHomeScreen(s, animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = {}, onPlantNew = {}, onOpenSeedJar = {}, onCaptureIdea = {})
             }
         }
         rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/personal/${name}_${if (dark) "dark" else "light"}.png")
@@ -92,10 +100,10 @@ class PersonalHomeScreenshotTest {
         var aloud = 0; var written = 0
         rule.setContent {
             MMPreviewFrame(false) {
-                PersonalHomeScreen(state(GardenPhase.DUSK), animate = false, onAnswerAloud = { aloud++ }, onWriteAnswer = { written++ }, onOpenPlant = {}, onPlantNew = {}, onOpenPlace = {}, onCaptureIdea = {})
+                PersonalHomeScreen(state(GardenPhase.DUSK), animate = false, onAnswerAloud = { aloud++ }, onWriteAnswer = { written++ }, onOpenPlant = {}, onPlantNew = {}, onOpenSeedJar = {}, onCaptureIdea = {})
             }
         }
-        rule.onNodeWithText("Light the lantern").assertIsDisplayed()
+        rule.onNodeWithText("Answer out loud").assertIsDisplayed()
         rule.onNodeWithTag("personal_answer").performClick()
         assertEquals(1, aloud)
         assertEquals(0, written)
@@ -105,7 +113,7 @@ class PersonalHomeScreenshotTest {
         var opened: String? = null
         rule.setContent {
             MMPreviewFrame(false) {
-                PersonalHomeScreen(state(GardenPhase.DAY), animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = { opened = it }, onPlantNew = {}, onOpenPlace = {}, onCaptureIdea = {})
+                PersonalHomeScreen(state(GardenPhase.DAY), animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = { opened = it }, onPlantNew = {}, onOpenSeedJar = {}, onCaptureIdea = {})
             }
         }
         rule.onNodeWithTag("personal_plant_a").performClick()
@@ -116,11 +124,48 @@ class PersonalHomeScreenshotTest {
         var planted = 0
         rule.setContent {
             MMPreviewFrame(false) {
-                PersonalHomeScreen(state(GardenPhase.DAY, withPlants = false), animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = {}, onPlantNew = { planted++ }, onOpenPlace = {}, onCaptureIdea = {})
+                PersonalHomeScreen(state(GardenPhase.DAY, withPlants = false), animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = {}, onPlantNew = { planted++ }, onOpenSeedJar = {}, onCaptureIdea = {})
             }
         }
         rule.onNodeWithText("Plant your first seed").assertIsDisplayed()
         rule.onNodeWithTag("personal_plant_new").performClick()
         assertTrue(planted == 1)
+    }
+
+    @Test fun `what was added lately shows and opens`() {
+        var opened: String? = null
+        rule.setContent {
+            MMPreviewFrame(false) {
+                PersonalHomeScreen(state(GardenPhase.DAY), animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = {}, onPlantNew = {}, onOpenSeedJar = {}, onCaptureIdea = {}, onOpenNote = { opened = it })
+            }
+        }
+        rule.onNodeWithText("A reading corner by the window").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Untitled").assertExists()
+        rule.onNodeWithTag("personal_recent_i1").performScrollTo().performClick()
+        assertEquals("i1", opened)
+    }
+
+    @Test fun `tending a practice from the list ticks today, and a tended one can be taken back`() {
+        val tended = mutableListOf<Pair<String, Boolean>>()
+        rule.setContent {
+            MMPreviewFrame(false) {
+                PersonalHomeScreen(state(GardenPhase.DAY), animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = {}, onPlantNew = {}, onOpenSeedJar = {}, onCaptureIdea = {}, onTend = { id, d -> tended += id to d })
+            }
+        }
+        rule.onNodeWithTag("personal_tend_toggle_a").performScrollTo().performClick()
+        rule.onNodeWithTag("personal_tend_toggle_b").performScrollTo().performClick()
+        // A bloomed plant is part of the person now; it is not in the list to tend.
+        rule.onNodeWithTag("personal_tend_toggle_c").assertDoesNotExist()
+        assertEquals(listOf("a" to true, "b" to false), tended)
+    }
+
+    @Test fun `with nothing added, there is no empty Recent section`() {
+        rule.setContent {
+            MMPreviewFrame(false) {
+                PersonalHomeScreen(state(GardenPhase.DAY, withPlants = false), animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = {}, onPlantNew = {}, onOpenSeedJar = {}, onCaptureIdea = {})
+            }
+        }
+        rule.onNodeWithTag("personal_recent").assertDoesNotExist()
+        rule.onNodeWithTag("personal_plant_first").performScrollTo().assertIsDisplayed()
     }
 }

@@ -205,6 +205,11 @@ fun CalmHome(
                 }
             }
 
+            // Personal, as quietly as the rest: the question, what to tend, an idea or a journal entry.
+            item(key = "personal") {
+                com.craftflowtechnologies.meetingmind.feature.personal.PersonalHomeCard(Modifier.padding(horizontal = 24.dp).padding(top = 28.dp))
+            }
+
             // The faith line, where faith is shown.
             if (identity.showsFaith && mode == TodayFocus.ALL) item {
                 Column(Modifier.fillMaxWidth().clickable(onClick = onOpenDevotional).padding(horizontal = 24.dp).padding(top = 28.dp)) {

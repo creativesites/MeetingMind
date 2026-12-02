@@ -20,7 +20,7 @@ sealed interface MenuTarget {
 enum class MenuIcon {
     HOME, PULSE, TASKS, INBOX, REVIEW, RECORD, LEARN, PRACTICE, LIBRARY, FAITH, BIBLE, DEVOTIONAL, PRAY,
     PRAYER_LIST, PLANS, TESTIMONIES, JOURNAL, NOTES, SEARCH, CIRCLES, IMPORT, CREATE, ARCHIVE,
-    SETTINGS, PLAN, AI, APPEARANCE, BACKUP, INTEGRATIONS, VIDEO, GARDEN
+    SETTINGS, PLAN, AI, APPEARANCE, BACKUP, INTEGRATIONS, VIDEO, GARDEN, LANTERN, SKY, SEED_JAR, PRACTICES
 }
 
 data class MenuEntry(val id: String, val label: String, val icon: MenuIcon, val target: MenuTarget, val hint: String? = null)
@@ -76,10 +76,15 @@ object AppMenuModel {
             "personal", "Personal", listOf(
                 // One list with the garden's places (feature/personal/garden/GardenPlace.kt).
                 go("personal.garden", "Your garden", MenuIcon.GARDEN, Routes.PERSONAL, "Today's question, practices and ideas"),
+                go("personal.lantern", "Answer today's question", MenuIcon.LANTERN, Routes.lanternRoute(), "Out loud, privately"),
+                go("personal.practices", "Practices", MenuIcon.PRACTICES, Routes.PERSONAL_PRACTICES, "What you're growing"),
+                go("personal.seeds", "Seed jar", MenuIcon.SEED_JAR, Routes.PERSONAL_SEEDS, "Your ideas, and memos to sort"),
+                go("personal.sky", "Your sky", MenuIcon.SKY, Routes.PERSONAL_SKY, "Patterns in your reflections"),
+                MenuEntry("personal.youtube", "Notes from a talk or video", MenuIcon.VIDEO, MenuTarget.YouTube(NotebookSpace.PERSONAL), "Things to try become seed packets"),
+                go("personal.journal", "Journal", MenuIcon.JOURNAL, Routes.recordTypeRoute(RecordingType.JOURNAL), "Say what's on your mind"),
                 go("personal.rituals", "Rituals", MenuIcon.PLANS, Routes.gardenPlaceRoute("rituals"), "Morning and evening routines"),
                 go("personal.journeys", "Journeys & challenges", MenuIcon.PLANS, Routes.gardenPlaceRoute("journeys"), "Guided journeys, challenges and coaching"),
                 go("personal.living_journal", "Living journal", MenuIcon.JOURNAL, Routes.gardenPlaceRoute("journal"), "Day pages, volumes and the calendar"),
-                go("personal.ideas", "Seed jar", MenuIcon.CREATE, Routes.gardenPlaceRoute("seed_jar"), "Ideas you have kept, and the ones being grown"),
                 go("personal.vault", "Keepsakes", MenuIcon.ARCHIVE, Routes.gardenPlaceRoute("keepsakes"), "Time capsules and memories, sealed until their day"),
                 go("personal.privacy", "Privacy & sync", MenuIcon.SETTINGS, Routes.gardenPlaceRoute("privacy"), "Sanctuary lock, Obsidian and Day One"),
                 go("personal.idea", "Capture an idea", MenuIcon.RECORD, Routes.recordTypeRoute(RecordingType.IDEA))

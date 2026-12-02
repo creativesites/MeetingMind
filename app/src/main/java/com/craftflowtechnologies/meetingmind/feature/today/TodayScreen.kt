@@ -164,7 +164,9 @@ fun TodayScreen(
     onOpenSetup: () -> Unit = {},
     onSnoozeSetup: () -> Unit = {},
     /** Runs the first-run tour when it hasn't been seen. */
-    tourEnabled: Boolean = false
+    tourEnabled: Boolean = false,
+    /** Set for the Personal home: the day's question in the hero and the garden under it. */
+    personal: com.craftflowtechnologies.meetingmind.feature.personal.PersonalHomeData? = null
 ) {
     val create = com.craftflowtechnologies.meetingmind.feature.create.rememberCreateController()
     com.craftflowtechnologies.meetingmind.feature.create.CreateHost(create)
@@ -264,7 +266,8 @@ fun TodayScreen(
         onCreate = { create.open() }, onCircles = onOpenCircles, onWork = onOpenWork,
         onNextUp = tile.onClick, onJournal = onNewNote,
         onOpenCircle = onOpenCircle, onStartCircle = onStartCircle, onRetryCircles = onRetryCircles,
-        onStudy = onOpenStudy.takeIf { com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.LEARNING in identity.spaces }
+        onStudy = onOpenStudy.takeIf { com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.LEARNING in identity.spaces },
+        onPersonal = onOpenPersonal
     )
 
     // The setup card nags until setup is done; "thinking only" can't be snoozed — it's a real problem.
@@ -312,7 +315,15 @@ fun TodayScreen(
                     quoteText = devData?.insight?.text,
                     quoteAuthor = devData?.insight?.author,
                     onToggleMode = { viewModel.cycleHomeHeroMode() },
-                    onOpenDevotional = onOpenDevotional
+                    onOpenDevotional = onOpenDevotional,
+                    banner = personal?.let { p ->
+                        {
+                            com.craftflowtechnologies.meetingmind.feature.personal.PersonalHeroQuestion(
+                                label = p.state.questionLabel, question = p.state.question, onAnswer = p.onAnswerAloud,
+                                glass = SurfaceBase.copy(alpha = 0.16f), ink = com.craftflowtechnologies.meetingmind.ui.theme.OnSky, inkSoft = com.craftflowtechnologies.meetingmind.ui.theme.OnSky.copy(alpha = 0.8f)
+                            )
+                        }
+                    }
                 )
             }
             if (viewModel.canSwitchFocus(identity)) item(key = "focus") {
@@ -322,6 +333,10 @@ fun TodayScreen(
                     onSelect = { viewModel.setFocus(it) },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
+            }
+
+            if (personal != null) item(key = "personal") {
+                com.craftflowtechnologies.meetingmind.feature.personal.PersonalHomeSection(personal, Modifier.padding(top = 16.dp))
             }
 
             // Your spaces: Work, Learning and Faith (whichever the person uses) and Tasks, one tap each,
@@ -392,7 +407,7 @@ fun TodayScreen(
             }
 
             item(key = "bento") {
-                HomeBento(sections, bentoData, bentoActions, modifier = Modifier.padding(top = 20.dp), circles = homeCircles)
+                HomeBento(sections, bentoData, bentoActions, modifier = Modifier.padding(top = 20.dp), circles = homeCircles, showGarden = personal == null)
             }
 
             // For you: rhythms, memories, the week, recordings in progress, the calendar invitation.

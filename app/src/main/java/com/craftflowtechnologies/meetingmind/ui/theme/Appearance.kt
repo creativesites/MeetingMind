@@ -33,11 +33,11 @@ enum class HomeStyle(val label: String, val description: String) {
     FOCUS("Focus", "One page only: what's next, what's due, and Record"),
     PROFESSIONAL("Work", "A briefing for the working day: next meeting and prep, what needs you, your schedule, tasks, projects and people — with everything else still here"),
     LEARNING("Learn", "Your study studio: daily active recall, courses, lecture capture, and exam readiness"),
-    PERSONAL("Personal", "Your daily sanctuary: morning & evening routines, living journal, ideas, journeys and time capsules");
+    PERSONAL("Personal", "Your garden first: the day's question, your practices, ideas and reflections");
 
     companion object {
         /** The homes a person can choose in Settings. Everyday and Focus are retired and no longer offered. */
-        val SELECTABLE: List<HomeStyle> = listOf(TODAY, PROFESSIONAL, LEARNING, PERSONAL, CALM)
+        val SELECTABLE: List<HomeStyle> = listOf(TODAY, PERSONAL, PROFESSIONAL, LEARNING, CALM)
 
         /** The home a new install opens. People who finished onboarding before it existed keep [TODAY]. */
         val DEFAULT_FOR_NEW_INSTALLS = TODAY

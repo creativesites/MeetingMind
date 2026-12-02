@@ -111,6 +111,16 @@ class PracticeRepositoryTest {
         assertEquals(monday.plusDays(1), dateOf(db.taskDao().getById(p.taskId!!)!!.dueAt!!))
     }
 
+    @Test fun tendingAnOverduePracticeMovesItsTaskPastToday() = runBlocking {
+        now = at(monday.minusDays(3), 10) // planted Friday, daily
+        val p = repo.plant("Read", Rhythm.DAILY, null, 0, null, null)
+        now = at(monday, 10) // missed Saturday and Sunday; tended on Monday
+        repo.tendToday(p.id)
+        // Nothing is owed for the missed days: the task's next date is tomorrow, not Sunday.
+        assertEquals(monday.plusDays(1), dateOf(db.taskDao().getById(p.taskId!!)!!.dueAt!!))
+        assertEquals(setOf(monday), repo.get(p.id)!!.days)
+    }
+
     @Test fun tendingWhenTheTaskIsNotDueLogsTodayAndLeavesTheTaskAlone() = runBlocking {
         now = at(LocalDate.of(2026, 11, 21), 10) // Saturday: three a week plants on Monday 23
         val p = repo.plant("Walk", Rhythm.THREE_A_WEEK, null, 0, null, null)

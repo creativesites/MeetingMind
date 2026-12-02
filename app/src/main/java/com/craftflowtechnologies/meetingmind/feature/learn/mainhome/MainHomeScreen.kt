@@ -166,6 +166,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.morning(
         }
     }
     item(key = "add") { AddToLearningRow(cb.onRecord, cb.onVideoLink, cb.onSlides, cb.onBoard) }
+    // Personal, one card away (it hides itself when Personal is off).
+    item(key = "personal") { com.craftflowtechnologies.meetingmind.feature.personal.PersonalHomeCard() }
     item(key = "week") { WeekDots(state.studiedDays, state.todayIndex) }
 }
 
@@ -313,6 +315,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.evening(
         }
     }
     item(key = "add") { AddToLearningRow(cb.onRecord, cb.onVideoLink, cb.onSlides, cb.onBoard) }
+    // Personal, one card away (it hides itself when Personal is off).
+    item(key = "personal") { com.craftflowtechnologies.meetingmind.feature.personal.PersonalHomeCard() }
     item(key = "week") { WeekDots(state.studiedDays, state.todayIndex) }
 }
 

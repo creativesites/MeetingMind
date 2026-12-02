@@ -35,15 +35,15 @@ class WorkComponentsTest {
         VerticalBarItem("search", "Search", Icons.Filled.Search)
     )
 
-    @Test fun theSelectedItemShowsItsLabelAndTheOthersAreIconOnly() {
+    // The shared space bar labels every place (not only the selected one, as the old floating pill did).
+    @Test fun everyPlaceShowsItsLabel() {
         compose.setContent {
             MeetMindTheme(darkTheme = false) { VerticalBar(items, selected = "tasks", onSelect = {}) }
         }
+        compose.onNodeWithText("Today").assertExists()
         compose.onNodeWithText("Tasks").assertExists()
-        compose.onNodeWithText("Today").assertDoesNotExist()
-        compose.onNodeWithText("Search").assertDoesNotExist()
+        compose.onNodeWithText("Search").assertExists()
         compose.onNodeWithTag("vbar_today").assertExists()
-        compose.onNodeWithContentDescription("Today").assertExists()
     }
 
     @Test fun tappingAnIdleItemSelectsItsKey() {
@@ -71,6 +71,7 @@ class WorkComponentsTest {
                 VerticalBar(items, selected = "tasks", onSelect = {}, homeItem = { homeTaps++ })
             }
         }
+        compose.onNodeWithText("Home").assertExists()
         compose.onNodeWithTag("vbar_home").performClick()
         assertEquals(1, homeTaps)
     }
@@ -80,6 +81,7 @@ class WorkComponentsTest {
             MeetMindTheme(darkTheme = false) { VerticalBar(items, selected = "tasks", onSelect = {}) }
         }
         compose.onNodeWithTag("vbar_home").assertDoesNotExist()
+        compose.onNodeWithText("Home").assertDoesNotExist()
     }
 
     @Test fun changeLineShowsTheLabelAndBothValues() {

@@ -88,7 +88,7 @@ class Migration30To31Test {
             .also { migrated = it }
 
     @Test
-    fun databaseOpensAtVersion31() {
+    fun databaseOpensAtTheCurrentVersion() {
         val db = openMigrated()
         assertEquals(MeetMindDatabase.VERSION, db.openHelper.readableDatabase.version)
     }

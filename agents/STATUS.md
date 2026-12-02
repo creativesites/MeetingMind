@@ -32,15 +32,50 @@ Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
 - **Tests:** full run on this branch 2026-11-27: 4,506 tests, 23 failures, none in Learning or Personal. 22 arrived with `ccr-4eced482-bn5f1l` (TodayHeroSun 6, ImportViewModel 3, AudioExtractor, GeminiHttpTransport, GeminiTranslationEngine, MomentStage, NoteEditorUnveilScreenshot, PrivacyNoCloudPath 2, ProcessingScheduler, ProcessingScreenshot, SermonTranscriptSection, TranscriptToolEngine, DesignSystemGuard on AiCraft.kt, Assistant on PaywallScreen.kt sparkles). `NotesLibraryScreenshotTest.populated` fails only in the full run (an earlier test's uncaught exception) and passes alone. Under heavy machine load, Compose screenshot tests can time out as "did not get idle"; rerun before chasing them.
 - **Not verified on a device:** lesson generation on a real lecture, Explain it aloud on a phone with on-device recognition, playback from moments, the next-day review return. Garden page bodies (Rituals, Journeys, Journal, Seed jar, Keepsakes) are restyled by tokens, not redesigned.
 
-## Personal becomes "Your garden" (2026-11-27, branch `ccr-4eced482-bn5f1l`)
-- **Design:** the founder chose the garden concept (design canvas "MeetingMind: Personal vertical redesign", page "Your garden (new)").
-- **Built:**
-  - Personal has a home of its own (`feature/personal/`): a painted scene that follows the clock (dawn, day, dusk, night), the day's question with "Light the lantern" (records a private Journal titled with the question; "Write instead" is the quiet button), practices drawn as plants, and the seed jar.
-  - Light and dark: `ui/theme/GardenColors.kt` paints every time of day for both themes; in the dark theme no phase is a bright sky (tested).
-  - Practices (`core/practice/`, schema 32, `375f8af1`): a practice is also a repeating PRACTICE task, so it shows in Tasks; ticking it there logs the day. Plants grow by kept days, rest when untended, never die. No streaks anywhere.
-  - Navigation: Personal claims a bottom-bar place like Work, Learning and Faith (Personal only: Personal, Tasks); the Today "Your spaces" card opens the garden instead of a blank note; "Your garden" leads the menu's Personal section.
-- **Tests (2026-11-27, this machine):** 183 run, all pass except `DesignSystemGuardTest` on `AiCraft.kt`, which predates this. Garden screenshots in `src/test/screenshots/personal/` (four times of day and empty, light and dark, both sheets), reviewed.
-- **Open:** not checked on the S20+; the reflection prompt is generic only (no AI follow-up yet); next phases from the canvas: the lantern recording screen, Your sky (patterns across reflections), seed packets from talk notes ("Plant it" from a note), the seed jar sorting screen, the Today window tile. New strings are inline English (for the i18n session).
+## Latest dev build (2026-11-27)
+- `MeetingMind-Dev-3b19f7b8.apk` on `apk-downloads` (arm64, 92,832,666 bytes, sha256 `786a9e68…`), built from `ccr-4eced482-bn5f1l` with Personal ("Your garden"). Key scan: only the Firebase key.
+- Full unit suite before it: 4,214 tests. Every failure also fails on `48da219d` (before Personal), except a race in `AudioExtractorTest`, now fixed: PrivacyNoCloudPathTest (2), GeminiHttpTransport, SermonTranscriptSection, ProcessingScheduler, TranscriptToolEngine, GeminiTranslationEngine, MomentStage, ImportViewModel (2), NoteEditorUnveil and Processing screenshots, TodayHeroSun (6), DesignSystemGuard (AiCraft.kt). Six classes could not start here because Robolectric could not download its Android 16 jar (network), not a code fault.
+- Not installed on a phone yet.
+
+## Pre-launch audit (2026-12-02, branch `ccr-4eced482-bn5f1l`)
+- **Fixed:** the full player was unreadable in dark mode (its sheet used the theme's ink, near-white in dark; now a fixed dark ink); the share Backgrounds sheet was white in dark mode; release builds strip `Log.d`/`Log.v` (proguard), the meeting-title log prints only its length, analytics logging is debug-only; a `!!` race on the study-pack share sheet; "Coming" on the Bible methods reads "Coming later".
+- **Personal fixes:** "Planted today" showed on later days (now "Its first day is coming up"); "3 of 2 days kept" could appear (a kept off-rhythm day now counts as a chance taken); ticking an overdue practice left its task overdue in Tasks (it now moves past today); tick buttons are real checkboxes to TalkBack; small tap targets raised to 44 dp; the let-go confirm survives rotation; a cancelled seed-packet load is no longer swallowed.
+- **Long-failing tests now green:** DesignSystemGuard (`AiCraft.kt` on tokens), TodayHeroSun (its person now uses Faith), SermonTranscriptSection (expects the divider).
+- **Needs a decision before production:**
+  - `gradle.properties` has `meetingmind.closedTestingAllAccess=true`: every release build gives every tier free. Turn off for the production build (see PLAY_STORE.md).
+  - Manifest asks for READ_CALENDAR, SCHEDULE_EXACT_ALARM and REQUEST_IGNORE_BATTERY_OPTIMIZATIONS; each needs a Play Console declaration, or drop the battery one if unused.
+  - Sub-screens of Work (All, Person, Project, Brief, Weekly review, Inbox, Settings) and Faith (Bible, Devotional, Pray, Testimonies, Fellowship, Journey) and the Learning session have no space bar, only a back arrow. Decide whether they should carry it.
+  - Setup and Pray with me are dark in the light theme by design? Confirm.
+- **Still open:** Personal's pure-Kotlin labels (rhythm names, plant tags, questions, sky lines) are English only; `searchHybrid` loads every embedding per query (CRASH_AUDIT); dead code: `LearnHomeScreen.kt`, `LearningSessionScreen.kt`, `WorkHeroCard`, `ScheduleAgendaRow`, `KeepCirclesOffer`, `ReadingPlanCard`; PLAY_STORE.md versionCode note is stale (build has 51).
+
+## Personal v3 and one bar for every space (2026-12-02, branch `ccr-4eced482-bn5f1l`)
+- **Design:** canvas "MeetingMind: Personal vertical redesign", page "v3 · Cohesive, light & dark". Outfit headings, the app's own background in both themes; the light theme never paints a dark sky (all four garden phases are pastel).
+- **One space bar** (`core/ui/SpaceBar.kt`): docked, labelled, a **Home** place that leaves the space, the current place in the space's colour. Unlike the app's floating main bar on purpose. Used by Work (`VerticalBar`), Learning (`LearningSpaceScreen`: Learn, Library, Progress), Faith (Faith, Bible, Prayer, Plans) and Personal (Garden, Practices, gold ＋, Sky, Seeds). Inside a space its bar replaces the main bar.
+- **Personal garden page** (`PersonalHomeScreen`): the garden in a rounded card, the day's question (Answer out loud / Write), To tend today with a tick per practice, **Recently added** (every Personal note: journal, ideas, memos, talk notes; drafts hidden until written in), seed packets, Seed jar and Your sky tiles.
+- **＋ Add to your garden** (`PersonalSpace.kt`): answer the question, plant something, drop an idea, write in your journal, notes from a talk or video.
+- **Personal main home** (`HomeStyle.PERSONAL`, offered in Settings › Appearance when Personal is on): the Today frame with the day's question in the sky (instead of verse or stats), then the garden window, To tend today, Seed jar and Sky, and Recently added; the rest of Today (spaces, capture, bento, timeline) below. The main bar leads with Personal on this home.
+- **Personal on every home** (`PersonalHomeCard`, through `LocalPersonalNav`): Today (in the bento, where the garden window was), Work, Calm and the Learn home each show a Personal card: the garden at this hour, the day's question with a gold mic, up to two practices to tick, and Idea, Journal and Seed jar. The quick-access row on Work and Calm gains Personal. Hidden when Personal is turned off.
+- **Light-mode fixes:** Seed jar lists on the app background; Your sky in light is a star chart (ink-blue stars, the chosen constellation in deep gold).
+- **Open:** not checked on a phone; `LearnHomeScreen.kt` is unrouted dead code; Faith sub-screens and the Learn bar have no screenshots yet.
+
+## Personal: "Your garden", complete (2026-11-27, branch `ccr-4eced482-bn5f1l`)
+- **What it is:** Personal has its own home and bar place. Design: canvas "MeetingMind: Personal vertical redesign", page "Your garden (new)".
+- **Screens (all in `feature/personal/`):**
+  - **Garden** (`PersonalHomeScreen`): a painted scene that follows the clock (dawn, day, dusk, night) in both themes; the day's question; practices as plants; Seed jar and Practices tiles; seed packets; "Notes from a talk or video". Header: Your sky and the app menu.
+  - **Lantern** (`lantern/`): answer the question out loud. A private one-speaker Journal recording on the normal recording service, then processing. After 40 s a fixed, local follow-up question (never AI). "Type instead" for the first 10 s.
+  - **Practices** (`PracticesScreen`): growing, part of you now, let go (folded, with Plant again). Adjust rhythm and nudge without losing kept days.
+  - **Seed jar** (`seeds/`): ideas in a jar and as a list; "To sort" offers a home for untyped memos (keyword suggestion, only spaces the person uses). Nothing moves until the person chooses.
+  - **Your sky** (`sky/`): reflections (Journal, Reflection, Gratitude) as stars; themes found on the phone join into constellations with a plain pattern line.
+  - **Today**: an arched window onto the garden replaces the tile that was labelled Personal but showed the calendar.
+- **Data:** practices are schema 32 (`375f8af1`). Each practice is also a repeating PRACTICE task, so it shows in Tasks; ticking it there keeps the day. No streaks anywhere; untended plants rest, never die.
+- **Plant from anywhere:** "Try this week" lines of talk and how-to notes become seed packets on the garden; any note line can be planted from its block menu ("Plant it in your garden…").
+- **Tiers:** everything is free except **Zuri's read** in Your sky, which uses `Capability.DEEP_SYNTHESIS` (Pro, BYOK, Church, or closed testing). It runs **on the phone's own model only**, because reflections are private notes; with no on-device model it offers Setup. The paywall's Personal line promises only free features; the synthesis row names Zuri's read.
+- **Menu:** Personal lists Your garden, Answer today's question, Practices, Seed jar, Your sky, Notes from a talk or video, Journal, Capture an idea.
+- **Tests (2026-11-27, this machine):** 478 in the Personal, navigation, Today, tasks, migration and guard set; all pass except `DesignSystemGuardTest` on `AiCraft.kt`, which predates this. Screenshots in `src/test/screenshots/personal/` (garden by time of day, lantern, practices, packets, window, sky, seed jar; light and dark), reviewed.
+- **Open:**
+  - not checked on the S20+: the lantern recording end to end, reminders for practices, the garden's animation cost;
+  - pure-Kotlin labels (questions, rhythm names, plant tags, sky pattern lines) are English only; screen text is in `strings_personal*.xml`;
+  - Gratitude and Reflection are still Faith workflows, so a Personal-only person counts Journal answers as lights but can't pick those two in the recorder.
 - **Build notes for cloud sessions:** Android SDK at `/home/user/android-sdk` (needs `dl.google.com`, allowed in the "MeetingMind" environment); Gradle needs `--no-configuration-cache` here; Maven Central sometimes answers 429, so retry after a minute.
 
 ## Personal Vertical (Phases 1–3, Schema 32) (2026-11-27)

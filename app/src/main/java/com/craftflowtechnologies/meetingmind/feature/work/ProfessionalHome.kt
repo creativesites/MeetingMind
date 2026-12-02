@@ -447,6 +447,11 @@ fun ProfessionalHome(
                 )
             }
 
+            // Personal: the day's question, practices to tick, an idea or a journal entry, one tap each.
+            item(key = "personal") {
+                com.craftflowtechnologies.meetingmind.feature.personal.PersonalHomeCard(Modifier.padding(horizontal = 20.dp).padding(top = 22.dp))
+            }
+
             // 8. The Circles card, then Customize home, then faith and stories, all kept from before.
             item {
                 com.craftflowtechnologies.meetingmind.feature.today.home.CirclesCard(

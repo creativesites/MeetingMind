@@ -22,9 +22,10 @@ object Analytics {
     private const val MAX_VALUE = 40
 }
 
-/** Local debug log only. */
+/** Local debug log only: silent in release builds. */
 object LogSink : AnalyticsSink {
     override fun track(event: String, properties: Map<String, String>) {
+        if (!com.craftflowtechnologies.meetingmind.BuildConfig.DEBUG) return
         Log.d("MM-Analytics", "$event $properties")
     }
 }

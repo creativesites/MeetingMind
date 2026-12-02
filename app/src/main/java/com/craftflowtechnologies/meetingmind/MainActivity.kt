@@ -372,6 +372,22 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             }
         }
     }
+    // Faith's places on its space bar. A place pops back to the Faith screen, so the back stack
+    // does not grow when moving between Faith, Bible, Prayer and Plans.
+    val openFaithPlace: (String) -> Unit = { key ->
+        val route = when (key) {
+            "bible" -> Routes.BIBLE_HOME
+            "prayer" -> Routes.PRAYER_LIST
+            "plans" -> Routes.PLANS
+            else -> Routes.FAITH
+        }
+        navController.navigate(route) {
+            popUpTo(Routes.FAITH)
+            launchSingleTop = true
+        }
+    }
+    // Home on a space bar leaves the space for the main home, the way the main bar's Home does.
+    val goHome: () -> Unit = { navigateToPrimary(com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.HOME) }
     val openNewNote: (openMediaPicker: Boolean) -> Unit = { media ->
         recoveryScope.launch {
             val note = noteRepository.createNote(draft = true)
@@ -450,9 +466,44 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
     // The app menu (core/navigation/AppMenu.kt): every space and feature, from any screen.
     val appMenu = com.craftflowtechnologies.meetingmind.core.navigation.rememberAppMenuState()
     val youTubeSheet = com.craftflowtechnologies.meetingmind.feature.importing.rememberYouTubeSheetState()
+    // Personal ("Your garden"): one set of destinations shared by the garden and its lists.
+    val personalNav = remember(navController) {
+        com.craftflowtechnologies.meetingmind.feature.personal.PersonalNav(
+            onAnswerAloud = { question -> navController.navigate(Routes.lanternRoute(question)) },
+            onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+            onOpenSeedJar = { navController.navigate(Routes.PERSONAL_SEEDS) { launchSingleTop = true } },
+            onCaptureIdea = { navController.navigate(Routes.recordTypeRoute(RecordingType.IDEA)) },
+            onOpenSky = { navController.navigate(Routes.PERSONAL_SKY) { launchSingleTop = true } },
+            onOpenPractices = { navController.navigate(Routes.PERSONAL_PRACTICES) { launchSingleTop = true } },
+            onBack = { navController.popBackStack() },
+            onHome = {
+                navController.navigate(Routes.HOME) {
+                    popUpTo(Routes.HOME) { inclusive = false }
+                    launchSingleTop = true
+                }
+            },
+            onOpenGarden = { navController.navigate(Routes.PERSONAL) { launchSingleTop = true } },
+            // The Sanctuary's garden pages (rituals, journeys, living journal, keepsakes, privacy).
+            onOpenRoute = { route -> navController.navigate(route) { launchSingleTop = true } },
+            onPlace = { place ->
+                val route = when (place) {
+                    com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.GARDEN -> Routes.PERSONAL
+                    com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.PRACTICES -> Routes.PERSONAL_PRACTICES
+                    com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.SKY -> Routes.PERSONAL_SKY
+                    com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.SEEDS -> Routes.PERSONAL_SEEDS
+                }
+                // Places swap in place over the garden, so Back from any of them returns to it.
+                navController.navigate(route) {
+                    popUpTo(Routes.PERSONAL) { inclusive = route == Routes.PERSONAL }
+                    launchSingleTop = true
+                }
+            }
+        )
+    }
     androidx.compose.runtime.CompositionLocalProvider(
         com.craftflowtechnologies.meetingmind.core.navigation.LocalAppMenu provides appMenu.controller,
         com.craftflowtechnologies.meetingmind.feature.importing.LocalYouTubeSheet provides youTubeSheet.controller,
+        com.craftflowtechnologies.meetingmind.feature.personal.LocalPersonalNav provides personalNav,
         com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionOpenSettings provides { navController.navigate(com.craftflowtechnologies.meetingmind.feature.settings.companion.CompanionSettingsRoute) },
         com.craftflowtechnologies.meetingmind.core.ui.mm.LocalAiOpenSettings provides { navController.navigate(Routes.SETTINGS) }
     ) {
@@ -502,7 +553,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             val homeCirclesVm: com.craftflowtechnologies.meetingmind.feature.today.home.HomeCirclesViewModel? =
                 if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.TODAY ||
                     homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.EVERYDAY ||
-                    homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.PROFESSIONAL) viewModel<com.craftflowtechnologies.meetingmind.feature.today.home.HomeCirclesViewModel>(
+                    homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.PROFESSIONAL ||
+                    homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.PERSONAL) viewModel<com.craftflowtechnologies.meetingmind.feature.today.home.HomeCirclesViewModel>(
                     factory = com.craftflowtechnologies.meetingmind.feature.today.home.HomeCirclesViewModel.Factory(
                         com.craftflowtechnologies.meetingmind.core.circles2.Circles2.repository(context)
                     )
@@ -511,6 +563,22 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 homeCirclesVm?.state ?: kotlinx.coroutines.flow.flowOf(com.craftflowtechnologies.meetingmind.feature.today.home.HomeCircles.Empty)
             }
             val homeCircles by homeCirclesFlow.collectAsState(initial = com.craftflowtechnologies.meetingmind.feature.today.home.HomeCircles.Empty)
+            // The Personal home: Today's frame with the day's question in the sky and the garden under it.
+            val personalVm: com.craftflowtechnologies.meetingmind.feature.personal.PersonalViewModel? =
+                if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.PERSONAL) viewModel() else null
+            val personalState = personalVm?.state?.collectAsState()?.value
+            var homePlanting by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            val personalHome = if (personalVm != null && personalState != null) com.craftflowtechnologies.meetingmind.feature.personal.PersonalHomeData(
+                state = personalState,
+                onAnswerAloud = { personalNav.onAnswerAloud(personalState.question) },
+                onOpenGarden = { navController.navigate(Routes.PERSONAL) { launchSingleTop = true } },
+                onOpenPractices = { navController.navigate(Routes.PERSONAL_PRACTICES) { launchSingleTop = true } },
+                onPlantNew = { homePlanting = true },
+                onTend = { id, done -> personalVm.tend(id, done) },
+                onOpenSeedJar = personalNav.onOpenSeedJar,
+                onOpenSky = personalNav.onOpenSky,
+                onOpenNote = personalNav.onOpenNote
+            ) else null
             if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.EVERYDAY) com.craftflowtechnologies.meetingmind.feature.today.EverydayHome(
                 viewModel = vm,
                 onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
@@ -568,14 +636,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             ) else if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.LEARNING) LearnHomeHost(
                 navController = navController,
                 onNavigateBottomNav = navigateToPrimary
-            ) else if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.PERSONAL) {
-                com.craftflowtechnologies.meetingmind.feature.personal.PersonalHost(
-                    onAnswerAloud = { question -> navController.navigate(Routes.recordTitledRoute(RecordingType.JOURNAL, question)) },
-                    onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
-                    onOpenRoute = { navController.navigate(it) { launchSingleTop = true } },
-                    onCaptureIdea = { navController.navigate(Routes.recordTypeRoute(RecordingType.IDEA)) }
-                )
-            } else if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.CALM) com.craftflowtechnologies.meetingmind.feature.today.home.CalmHome(
+            ) else if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.CALM) com.craftflowtechnologies.meetingmind.feature.today.home.CalmHome(
                 today = vm,
                 onRecord = { navController.navigate(Routes.RECORDING) },
                 onNewNote = { openNewNote(false) },
@@ -595,7 +656,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenStories = { navController.navigate(Routes.storiesRoute(it?.name)) },
                 onCustomize = { navController.navigate(Routes.APPEARANCE) },
                 onNavigateBottomNav = navigateToPrimary
-) else if (homeStyle != com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.TODAY) com.craftflowtechnologies.meetingmind.feature.today.FocusHome(
+) else if (homeStyle != com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.TODAY && homeStyle != com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.PERSONAL) com.craftflowtechnologies.meetingmind.feature.today.FocusHome(
                 rich = false,
                 onOpenStories = { navController.navigate(Routes.storiesRoute(it?.name)) },
                 viewModel = vm,
@@ -645,7 +706,11 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onSetUp = { setupVm.setUp(listOf(com.craftflowtechnologies.meetingmind.core.setup.SetupPart.HEAR)) },
                 onOpenSetup = { navController.navigate(Routes.SETUP) },
                 onSnoozeSetup = { setupVm.snooze() },
-                tourEnabled = true
+                tourEnabled = true,
+                personal = personalHome
+            )
+            if (homePlanting && personalVm != null) com.craftflowtechnologies.meetingmind.feature.personal.PlantSheet(
+                initialTitle = "", onDismiss = { homePlanting = false }, onPlant = { personalVm.plant(it); homePlanting = false }
             )
         }
 
@@ -710,40 +775,64 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
 
         // PERSONAL — "Your garden": the day's question, practices as plants, and the places for every Sanctuary capability (GardenPlace).
         composable(Routes.PERSONAL) {
-            androidx.compose.material3.Scaffold(
-                contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-                bottomBar = {
-                    com.craftflowtechnologies.meetingmind.core.ui.AppBottomNavigationBar(
-                        current = com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.PERSONAL,
-                        onNavigate = { if (it != com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.PERSONAL) navigateToPrimary(it) }
-                    )
-                }
-            ) { personalBar ->
-                Box(Modifier.padding(bottom = personalBar.calculateBottomPadding())) {
-                    com.craftflowtechnologies.meetingmind.feature.personal.PersonalHost(
-                        onAnswerAloud = { question -> navController.navigate(Routes.recordTitledRoute(RecordingType.JOURNAL, question)) },
-                        onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
-                        onOpenRoute = { navController.navigate(it) { launchSingleTop = true } },
-                        onCaptureIdea = { navController.navigate(Routes.recordTypeRoute(RecordingType.IDEA)) }
-                    )
-                }
+            // Inside Personal its own bar replaces the app's: Home leaves, the places move within.
+            com.craftflowtechnologies.meetingmind.feature.personal.PersonalSpace(com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.GARDEN, personalNav) {
+                com.craftflowtechnologies.meetingmind.feature.personal.PersonalHost(personalNav)
             }
+        }
+        composable(Routes.PERSONAL_SEEDS) {
+            com.craftflowtechnologies.meetingmind.feature.personal.PersonalSpace(com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.SEEDS, personalNav) {
+                com.craftflowtechnologies.meetingmind.feature.personal.seeds.SeedJarHost(
+                    onBack = { navController.popBackStack() },
+                    onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                    onCaptureIdea = { navController.navigate(Routes.recordTypeRoute(RecordingType.IDEA)) }
+                )
+            }
+        }
+        composable(Routes.PERSONAL_SKY) {
+            com.craftflowtechnologies.meetingmind.feature.personal.PersonalSpace(com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.SKY, personalNav) {
+                com.craftflowtechnologies.meetingmind.feature.personal.sky.SkyHost(
+                    onBack = { navController.popBackStack() },
+                    onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                    onUpgrade = { navController.navigate(Routes.paywallRoute("PREMIUM_ACTION")) },
+                    onOpenSetup = { navController.navigate(Routes.SETUP) }
+                )
+            }
+        }
+        composable(Routes.PERSONAL_PRACTICES) {
+            com.craftflowtechnologies.meetingmind.feature.personal.PersonalSpace(com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.PRACTICES, personalNav) {
+                com.craftflowtechnologies.meetingmind.feature.personal.PracticesHost(personalNav)
+            }
+        }
+        composable(
+            route = Routes.LANTERN,
+            arguments = listOf(navArgument("q") { type = NavType.StringType; nullable = true; defaultValue = null })
+        ) { entry ->
+            val question = entry.arguments?.getString("q")?.takeIf { it.isNotBlank() }
+                ?: remember { com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenQuestions.forNow() }
+            val vm: RecordingViewModel = viewModel()
+            com.craftflowtechnologies.meetingmind.feature.personal.lantern.LanternHost(
+                question = question,
+                viewModel = vm,
+                onClose = { navController.popBackStack() },
+                onComplete = { meetingId, audioPath, durationMs ->
+                    navController.navigate(Routes.processingRoute(meetingId, audioPath, durationMs)) {
+                        popUpTo(Routes.LANTERN) { inclusive = true }
+                    }
+                },
+                onWriteInstead = {
+                    recoveryScope.launch {
+                        val note = noteRepository.createNote(workflow = RecordingType.JOURNAL, title = question, draft = true)
+                        navController.navigate(Routes.noteRoute(note.id)) { popUpTo(Routes.LANTERN) { inclusive = true } }
+                    }
+                }
+            )
         }
 
         // FAITH — one view model shared by the space and its two sub-pages, all behind the optional lock.
         composable(Routes.FAITH) {
             val vm: com.craftflowtechnologies.meetingmind.feature.faith.FaithViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
-            // Faith keeps the app bar, so the other spaces, Notes and New are one tap away inside it.
-            androidx.compose.material3.Scaffold(
-                contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-                bottomBar = {
-                    com.craftflowtechnologies.meetingmind.core.ui.AppBottomNavigationBar(
-                        current = com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.FAITH,
-                        onNavigate = { if (it != com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.FAITH) navigateToPrimary(it) }
-                    )
-                }
-            ) { faithBar ->
-            Box(Modifier.padding(bottom = faithBar.calculateBottomPadding())) {
+            FaithSpaceScaffold(selected = "faith", onSelect = openFaithPlace, onHome = goHome) {
             com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = { navController.popBackStack() }) {
                 com.craftflowtechnologies.meetingmind.feature.faith.FaithScreen(
                     viewModel = vm,
@@ -764,7 +853,6 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                     onOpenFellowship = { navController.navigate(Routes.FELLOWSHIP) },
                     onOpenTestimonies = { navController.navigate(Routes.TESTIMONIES) }
                 )
-            }
             }
             }
         }
@@ -866,11 +954,13 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         }
         composable(Routes.PLANS) {
             val vm: com.craftflowtechnologies.meetingmind.feature.faith.FaithExtrasViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
+            FaithSpaceScaffold(selected = "plans", onSelect = openFaithPlace, onHome = goHome) {
             com.craftflowtechnologies.meetingmind.feature.faith.ReadingPlansScreen(
                 vm, onNavigateBack = { navController.popBackStack() }, onRead = { navController.navigate(Routes.bibleRoute(it.passageId())) },
                 // A plan day opens as a guided session, not just text; finishing it ticks the day off.
                 onReadDay = { plan, day -> navController.navigate(Routes.bibleSessionRoute(plan.days[day].first().passageId(), "plan", plan = plan.id, day = day)) }
             )
+            }
         }
         composable(com.craftflowtechnologies.meetingmind.feature.settings.companion.CompanionSettingsRoute) {
             com.craftflowtechnologies.meetingmind.feature.settings.companion.CompanionSettingsScreen(onNavigateBack = { navController.popBackStack() })
@@ -909,6 +999,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         }
         composable(Routes.PRAYER_LIST) {
             val vm: com.craftflowtechnologies.meetingmind.feature.faith.FaithExtrasViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
+            FaithSpaceScaffold(selected = "prayer", onSelect = openFaithPlace, onHome = goHome) {
             com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = { navController.popBackStack() }) {
                 com.craftflowtechnologies.meetingmind.feature.faith.PrayerListScreen(
                     vm,
@@ -918,6 +1009,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                         navController.navigate(Routes.SHARE)
                     }
                 )
+            }
             }
         }
         composable(Routes.SHARE) {
@@ -1004,6 +1096,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         }
         composable(Routes.BIBLE_HOME) {
             val vm: com.craftflowtechnologies.meetingmind.feature.bible.BibleHomeViewModel = viewModel()
+            FaithSpaceScaffold(selected = "bible", onSelect = openFaithPlace, onHome = goHome) {
             com.craftflowtechnologies.meetingmind.feature.bible.BibleHomeScreen(
                 vm,
                 com.craftflowtechnologies.meetingmind.feature.bible.BibleHomeActions(
@@ -1021,6 +1114,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                     onJournal = { navController.navigate(Routes.BIBLE_JOURNAL) }
                 )
             )
+            }
         }
         composable(
             Routes.BIBLE_SESSION,
@@ -1757,10 +1851,42 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
     }
 }
 
+/**
+ * A top-level Faith screen (Faith, Bible, Prayer, Plans) with the space bar every space uses
+ * ([com.craftflowtechnologies.meetingmind.core.ui.SpaceBar]). [selected] is the place this screen is.
+ * A screen keeps its own back arrow, if it has one.
+ */
+@Composable
+private fun FaithSpaceScaffold(
+    selected: String,
+    onSelect: (String) -> Unit,
+    onHome: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val items = listOf(
+        com.craftflowtechnologies.meetingmind.core.ui.work.VerticalBarItem("faith", "Faith", com.craftflowtechnologies.meetingmind.core.navigation.iconFor(com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.FAITH)),
+        com.craftflowtechnologies.meetingmind.core.ui.work.VerticalBarItem("bible", "Bible", com.craftflowtechnologies.meetingmind.core.navigation.iconFor(com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.BIBLE)),
+        com.craftflowtechnologies.meetingmind.core.ui.work.VerticalBarItem("prayer", "Prayer", com.craftflowtechnologies.meetingmind.core.navigation.iconFor(com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.PRAYER_LIST)),
+        com.craftflowtechnologies.meetingmind.core.ui.work.VerticalBarItem("plans", "Plans", com.craftflowtechnologies.meetingmind.core.navigation.iconFor(com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.PLANS))
+    )
+    androidx.compose.material3.Scaffold(
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            com.craftflowtechnologies.meetingmind.core.ui.SpaceBar(
+                space = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.FAITH,
+                items = items, selected = selected, onSelect = onSelect, onHome = onHome
+            )
+        }
+    ) { bar ->
+        Box(Modifier.padding(bottom = bar.calculateBottomPadding())) { content() }
+    }
+}
+
 @Composable
 private fun LearnHomeHost(
     navController: NavHostController,
-    onNavigateBottomNav: ((com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination) -> Unit)? = null
+    onNavigateBottomNav: ((com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination) -> Unit)? = null,
+    onHome: (() -> Unit)? = null
 ) {
     // The Learning home style: the Learn home (morning, study night, first day), with Home current.
     com.craftflowtechnologies.meetingmind.feature.learn.mainhome.LearnMainHomeHost(

@@ -163,7 +163,7 @@ private fun NowPlayingSheet(state: PlaybackState, art: Artwork, onTogglePlayPaus
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
     val duration = state.durationMs.coerceAtLeast(1L)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Ink, contentColor = Color.White) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = com.craftflowtechnologies.meetingmind.ui.theme.FixedInk, contentColor = Color.White) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(220.dp).clip(RoundedCornerShape(32.dp)).background(Brush.linearGradient(art.colors)), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(260.dp).background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.18f), Color.Transparent), center = Offset(500f, 120f))))
@@ -191,7 +191,7 @@ private fun NowPlayingSheet(state: PlaybackState, art: Artwork, onTogglePlayPaus
                 }
                 IconButton(onClick = { PlaybackController.seekBy(-10_000) }) { Icon(Icons.Filled.Replay10, contentDescription = "Back 10 seconds", tint = Color.White, modifier = Modifier.size(32.dp)) }
                 Box(Modifier.size(76.dp).clip(CircleShape).background(Color.White).clickable(onClick = onTogglePlayPause), contentAlignment = Alignment.Center) {
-                    Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = if (state.isPlaying) "Pause" else "Play", tint = Ink, modifier = Modifier.size(38.dp))
+                    Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = if (state.isPlaying) "Pause" else "Play", tint = com.craftflowtechnologies.meetingmind.ui.theme.FixedInk, modifier = Modifier.size(38.dp))
                 }
                 IconButton(onClick = { PlaybackController.seekBy(10_000) }) { Icon(Icons.Filled.Forward10, contentDescription = "Forward 10 seconds", tint = Color.White, modifier = Modifier.size(32.dp)) }
                 if (queue != null) IconButton(onClick = { PlaybackController.next() }, enabled = queue.index < queue.count - 1) {
@@ -202,7 +202,7 @@ private fun NowPlayingSheet(state: PlaybackState, art: Artwork, onTogglePlayPaus
             Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(0.8f, 1f, 1.25f, 1.5f).forEach { s ->
                     Surface(onClick = { PlaybackController.setSpeed(s) }, shape = RoundedCornerShape(50), color = if (speed == s) Color.White else Color.White.copy(alpha = 0.1f)) {
-                        Text("${if (s % 1f == 0f) s.toInt() else s}×", fontSize = 13.sp, color = if (speed == s) Ink else Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
+                        Text("${if (s % 1f == 0f) s.toInt() else s}×", fontSize = 13.sp, color = if (speed == s) com.craftflowtechnologies.meetingmind.ui.theme.FixedInk else Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
                     }
                 }
             }

@@ -288,4 +288,5 @@ object TestimonyColors {
     val CircleWash = Color(0xFFCCFBF1)
 }
 
-
+/** The light theme's ink, fixed: for surfaces that are dark in both themes (the full player) and glyphs on a white disc. */
+val FixedInk: Color = Color(0xFF0F172A)

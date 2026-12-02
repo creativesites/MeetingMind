@@ -26,10 +26,12 @@ class SermonTranscriptSectionTest {
         assertTrue(key in g.keys)
         val section = g.blocks.filter { it.sectionKey == key }
         assertEquals(g.blocks.takeLast(section.size), section)
-        assertEquals(NoteBlockType.HEADING_2, section.first().type)
-        assertEquals("Transcript", section.first().content.text)
-        assertEquals(listOf("Pastor Sam", "Reader", "Pastor Sam"), section.drop(1).map { it.payload["speaker"] })
-        assertTrue(section.drop(1).all { it.type == NoteBlockType.TRANSCRIPT_EXCERPT && it.sourceSegmentIds.isNotEmpty() })
+        // A divider sets the transcript apart from the notes above it, then its heading.
+        assertEquals(NoteBlockType.DIVIDER, section[0].type)
+        assertEquals(NoteBlockType.HEADING_2, section[1].type)
+        assertEquals("Transcript", section[1].content.text)
+        assertEquals(listOf("Pastor Sam", "Reader", "Pastor Sam"), section.drop(2).map { it.payload["speaker"] })
+        assertTrue(section.drop(2).all { it.type == NoteBlockType.TRANSCRIPT_EXCERPT && it.sourceSegmentIds.isNotEmpty() })
     }
 
     @Test

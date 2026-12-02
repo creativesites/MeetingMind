@@ -4,7 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BusinessCenter
 import androidx.compose.material.icons.rounded.Church
 import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.SelfImprovement
+import androidx.compose.material.icons.rounded.LocalFlorist
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
@@ -49,7 +49,7 @@ object SpaceStyle {
         NotebookSpace.WORK -> Icons.Rounded.BusinessCenter
         NotebookSpace.LEARNING -> Icons.Rounded.School
         NotebookSpace.FAITH -> Icons.Rounded.Church
-        NotebookSpace.PERSONAL -> Icons.Rounded.SelfImprovement
+        NotebookSpace.PERSONAL -> Icons.Rounded.LocalFlorist
     }
 
     /** The space's colour; the same family Circles uses for its space covers. */

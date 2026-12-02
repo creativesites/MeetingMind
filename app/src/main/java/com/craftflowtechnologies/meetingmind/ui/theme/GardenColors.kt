@@ -43,7 +43,33 @@ data class GardenPalette(
     val sunX: Float,
     val sunY: Float,
     /** True when [ink] is light: the scene is dark behind it. */
-    val darkScene: Boolean
+    val darkScene: Boolean,
+    /** The stars' colour: white on a dark sky, ink blue on a pale one. */
+    val star: Color = Color(0xFFFFFFFF)
+)
+
+/** The lantern screen's colours for one theme. */
+@Immutable
+data class LanternPalette(
+    /** The corners of the room, the middle, and the warm light around the lantern. */
+    val edge: Color,
+    val middle: Color,
+    val glow: Color,
+    val ink: Color,
+    val inkSoft: Color,
+    /** Quiet buttons' fill and hairline. */
+    val quiet: Color,
+    val line: Color
+)
+
+/** The pastel tiles around the garden (seed jar, sky, practice thumbnails) and the seed packets, per theme. */
+@Immutable
+data class GardenTiles(
+    val jarTop: Color, val jarBottom: Color, val jarInk: Color, val jarInkSoft: Color, val jarGlass: Color, val jarLine: Color,
+    val skyTop: Color, val skyBottom: Color, val skyInk: Color, val skyInkSoft: Color, val skyStar: Color,
+    val packet: Color, val packetBand: Color, val packetInk: Color, val packetInkSoft: Color, val packetButton: Color, val packetButtonInk: Color,
+    /** Behind a small plant in a list row. */
+    val thumb: Color
 )
 
 /** Fixed colours for the garden and its plants. */
@@ -53,11 +79,18 @@ object GardenColors {
     val GoldSoft = Color(0xFFF7D488)
     val GoldDeep = Color(0xFFF2BC55)
     val OnGold = Color(0xFF2A1F0E)
-    // The soil panel under the garden is dark at every hour, so it has its own light ink and glass.
+    // The soil under the Sanctuary's garden pages (GardenTheme / gardenMMColors): light ink on dark soil.
     val SoilInk = Color(0xFFFBF6EE)
     val SoilInkSoft = Color(0xFFD9D1E2)
     val SoilGlass = Color(0x17FFFFFF)
     val SoilLine = Color(0x2EFFFFFF)
+    // Seed packets: paper packets with a printed band, the same in both themes (they are objects).
+    val Packet = Color(0xFFFBF6EC)
+    val PacketBand = Color(0xFFF1DDBA)
+    val PacketInk = Color(0xFF2A1F14)
+    val PacketInkSoft = Color(0xFF6B5A44)
+    val PacketButton = Color(0xFF2A1F14)
+    val PacketButtonInk = Color(0xFFFBF6EC)
     /** Gold text on a light scene's glass (4.5:1 or better). */
     val GoldInk = Color(0xFF7A4F12)
     val Ember = Color(0xFFFFE9AE)
@@ -76,37 +109,75 @@ object GardenColors {
     val Seed = Color(0xFFB47A3C)
     val Mound = Color(0x33FFFFFF)
     val Star = Color(0xFFFFFFFF)
+    /** Stars on the light sky, a star chart on paper: ink blue, with the chosen constellation in deep gold. */
+    val ChartInk = Color(0xFF2B3A67)
+
+    // Your sky: one tint per constellation, cycled in order (gold, blue, rose, mint). Fixed like the rest of the garden.
+    val SkyBlue = Color(0xFF9FC7FF)
+    val SkyRose = Color(0xFFF2A7C9)
+    val SkyMint = Color(0xFF9FE3C2)
+    val SkyTints: List<Color> = listOf(Gold, SkyBlue, SkyRose, SkyMint)
+
+    // The seed jar's glass: a faint fill, a hairline edge and a shine, drawn over the sky.
+    val JarGlass = Color(0x24FFFFFF)
+    val JarLine = Color(0x8CFFFFFF)
+    val JarShine = Color(0x59FFFFFF)
 
     fun palette(phase: GardenPhase, darkTheme: Boolean): GardenPalette = if (darkTheme) dark(phase) else light(phase)
 
+    fun tiles(darkTheme: Boolean): GardenTiles = if (darkTheme) GardenTiles(
+        jarTop = Color(0xFF2A2016), jarBottom = Color(0xFF1E1710), jarInk = Color(0xFFF6E6CF), jarInkSoft = Color(0xFFD3BC9A), jarGlass = Color(0x1AFFFFFF), jarLine = Color(0xFF6B5A44),
+        skyTop = Color(0xFF171B3A), skyBottom = Color(0xFF10132B), skyInk = Color(0xFFE4E7FF), skyInkSoft = Color(0xFFB4BAE6), skyStar = Color(0xFFDCE1FF),
+        packet = Color(0xFF1B1812), packetBand = Color(0xFF3A2E1C), packetInk = Color(0xFFF4E9D7), packetInkSoft = Color(0xFFCDB58F), packetButton = Color(0xFFF5C86B), packetButtonInk = Color(0xFF2A1F0E),
+        thumb = Color(0xFF16261E)
+    ) else GardenTiles(
+        jarTop = Color(0xFFFFF4E6), jarBottom = Color(0xFFFBE4CA), jarInk = Color(0xFF5B3A16), jarInkSoft = Color(0xFF7A5732), jarGlass = Color(0xA6FFFFFF), jarLine = Color(0xFFE2C9A6),
+        skyTop = Color(0xFFEEF0FB), skyBottom = Color(0xFFDFE3F7), skyInk = Color(0xFF272C66), skyInkSoft = Color(0xFF4A4F86), skyStar = Color(0xFF3F4BA0),
+        packet = Color(0xFFFFFDF8), packetBand = Color(0xFFF4E3C3), packetInk = Color(0xFF2A1F14), packetInkSoft = Color(0xFF6B5A44), packetButton = Color(0xFF2A1F14), packetButtonInk = Color(0xFFFBF6EC),
+        thumb = Color(0xFFF1F7EF)
+    )
+
+    /** The lantern: a warm, lamplit room in the light theme and a night garden in the dark. */
+    fun lantern(darkTheme: Boolean): LanternPalette = if (darkTheme) LanternPalette(
+        edge = Color(0xFF0A0918), middle = Color(0xFF1A1533), glow = Color(0xFF3A2448),
+        ink = Color(0xFFF7F2EA), inkSoft = Color(0xFFBFB5D6), quiet = Color(0x14FFFFFF), line = Color(0x33FFFFFF)
+    ) else LanternPalette(
+        edge = Color(0xFFF3E7D6), middle = Color(0xFFF8EEDF), glow = Color(0xFFF6D9A8),
+        ink = Color(0xFF2A1F14), inkSoft = Color(0xFF5E4C36), quiet = Color(0x0F2A1F14), line = Color(0x332A1F14)
+    )
+
+    /**
+     * The light theme: every hour is a light, pastel scene, so the garden sits in a light app like
+     * every other screen. Evening is peach and lilac; night is a pale, moonlit blue with ink stars.
+     */
     private fun light(phase: GardenPhase): GardenPalette = when (phase) {
         GardenPhase.DAWN -> GardenPalette(
-            skyTop = Color(0xFFF4D4C6), skyMid = Color(0xFFF1B7A4), skyLow = Color(0xFFFBE6C4),
+            skyTop = Color(0xFFF7E2D8), skyMid = Color(0xFFF5D2C5), skyLow = Color(0xFFFCEBD3),
             sun = Color(0xFFFFF4D8), sunGlow = Color(0xA6FFE2AA),
-            hillFar = Color(0xFFC7A2B6), hillNear = Color(0xFF9A7895), ground = Color(0xFF6C5776), soil = Color(0xFF4B3D56),
-            ink = Color(0xFF2A1F33), inkSoft = Color(0xFF4E3F57), glass = Color(0x7AFFFFFF), glassLine = Color(0xB3FFFFFF),
-            stars = 0f, fireflies = 0f, sunX = 0.64f, sunY = 0.5f, darkScene = false
+            hillFar = Color(0xFFE2D3E0), hillNear = Color(0xFFC9DCC9), ground = Color(0xFFADD0B5), soil = Color(0xFFFAFAF9),
+            ink = Color(0xFF2A1F33), inkSoft = Color(0xFF4E3F57), glass = Color(0xB8FFFFFF), glassLine = Color(0xF2FFFFFF),
+            stars = 0f, fireflies = 0f, sunX = 0.7f, sunY = 0.42f, darkScene = false
         )
         GardenPhase.DAY -> GardenPalette(
-            skyTop = Color(0xFF93CCE4), skyMid = Color(0xFFC8E7EE), skyLow = Color(0xFFF3F0E4),
-            sun = Color(0xFFFFF7DC), sunGlow = Color(0xB3FFF5C8),
-            hillFar = Color(0xFFA2CBAE), hillNear = Color(0xFF74AC89), ground = Color(0xFF4E8967), soil = Color(0xFF365F49),
-            ink = Color(0xFF15241C), inkSoft = Color(0xFF2E4639), glass = Color(0x94FFFFFF), glassLine = Color(0xCCFFFFFF),
-            stars = 0f, fireflies = 0f, sunX = 0.8f, sunY = 0.075f, darkScene = false
+            skyTop = Color(0xFFCDE8F4), skyMid = Color(0xFFE4F2F1), skyLow = Color(0xFFF6F3E6),
+            sun = Color(0xFFFFF6D6), sunGlow = Color(0xB3FFF1C2),
+            hillFar = Color(0xFFCFE5D2), hillNear = Color(0xFFAFD5BB), ground = Color(0xFF93C6A5), soil = Color(0xFFFAFAF9),
+            ink = Color(0xFF15241C), inkSoft = Color(0xFF3A5446), glass = Color(0xB8FFFFFF), glassLine = Color(0xF2FFFFFF),
+            stars = 0f, fireflies = 0f, sunX = 0.8f, sunY = 0.17f, darkScene = false
         )
         GardenPhase.DUSK -> GardenPalette(
-            skyTop = Color(0xFF1B1838), skyMid = Color(0xFF4B2E5F), skyLow = Color(0xFFE8957A),
-            sun = Color(0xFFFFD7A0), sunGlow = Color(0x8CFFAA6E),
-            hillFar = Color(0xFF3B2F5D), hillNear = Color(0xFF2A2347), ground = Color(0xFF1F1A34), soil = Color(0xFF16122A),
-            ink = Color(0xFFFBF6EE), inkSoft = Color(0xFFDCD3EA), glass = Color(0x6B14102C), glassLine = Color(0x33FFFFFF),
-            stars = 0.75f, fireflies = 1f, sunX = 0.6f, sunY = 0.53f, darkScene = true
+            skyTop = Color(0xFFE4DFF6), skyMid = Color(0xFFF3D9E7), skyLow = Color(0xFFFBE6CF),
+            sun = Color(0xFFFFE2AE), sunGlow = Color(0x99FFD3A0),
+            hillFar = Color(0xFFD9DDEE), hillNear = Color(0xFFBBD6C3), ground = Color(0xFF9FC8AA), soil = Color(0xFFFAFAF9),
+            ink = Color(0xFF24203A), inkSoft = Color(0xFF4F4866), glass = Color(0xB8FFFFFF), glassLine = Color(0xF2FFFFFF),
+            stars = 0f, fireflies = 0.55f, sunX = 0.7f, sunY = 0.36f, darkScene = false
         )
         GardenPhase.NIGHT -> GardenPalette(
-            skyTop = Color(0xFF090819), skyMid = Color(0xFF17153C), skyLow = Color(0xFF2C265E),
-            sun = Color(0xFFF3EEDD), sunGlow = Color(0x47DCDCFF),
-            hillFar = Color(0xFF1D1A3E), hillNear = Color(0xFF15122F), ground = Color(0xFF100D23), soil = Color(0xFF0B0918),
-            ink = Color(0xFFF4F1FA), inkSoft = Color(0xFFC9C3DD), glass = Color(0x80141232), glassLine = Color(0x29FFFFFF),
-            stars = 1f, fireflies = 1f, sunX = 0.8f, sunY = 0.075f, darkScene = true
+            skyTop = Color(0xFFD5DBF2), skyMid = Color(0xFFE4E7F6), skyLow = Color(0xFFF0EEF6),
+            sun = Color(0xFFFFFFFF), sunGlow = Color(0xCCE6EAFF),
+            hillFar = Color(0xFFCDD5EA), hillNear = Color(0xFFB5C4DC), ground = Color(0xFFA3B8D1), soil = Color(0xFFFAFAF9),
+            ink = Color(0xFF1E2547), inkSoft = Color(0xFF454E78), glass = Color(0xB3FFFFFF), glassLine = Color(0xF2FFFFFF),
+            stars = 0.9f, fireflies = 0.5f, sunX = 0.8f, sunY = 0.17f, darkScene = false, star = Color(0xFF7E89BF)
         )
     }
 

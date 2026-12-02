@@ -225,7 +225,7 @@ class TaskRepository(
         val now = clock()
         val next = when {
             task.done -> task.copy(doneAt = null)
-            else -> TaskRules.nextOccurrence(task) ?: task.copy(doneAt = now)
+            else -> nextAfterTicking(task, now) ?: task.copy(doneAt = now)
         }.copy(updatedAt = now)
         tasks.upsert(next.toEntity(deletedAt = existing.deletedAt))
         // A practice is kept for the day it was ticked. Reopening does not un-keep it, and a second
@@ -235,6 +235,21 @@ class TaskRepository(
         }
         next
     }.also { onRemindersChanged(); if (it != null) onTaskDone(it.id, it.done) }
+
+    /**
+     * The next occurrence once a repeating task is ticked. A practice never owes the days it missed,
+     * so once kept it moves to its first date after today, not just one step on.
+     */
+    private fun nextAfterTicking(task: Task, now: Long): Task? {
+        var next = TaskRules.nextOccurrence(task) ?: return null
+        if (task.kind != TaskKind.PRACTICE) return next
+        val today = dayOf(now)
+        var guard = 0
+        while (next.dueAt?.let { dayOf(it) <= today } == true && guard++ < 400) {
+            next = TaskRules.nextOccurrence(next) ?: break
+        }
+        return next
+    }
 
     // ---- Tasks manager (schema 31) ----
 

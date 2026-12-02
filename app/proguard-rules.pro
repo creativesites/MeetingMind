@@ -63,3 +63,10 @@
 # Unbundled ML Kit text recognition is called through Play services; keep the client API it binds to.
 -keep class com.google.mlkit.vision.text.** { *; }
 -dontwarn com.google.mlkit.**
+
+# Release builds drop debug and verbose logging, so no log line can carry a person's notes,
+# transcripts or titles off the phone (adb, bug reports). Warnings and errors are kept.
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}

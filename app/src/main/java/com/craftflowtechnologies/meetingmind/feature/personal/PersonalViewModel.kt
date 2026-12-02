@@ -9,6 +9,7 @@ import com.craftflowtechnologies.meetingmind.core.practice.Practice
 import com.craftflowtechnologies.meetingmind.core.practice.PracticeGrowth
 import com.craftflowtechnologies.meetingmind.core.practice.PracticeRepository
 import com.craftflowtechnologies.meetingmind.core.practice.Rhythm
+import com.craftflowtechnologies.meetingmind.core.repository.NoteContent
 import com.craftflowtechnologies.meetingmind.core.repository.NoteRepository
 import com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenQuestions
 import com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenTime
@@ -18,6 +19,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -45,14 +48,36 @@ class PersonalViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Recent talk and how-to notes, with the lines in their "try this" sections. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val packetSources = notes.observeNotesForWorkflows(SeedPackets.WORKFLOWS).mapLatest { list ->
+        list.filterNot { NoteContent.isDraft(it) }.sortedByDescending { it.createdAt }.take(SeedPackets.MAX_PACKETS).mapNotNull { note ->
+            // A note that can't be read is skipped; a cancelled load (a newer list arrived) is not swallowed.
+            val doc = try { notes.getDocument(note.id) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+                ?: return@mapNotNull null
+            val lines = SeedPackets.lines(doc.blocks.map { SeedPackets.Line(it.sectionKey, it.type.name, it.content.text) })
+            if (lines.isEmpty()) null else Triple(note, lines, note.workflow)
+        }
+    }
+
+    /** Everything that belongs to Personal, newest first: the source of the lights, the jar and Recent. */
+    private val personalNotes = notes.observeNotesForWorkflows(PERSONAL_WORKFLOWS)
+
+    private val reflectionsAndIdeas = personalNotes.map { all ->
+        val kept = all.filterNot { NoteContent.isDraft(it) }
+        Triple(kept.filter { it.workflow in REFLECTIONS }, kept.filter { it.workflow == RecordingType.IDEA }, kept.sortedByDescending { it.createdAt }.take(RECENT_COUNT))
+    }
+
     val state: StateFlow<PersonalUiState> = combine(
         practices.observeGarden(),
-        notes.observeNotesForWorkflows(REFLECTIONS),
-        notes.observeNotesForWorkflows(listOf(RecordingType.IDEA)),
+        practices.observeLetGo(),
+        reflectionsAndIdeas,
+        packetSources,
         clock
-    ) { garden, reflections, ideas, now ->
+    ) { garden, letGo, (reflections, ideas, recent), sources, now ->
         val today = now.toLocalDate()
         val weekAgo = today.minusDays(6).atStartOfDay(zone).toInstant().toEpochMilli()
+        val planted = (garden + letGo).filter { it.sourceNoteId != null }.groupBy({ it.sourceNoteId!! }, { SeedPackets.key(it.title) })
         PersonalUiState(
             phase = GardenTime.phase(now.toLocalTime()),
             whenLine = GardenTime.whenLine(today, now.toLocalTime()),
@@ -61,6 +86,20 @@ class PersonalViewModel(app: Application) : AndroidViewModel(app) {
             lights = reflections.count { it.createdAt >= weekAgo },
             plants = garden.map { PlantMapping.toUi(it, today, zone) },
             ideas = ideas.size,
+            letGo = letGo.map { PlantMapping.letGo(it) },
+            packets = sources.map { (note, lines, workflow) ->
+                val done = planted[note.id].orEmpty().toSet()
+                SeedPacketUi(note.id, note.title.ifBlank { workflow.displayName }, workflow.displayName, lines.map { SeedUi(it, SeedPackets.key(it) in done) })
+            },
+            recent = recent.map { note ->
+                RecentUi(
+                    id = note.id,
+                    title = note.title.ifBlank { note.plainText.lineSequence().firstOrNull { it.isNotBlank() }?.take(80) ?: "" },
+                    kindLabel = note.workflow.displayName,
+                    whenLabel = RecentWhen.label(LocalDateTime.ofInstant(Instant.ofEpochMilli(note.createdAt), zone), now),
+                    kind = recentKind(note.workflow)
+                )
+            },
             loaded = true
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PersonalUiState())
@@ -71,9 +110,13 @@ class PersonalViewModel(app: Application) : AndroidViewModel(app) {
             rhythm = PlantMapping.rhythm(request.rhythm),
             remindMinutes = request.nudge.minutes,
             checkInWeeks = request.checkInWeeks,
-            sourceNoteId = null,
-            sourceTitle = null
+            sourceNoteId = request.sourceNoteId,
+            sourceTitle = request.sourceTitle
         )
+    }
+
+    fun adjust(id: String, rhythm: PlantRhythm, nudge: PlantNudge) = viewModelScope.launch {
+        practices.adjust(id, PlantMapping.rhythm(rhythm), nudge.minutes)
     }
 
     fun tend(id: String, done: Boolean) = viewModelScope.launch { if (done) practices.tendToday(id) else practices.untendToday(id) }
@@ -85,9 +128,26 @@ class PersonalViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun startWrittenAnswer(question: String): String =
         notes.createNote(workflow = RecordingType.JOURNAL, title = question, draft = true).id
 
+    /** A blank journal entry, opened for writing; it stays a draft (and out of lists) until written in. */
+    suspend fun startJournal(): String = notes.createNote(workflow = RecordingType.JOURNAL, draft = true).id
+
     companion object {
         /** The notes that count as a reflection, and light a firefly. */
         val REFLECTIONS = listOf(RecordingType.JOURNAL, RecordingType.REFLECTION, RecordingType.GRATITUDE)
+
+        /** Everything that is Personal's: its own workflows, plus reflections and gratitude wherever they're filed. */
+        val PERSONAL_WORKFLOWS: List<RecordingType> =
+            (RecordingType.entries.filter { com.craftflowtechnologies.meetingmind.core.model.Workflows.space(it) == com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.PERSONAL } + REFLECTIONS).distinct()
+
+        const val RECENT_COUNT = 6
+
+        fun recentKind(type: RecordingType): RecentKind = when (type) {
+            RecordingType.JOURNAL, RecordingType.REFLECTION, RecordingType.GRATITUDE -> RecentKind.JOURNAL
+            RecordingType.IDEA -> RecentKind.IDEA
+            RecordingType.VOICE_MEMO, RecordingType.DICTATION -> RecentKind.MEMO
+            RecordingType.MOTIVATION, RecordingType.LIFE_SKILLS -> RecentKind.TALK
+            else -> RecentKind.NOTE
+        }
     }
 }
 
@@ -115,9 +175,28 @@ object PlantMapping {
             rhythmLabel = p.rhythm.label,
             sourceLine = p.sourceTitle?.let { "From “$it”" },
             sourceNoteId = p.sourceNoteId,
-            windowLine = if (bloomed) "Part of you now" else if (scheduled == 0) "Planted today" else "$kept of $scheduled days kept since you planted it",
-            checkInDue = !bloomed && PracticeGrowth.checkInDue(p.checkInAt, System.currentTimeMillis())
+            windowLine = when {
+                bloomed -> "Part of you now"
+                started == today -> "Planted today"
+                scheduled == 0 -> "Its first day is coming up"
+                else -> "$kept of $scheduled ${if (scheduled == 1) "day" else "days"} kept since you planted it"
+            },
+            checkInDue = !bloomed && PracticeGrowth.checkInDue(p.checkInAt, System.currentTimeMillis()),
+            rhythm = plantRhythm(p.rhythm),
+            nudge = PlantNudges.of(p.remindMinutes)
         )
+    }
+
+    fun letGo(p: Practice): LetGoUi = LetGoUi(
+        id = p.id, title = p.title, keptDays = p.days.size, rhythm = plantRhythm(p.rhythm),
+        nudge = PlantNudges.of(p.remindMinutes), sourceNoteId = p.sourceNoteId, sourceTitle = p.sourceTitle
+    )
+
+    fun plantRhythm(r: Rhythm): PlantRhythm = when (r) {
+        Rhythm.DAILY -> PlantRhythm.DAILY
+        Rhythm.WEEKDAYS -> PlantRhythm.WEEKDAYS
+        Rhythm.THREE_A_WEEK -> PlantRhythm.THREE_A_WEEK
+        Rhythm.WEEKLY -> PlantRhythm.WEEKLY
     }
 
     fun look(stage: PracticeGrowth.Stage, resting: Boolean, tended: Boolean): PlantLook = when (stage) {

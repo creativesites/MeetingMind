@@ -99,19 +99,22 @@ class GardenPagesScreenshotTest {
     }
 
     @Test fun `every garden place opens its page from the garden home`() {
+        // The seed jar is Personal's own screen; the Sanctuary's other pages are listed under the garden.
+        val places = GardenPlace.entries.filter { it != GardenPlace.SEED_JAR }
         val opened = mutableListOf<GardenPlace>()
+        var jar = 0
         rule.setContent {
             MMPreviewFrame(false) {
                 PersonalHomeScreen(
                     homeState(), animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = {}, onPlantNew = {},
-                    onOpenPlace = { opened += it }, onCaptureIdea = {}
+                    onOpenSeedJar = { jar++ }, onCaptureIdea = {},
+                    places = places, onOpenPlace = { opened += it }
                 )
             }
         }
-        GardenPlace.entries.forEach { place ->
-            val tag = if (place == GardenPlace.SEED_JAR) "personal_seed_jar" else "personal_place_${place.name.lowercase()}"
-            rule.onNodeWithTag(tag).performScrollTo().performClick()
-        }
-        assertEquals(GardenPlace.entries.toList(), opened)
+        places.forEach { place -> rule.onNodeWithTag("personal_place_${place.name.lowercase()}").performScrollTo().performClick() }
+        rule.onNodeWithTag("personal_seed_jar").performScrollTo().performClick()
+        assertEquals(places, opened)
+        assertEquals(1, jar)
     }
 }

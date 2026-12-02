@@ -49,7 +49,8 @@ class TodayHeroSunTest {
 
     private val greeting = "Coffee, then conquer, Winston?"
     private val contextLine = "2 events today · 1 recording processing"
-    private val identity = AppIdentity(spaces = setOf(NotebookSpace.WORK), displayName = "Winston")
+    // Faith on, because the scripture and quote banners are Faith's; without it the hero shows stats chips.
+    private val identity = AppIdentity(spaces = setOf(NotebookSpace.WORK, NotebookSpace.FAITH), displayName = "Winston")
 
     private fun hero(hour: Int, fontScale: Float, dark: Boolean, quote: Boolean) {
         compose.setContent {
