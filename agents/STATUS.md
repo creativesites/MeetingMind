@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 55 (`1.0-v55`), Room schema 35.
+Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 56 (`1.0-v56`), Room schema 35.
 
 ## Glow, the AI time meter (2026-12-02)
 - **Approved design:** `design/ai-meter/` (canvas "MeetingMind: AI meter"). Model: `core/usage/AiTime.kt` (AiTime, GlowMood, AiActivity).

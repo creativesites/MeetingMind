@@ -217,7 +217,9 @@ fun HorizonSky(
     scrollOffset: () -> Int,
     onSearch: () -> Unit,
     avatar: @Composable () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Beside search: Glow, the AI time orb (design/ai-meter). */
+    glow: @Composable () -> Unit = {}
 ) {
     val sky = remember(model.hour, model.minute, model.warm) {
         TimeOfDaySky.at(model.hour, model.minute, model.warm)
@@ -530,6 +532,7 @@ fun HorizonSky(
                     tint = HorizonColors.SkyInk
                 )
             }
+            glow()
             avatar()
         }
 

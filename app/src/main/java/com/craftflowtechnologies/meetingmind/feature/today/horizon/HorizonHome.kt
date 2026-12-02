@@ -450,7 +450,8 @@ fun HorizonHome(
                         onSearch = onSearch,
                         avatar = {
                             Box(Modifier.padding(4.dp)) { Avatar(identity, 36.dp, onClick = { appMenu.open(null) }) }
-                        }
+                        },
+                        glow = { com.craftflowtechnologies.meetingmind.feature.aitime.GlowHeaderButton() }
                     ) }
                 }; index++
 
