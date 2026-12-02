@@ -80,9 +80,18 @@ class PracticeGrowthTest {
     @Test fun windowCountsScheduledDaysFromStartToTodayInclusive() {
         val start = LocalDate.of(2026, 11, 2) // Monday
         // Scheduled Mon, Wed, Fri from 2 to 18 Nov: Mon 2, 9, 16; Wed 4, 11, 18; Fri 6, 13 = 8.
-        // Kept: 2, 4, 16 and 17 (17 is not scheduled but counts); 1 Nov is before the start.
+        // Kept: 2, 4, 16 and 17 (17 is not scheduled, so it counts as kept and as a chance taken: 9);
+        // 1 Nov is before the start.
         val days = setOf(LocalDate.of(2026, 11, 1), start, LocalDate.of(2026, 11, 4), mon, LocalDate.of(2026, 11, 17))
-        assertEquals(4 to 8, PracticeGrowth.window(days, Rhythm.THREE_A_WEEK, start, wed))
+        assertEquals(4 to 9, PracticeGrowth.window(days, Rhythm.THREE_A_WEEK, start, wed))
+    }
+
+    @Test fun windowNeverSaysMoreKeptThanChances() {
+        val start = LocalDate.of(2026, 11, 7) // Saturday, on a Weekdays rhythm
+        val days = setOf(start, start.plusDays(1)) // kept Saturday and Sunday anyway
+        val (kept, chances) = PracticeGrowth.window(days, Rhythm.WEEKDAYS, start, start.plusDays(1))
+        assertEquals(2 to 2, kept to chances)
+        assertTrue(kept <= chances)
     }
 
     @Test fun checkInDueOnlyOnceTheTimeHasCome() {

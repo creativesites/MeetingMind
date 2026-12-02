@@ -842,7 +842,8 @@ class MeetingProcessingPipeline(
                 siblingTitles = siblingTitles
             )
             val generatedTitle = titleDecision.title
-            Log.d(PERF_TAG, "Title (${titleDecision.source}): ${generatedTitle.take(80)}")
+            // The title is the person's content: log where it came from and its length, never the words.
+            Log.d(PERF_TAG, "Title (${titleDecision.source}): ${generatedTitle.length} chars")
             Log.d(PERF_TAG, "LLM (intelligence incl. title): ${System.currentTimeMillis() - llmStart}ms")
             // Free the ~1.5GB local LLM allocation as soon as intelligence extraction is done.
             LlmEngineManager.release()

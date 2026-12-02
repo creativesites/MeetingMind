@@ -804,10 +804,10 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onShareToCircle = { markdown -> shareMarkdown = markdown }
             )
 
-            if (shareMarkdown != null) {
+            shareMarkdown?.let { markdown ->
                 com.craftflowtechnologies.meetingmind.feature.learning.ShareStudyPackToCircleSheet(
                     title = "Exam Study Pack",
-                    cramSheetMarkdown = shareMarkdown!!,
+                    cramSheetMarkdown = markdown,
                     onDismiss = { shareMarkdown = null },
                     onPublished = { circleName ->
                         shareMarkdown = null

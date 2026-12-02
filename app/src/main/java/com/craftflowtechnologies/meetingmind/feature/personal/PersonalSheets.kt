@@ -126,7 +126,7 @@ fun PracticeSheet(
     onAdjust: () -> Unit = {}
 ) {
     val colors = MM.colors
-    var confirmLetGo by remember { mutableStateOf(false) }
+    var confirmLetGo by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = colors.surface) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 24.dp).navigationBarsPadding().testTag("personal_practice_sheet"),
@@ -158,7 +158,7 @@ fun PracticeSheet(
                 val id = plant.sourceNoteId
                 Text(
                     line, color = colors.accent, fontFamily = InterFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp,
-                    modifier = if (id != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onOpenSource(id) }.padding(vertical = 6.dp) else Modifier
+                    modifier = if (id != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onOpenSource(id) }.padding(vertical = 12.dp) else Modifier
                 )
             }
             if (plant.checkInDue && !plant.bloomed) {

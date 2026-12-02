@@ -3,6 +3,7 @@ package com.craftflowtechnologies.meetingmind.feature.personal
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -129,7 +130,7 @@ fun PersonalCard(state: PersonalUiState, actions: PersonalCardActions, modifier:
             growing.take(2).forEach { plant -> TendLine(plant, actions.onTend) }
             if (growing.isEmpty()) Text(
                 stringResource(R.string.garden_home_line_empty), color = colors.inkSecondary, fontFamily = InterFamily, fontSize = 13.sp,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = actions.onOpenGarden).padding(vertical = 6.dp).testTag("personal_card_plant")
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = actions.onOpenGarden).padding(vertical = 13.dp).testTag("personal_card_plant")
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip(Icons.Outlined.Lightbulb, stringResource(R.string.personal_card_idea), "personal_card_idea", actions.onIdea, Modifier.weight(1f))
@@ -170,10 +171,10 @@ private fun Scene(state: PersonalUiState, onOpen: () -> Unit) {
 @Composable
 private fun TendLine(plant: GardenPlantUi, onTend: (String, Boolean) -> Unit) {
     val colors = MM.colors
-    val label = stringResource(if (plant.tendedToday) R.string.practice_sheet_tended else R.string.practice_sheet_tend)
+    val label = stringResource(R.string.practice_sheet_tended)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
-            .clickable(role = Role.Checkbox, onClickLabel = label) { onTend(plant.id, !plant.tendedToday) }
+            .toggleable(value = plant.tendedToday, role = Role.Checkbox) { onTend(plant.id, it) }
             .semantics(mergeDescendants = true) { contentDescription = "${plant.title}, $label" }
             .testTag("personal_card_tend_${plant.id}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)

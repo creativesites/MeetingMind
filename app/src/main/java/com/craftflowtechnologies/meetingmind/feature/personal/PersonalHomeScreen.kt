@@ -10,6 +10,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -189,7 +190,7 @@ private fun QuestionCard(state: PersonalUiState, animate: Boolean, onAnswer: () 
                 pluralStringResource(R.plurals.garden_lights_count, state.lights, state.lights), color = colors.accent,
                 fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
                 modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClickLabel = stringResource(R.string.garden_sky_open_label), onClick = onOpenSky)
-                    .padding(horizontal = 6.dp, vertical = 8.dp).testTag("personal_lights")
+                    .padding(horizontal = 6.dp, vertical = 14.dp).testTag("personal_lights")
             )
         }
         Text(state.question, color = colors.ink, fontFamily = OutfitFamily, fontWeight = FontWeight.Medium, fontSize = 21.sp, lineHeight = 27.sp)
@@ -242,7 +243,7 @@ private fun SectionHeader(title: String, action: String? = null, actionTag: Stri
         Text(title, color = colors.ink, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f).semantics { heading() })
         if (action != null) Text(
             action, color = colors.accent, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onAction).padding(horizontal = 10.dp, vertical = 10.dp)
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onAction).padding(horizontal = 10.dp, vertical = 13.dp)
                 .let { if (actionTag != null) it.testTag(actionTag) else it }
         )
     }
@@ -298,12 +299,13 @@ private fun TendRow(plant: GardenPlantUi, tiles: GardenTiles, onOpenPlant: (Stri
             Text(stringResource(R.string.practices_row_meta, plant.rhythmLabel, plant.tag), color = colors.inkSecondary, fontFamily = InterFamily, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (plant.week.isNotEmpty()) WeekDots(plant.week, colors.inkSecondary, dot = 7.dp, gap = 4.dp)
         }
-        val tendLabel = stringResource(if (plant.tendedToday) R.string.practice_sheet_tended else R.string.practice_sheet_tend)
+        val tendLabel = stringResource(R.string.practice_sheet_tended)
         Box(
             Modifier.size(44.dp).clip(CircleShape)
                 .background(if (plant.tendedToday) GardenColors.Stem else Color.Transparent)
                 .border(1.5.dp, if (plant.tendedToday) GardenColors.Stem else colors.line, CircleShape)
-                .clickable(role = Role.Checkbox, onClickLabel = tendLabel) { onTend(plant.id, !plant.tendedToday) }
+                // A real checkbox to TalkBack: "Tended today, checked".
+                .toggleable(value = plant.tendedToday, role = Role.Checkbox) { onTend(plant.id, it) }
                 .semantics { contentDescription = tendLabel }
                 .testTag("personal_tend_toggle_${plant.id}"),
             contentAlignment = Alignment.Center

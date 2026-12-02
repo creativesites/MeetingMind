@@ -259,7 +259,7 @@ private fun MethodChooser(actions: SessionActions, modifier: Modifier) {
             Text("One verse at a time, with a note for each. Good for slow reading.", style = MM.type.secondary, color = c.inkSecondary)
             Text("About 20 minutes · Ends in a saved note", style = MM.type.caption, color = c.inkMuted)
         }
-        Text("Coming", style = MM.type.caption, color = c.inkMuted, modifier = Modifier.padding(top = MM.space.s))
+        Text("Coming later", style = MM.type.caption, color = c.inkMuted, modifier = Modifier.padding(top = MM.space.s))
         Text("Inductive study · Character study · Word study", style = MM.type.secondary, color = c.inkMuted)
     }
 }

@@ -52,7 +52,9 @@ class PersonalViewModel(app: Application) : AndroidViewModel(app) {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val packetSources = notes.observeNotesForWorkflows(SeedPackets.WORKFLOWS).mapLatest { list ->
         list.filterNot { NoteContent.isDraft(it) }.sortedByDescending { it.createdAt }.take(SeedPackets.MAX_PACKETS).mapNotNull { note ->
-            val doc = runCatching { notes.getDocument(note.id) }.getOrNull() ?: return@mapNotNull null
+            // A note that can't be read is skipped; a cancelled load (a newer list arrived) is not swallowed.
+            val doc = try { notes.getDocument(note.id) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+                ?: return@mapNotNull null
             val lines = SeedPackets.lines(doc.blocks.map { SeedPackets.Line(it.sectionKey, it.type.name, it.content.text) })
             if (lines.isEmpty()) null else Triple(note, lines, note.workflow)
         }
@@ -173,7 +175,12 @@ object PlantMapping {
             rhythmLabel = p.rhythm.label,
             sourceLine = p.sourceTitle?.let { "From “$it”" },
             sourceNoteId = p.sourceNoteId,
-            windowLine = if (bloomed) "Part of you now" else if (scheduled == 0) "Planted today" else "$kept of $scheduled days kept since you planted it",
+            windowLine = when {
+                bloomed -> "Part of you now"
+                started == today -> "Planted today"
+                scheduled == 0 -> "Its first day is coming up"
+                else -> "$kept of $scheduled ${if (scheduled == 1) "day" else "days"} kept since you planted it"
+            },
             checkInDue = !bloomed && PracticeGrowth.checkInDue(p.checkInAt, System.currentTimeMillis()),
             rhythm = plantRhythm(p.rhythm),
             nudge = PlantNudges.of(p.remindMinutes)

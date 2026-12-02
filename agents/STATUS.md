@@ -7,6 +7,17 @@ Updated: 2026-12-02. **Shipping branch: `release/1.0-paid-launch`** (Head: see `
 - Full unit suite before it: 4,214 tests. Every failure also fails on `48da219d` (before Personal), except a race in `AudioExtractorTest`, now fixed: PrivacyNoCloudPathTest (2), GeminiHttpTransport, SermonTranscriptSection, ProcessingScheduler, TranscriptToolEngine, GeminiTranslationEngine, MomentStage, ImportViewModel (2), NoteEditorUnveil and Processing screenshots, TodayHeroSun (6), DesignSystemGuard (AiCraft.kt). Six classes could not start here because Robolectric could not download its Android 16 jar (network), not a code fault.
 - Not installed on a phone yet.
 
+## Pre-launch audit (2026-12-02, branch `ccr-4eced482-bn5f1l`)
+- **Fixed:** the full player was unreadable in dark mode (its sheet used the theme's ink, near-white in dark; now a fixed dark ink); the share Backgrounds sheet was white in dark mode; release builds strip `Log.d`/`Log.v` (proguard), the meeting-title log prints only its length, analytics logging is debug-only; a `!!` race on the study-pack share sheet; "Coming" on the Bible methods reads "Coming later".
+- **Personal fixes:** "Planted today" showed on later days (now "Its first day is coming up"); "3 of 2 days kept" could appear (a kept off-rhythm day now counts as a chance taken); ticking an overdue practice left its task overdue in Tasks (it now moves past today); tick buttons are real checkboxes to TalkBack; small tap targets raised to 44 dp; the let-go confirm survives rotation; a cancelled seed-packet load is no longer swallowed.
+- **Long-failing tests now green:** DesignSystemGuard (`AiCraft.kt` on tokens), TodayHeroSun (its person now uses Faith), SermonTranscriptSection (expects the divider).
+- **Needs a decision before production:**
+  - `gradle.properties` has `meetingmind.closedTestingAllAccess=true`: every release build gives every tier free. Turn off for the production build (see PLAY_STORE.md).
+  - Manifest asks for READ_CALENDAR, SCHEDULE_EXACT_ALARM and REQUEST_IGNORE_BATTERY_OPTIMIZATIONS; each needs a Play Console declaration, or drop the battery one if unused.
+  - Sub-screens of Work (All, Person, Project, Brief, Weekly review, Inbox, Settings) and Faith (Bible, Devotional, Pray, Testimonies, Fellowship, Journey) and the Learning session have no space bar, only a back arrow. Decide whether they should carry it.
+  - Setup and Pray with me are dark in the light theme by design? Confirm.
+- **Still open:** Personal's pure-Kotlin labels (rhythm names, plant tags, questions, sky lines) are English only; `searchHybrid` loads every embedding per query (CRASH_AUDIT); dead code: `LearnHomeScreen.kt`, `LearningSessionScreen.kt`, `WorkHeroCard`, `ScheduleAgendaRow`, `KeepCirclesOffer`, `ReadingPlanCard`; PLAY_STORE.md versionCode note is stale (build has 51).
+
 ## Personal v3 and one bar for every space (2026-12-02, branch `ccr-4eced482-bn5f1l`)
 - **Design:** canvas "MeetingMind: Personal vertical redesign", page "v3 · Cohesive, light & dark". Outfit headings, the app's own background in both themes; the light theme never paints a dark sky (all four garden phases are pastel).
 - **One space bar** (`core/ui/SpaceBar.kt`): docked, labelled, a **Home** place that leaves the space, the current place in the space's colour. Unlike the app's floating main bar on purpose. Used by Work (`VerticalBar`), Learning (`LearningSpaceScreen`: Learn, Library, Progress), Faith (Faith, Bible, Prayer, Plans) and Personal (Garden, Practices, gold ＋, Sky, Seeds). Inside a space its bar replaces the main bar.

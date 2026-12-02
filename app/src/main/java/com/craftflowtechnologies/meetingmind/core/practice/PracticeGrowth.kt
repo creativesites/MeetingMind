@@ -67,8 +67,9 @@ object PracticeGrowth {
     }
 
     /**
-     * Kept days out of scheduled days, from the start to today, both inclusive. A kept day counts
-     * whether or not the rhythm asked for it, as long as it falls in that range.
+     * Kept days out of chances, from the start to today, both inclusive. The chances are the days
+     * the rhythm asked for, plus any other day the person kept anyway (a chance they took), so the
+     * line can never say more days were kept than there were.
      */
     fun window(days: Set<LocalDate>, rhythm: Rhythm, startedOn: LocalDate, today: LocalDate): Pair<Int, Int> {
         if (today.isBefore(startedOn)) return 0 to 0
@@ -79,8 +80,9 @@ object PracticeGrowth {
             if (day.dayOfWeek in scheduled) scheduledCount++
             day = day.plusDays(1)
         }
-        val kept = days.count { !it.isBefore(startedOn) && !it.isAfter(today) }
-        return kept to scheduledCount
+        val keptDays = days.filter { !it.isBefore(startedOn) && !it.isAfter(today) }
+        val extra = keptDays.count { it.dayOfWeek !in scheduled }
+        return keptDays.size to scheduledCount + extra
     }
 
     /** True once the check-in time has come. A null check-in never comes due. */
