@@ -83,12 +83,21 @@ class LearningSpaceUiTest {
     @Test
     fun `space has three tabs and practice is not one of them`() {
         compose.setContent { MeetMindTheme { LearningSpaceScreen(viewModel, actions()) } }
-        compose.onNodeWithTag("learn_space_tab_learn").assertIsDisplayed()
-        compose.onNodeWithTag("learn_space_tab_library").performClick()
+        compose.onNodeWithTag("vbar_learn_today").assertIsDisplayed()
+        compose.onNodeWithTag("vbar_learn_library").performClick()
         compose.onNodeWithText("0 courses · 0 sessions").assertIsDisplayed()
-        compose.onNodeWithTag("learn_space_tab_progress").performClick()
+        compose.onNodeWithTag("vbar_learn_progress").performClick()
         compose.onNodeWithText("Nothing to show yet").assertIsDisplayed()
-        assertTrue(compose.onAllNodesWithTagCount("learn_space_tab_practice") == 0)
+        assertTrue(compose.onAllNodesWithTagCount("vbar_learn_practice") == 0)
+    }
+
+    @Test
+    fun `space bar home leaves the space when the host gives one`() {
+        var left = false
+        compose.setContent { MeetMindTheme { LearningSpaceScreen(viewModel, actions(), onHome = { left = true }) } }
+        compose.onNodeWithText("Home").assertIsDisplayed()
+        compose.onNodeWithTag("vbar_home").performClick()
+        assertTrue(left)
     }
 
     @Test
@@ -99,7 +108,7 @@ class LearningSpaceUiTest {
                 LearningSpaceScreen(viewModel, actions().copy(onOpenSpace = { opened = true }), onNavigateBottomNav = {})
             }
         }
-        assertTrue(compose.onAllNodesWithTagCount("learn_space_tab_learn") == 0)
+        assertTrue(compose.onAllNodesWithTagCount("vbar_learn_today") == 0)
         compose.onNodeWithTag("learn_open_space").performClick()
         assertTrue(opened)
     }

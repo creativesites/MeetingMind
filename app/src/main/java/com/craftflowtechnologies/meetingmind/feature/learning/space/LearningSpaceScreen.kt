@@ -43,7 +43,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -51,8 +50,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
@@ -92,6 +89,8 @@ import com.craftflowtechnologies.meetingmind.core.repository.LearningRepository
 import com.craftflowtechnologies.meetingmind.core.ui.AppBottomNavigationBar
 import com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination
 import com.craftflowtechnologies.meetingmind.core.ui.EntryPoints
+import com.craftflowtechnologies.meetingmind.core.ui.SpaceBar
+import com.craftflowtechnologies.meetingmind.core.ui.work.VerticalBarItem
 import com.craftflowtechnologies.meetingmind.core.ui.mm.EmptyState
 import com.craftflowtechnologies.meetingmind.core.ui.mm.HeroCard
 import com.craftflowtechnologies.meetingmind.core.ui.mm.InsetPanel
@@ -115,10 +114,10 @@ import java.util.Date
 import java.util.Locale
 
 /** The three destinations of the Learning space (decision D1: Practice is a mode, not a tab). */
-enum class SpaceTab(val label: String, val icon: ImageVector) {
-    LEARN("Learn", Icons.Rounded.WbSunny),
-    LIBRARY("Library", Icons.Rounded.LocalLibrary),
-    PROGRESS("Progress", Icons.Rounded.Insights)
+enum class SpaceTab(val label: String, val icon: ImageVector, val key: String) {
+    LEARN("Learn", Icons.Rounded.WbSunny, "learn_today"),
+    LIBRARY("Library", Icons.Rounded.LocalLibrary, "learn_library"),
+    PROGRESS("Progress", Icons.Rounded.Insights, "learn_progress")
 }
 
 /** Navigation out of the space. The host (MainActivity) owns the routes. */
@@ -145,7 +144,9 @@ data class LearningSpaceActions(
 fun LearningSpaceScreen(
     viewModel: LearnViewModel,
     actions: LearningSpaceActions,
-    onNavigateBottomNav: ((BottomNavDestination) -> Unit)? = null
+    onNavigateBottomNav: ((BottomNavDestination) -> Unit)? = null,
+    /** Leaves the space for the main home (the space bar's Home). Null hides it. */
+    onHome: (() -> Unit)? = null
 ) {
     val isHome = onNavigateBottomNav != null
     var tab by rememberSaveable { mutableStateOf(SpaceTab.LEARN) }
@@ -200,7 +201,13 @@ fun LearningSpaceScreen(
                     onNavigate = { if (it != BottomNavDestination.HOME) onNavigateBottomNav?.invoke(it) }
                 )
             } else if (openCourseId == null) {
-                LearningSpaceBar(selected = tab, onSelect = { tab = it })
+                SpaceBar(
+                    space = NotebookSpace.LEARNING,
+                    items = SpaceTab.entries.map { VerticalBarItem(it.key, it.label, it.icon) },
+                    selected = tab.key,
+                    onSelect = { key -> SpaceTab.entries.firstOrNull { it.key == key }?.let { tab = it } },
+                    onHome = onHome
+                )
             }
         }
     ) { padding ->
@@ -234,41 +241,6 @@ fun LearningSpaceScreen(
             onStartPractice = actions.onStartPractice,
             onShowInTranscript = null
         )
-    }
-}
-
-/** Learn · Library · Progress. The selected item sits in an accent-wash pill. */
-@Composable
-private fun LearningSpaceBar(selected: SpaceTab, onSelect: (SpaceTab) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(MM.colors.surface).navigationBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(MMSize.hairline).background(MM.colors.line))
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = MM.space.l, vertical = MM.space.s).selectableGroup(),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            SpaceTab.entries.forEach { t ->
-                val on = t == selected
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 56.dp)
-                        .clip(MM.radius.card)
-                        .selectable(selected = on, role = Role.Tab, onClick = { onSelect(t) })
-                        .testTag("learn_space_tab_${t.name.lowercase()}"),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Box(
-                        Modifier.clip(MM.radius.pill)
-                            .background(if (on) MM.colors.accentWash else MM.colors.surface)
-                            .padding(horizontal = MM.space.l, vertical = MM.space.xs)
-                    ) {
-                        Icon(t.icon, contentDescription = null, tint = if (on) MM.colors.accent else MM.colors.inkSecondary, modifier = Modifier.size(MMSize.iconSmall))
-                    }
-                    Text(t.label, style = MM.type.caption, color = if (on) MM.colors.ink else MM.colors.inkSecondary)
-                }
-            }
-        }
     }
 }
 
