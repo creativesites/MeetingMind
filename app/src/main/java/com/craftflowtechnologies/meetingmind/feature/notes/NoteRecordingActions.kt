@@ -38,7 +38,7 @@ internal fun NoteRecordingPlayButton(title: String, playing: Boolean, onClick: (
             .clip(CircleShape)
             .background(c.accentWash, CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "Play $title" },
+            .semantics { contentDescription = if (playing) "Pause $title" else "Play $title" },
         contentAlignment = Alignment.Center
     ) {
         Icon(
