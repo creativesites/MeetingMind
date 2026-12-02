@@ -2,6 +2,12 @@
 
 Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 53 (`1.0-v53`), Room schema 35.
 
+## Horizon: the new default home (2026-12-02, branch `ccr-105552cf-fosvl8`)
+- **Design:** canvas "MeetingMind: Today home, reimagined". Code: `feature/today/horizon/` (Models, Home, Sky, Cards, Capture); colours in `ui/theme/HorizonColors.kt`.
+- **What:** a living sky for the minute (sun or moon, clouds, stars, tilt parallax), today's events as lanterns on a day path, the companion with tap-through lines, captures as night stars. Below: Up next with a countdown ring (Close the day after dark), Needs you, space portals, stories, Faith (only with Faith on), Circles, recent notes, memory and week, then the five-view calendar. A capture orb: tap for Record, Note, Import, Video; hold to record.
+- **Default:** `HomeStyle.HORIZON` is first in the picker and the default for new installs and unknown/retired values. A stored explicit TODAY stays TODAY. Today's calendar and stories were moved to `TodayCalendar.kt` / `TodayStories.kt` and are shared.
+- **Verified:** `compileDebugKotlin`; Appearance, HomeDefault, NavigationModel, ColorLiteralGuard, DesignSystemGuard, PersonalHomeStyle, EverydayHomeScreenshot, new `HorizonTextTest`. **Not checked on a phone**; no Horizon screenshot test yet.
+
 ## Learning homes, study studio, titles and questions (2026-12-02)
 - **Approved design:** `design/learning-homes/` (canvas "MeetingMind: Learning homes redesign"). Every Learning screen works in light and dark.
 - **Learn home style (main home):** `feature/learn/mainhome`: morning (today's classes, Record this class, warm-up), evening (night sky, Tonight's path, from class today, exams), first day (courses, class times, first lecture). Class times: `ClassTimetableStore` (by hand) plus calendar events matched to course names/codes when calendar access is granted.

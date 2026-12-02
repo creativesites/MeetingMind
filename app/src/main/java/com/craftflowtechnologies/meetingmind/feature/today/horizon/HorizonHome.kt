@@ -3,7 +3,9 @@ package com.craftflowtechnologies.meetingmind.feature.today.horizon
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -439,14 +441,17 @@ fun HorizonHome(
             ) {
                 var index = 0
                 item(key = "sky") {
-                    HorizonSky(
+                    // Edge to edge: the sky's own top colour runs up behind the status bar.
+                    val skyTop = remember(hour, minute, sky.warm) { Color(TimeOfDaySky.at(hour, minute, sky.warm).skyTop) }
+                    Box(Modifier.fillMaxWidth().background(skyTop)) { HorizonSky(
+                        modifier = Modifier.statusBarsPadding(),
                         model = sky,
                         scrollOffset = { if (listState.firstVisibleItemIndex > 0) Int.MAX_VALUE / 4 else listState.firstVisibleItemScrollOffset },
                         onSearch = onSearch,
                         avatar = {
                             Box(Modifier.padding(4.dp)) { Avatar(identity, 36.dp, onClick = { appMenu.open(null) }) }
                         }
-                    )
+                    ) }
                 }; index++
 
                 // The card that rises out of the horizon: it overlaps the front hill a little.

@@ -8,6 +8,9 @@ import androidx.compose.ui.graphics.Color
  * the hills uses the theme's own background, so only the scenery is fixed here.
  */
 object HorizonColors {
+    /** Light on the scenery: icons and text on coloured orbs and buttons, glints and highlights. The same in both themes. */
+    val Light = Color.White
+
     // Hills, back then middle, for each part of the day (core.timeline.SkyPhase).
     val NightHillBack = Color(0xFF1E2656)
     val NightHillMid = Color(0xFF141A40)

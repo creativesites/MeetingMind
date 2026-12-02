@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.matchParentSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -88,6 +88,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -222,7 +223,7 @@ fun HorizonUpNextCard(model: HorizonUpNext, modifier: Modifier = Modifier) {
                 HorizonPill(
                     label = model.primaryLabel,
                     icon = Icons.Rounded.PlayArrow,
-                    contentColor = Color.White,
+                    contentColor = HorizonColors.Light,
                     container = model.color,
                     outline = null,
                     onClick = model.onPrimary,
@@ -640,7 +641,7 @@ private fun NeedCard(
                     HorizonPill(
                         label = need.actionLabel,
                         icon = null,
-                        contentColor = Color.White,
+                        contentColor = HorizonColors.Light,
                         container = need.color,
                         outline = null,
                         onClick = {
@@ -699,7 +700,7 @@ private fun ShimmerBar(progress: Float, color: Color, track: Color) {
                 val reach = size.width * 0.3f
                 drawRect(
                     brush = Brush.linearGradient(
-                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.55f), Color.Transparent),
+                        colors = listOf(Color.Transparent, HorizonColors.Light.copy(alpha = 0.55f), Color.Transparent),
                         start = Offset(x - reach, 0f),
                         end = Offset(x + reach, 0f)
                     )
@@ -998,7 +999,7 @@ private fun DrawScope.drawTasksScene(w: Float, h: Float) {
     tops.forEachIndexed { i, fraction ->
         val top = h * fraction
         val a = alphas[i]
-        drawRoundRect(Color.White.copy(alpha = a), topLeft = Offset(left, top), size = Size(cardW, cardH), cornerRadius = corner)
+        drawRoundRect(HorizonColors.Light.copy(alpha = a), topLeft = Offset(left, top), size = Size(cardW, cardH), cornerRadius = corner)
         val check = Path().apply {
             moveTo(left + cardW * 0.14f, top + cardH * 0.5f)
             lineTo(left + cardW * 0.22f, top + cardH * 0.66f)
@@ -1157,7 +1158,7 @@ private fun Polaroid() {
             .width(118.dp)
             .rotate(-4f)
             .shadow(8.dp, frame)
-            .background(Color.White, frame)
+            .background(HorizonColors.Light, frame)
             .padding(7.dp)
     ) {
         Box(

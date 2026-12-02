@@ -204,7 +204,7 @@ fun HorizonCaptureLayer(capture: HorizonCapture, bottomPadding: Dp, modifier: Mo
 
         // The orb: 68 dp, bottom end.
         val orbInk = lerp(accent, Color.Black, 0.25f)
-        val orbLight = lerp(accent, Color.White, 0.55f)
+        val orbLight = lerp(accent, HorizonColors.Light, 0.55f)
         val t = recordFraction
         val hi = lerp(orbLight, HorizonColors.RecordingLight, t)
         val mid = lerp(accent, HorizonColors.Recording, t)
@@ -256,7 +256,7 @@ fun HorizonCaptureLayer(capture: HorizonCapture, bottomPadding: Dp, modifier: Mo
                         // The inner highlight: a soft sheen at the upper left.
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colorStops = arrayOf(0f to Color.White.copy(alpha = 0.35f), 1f to Color.Transparent),
+                                colorStops = arrayOf(0f to HorizonColors.Light.copy(alpha = 0.35f), 1f to Color.Transparent),
                                 center = Offset(w * 0.38f, w * 0.20f),
                                 radius = w * 0.35f
                             )
@@ -367,7 +367,7 @@ private fun BoxScope.FanAction(
 @Composable
 private fun FanCircle(modifier: Modifier, icon: ImageVector) {
     Box(modifier, contentAlignment = Alignment.Center) {
-        Icon(imageVector = icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+        Icon(imageVector = icon, contentDescription = null, tint = HorizonColors.Light, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -447,7 +447,7 @@ private fun CaptureSprout(scaleOf: (Int) -> Float) {
                         transformOrigin = TransformOrigin(0.5f, 1f)
                     }
                     .clip(RoundedCornerShape(2.5.dp))
-                    .background(Color.White)
+                    .background(HorizonColors.Light)
             )
         }
     }
