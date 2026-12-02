@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -57,10 +58,13 @@ class PersonalViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private val reflectionsAndIdeas = combine(
-        notes.observeNotesForWorkflows(REFLECTIONS),
-        notes.observeNotesForWorkflows(listOf(RecordingType.IDEA))
-    ) { reflections, ideas -> reflections.filterNot { NoteContent.isDraft(it) } to ideas.filterNot { NoteContent.isDraft(it) } }
+    /** Everything that belongs to Personal, newest first: the source of the lights, the jar and Recent. */
+    private val personalNotes = notes.observeNotesForWorkflows(PERSONAL_WORKFLOWS)
+
+    private val reflectionsAndIdeas = personalNotes.map { all ->
+        val kept = all.filterNot { NoteContent.isDraft(it) }
+        Triple(kept.filter { it.workflow in REFLECTIONS }, kept.filter { it.workflow == RecordingType.IDEA }, kept.sortedByDescending { it.createdAt }.take(RECENT_COUNT))
+    }
 
     val state: StateFlow<PersonalUiState> = combine(
         practices.observeGarden(),
@@ -68,7 +72,7 @@ class PersonalViewModel(app: Application) : AndroidViewModel(app) {
         reflectionsAndIdeas,
         packetSources,
         clock
-    ) { garden, letGo, (reflections, ideas), sources, now ->
+    ) { garden, letGo, (reflections, ideas, recent), sources, now ->
         val today = now.toLocalDate()
         val weekAgo = today.minusDays(6).atStartOfDay(zone).toInstant().toEpochMilli()
         val planted = (garden + letGo).filter { it.sourceNoteId != null }.groupBy({ it.sourceNoteId!! }, { SeedPackets.key(it.title) })
@@ -84,6 +88,15 @@ class PersonalViewModel(app: Application) : AndroidViewModel(app) {
             packets = sources.map { (note, lines, workflow) ->
                 val done = planted[note.id].orEmpty().toSet()
                 SeedPacketUi(note.id, note.title.ifBlank { workflow.displayName }, workflow.displayName, lines.map { SeedUi(it, SeedPackets.key(it) in done) })
+            },
+            recent = recent.map { note ->
+                RecentUi(
+                    id = note.id,
+                    title = note.title.ifBlank { note.plainText.lineSequence().firstOrNull { it.isNotBlank() }?.take(80) ?: "" },
+                    kindLabel = note.workflow.displayName,
+                    whenLabel = RecentWhen.label(LocalDateTime.ofInstant(Instant.ofEpochMilli(note.createdAt), zone), now),
+                    kind = recentKind(note.workflow)
+                )
             },
             loaded = true
         )
@@ -113,9 +126,26 @@ class PersonalViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun startWrittenAnswer(question: String): String =
         notes.createNote(workflow = RecordingType.JOURNAL, title = question, draft = true).id
 
+    /** A blank journal entry, opened for writing; it stays a draft (and out of lists) until written in. */
+    suspend fun startJournal(): String = notes.createNote(workflow = RecordingType.JOURNAL, draft = true).id
+
     companion object {
         /** The notes that count as a reflection, and light a firefly. */
         val REFLECTIONS = listOf(RecordingType.JOURNAL, RecordingType.REFLECTION, RecordingType.GRATITUDE)
+
+        /** Everything that is Personal's: its own workflows, plus reflections and gratitude wherever they're filed. */
+        val PERSONAL_WORKFLOWS: List<RecordingType> =
+            (RecordingType.entries.filter { com.craftflowtechnologies.meetingmind.core.model.Workflows.space(it) == com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.PERSONAL } + REFLECTIONS).distinct()
+
+        const val RECENT_COUNT = 6
+
+        fun recentKind(type: RecordingType): RecentKind = when (type) {
+            RecordingType.JOURNAL, RecordingType.REFLECTION, RecordingType.GRATITUDE -> RecentKind.JOURNAL
+            RecordingType.IDEA -> RecentKind.IDEA
+            RecordingType.VOICE_MEMO, RecordingType.DICTATION -> RecentKind.MEMO
+            RecordingType.MOTIVATION, RecordingType.LIFE_SKILLS -> RecentKind.TALK
+            else -> RecentKind.NOTE
+        }
     }
 }
 

@@ -13,7 +13,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -37,6 +35,11 @@ import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,17 +75,23 @@ import com.craftflowtechnologies.meetingmind.feature.personal.garden.PlantLook
 import com.craftflowtechnologies.meetingmind.ui.theme.GardenColors
 import com.craftflowtechnologies.meetingmind.ui.theme.GardenPalette
 import com.craftflowtechnologies.meetingmind.ui.theme.InterFamily
+import com.craftflowtechnologies.meetingmind.ui.theme.OutfitFamily
+import com.craftflowtechnologies.meetingmind.ui.theme.GardenTiles
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 
-/** Serif for the garden's headings and the question, as the Sanctuary look and journal notes use. */
-internal val GardenSerif = FontFamily.Serif
+/**
+ * Personal's display face: Outfit, as the rest of the app's headings, so the garden reads as
+ * MeetingMind. (The name is kept from when it was a serif.)
+ */
+internal val GardenSerif = OutfitFamily
 
 /** How wide a plant is drawn in the garden. */
-private val PLANT_WIDTH = 90.dp
+private val PLANT_WIDTH = 84.dp
 
 /**
- * Personal: "Your garden". A painted scene that follows the time of day (and the theme), the day's
- * question by the lantern, the person's practices as plants, and the seed jar below.
+ * Personal: "Your garden". On the app's own background in both themes: the garden at this hour in
+ * a rounded card, the day's question, what to tend today, everything added lately, seed packets,
+ * and the jar and the sky. Personal's own bar sits below it (see PersonalHost).
  *
  * Experience first: the prominent button answers the question out loud; writing is the quiet one.
  */
@@ -103,90 +112,102 @@ fun PersonalHomeScreen(
     /** Plant one line of a seed packet: the note, its title, the line. */
     onPlantSeed: (noteId: String, noteTitle: String, line: String) -> Unit = { _, _, _ -> },
     onTalkNotes: () -> Unit = {},
+    /** Tend (true) or take back (false) today for a practice. */
+    onTend: (id: String, done: Boolean) -> Unit = { _, _ -> },
     /** The app menu button; a slot so screenshot tests can leave it out. */
     menuButton: @Composable (tint: Color) -> Unit = {}
 ) {
-    val palette = GardenColors.palette(state.phase, MM.colors.isDark)
-    BoxWithConstraints(modifier.fillMaxSize().background(palette.soil).testTag("personal_home")) {
-        val sceneHeight = maxOf(600.dp, maxHeight * 0.76f)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Box(Modifier.fillMaxWidth().height(sceneHeight)) {
-                GardenScene(palette, fireflies = state.lights, animate = animate, modifier = Modifier.fillMaxSize())
-                Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp)) {
-                    Header(state, palette, onOpenSky, menuButton)
-                    Spacer(Modifier.height(20.dp))
-                    LanternCard(state, palette, animate, onAnswerAloud, onWriteAnswer, onOpenSky)
-                }
-                GardenBed(
-                    plants = state.plants, palette = palette, animate = animate,
-                    onOpenPlant = onOpenPlant, onPlantNew = onPlantNew,
-                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = sceneHeight * 0.05f)
-                )
-            }
-            SoilPanel(state, onOpenSeedJar, onOpenPractices, onCaptureIdea)
-            if (state.packets.any { it.unplanted > 0 }) PacketsSection(state.packets, palette.soil, onOpenNote, onPlantSeed)
-            TalkNotesRow(palette.soil, onTalkNotes)
+    val colors = MM.colors
+    val palette = GardenColors.palette(state.phase, colors.isDark)
+    val tiles = GardenColors.tiles(colors.isDark)
+    Column(
+        modifier.fillMaxSize().background(colors.background).verticalScroll(rememberScrollState())
+            .statusBarsPadding().padding(bottom = 24.dp).testTag("personal_home")
+    ) {
+        Header(state, menuButton)
+        GardenCard(state, palette, animate, onOpenPlant, onPlantNew)
+        QuestionCard(state, animate, onAnswerAloud, onWriteAnswer, onOpenSky)
+        ToTend(state, tiles, onOpenPlant, onPlantNew, onOpenPractices, onTend)
+        if (state.recent.isNotEmpty()) Recent(state.recent, onOpenNote)
+        if (state.packets.any { it.unplanted > 0 }) PacketsSection(state.packets, tiles, onOpenNote, onPlantSeed)
+        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            JarTile(state, tiles, onOpenSeedJar, Modifier.weight(1f))
+            SkyTile(state, tiles, onOpenSky, Modifier.weight(1f))
+        }
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            QuietRow(Icons.Outlined.Mic, stringResource(R.string.garden_drop_idea), "personal_capture_idea", onCaptureIdea)
+            QuietRow(Icons.Outlined.PlayCircle, stringResource(R.string.garden_talk_notes), "personal_talk_notes", onTalkNotes)
         }
     }
 }
 
 @Composable
-private fun Header(state: PersonalUiState, p: GardenPalette, onOpenSky: () -> Unit, menuButton: @Composable (Color) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.Top) {
-        Column(Modifier.weight(1f).padding(top = 4.dp)) {
-            Text(state.whenLine, color = p.inkSoft, fontFamily = InterFamily, fontSize = 13.sp)
+private fun Header(state: PersonalUiState, menuButton: @Composable (Color) -> Unit) {
+    val colors = MM.colors
+    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(state.whenLine, color = colors.inkSecondary, fontFamily = InterFamily, fontSize = 13.sp)
             Text(
-                stringResource(R.string.garden_title), color = p.ink, fontFamily = GardenSerif, fontWeight = FontWeight.SemiBold,
-                fontSize = 34.sp, lineHeight = 40.sp, modifier = Modifier.semantics { heading() }
+                stringResource(R.string.garden_title), color = colors.ink, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold,
+                fontSize = 28.sp, lineHeight = 34.sp, modifier = Modifier.semantics { heading() }
             )
         }
         Box(
-            Modifier.size(48.dp).clip(CircleShape).background(p.glass).border(1.dp, p.glassLine, CircleShape)
-                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.garden_sky_open_label), onClick = onOpenSky).testTag("personal_open_sky"),
+            Modifier.size(48.dp).clip(CircleShape).background(colors.surface).border(1.dp, colors.line, CircleShape),
             contentAlignment = Alignment.Center
-        ) { Icon(Icons.Outlined.NightsStay, contentDescription = stringResource(R.string.garden_sky_description), tint = p.ink, modifier = Modifier.size(22.dp)) }
-        Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(48.dp).clip(CircleShape).background(p.glass).border(1.dp, p.glassLine, CircleShape), contentAlignment = Alignment.Center) {
-            menuButton(p.ink)
-        }
+        ) { menuButton(colors.ink) }
+    }
+}
+
+/** The garden at this hour, in a rounded card like the homes' hero: sky, hills and the plants. */
+@Composable
+private fun GardenCard(state: PersonalUiState, palette: GardenPalette, animate: Boolean, onOpenPlant: (String) -> Unit, onPlantNew: () -> Unit) {
+    Box(
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).fillMaxWidth().height(316.dp)
+            .clip(RoundedCornerShape(32.dp)).testTag("personal_garden_card")
+    ) {
+        GardenScene(palette, fireflies = state.lights, animate = animate, modifier = Modifier.fillMaxSize())
+        GardenBed(
+            plants = state.plants, palette = palette, animate = animate, onOpenPlant = onOpenPlant, onPlantNew = onPlantNew,
+            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = 10.dp)
+        )
     }
 }
 
 @Composable
-private fun LanternCard(state: PersonalUiState, p: GardenPalette, animate: Boolean, onAnswer: () -> Unit, onWrite: () -> Unit, onOpenSky: () -> Unit) {
+private fun QuestionCard(state: PersonalUiState, animate: Boolean, onAnswer: () -> Unit, onWrite: () -> Unit, onOpenSky: () -> Unit) {
+    val colors = MM.colors
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(p.glass)
-            .border(1.dp, p.glassLine, RoundedCornerShape(30.dp)).padding(20.dp).testTag("personal_question"),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp))
+            .background(colors.surface).border(1.dp, colors.line, RoundedCornerShape(28.dp)).padding(18.dp).testTag("personal_question"),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LanternGlyph(Modifier.size(16.dp))
-            Text(state.questionLabel, color = p.inkSoft, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.2.sp)
+            Box(Modifier.size(8.dp).clip(CircleShape).background(GardenColors.GoldDeep))
+            Text(state.questionLabel, color = colors.inkSecondary, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+            Text(
+                pluralStringResource(R.plurals.garden_lights_count, state.lights, state.lights), color = colors.accent,
+                fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClickLabel = stringResource(R.string.garden_sky_open_label), onClick = onOpenSky)
+                    .padding(horizontal = 6.dp, vertical = 8.dp).testTag("personal_lights")
+            )
         }
-        Text(state.question, color = p.ink, fontFamily = GardenSerif, fontSize = 23.sp, lineHeight = 30.sp)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LanternButton(animate, onAnswer)
+        Text(state.question, color = colors.ink, fontFamily = OutfitFamily, fontWeight = FontWeight.Medium, fontSize = 21.sp, lineHeight = 27.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AnswerButton(animate, onAnswer)
             Box(
-                Modifier.size(52.dp).clip(CircleShape).border(1.dp, p.glassLine, CircleShape)
-                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.garden_write_answer), onClick = onWrite),
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).border(1.dp, colors.line, RoundedCornerShape(24.dp))
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.garden_write_answer), onClick = onWrite)
+                    .padding(horizontal = 18.dp).testTag("personal_write"),
                 contentAlignment = Alignment.Center
-            ) { Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.garden_write_answer), tint = p.ink, modifier = Modifier.size(20.dp)) }
-            Spacer(Modifier.weight(1f))
-            Column(
-                horizontalAlignment = Alignment.End,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = stringResource(R.string.garden_sky_open_label), onClick = onOpenSky)
-                    .padding(4.dp).semantics(mergeDescendants = true) {}.testTag("personal_lights")
-            ) {
-                Text("${state.lights}", color = p.ink, fontFamily = GardenSerif, fontSize = 22.sp, lineHeight = 24.sp)
-                Text(pluralStringResource(R.plurals.garden_lights_this_week, state.lights), color = p.inkSoft, fontFamily = InterFamily, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2, textAlign = TextAlign.End)
-            }
+            ) { Text(stringResource(R.string.garden_write), color = colors.ink, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp) }
         }
     }
 }
 
-/** The gold "Light the lantern" pill, breathing softly while it waits. */
+/** The gold "Answer out loud" pill, breathing softly while it waits. */
 @Composable
-private fun LanternButton(animate: Boolean, onClick: () -> Unit) {
+private fun AnswerButton(animate: Boolean, onClick: () -> Unit) {
     val breath = if (animate) {
         val t = rememberInfiniteTransition(label = "lantern")
         val v by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
@@ -195,33 +216,135 @@ private fun LanternButton(animate: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .drawBehind {
-                val grow = 6.dp.toPx() + breath * 10.dp.toPx()
+                val grow = 3.dp.toPx() + breath * 6.dp.toPx()
                 drawRoundRect(
-                    Brush.radialGradient(listOf(GardenColors.Gold.copy(alpha = 0.35f + 0.25f * breath), Color.Transparent), center = center, radius = size.width * 0.75f),
+                    GardenColors.Gold.copy(alpha = 0.18f + 0.14f * breath),
                     topLeft = Offset(-grow, -grow), size = Size(size.width + grow * 2, size.height + grow * 2),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height)
                 )
             }
-            .heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).background(GardenColors.Gold)
-            .clickable(role = Role.Button, onClick = onClick).padding(start = 8.dp, end = 20.dp).testTag("personal_answer"),
+            .heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(GardenColors.Gold)
+            .clickable(role = Role.Button, onClick = onClick).padding(start = 6.dp, end = 18.dp).testTag("personal_answer"),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(38.dp).clip(CircleShape).background(GardenColors.OnGold), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Mic, contentDescription = null, tint = GardenColors.Gold, modifier = Modifier.size(18.dp))
+        Box(Modifier.size(36.dp).clip(CircleShape).background(GardenColors.OnGold), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Mic, contentDescription = null, tint = GardenColors.Gold, modifier = Modifier.size(17.dp))
         }
         Spacer(Modifier.width(10.dp))
-        Text(stringResource(R.string.garden_lantern_light), color = GardenColors.OnGold, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        Text(stringResource(R.string.garden_answer_aloud), color = GardenColors.OnGold, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
     }
 }
 
 @Composable
-private fun LanternGlyph(modifier: Modifier) {
-    Canvas(modifier) {
-        val s = size.width / 24f
-        val stroke = Stroke(width = 1.8f * s)
-        drawLine(GardenColors.Gold, Offset(9f * s, 3f * s), Offset(15f * s, 3f * s), strokeWidth = 1.8f * s)
-        drawRoundRect(GardenColors.Gold, topLeft = Offset(7f * s, 6f * s), size = Size(10f * s, 13f * s), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f * s), style = stroke)
-        drawLine(GardenColors.Gold, Offset(12f * s, 11f * s), Offset(12f * s, 15f * s), strokeWidth = 1.8f * s)
+private fun SectionHeader(title: String, action: String? = null, actionTag: String? = null, onAction: () -> Unit = {}) {
+    val colors = MM.colors
+    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 12.dp, top = 22.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = colors.ink, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f).semantics { heading() })
+        if (action != null) Text(
+            action, color = colors.accent, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onAction).padding(horizontal = 10.dp, vertical = 10.dp)
+                .let { if (actionTag != null) it.testTag(actionTag) else it }
+        )
+    }
+}
+
+/** What's growing, with today's tick on each row. An empty garden invites a first practice. */
+@Composable
+private fun ToTend(state: PersonalUiState, tiles: GardenTiles, onOpenPlant: (String) -> Unit, onPlantNew: () -> Unit, onOpenPractices: () -> Unit, onTend: (String, Boolean) -> Unit) {
+    val colors = MM.colors
+    val growing = state.plants.filter { !it.bloomed }
+    SectionHeader(stringResource(R.string.garden_to_tend), stringResource(R.string.garden_all_practices), "personal_practices_tile", onOpenPractices)
+    Column(
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(colors.surface)
+            .border(1.dp, colors.line, RoundedCornerShape(24.dp)).testTag("personal_to_tend")
+    ) {
+        if (growing.isEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onPlantNew).padding(16.dp).testTag("personal_plant_first"),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(tiles.thumb), contentAlignment = Alignment.BottomCenter) {
+                    Plant(PlantLook(leaves = 0), animate = false, modifier = Modifier.width(40.dp).height(26.dp))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.garden_tend_empty), color = colors.ink, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(stringResource(R.string.garden_plant_first_line), color = colors.inkSecondary, fontFamily = InterFamily, fontSize = 13.sp, lineHeight = 18.sp)
+                }
+                Icon(Icons.Outlined.Add, contentDescription = null, tint = colors.inkSecondary)
+            }
+        }
+        growing.forEachIndexed { i, plant ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
+            TendRow(plant, tiles, onOpenPlant, onTend)
+        }
+    }
+}
+
+@Composable
+private fun TendRow(plant: GardenPlantUi, tiles: GardenTiles, onOpenPlant: (String) -> Unit, onTend: (String, Boolean) -> Unit) {
+    val colors = MM.colors
+    val description = stringResource(R.string.garden_plant_description, plant.title, plant.tag)
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = stringResource(R.string.garden_plant_open_label, plant.title)) { onOpenPlant(plant.id) }
+            .padding(horizontal = 16.dp, vertical = 12.dp).testTag("personal_tend_${plant.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(tiles.thumb), contentAlignment = Alignment.BottomCenter) {
+            Plant(plant.look, animate = false, modifier = Modifier.width(34.dp).height(46.dp))
+        }
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = description }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(plant.title, color = colors.ink, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.practices_row_meta, plant.rhythmLabel, plant.tag), color = colors.inkSecondary, fontFamily = InterFamily, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (plant.week.isNotEmpty()) WeekDots(plant.week, colors.inkSecondary, dot = 7.dp, gap = 4.dp)
+        }
+        val tendLabel = stringResource(if (plant.tendedToday) R.string.practice_sheet_tended else R.string.practice_sheet_tend)
+        Box(
+            Modifier.size(44.dp).clip(CircleShape)
+                .background(if (plant.tendedToday) GardenColors.Stem else Color.Transparent)
+                .border(1.5.dp, if (plant.tendedToday) GardenColors.Stem else colors.line, CircleShape)
+                .clickable(role = Role.Checkbox, onClickLabel = tendLabel) { onTend(plant.id, !plant.tendedToday) }
+                .semantics { contentDescription = tendLabel }
+                .testTag("personal_tend_toggle_${plant.id}"),
+            contentAlignment = Alignment.Center
+        ) { Icon(Icons.Outlined.Check, contentDescription = null, tint = if (plant.tendedToday) com.craftflowtechnologies.meetingmind.ui.theme.FixedWhite else colors.inkSecondary, modifier = Modifier.size(18.dp)) }
+    }
+}
+
+/** Everything added to Personal lately, so what the person keeps is always one tap away. */
+@Composable
+private fun Recent(recent: List<RecentUi>, onOpenNote: (String) -> Unit) {
+    val colors = MM.colors
+    SectionHeader(stringResource(R.string.garden_recent))
+    Column(
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(colors.surface)
+            .border(1.dp, colors.line, RoundedCornerShape(24.dp)).testTag("personal_recent")
+    ) {
+        recent.forEachIndexed { i, item ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = Role.Button) { onOpenNote(item.id) }
+                    .padding(horizontal = 16.dp, vertical = 10.dp).testTag("personal_recent_${item.id}"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                val (icon, tint) = when (item.kind) {
+                    RecentKind.JOURNAL -> Icons.Outlined.EditNote to GardenColors.GoldDeep
+                    RecentKind.IDEA -> Icons.Outlined.Lightbulb to GardenColors.GoldDeep
+                    RecentKind.MEMO -> Icons.Outlined.Mic to colors.accent
+                    RecentKind.TALK -> Icons.Outlined.PlayCircle to GardenColors.Stem
+                    RecentKind.NOTE -> Icons.Outlined.Description to colors.inkSecondary
+                }
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(item.title.ifBlank { stringResource(R.string.garden_untitled) }, color = colors.ink, fontFamily = InterFamily, fontWeight = FontWeight.Medium, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.practices_row_meta, item.kindLabel, item.whenLabel), color = colors.inkSecondary, fontFamily = InterFamily, fontSize = 12.sp, maxLines = 1)
+                }
+                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(18.dp))
+            }
+        }
     }
 }
 
@@ -236,8 +359,8 @@ private fun GardenBed(
     modifier: Modifier
 ) {
     Row(
-        modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).testTag("personal_garden_bed"),
-        horizontalArrangement = Arrangement.spacedBy(if (plants.size <= 2) 28.dp else 14.dp),
+        modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp).testTag("personal_garden_bed"),
+        horizontalArrangement = Arrangement.spacedBy(if (plants.size <= 2) 24.dp else 10.dp),
         verticalAlignment = Alignment.Bottom
     ) {
         plants.forEachIndexed { i, plant -> PlantSpot(plant, palette, animate, i, onOpenPlant) }
@@ -252,7 +375,7 @@ private fun PlantSpot(plant: GardenPlantUi, p: GardenPalette, animate: Boolean, 
     val openLabel = stringResource(R.string.garden_plant_open_label, plant.title)
     val description = stringResource(R.string.garden_plant_description, plant.title, plant.tag)
     Column(
-        Modifier.width(118.dp).clip(RoundedCornerShape(18.dp))
+        Modifier.width(112.dp).clip(RoundedCornerShape(18.dp))
             .clickable(role = Role.Button, onClickLabel = openLabel) { onOpen(plant.id) }
             .semantics(mergeDescendants = true) { contentDescription = description }
             .testTag("personal_plant_${plant.id}"),
@@ -271,8 +394,8 @@ private fun goldText(p: GardenPalette): Color = if (p.darkScene) GardenColors.Go
 private fun PlantLabel(plant: GardenPlantUi, p: GardenPalette) {
     val highlight = plant.tendedToday || plant.checkInDue
     Column(
-        Modifier.widthIn(max = 118.dp).clip(RoundedCornerShape(14.dp)).background(p.glass)
-            .border(1.dp, if (highlight) GardenColors.Gold else p.glassLine, RoundedCornerShape(14.dp))
+        Modifier.widthIn(max = 112.dp).clip(RoundedCornerShape(14.dp)).background(p.glass)
+            .border(1.dp, if (highlight) GardenColors.GoldDeep else p.glassLine, RoundedCornerShape(14.dp))
             .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -294,8 +417,8 @@ internal fun WeekDots(week: List<DayDotUi>, ring: Color, dot: Dp, gap: Dp) {
             val m = Modifier.size(dot).clip(CircleShape)
             Box(
                 when (d.state) {
-                    DayState.KEPT -> m.background(GardenColors.Leaf3)
-                    DayState.TODAY -> m.border(1.5.dp, GardenColors.Gold, CircleShape)
+                    DayState.KEPT -> m.background(GardenColors.Leaf1)
+                    DayState.TODAY -> m.border(1.5.dp, GardenColors.GoldDeep, CircleShape)
                     DayState.MISSED -> m.background(ring.copy(alpha = 0.25f))
                     else -> m.border(1.dp, ring.copy(alpha = 0.6f), CircleShape)
                 }
@@ -307,7 +430,7 @@ internal fun WeekDots(week: List<DayDotUi>, ring: Color, dot: Dp, gap: Dp) {
 @Composable
 private fun SeedSpot(first: Boolean, palette: GardenPalette, onClick: () -> Unit) {
     Column(
-        Modifier.width(if (first) 160.dp else 88.dp).clip(RoundedCornerShape(18.dp))
+        Modifier.width(if (first) 160.dp else 84.dp).clip(RoundedCornerShape(18.dp))
             .clickable(role = Role.Button, onClickLabel = stringResource(R.string.garden_plant_new_label), onClick = onClick)
             .testTag("personal_plant_new"),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -322,123 +445,100 @@ private fun SeedSpot(first: Boolean, palette: GardenPalette, onClick: () -> Unit
             Text(stringResource(if (first) R.string.garden_plant_first else R.string.garden_plant), color = palette.ink, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
         }
         Spacer(Modifier.height(4.dp))
-        Plant(PlantLook(leaves = 0), animate = false, modifier = Modifier.width(80.dp).height(44.dp))
-    }
-}
-
-/** Below the garden: the seed jar, every practice, and a quick idea. The soil is dark at every hour. */
-@Composable
-private fun SoilPanel(state: PersonalUiState, onSeedJar: () -> Unit, onPractices: () -> Unit, onCaptureIdea: () -> Unit) {
-    val growing = state.plants.count { !it.bloomed }
-    Column(Modifier.fillMaxWidth().background(GardenColors.palette(state.phase, MM.colors.isDark).soil).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SoilTile(
-                title = stringResource(R.string.garden_seed_jar),
-                line = if (state.ideas == 0) stringResource(R.string.garden_seed_jar_empty) else pluralStringResource(R.plurals.garden_ideas, state.ideas, state.ideas),
-                onClick = onSeedJar, tag = "personal_seed_jar", modifier = Modifier.weight(1f)
-            ) { JarGlyph(Modifier.width(40.dp).height(60.dp), filled = state.ideas.coerceAtMost(5)) }
-            SoilTile(
-                title = stringResource(R.string.garden_practices),
-                line = if (growing == 0) stringResource(R.string.garden_practices_empty) else pluralStringResource(R.plurals.garden_growing, growing, growing),
-                onClick = onPractices, tag = "personal_practices_tile", modifier = Modifier.weight(1f)
-            ) { Plant(PlantLook(leaves = 2), animate = false, modifier = Modifier.width(40.dp).height(60.dp)) }
-        }
-        SoilRow(Icons.Outlined.Mic, stringResource(R.string.garden_drop_idea), "personal_capture_idea", onCaptureIdea)
+        Plant(PlantLook(leaves = 0), animate = false, modifier = Modifier.width(76.dp).height(40.dp))
     }
 }
 
 @Composable
-private fun SoilRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, tag: String, onClick: () -> Unit) {
+private fun QuietRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, tag: String, onClick: () -> Unit) {
+    val colors = MM.colors
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).border(1.dp, GardenColors.SoilLine, RoundedCornerShape(26.dp))
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).border(1.dp, colors.line, RoundedCornerShape(26.dp))
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 18.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = GardenColors.Gold, modifier = Modifier.size(18.dp))
-        Text(text, color = GardenColors.SoilInk, fontFamily = InterFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+        Icon(icon, contentDescription = null, tint = GardenColors.GoldDeep, modifier = Modifier.size(18.dp))
+        Text(text, color = colors.ink, fontFamily = InterFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp)
     }
 }
 
 /** Seed packets: lines worth practising from recent talk and how-to notes, one tap to plant. */
 @Composable
-private fun PacketsSection(packets: List<SeedPacketUi>, soil: Color, onOpenNote: (String) -> Unit, onPlant: (String, String, String) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(soil).padding(top = 16.dp, bottom = 8.dp).testTag("personal_packets")) {
-        Text(
-            stringResource(R.string.garden_packets_title), color = GardenColors.SoilInk, fontFamily = GardenSerif, fontSize = 20.sp,
-            modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() }
-        )
-        Text(
-            stringResource(R.string.garden_packets_intro), color = GardenColors.SoilInkSoft,
-            fontFamily = InterFamily, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 10.dp)
-        )
+private fun PacketsSection(packets: List<SeedPacketUi>, tiles: GardenTiles, onOpenNote: (String) -> Unit, onPlant: (String, String, String) -> Unit) {
+    Column(Modifier.fillMaxWidth().testTag("personal_packets")) {
+        SectionHeader(stringResource(R.string.garden_packets_title))
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            packets.filter { it.unplanted > 0 }.forEach { packet -> Packet(packet, onOpenNote, onPlant) }
+            packets.filter { it.unplanted > 0 }.forEach { packet -> Packet(packet, tiles, onOpenNote, onPlant) }
         }
     }
 }
 
 @Composable
-private fun Packet(packet: SeedPacketUi, onOpenNote: (String) -> Unit, onPlant: (String, String, String) -> Unit) {
+private fun Packet(packet: SeedPacketUi, tiles: GardenTiles, onOpenNote: (String) -> Unit, onPlant: (String, String, String) -> Unit) {
     Column(
-        Modifier.width(236.dp).clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 18.dp, bottomEnd = 18.dp))
-            .background(GardenColors.Packet).testTag("personal_packet_${packet.noteId}")
+        Modifier.width(260.dp).clip(RoundedCornerShape(22.dp)).background(tiles.packet)
+            .border(1.dp, MM.colors.line, RoundedCornerShape(22.dp)).testTag("personal_packet_${packet.noteId}")
     ) {
-        Row(
-            Modifier.fillMaxWidth().background(GardenColors.PacketBand).clickable(role = Role.Button, onClickLabel = stringResource(R.string.garden_packet_open_note)) { onOpenNote(packet.noteId) }
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            Modifier.fillMaxWidth().background(tiles.packetBand).clickable(role = Role.Button, onClickLabel = stringResource(R.string.garden_packet_open_note)) { onOpenNote(packet.noteId) }
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(packet.kind.uppercase(), color = GardenColors.PacketInkSoft, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, letterSpacing = 1.sp)
-                Text(packet.title, color = GardenColors.PacketInk, fontFamily = GardenSerif, fontSize = 16.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+            Text(packet.kind.uppercase(), color = tiles.packetInkSoft, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, letterSpacing = 1.sp)
+            Text(packet.title, color = tiles.packetInk, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             packet.seeds.filter { !it.planted }.take(3).forEachIndexed { i, seed ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(seed.text, color = GardenColors.PacketInk, fontFamily = InterFamily, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(seed.text, color = tiles.packetInk, fontFamily = InterFamily, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Box(
-                        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(GardenColors.PacketButton)
+                        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(tiles.packetButton)
                             .clickable(role = Role.Button, onClickLabel = stringResource(R.string.garden_seed_plant_label, seed.text)) { onPlant(packet.noteId, packet.title, seed.text) }
-                            .padding(horizontal = 12.dp).testTag("personal_seed_${packet.noteId}_$i"),
+                            .padding(horizontal = 14.dp).testTag("personal_seed_${packet.noteId}_$i"),
                         contentAlignment = Alignment.Center
-                    ) { Text(stringResource(R.string.garden_plant), color = GardenColors.PacketButtonInk, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
+                    ) { Text(stringResource(R.string.garden_plant), color = tiles.packetButtonInk, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
                 }
             }
             val more = packet.unplanted - 3
-            if (more > 0) Text(stringResource(R.string.garden_packet_more, more), color = GardenColors.PacketInkSoft, fontFamily = InterFamily, fontSize = 12.sp)
+            if (more > 0) Text(stringResource(R.string.garden_packet_more, more), color = tiles.packetInkSoft, fontFamily = InterFamily, fontSize = 12.sp)
         }
     }
 }
 
-/** Where talk notes come from: a YouTube talk or podcast, or recording one. */
 @Composable
-private fun TalkNotesRow(soil: Color, onTalkNotes: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(soil).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp)) {
-        SoilRow(Icons.Outlined.PlayCircle, stringResource(R.string.garden_talk_notes), "personal_talk_notes", onTalkNotes)
-    }
+private fun JarTile(state: PersonalUiState, tiles: GardenTiles, onClick: () -> Unit, modifier: Modifier) {
+    PastelTile(
+        top = tiles.jarTop, bottom = tiles.jarBottom, ink = tiles.jarInk, inkSoft = tiles.jarInkSoft,
+        title = stringResource(R.string.garden_seed_jar),
+        line = if (state.ideas == 0) stringResource(R.string.garden_seed_jar_empty) else pluralStringResource(R.plurals.garden_ideas, state.ideas, state.ideas),
+        onClick = onClick, tag = "personal_seed_jar", modifier = modifier
+    ) { JarGlyph(Modifier.width(40.dp).height(60.dp), filled = state.ideas.coerceAtMost(5), tiles = tiles) }
 }
 
 @Composable
-private fun SoilTile(title: String, line: String, onClick: () -> Unit, tag: String, modifier: Modifier, art: @Composable () -> Unit) {
-    Row(
-        modifier.heightIn(min = 104.dp).clip(RoundedCornerShape(24.dp)).background(GardenColors.SoilGlass).border(1.dp, GardenColors.SoilLine, RoundedCornerShape(24.dp))
-            .clickable(role = Role.Button, onClick = onClick).padding(14.dp).testTag(tag),
-        verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+private fun SkyTile(state: PersonalUiState, tiles: GardenTiles, onClick: () -> Unit, modifier: Modifier) {
+    PastelTile(
+        top = tiles.skyTop, bottom = tiles.skyBottom, ink = tiles.skyInk, inkSoft = tiles.skyInkSoft,
+        title = stringResource(R.string.garden_sky_tile), line = pluralStringResource(R.plurals.garden_lights_count, state.lights, state.lights),
+        onClick = onClick, tag = "personal_open_sky", modifier = modifier
+    ) { ConstellationGlyph(Modifier.width(56.dp).height(52.dp), tiles.skyStar) }
+}
+
+@Composable
+private fun PastelTile(top: Color, bottom: Color, ink: Color, inkSoft: Color, title: String, line: String, onClick: () -> Unit, tag: String, modifier: Modifier, art: @Composable () -> Unit) {
+    Column(
+        modifier.height(150.dp).clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(listOf(top, bottom)))
+            .clickable(role = Role.Button, onClick = onClick).padding(16.dp).testTag(tag)
     ) {
-        art()
-        Column(Modifier.semantics(mergeDescendants = true) {}) {
-            Text(title, color = GardenColors.SoilInk, fontFamily = GardenSerif, fontSize = 19.sp)
-            Text(line, color = GardenColors.SoilInkSoft, fontFamily = InterFamily, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2)
-        }
+        Text(title, color = ink, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { art() }
+        Text(line, color = inkSoft, fontFamily = InterFamily, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 /** A small glass jar with up to five glowing seeds. */
 @Composable
-private fun JarGlyph(modifier: Modifier, filled: Int) {
+private fun JarGlyph(modifier: Modifier, filled: Int, tiles: GardenTiles) {
     Canvas(modifier) {
         val s = size.width / 40f
         drawRoundRect(GardenColors.Seed, topLeft = Offset(10f * s, 2f * s), size = Size(20f * s, 7f * s), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f * s))
@@ -449,13 +549,25 @@ private fun JarGlyph(modifier: Modifier, filled: Int) {
             quadraticTo(4f * s, 60f * s, 4f * s, 54f * s); lineTo(4f * s, 16f * s)
             quadraticTo(4f * s, 12f * s, 8f * s, 12f * s); close()
         }
-        drawPath(jar, Color.White.copy(alpha = 0.16f))
-        drawPath(jar, Color.White.copy(alpha = 0.6f), style = Stroke(width = 1.5f * s))
+        drawPath(jar, tiles.jarGlass)
+        drawPath(jar, tiles.jarLine, style = Stroke(width = 1.5f * s))
         val seeds = listOf(Offset(14f, 52f), Offset(22f, 54f), Offset(28f, 50f), Offset(19f, 46f), Offset(26f, 43f))
         seeds.take(filled).forEachIndexed { i, o ->
             val c = Offset(o.x * s, o.y * s)
             drawCircle(Brush.radialGradient(listOf(GardenColors.EmberGlow.copy(alpha = 0.6f), Color.Transparent), center = c, radius = 6f * s), radius = 6f * s, center = c)
             drawOval(if (i % 2 == 0) GardenColors.Gold else GardenColors.GoldDeep, topLeft = Offset(c.x - 3f * s, c.y - 2f * s), size = Size(6f * s, 4f * s))
         }
+    }
+}
+
+/** Four stars joined in gold, the newest bright. */
+@Composable
+private fun ConstellationGlyph(modifier: Modifier, star: Color) {
+    Canvas(modifier) {
+        val pts = listOf(Offset(0.08f, 0.8f), Offset(0.38f, 0.45f), Offset(0.66f, 0.62f), Offset(0.92f, 0.18f)).map { Offset(it.x * size.width, it.y * size.height) }
+        for (i in 1 until pts.size) drawLine(GardenColors.GoldDeep, pts[i - 1], pts[i], strokeWidth = 1.4.dp.toPx())
+        pts.dropLast(1).forEach { drawCircle(star, radius = 3.dp.toPx(), center = it) }
+        drawCircle(GardenColors.Gold.copy(alpha = 0.35f), radius = 8.dp.toPx(), center = pts.last())
+        drawCircle(GardenColors.Gold, radius = 4.dp.toPx(), center = pts.last())
     }
 }

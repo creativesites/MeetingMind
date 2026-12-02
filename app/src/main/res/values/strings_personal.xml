@@ -50,6 +50,32 @@
         <item quantity="one">light\nthis week</item>
         <item quantity="other">lights\nthis week</item>
     </plurals>
+    <string name="personal_bar_garden">Garden</string>
+    <string name="personal_bar_practices">Practices</string>
+    <string name="personal_bar_sky">Sky</string>
+    <string name="personal_bar_seeds">Seeds</string>
+    <string name="personal_new_label">Add to your garden</string>
+    <string name="personal_new_title">Add to your garden</string>
+    <string name="personal_new_answer">Answer today\'s question</string>
+    <string name="personal_new_plant">Plant something</string>
+    <string name="personal_new_plant_line">A small practice, on a rhythm you choose</string>
+    <string name="personal_new_idea_line">Say it out loud; it goes in the seed jar</string>
+    <string name="personal_new_journal">Write in your journal</string>
+    <string name="personal_new_journal_line">A private page, just for you</string>
+    <string name="personal_new_talk_line">Paste a link; keep what\'s worth trying</string>
+    <string name="garden_answer_aloud">Answer out loud</string>
+    <string name="garden_write">Write</string>
+    <plurals name="garden_lights_count">
+        <item quantity="one">%1$d light this week</item>
+        <item quantity="other">%1$d lights this week</item>
+    </plurals>
+    <string name="garden_to_tend">To tend today</string>
+    <string name="garden_all_practices">All practices</string>
+    <string name="garden_tend_empty">Start a small practice</string>
+    <string name="garden_plant_first_line">A small thing to do on a rhythm. It grows each day you keep it.</string>
+    <string name="garden_recent">Recently added</string>
+    <string name="garden_untitled">Untitled</string>
+    <string name="garden_sky_tile">Your sky</string>
     <string name="garden_plant_open_label">Open %1$s</string>
     <string name="garden_plant_description">%1$s, %2$s</string>
     <string name="garden_plant_first">Plant your first seed</string>

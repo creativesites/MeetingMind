@@ -59,8 +59,31 @@ data class PersonalUiState(
     val letGo: List<LetGoUi> = emptyList(),
     /** Recent talk, book and podcast notes with lines worth practising: the seed packets. */
     val packets: List<SeedPacketUi> = emptyList(),
+    /** What the person added to Personal lately (journal entries, ideas, memos, talk notes), newest first. */
+    val recent: List<RecentUi> = emptyList(),
     val loaded: Boolean = false
 )
+
+/** One recent note in Personal. [kind] picks its icon. */
+@Immutable
+data class RecentUi(val id: String, val title: String, val kindLabel: String, val whenLabel: String, val kind: RecentKind)
+
+enum class RecentKind { JOURNAL, IDEA, MEMO, TALK, NOTE }
+
+/** The short "when" under a recent note, in the person's day. Pure, so it is unit-tested on the JVM. */
+object RecentWhen {
+    fun label(createdAt: java.time.LocalDateTime, now: java.time.LocalDateTime, locale: java.util.Locale = java.util.Locale.getDefault()): String {
+        val day = createdAt.toLocalDate()
+        val today = now.toLocalDate()
+        val time = createdAt.toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", locale))
+        return when {
+            day == today -> "Today $time"
+            day == today.minusDays(1) -> "Yesterday"
+            day.isAfter(today.minusDays(7)) -> day.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, locale)
+            else -> day.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", locale))
+        }
+    }
+}
 
 /** A practice that was let go. */
 @Immutable

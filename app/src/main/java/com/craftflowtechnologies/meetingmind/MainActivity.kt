@@ -457,7 +457,26 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             onCaptureIdea = { navController.navigate(Routes.recordTypeRoute(RecordingType.IDEA)) },
             onOpenSky = { navController.navigate(Routes.PERSONAL_SKY) { launchSingleTop = true } },
             onOpenPractices = { navController.navigate(Routes.PERSONAL_PRACTICES) { launchSingleTop = true } },
-            onBack = { navController.popBackStack() }
+            onBack = { navController.popBackStack() },
+            onHome = {
+                navController.navigate(Routes.HOME) {
+                    popUpTo(Routes.HOME) { inclusive = false }
+                    launchSingleTop = true
+                }
+            },
+            onPlace = { place ->
+                val route = when (place) {
+                    com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.GARDEN -> Routes.PERSONAL
+                    com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.PRACTICES -> Routes.PERSONAL_PRACTICES
+                    com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.SKY -> Routes.PERSONAL_SKY
+                    com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.SEEDS -> Routes.PERSONAL_SEEDS
+                }
+                // Places swap in place over the garden, so Back from any of them returns to it.
+                navController.navigate(route) {
+                    popUpTo(Routes.PERSONAL) { inclusive = route == Routes.PERSONAL }
+                    launchSingleTop = true
+                }
+            }
         )
     }
     androidx.compose.runtime.CompositionLocalProvider(
@@ -788,37 +807,34 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
 
         // PERSONAL — "Your garden": the day's question, practices as plants, and the seed jar.
         composable(Routes.PERSONAL) {
-            androidx.compose.material3.Scaffold(
-                contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-                bottomBar = {
-                    com.craftflowtechnologies.meetingmind.core.ui.AppBottomNavigationBar(
-                        current = com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.PERSONAL,
-                        onNavigate = { if (it != com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.PERSONAL) navigateToPrimary(it) }
-                    )
-                }
-            ) { personalBar ->
-                Box(Modifier.padding(bottom = personalBar.calculateBottomPadding())) {
-                    com.craftflowtechnologies.meetingmind.feature.personal.PersonalHost(personalNav)
-                }
+            // Inside Personal its own bar replaces the app's: Home leaves, the places move within.
+            com.craftflowtechnologies.meetingmind.feature.personal.PersonalSpace(com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.GARDEN, personalNav) {
+                com.craftflowtechnologies.meetingmind.feature.personal.PersonalHost(personalNav)
             }
         }
         composable(Routes.PERSONAL_SEEDS) {
-            com.craftflowtechnologies.meetingmind.feature.personal.seeds.SeedJarHost(
-                onBack = { navController.popBackStack() },
-                onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
-                onCaptureIdea = { navController.navigate(Routes.recordTypeRoute(RecordingType.IDEA)) }
-            )
+            com.craftflowtechnologies.meetingmind.feature.personal.PersonalSpace(com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.SEEDS, personalNav) {
+                com.craftflowtechnologies.meetingmind.feature.personal.seeds.SeedJarHost(
+                    onBack = { navController.popBackStack() },
+                    onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                    onCaptureIdea = { navController.navigate(Routes.recordTypeRoute(RecordingType.IDEA)) }
+                )
+            }
         }
         composable(Routes.PERSONAL_SKY) {
-            com.craftflowtechnologies.meetingmind.feature.personal.sky.SkyHost(
-                onBack = { navController.popBackStack() },
-                onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
-                onUpgrade = { navController.navigate(Routes.paywallRoute("PREMIUM_ACTION")) },
-                onOpenSetup = { navController.navigate(Routes.SETUP) }
-            )
+            com.craftflowtechnologies.meetingmind.feature.personal.PersonalSpace(com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.SKY, personalNav) {
+                com.craftflowtechnologies.meetingmind.feature.personal.sky.SkyHost(
+                    onBack = { navController.popBackStack() },
+                    onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                    onUpgrade = { navController.navigate(Routes.paywallRoute("PREMIUM_ACTION")) },
+                    onOpenSetup = { navController.navigate(Routes.SETUP) }
+                )
+            }
         }
         composable(Routes.PERSONAL_PRACTICES) {
-            com.craftflowtechnologies.meetingmind.feature.personal.PracticesHost(personalNav)
+            com.craftflowtechnologies.meetingmind.feature.personal.PersonalSpace(com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.PRACTICES, personalNav) {
+                com.craftflowtechnologies.meetingmind.feature.personal.PracticesHost(personalNav)
+            }
         }
         composable(
             route = Routes.LANTERN,

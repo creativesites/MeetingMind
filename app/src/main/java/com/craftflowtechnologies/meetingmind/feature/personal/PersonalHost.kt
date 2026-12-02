@@ -26,7 +26,11 @@ data class PersonalNav(
     val onCaptureIdea: () -> Unit,
     val onOpenSky: () -> Unit,
     val onOpenPractices: () -> Unit,
-    val onBack: () -> Unit
+    val onBack: () -> Unit,
+    /** Leaves Personal for the main home. */
+    val onHome: () -> Unit = onBack,
+    /** Moves between Personal's places from its bar. */
+    val onPlace: (PersonalPlace) -> Unit = {}
 )
 
 /** The Plant sheet's opening: blank, from a note's line, or a practice planted again. */
@@ -53,6 +57,7 @@ fun PersonalHost(nav: PersonalNav, vm: PersonalViewModel = viewModel()) {
         onOpenNote = nav.onOpenNote,
         onPlantSeed = { noteId, noteTitle, line -> sheets.plant(line, PlantSource(noteId, noteTitle)) },
         onTalkNotes = { youTube.open(NotebookSpace.PERSONAL) },
+        onTend = { id, done -> vm.tend(id, done) },
         menuButton = { tint -> PersonalMenuButton(tint) }
     )
     PersonalSheetsHost(sheets, state, vm, nav.onOpenNote)

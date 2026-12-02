@@ -71,17 +71,17 @@ fun GardenScene(
                 0f to palette.skyTop, 0.48f to palette.skyMid, 0.78f to palette.skyLow, 1f to palette.skyLow
             )
         )
-        if (palette.stars > 0f) drawStars(palette.stars, t, sx, sy)
+        if (palette.stars > 0f) drawStars(palette.star, palette.stars, t, sx, sy)
         drawSun(palette, sx, sy)
         hills.draw(this, palette, sx, sy)
         if (palette.fireflies > 0f && fireflies > 0) drawFireflies(fireflies.coerceAtMost(FLIES.size), palette.fireflies, t, sx, sy)
     }
 }
 
-private fun DrawScope.drawStars(strength: Float, t: Float, sx: Float, sy: Float) {
+private fun DrawScope.drawStars(colour: Color, strength: Float, t: Float, sx: Float, sy: Float) {
     STARS.forEach { (x, y, r, off) ->
         val twinkle = 0.45f + 0.55f * (0.5f + 0.5f * sin(2f * PI.toFloat() * (t + off))).toFloat()
-        drawCircle(GardenColors.Star.copy(alpha = strength * twinkle), radius = r * 1.3f * sx, center = Offset(x * sx, y * sy))
+        drawCircle(colour.copy(alpha = strength * twinkle), radius = r * 1.3f * sx, center = Offset(x * sx, y * sy))
     }
 }
 

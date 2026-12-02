@@ -135,8 +135,8 @@ class PersonalScreensScreenshotTest {
                 )
             }
         }
-        rule.onNodeWithTag("personal_open_sky").performClick()
-        rule.onNodeWithTag("personal_lights").performClick()
+        rule.onNodeWithTag("personal_open_sky").performScrollTo().performClick()
+        rule.onNodeWithTag("personal_lights").performScrollTo().performClick()
         rule.onNodeWithTag("personal_practices_tile").performScrollTo().performClick()
         // The planted line is not offered again; the first unplanted one is.
         rule.onNodeWithTag("personal_seed_n1_0").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)

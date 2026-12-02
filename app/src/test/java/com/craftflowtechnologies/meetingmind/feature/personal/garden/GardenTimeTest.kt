@@ -65,6 +65,15 @@ class GardenTimeTest {
         assertFalse(GardenColors.palette(GardenPhase.DAY, darkTheme = false).darkScene)
     }
 
+    @Test fun `the light theme never paints a dark sky, at any hour`() {
+        GardenPhase.entries.forEach { phase ->
+            val p = GardenColors.palette(phase, darkTheme = false)
+            assertFalse("$phase is light", p.darkScene)
+            assertTrue("$phase sky top is light", luminance(p.skyTop.red, p.skyTop.green, p.skyTop.blue) > 0.6f)
+            assertTrue("$phase sky low is light", luminance(p.skyLow.red, p.skyLow.green, p.skyLow.blue) > 0.6f)
+        }
+    }
+
     @Test fun `the plant summary talks in chances, never streaks`() {
         assertEquals(
             "About 10 chances before we look at how it grew together. Missed days rest the plant; nothing withers.",
