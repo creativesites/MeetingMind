@@ -241,14 +241,22 @@ private fun TasksSection(model: WorkHomeModel) {
                 )
             }
             model.tasks.forEach { t ->
+                // The check sits on the title's first line (its 48 dp target starts at the row top); the meta line
+                // carries due and source together, and overdue keeps the danger colour.
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = MMSize.minTouch).testTag("work_home_task_${t.id}"),
-                    verticalAlignment = Alignment.CenterVertically
+                    Modifier.fillMaxWidth().testTag("work_home_task_${t.id}"),
+                    verticalAlignment = Alignment.Top
                 ) {
                     TaskCheck(checked = false, priority = if (t.overdue) 1 else 3, onToggle = { t.onToggle() })
-                    Column(Modifier.weight(1f).clickable(role = Role.Button, onClick = t.onOpen).padding(vertical = MM.space.xs)) {
-                        Text(t.title, style = MM.type.body, color = MM.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(t.line, style = MM.type.caption, color = if (t.overdue) MM.colors.danger else MM.colors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(
+                        Modifier.weight(1f).clickable(role = Role.Button, onClick = t.onOpen)
+                            .padding(start = MM.space.xs, top = MM.space.s, bottom = MM.space.s, end = MM.space.xs)
+                    ) {
+                        Text(t.title, style = MM.type.bodyStrong, color = MM.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            t.line, style = MM.type.caption, color = if (t.overdue) MM.colors.danger else MM.colors.inkSecondary,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = MM.space.xs)
+                        )
                     }
                 }
             }

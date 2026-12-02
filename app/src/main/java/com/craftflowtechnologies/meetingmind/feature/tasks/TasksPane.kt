@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,24 +29,35 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import com.craftflowtechnologies.meetingmind.core.database.ItemEntity
+import com.craftflowtechnologies.meetingmind.core.tasks.Task
+import com.craftflowtechnologies.meetingmind.core.tasks.TaskList
+import com.craftflowtechnologies.meetingmind.core.ui.work.projectColor
+import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.craftflowtechnologies.meetingmind.core.ui.mm.ListRow
 import com.craftflowtechnologies.meetingmind.core.ui.mm.MMChip
 import com.craftflowtechnologies.meetingmind.core.ui.mm.PrimaryButton
-import com.craftflowtechnologies.meetingmind.core.ui.mm.SegmentedControl
 import com.craftflowtechnologies.meetingmind.core.ui.work.ProgressRing
-import com.craftflowtechnologies.meetingmind.core.ui.work.projectColor
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import kotlinx.coroutines.launch
 
 /** Which tasks a surface shows: every task (the Tasks app) or only the Work space's (Work's Tasks). */
 enum class TaskScope { ALL, WORK }
 
-private enum class PaneView(val label: String) { BOARD("Board"), LIST("List") }
+internal enum class PaneView(val label: String) { BOARD("Board"), LIST("List") }
 
-private enum class PaneChip(val label: String) {
+internal enum class PaneChip(val label: String) {
     TODAY("Today"),
     NO_DATE("No date"),
     UPCOMING("Upcoming"),
@@ -66,7 +78,6 @@ fun TasksPane(
     onOpenList: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = MM.colors
     val vm: TasksViewModel = viewModel()
     val ctx = rememberTaskCtx(vm)
     val coroutines = rememberCoroutineScope()
@@ -76,12 +87,83 @@ fun TasksPane(
     val theirs by vm.commitmentsTheirs.collectAsState()
     LaunchedEffect(Unit) { vm.refreshCalendar() }
 
-    val today = ctx.today
-    val zone = ctx.zone
+    val space = if (scope == TaskScope.WORK) "WORK" else null
     val rows = TaskViews.scoped(ctx.all, scope, ctx.lists)
     val lists = if (scope == TaskScope.WORK) ctx.lists.filter { it.space == "WORK" } else ctx.lists
+
+    TasksPaneContent(
+        rows = rows,
+        ctx = ctx,
+        lists = lists,
+        theirs = theirs,
+        nowMs = vm.now(),
+        view = view,
+        onView = { view = it },
+        chip = chip,
+        onChip = { chip = it },
+        onOpenTask = { onOpenTask(it.id) },
+        onOpenList = onOpenList,
+        onNew = { sheet = TaskSheet.QuickAdd(space = space) },
+        onComplete = { task -> coroutines.launch { vm.toggleDone(task) } },
+        onSchedule = { task -> sheet = TaskSheet.Date(listOf(task.id)) },
+        onMove = { task, column ->
+            if (column == BoardColumn.WAITING) {
+                coroutines.launch { if (task.done) vm.toggleDone(task) }
+                sheet = TaskSheet.Assign(listOf(task.id))
+            } else {
+                coroutines.launch { vm.moveToColumn(task, column) }
+            }
+        },
+        onAdd = { column ->
+            sheet = TaskSheet.QuickAdd(
+                space = space,
+                defaultDay = when (column) {
+                    BoardColumn.TODAY -> ctx.today
+                    BoardColumn.UPCOMING -> ctx.today.plusDays(1)
+                    else -> null
+                }
+            )
+        },
+        modifier = modifier
+    )
+
+    TaskSheetHost(
+        vm = vm,
+        ctx = ctx,
+        sheet = sheet,
+        onDismiss = { sheet = null },
+        onCreatedList = onOpenList
+    )
+}
+
+/**
+ * The stateless body of the Tasks view: the summary, the Board/List switch, and the chosen view. Everything it
+ * shows comes from its parameters, so a test can render it with fixtures and no ViewModel.
+ */
+@Composable
+internal fun TasksPaneContent(
+    rows: List<Task>,
+    ctx: TaskCtx,
+    lists: List<TaskList>,
+    theirs: List<ItemEntity>,
+    nowMs: Long,
+    view: PaneView,
+    onView: (PaneView) -> Unit,
+    chip: PaneChip,
+    onChip: (PaneChip) -> Unit,
+    onOpenTask: (Task) -> Unit,
+    onOpenList: (String) -> Unit,
+    onNew: () -> Unit,
+    onComplete: (Task) -> Unit,
+    onSchedule: (Task) -> Unit,
+    onMove: (Task, BoardColumn) -> Unit,
+    onAdd: (BoardColumn) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MM.colors
+    val today = ctx.today
+    val zone = ctx.zone
     val nothingSelected = emptySet<String>()
-    val space = if (scope == TaskScope.WORK) "WORK" else null
     val open = TaskViews.open(rows)
     val dueNow = TaskViews.dueToday(rows, today, zone)
     val overdue = TaskViews.pastDue(rows, today, zone).size
@@ -102,156 +184,157 @@ fun TasksPane(
                         if (overdue > 0) "$overdue overdue" else null
                     ).joinToString(" · "),
                     style = MM.type.secondary,
-                    color = if (overdue > 0) colors.warning else colors.inkSecondary
+                    color = if (overdue > 0) colors.warning else colors.inkSecondary,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
-            PrimaryButton(text = "New", onClick = { sheet = TaskSheet.QuickAdd(space = space) }, leadingIcon = Icons.Rounded.Add)
+            PrimaryButton(text = "New", onClick = onNew, leadingIcon = Icons.Rounded.Add)
         }
-        Spacer(Modifier.height(MM.space.m))
-        SegmentedControl(
+        Spacer(Modifier.height(MM.space.s))
+        // The view switch is text, not a pill bar: the Work tabs at the bottom are the primary navigation.
+        QuietSwitch(
             options = PaneView.entries.map { it.label },
             selectedIndex = view.ordinal,
-            onSelect = { view = PaneView.entries[it] },
+            onSelect = { onView(PaneView.entries[it]) },
             modifier = Modifier.padding(horizontal = MM.space.l)
         )
-        Spacer(Modifier.height(MM.space.m))
+        HorizontalDivider(color = colors.lineSoft, thickness = MMSize.hairline)
 
         if (view == PaneView.BOARD) {
             TaskBoardView(
-                columns = TaskBoard.columns(rows, today, zone, vm.now()),
+                columns = TaskBoard.columns(rows, today, zone, nowMs),
                 ctx = ctx,
-                onOpen = { onOpenTask(it.id) },
-                onComplete = { task -> coroutines.launch { vm.toggleDone(task) } },
-                onMove = { task, column ->
-                    if (column == BoardColumn.WAITING) {
-                        coroutines.launch { if (task.done) vm.toggleDone(task) }
-                        sheet = TaskSheet.Assign(listOf(task.id))
-                    } else {
-                        coroutines.launch { vm.moveToColumn(task, column) }
-                    }
-                },
-                onAdd = { column ->
-                    sheet = TaskSheet.QuickAdd(
-                        space = space,
-                        defaultDay = when (column) {
-                            BoardColumn.TODAY -> today
-                            BoardColumn.UPCOMING -> today.plusDays(1)
-                            else -> null
-                        }
-                    )
-                },
-                modifier = Modifier.weight(1f)
+                onOpen = onOpenTask,
+                onComplete = onComplete,
+                onMove = onMove,
+                onAdd = onAdd,
+                modifier = Modifier.weight(1f).padding(top = MM.space.s)
             )
         } else Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = MM.space.l)
         ) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(MM.space.xs),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            PaneChip.entries.forEach { option ->
-                MMChip(option.label, selected = chip == option, onClick = { chip = option })
+            Row(
+                Modifier.fillMaxWidth().padding(top = MM.space.m).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(MM.space.xs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PaneChip.entries.forEach { option ->
+                    MMChip(option.label, selected = chip == option, onClick = { onChip(option) })
+                }
             }
-        }
-        Spacer(Modifier.height(MM.space.m))
+            Spacer(Modifier.height(MM.space.s))
 
-        when (chip) {
-            PaneChip.TODAY -> {
-                val due = dueNow
-                if (due.isEmpty()) {
-                    Text("Nothing dated today.", style = MM.type.caption, color = colors.inkMuted)
-                } else {
+            when (chip) {
+                PaneChip.TODAY -> {
+                    if (dueNow.isEmpty()) {
+                        EmptyLine("Nothing dated today.")
+                    } else {
+                        TaskRows(
+                            tasks = dueNow,
+                            ctx = ctx,
+                            selection = nothingSelected,
+                            onOpen = onOpenTask,
+                            onComplete = onComplete,
+                            onSchedule = onSchedule,
+                            onToggleSelect = { }
+                        )
+                    }
+                }
+                PaneChip.NO_DATE -> {
+                    val undated = open.filter { TaskViews.dayOf(it, zone) == null && !it.waitingOn }
+                    if (undated.isEmpty()) EmptyLine("Every open task has a date.")
                     TaskRows(
-                        tasks = due,
+                        tasks = undated,
                         ctx = ctx,
                         selection = nothingSelected,
-                        onOpen = { onOpenTask(it.id) },
-                        onComplete = { task -> coroutines.launch { vm.toggleDone(task) } },
-                        onSchedule = { task -> sheet = TaskSheet.Date(listOf(task.id)) },
+                        onOpen = onOpenTask,
+                        onComplete = onComplete,
+                        onSchedule = onSchedule,
                         onToggleSelect = { }
                     )
                 }
-            }
-            PaneChip.NO_DATE -> {
-                val undated = open.filter { TaskViews.dayOf(it, zone) == null && !it.waitingOn }
-                if (undated.isEmpty()) {
-                    Text("Every open task has a date.", style = MM.type.caption, color = colors.inkMuted)
+                PaneChip.UPCOMING -> {
+                    val groups = TaskViews.groupUpcoming(rows, today, zone)
+                    if (groups.isEmpty()) EmptyLine("Nothing dated after today.")
+                    groups.forEach { (day, items) ->
+                        GroupLabel(title = if (day == null) "Later" else TaskViews.dayLabel(day, today), count = items.size)
+                        TaskRows(
+                            tasks = items,
+                            ctx = ctx,
+                            selection = nothingSelected,
+                            onOpen = onOpenTask,
+                            onComplete = onComplete,
+                            onSchedule = onSchedule,
+                            onToggleSelect = { }
+                        )
+                    }
                 }
-                TaskRows(
-                    tasks = undated,
-                    ctx = ctx,
-                    selection = nothingSelected,
-                    onOpen = { onOpenTask(it.id) },
-                    onComplete = { task -> coroutines.launch { vm.toggleDone(task) } },
-                    onSchedule = { task -> sheet = TaskSheet.Date(listOf(task.id)) },
-                    onToggleSelect = { }
-                )
-            }
-            PaneChip.UPCOMING -> {
-                val groups = TaskViews.groupUpcoming(rows, today, zone)
-                if (groups.isEmpty()) {
-                    Text("Nothing dated after today.", style = MM.type.caption, color = colors.inkMuted)
-                }
-                groups.forEach { (day, items) ->
-                    GroupLabel(title = if (day == null) "Later" else TaskViews.dayLabel(day, today), count = items.size)
+                PaneChip.WAITING -> {
+                    val waiting = TaskViews.waiting(rows)
+                    if (waiting.isEmpty() && theirs.isEmpty()) EmptyLine("Nothing is waiting on someone else.")
                     TaskRows(
-                        tasks = items,
+                        tasks = waiting,
                         ctx = ctx,
                         selection = nothingSelected,
-                        onOpen = { onOpenTask(it.id) },
-                        onComplete = { task -> coroutines.launch { vm.toggleDone(task) } },
-                        onSchedule = { task -> sheet = TaskSheet.Date(listOf(task.id)) },
+                        onOpen = onOpenTask,
+                        onComplete = onComplete,
+                        onSchedule = onSchedule,
                         onToggleSelect = { }
                     )
+                    if (theirs.isNotEmpty()) {
+                        GroupLabel(title = "Owed to you", count = theirs.size)
+                        theirs.forEach { item -> CommitmentRow(item, ctx) }
+                    }
+                }
+                PaneChip.PROJECTS -> {
+                    if (lists.isEmpty()) EmptyLine("No lists yet.")
+                    lists.forEach { list ->
+                        val inList = rows.filter { it.listId == list.id && it.parentId == null }
+                        ListRow(
+                            title = list.name,
+                            meta = "${inList.count { !it.done }} open",
+                            leading = {
+                                Box(Modifier.size(10.dp).background(projectColor(list.id), MM.radius.small))
+                            },
+                            onClick = { onOpenList(list.id) }
+                        )
+                    }
                 }
             }
-            PaneChip.WAITING -> {
-                val waiting = TaskViews.waiting(rows)
-                if (waiting.isEmpty() && theirs.isEmpty()) {
-                    Text("Nothing is waiting on someone else.", style = MM.type.caption, color = colors.inkMuted)
-                }
-                TaskRows(
-                    tasks = waiting,
-                    ctx = ctx,
-                    selection = nothingSelected,
-                    onOpen = { onOpenTask(it.id) },
-                    onComplete = { task -> coroutines.launch { vm.toggleDone(task) } },
-                    onSchedule = { task -> sheet = TaskSheet.Date(listOf(task.id)) },
-                    onToggleSelect = { }
-                )
-                if (theirs.isNotEmpty()) {
-                    GroupLabel(title = "Owed to you", count = theirs.size)
-                    theirs.forEach { item -> CommitmentRow(item, ctx) }
-                }
-            }
-            PaneChip.PROJECTS -> {
-                if (lists.isEmpty()) {
-                    Text("No lists yet.", style = MM.type.caption, color = colors.inkMuted)
-                }
-                lists.forEach { list ->
-                    val inList = rows.filter { it.listId == list.id && it.parentId == null }
-                    ListRow(
-                        title = list.name,
-                        meta = "${inList.count { !it.done }} open",
-                        leading = {
-                            Box(Modifier.size(10.dp).background(projectColor(list.id), MM.radius.small))
-                        },
-                        onClick = { onOpenList(list.id) }
-                    )
-                }
-            }
-        }
 
-        Spacer(Modifier.height(MM.space.xl))
+            Spacer(Modifier.height(MM.space.xl))
         }
     }
+}
 
-    TaskSheetHost(
-        vm = vm,
-        ctx = ctx,
-        sheet = sheet,
-        onDismiss = { sheet = null },
-        onCreatedList = onOpenList
-    )
+/** A quiet, text-only switch: two labels with an underline under the chosen one. Targets are 48 dp tall. */
+@Composable
+private fun QuietSwitch(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val colors = MM.colors
+    Row(modifier.fillMaxWidth().heightIn(min = MMSize.minTouch), horizontalArrangement = Arrangement.spacedBy(MM.space.l)) {
+        options.forEachIndexed { i, label ->
+            val selected = i == selectedIndex
+            Column(
+                Modifier
+                    .heightIn(min = MMSize.minTouch)
+                    .clickable(role = Role.Tab, onClick = { onSelect(i) })
+                    .semantics { this.selected = selected }
+                    .padding(horizontal = MM.space.xs),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    label,
+                    style = if (selected) MM.type.bodyStrong else MM.type.secondary,
+                    color = if (selected) colors.ink else colors.inkMuted
+                )
+                Box(Modifier.padding(top = MM.space.xs).height(2.dp).width(if (selected) 24.dp else 0.dp).background(if (selected) colors.accent else Color.Transparent, MM.radius.pill))
+            }
+        }
+    }
+}
+
+/** One quiet line where a list is empty. */
+@Composable
+private fun EmptyLine(text: String) {
+    Text(text, style = MM.type.secondary, color = MM.colors.inkSecondary, modifier = Modifier.padding(vertical = MM.space.s))
 }

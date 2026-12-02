@@ -41,6 +41,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.craftflowtechnologies.meetingmind.core.ui.mm.SectionHeader
+import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -88,16 +90,14 @@ internal val DecisionTint: Color @Composable get() = LocalMMColors.current.speak
 internal val QuestionTint: Color @Composable get() = LocalMMColors.current.speaker4
 
 @Composable
-internal fun WorkSectionTitle(text: String, trailing: String? = null, top: Dp = 26.dp, onTrailing: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = top, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, color = InkMuted, modifier = Modifier.weight(1f))
-        trailing?.let {
-            Text(
-                it, fontSize = 13.sp, color = if (onTrailing != null) Accent else InkMuted, fontWeight = FontWeight.Medium,
-                modifier = if (onTrailing != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onTrailing).padding(horizontal = 8.dp, vertical = 4.dp) else Modifier.padding(horizontal = 8.dp)
-            )
-        }
-    }
+internal fun WorkSectionTitle(text: String, trailing: String? = null, top: Dp = MM.space.xl, onTrailing: (() -> Unit)? = null) {
+    // The same heading and "All" action as the Work home's section headers (SectionHeader).
+    SectionHeader(
+        title = text,
+        modifier = Modifier.padding(start = MM.space.l, end = MM.space.s, top = top, bottom = MM.space.xs),
+        actionLabel = trailing,
+        onAction = onTrailing
+    )
 }
 
 @Composable

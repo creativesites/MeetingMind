@@ -238,7 +238,7 @@ fun ProfessionalHome(
             // 2. The Up next tile, under the mode switch at its full height. (It used to float 38 dp up over the
             //    hero in a 54 dp slot, which covered the switch caption and squeezed the tile and its button.)
             if (upNextChoice != UpNextChoice.NONE) item {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp)) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = MM.space.l).padding(top = 14.dp)) {
                     val meeting = nextItem
                     val review = firstReview
                     val followUp = firstFollowUp
@@ -323,7 +323,7 @@ fun ProfessionalHome(
                         }
                     },
                     onAll = onOpenWork,
-                    modifier = Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)
+                    modifier = Modifier.padding(horizontal = MM.space.l).padding(top = MM.space.l)
                 )
             }
 
@@ -333,7 +333,7 @@ fun ProfessionalHome(
                     space = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK,
                     onRecord = onRecord, onOpenNote = onOpenNote, onOpenRecording = onOpenProcessing, onSearch = onSearch,
                     showProcessing = false, // recordings in progress show in the list above
-                    modifier = Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)
+                    modifier = Modifier.padding(horizontal = MM.space.l).padding(top = MM.space.l)
                 )
             }
 
@@ -342,12 +342,12 @@ fun ProfessionalHome(
                 val youTube = com.craftflowtechnologies.meetingmind.feature.importing.LocalYouTubeSheet.current
                 com.craftflowtechnologies.meetingmind.core.ui.YouTubeNotesCard(
                     onClick = { youTube.open(from = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK) },
-                    modifier = Modifier.padding(horizontal = 16.dp).padding(top = 16.dp).testTag("work_youtube")
+                    modifier = Modifier.padding(horizontal = MM.space.l).padding(top = MM.space.l).testTag("work_youtube")
                 )
             }
             // 4. Your day: the Briefing card, with the ribbon, what needs you, what changed, and the buttons.
             item {
-                Box(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)) {
+                Box(Modifier.padding(horizontal = MM.space.l).padding(top = MM.space.l)) {
                     Reveal(2) {
                         PulseCard(
                             ui = ui,
@@ -391,7 +391,7 @@ fun ProfessionalHome(
 
             // 5. Today's tasks: Mine, swipeable, with Waiting on below. "All" opens Tasks.
             item {
-                Box(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)) {
+                Box(Modifier.padding(horizontal = MM.space.l).padding(top = MM.space.l)) {
                     WorkTodayTasksCard(
                         today = dueToday.sortedBy { it.dueAt ?: Long.MAX_VALUE },
                         totalMine = myTasks.size,
@@ -410,7 +410,7 @@ fun ProfessionalHome(
 
             // The figures for the week; each one opens its list.
             item {
-                Box(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)) {
+                Box(Modifier.padding(horizontal = MM.space.l).padding(top = MM.space.l)) {
                     WorkGlanceTile(
                         dueToday = dueToday.size,
                         overdue = overdue,
