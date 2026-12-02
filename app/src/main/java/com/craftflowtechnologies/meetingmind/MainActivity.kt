@@ -547,7 +547,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             val homeCirclesVm: com.craftflowtechnologies.meetingmind.feature.today.home.HomeCirclesViewModel? =
                 if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.TODAY ||
                     homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.EVERYDAY ||
-                    homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.PROFESSIONAL) viewModel<com.craftflowtechnologies.meetingmind.feature.today.home.HomeCirclesViewModel>(
+                    homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.PROFESSIONAL ||
+                    homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.PERSONAL) viewModel<com.craftflowtechnologies.meetingmind.feature.today.home.HomeCirclesViewModel>(
                     factory = com.craftflowtechnologies.meetingmind.feature.today.home.HomeCirclesViewModel.Factory(
                         com.craftflowtechnologies.meetingmind.core.circles2.Circles2.repository(context)
                     )
@@ -556,6 +557,22 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 homeCirclesVm?.state ?: kotlinx.coroutines.flow.flowOf(com.craftflowtechnologies.meetingmind.feature.today.home.HomeCircles.Empty)
             }
             val homeCircles by homeCirclesFlow.collectAsState(initial = com.craftflowtechnologies.meetingmind.feature.today.home.HomeCircles.Empty)
+            // The Personal home: Today's frame with the day's question in the sky and the garden under it.
+            val personalVm: com.craftflowtechnologies.meetingmind.feature.personal.PersonalViewModel? =
+                if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.PERSONAL) viewModel() else null
+            val personalState = personalVm?.state?.collectAsState()?.value
+            var homePlanting by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            val personalHome = if (personalVm != null && personalState != null) com.craftflowtechnologies.meetingmind.feature.personal.PersonalHomeData(
+                state = personalState,
+                onAnswerAloud = { personalNav.onAnswerAloud(personalState.question) },
+                onOpenGarden = { navController.navigate(Routes.PERSONAL) { launchSingleTop = true } },
+                onOpenPractices = { navController.navigate(Routes.PERSONAL_PRACTICES) { launchSingleTop = true } },
+                onPlantNew = { homePlanting = true },
+                onTend = { id, done -> personalVm.tend(id, done) },
+                onOpenSeedJar = personalNav.onOpenSeedJar,
+                onOpenSky = personalNav.onOpenSky,
+                onOpenNote = personalNav.onOpenNote
+            ) else null
             if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.EVERYDAY) com.craftflowtechnologies.meetingmind.feature.today.EverydayHome(
                 viewModel = vm,
                 onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
@@ -633,7 +650,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenStories = { navController.navigate(Routes.storiesRoute(it?.name)) },
                 onCustomize = { navController.navigate(Routes.APPEARANCE) },
                 onNavigateBottomNav = navigateToPrimary
-) else if (homeStyle != com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.TODAY) com.craftflowtechnologies.meetingmind.feature.today.FocusHome(
+) else if (homeStyle != com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.TODAY && homeStyle != com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.PERSONAL) com.craftflowtechnologies.meetingmind.feature.today.FocusHome(
                 rich = false,
                 onOpenStories = { navController.navigate(Routes.storiesRoute(it?.name)) },
                 viewModel = vm,
@@ -682,7 +699,11 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onSetUp = { setupVm.setUp(listOf(com.craftflowtechnologies.meetingmind.core.setup.SetupPart.HEAR)) },
                 onOpenSetup = { navController.navigate(Routes.SETUP) },
                 onSnoozeSetup = { setupVm.snooze() },
-                tourEnabled = true
+                tourEnabled = true,
+                personal = personalHome
+            )
+            if (homePlanting && personalVm != null) com.craftflowtechnologies.meetingmind.feature.personal.PlantSheet(
+                initialTitle = "", onDismiss = { homePlanting = false }, onPlant = { personalVm.plant(it); homePlanting = false }
             )
         }
 

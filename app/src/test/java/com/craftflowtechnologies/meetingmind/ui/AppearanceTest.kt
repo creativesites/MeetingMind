@@ -54,7 +54,7 @@ class AppearanceTest {
     }
 
     @Test fun onlyTheThreeHomesAreSelectable() {
-        assertEquals(listOf(HomeStyle.TODAY, HomeStyle.PROFESSIONAL, HomeStyle.LEARNING, HomeStyle.CALM), HomeStyle.SELECTABLE)
+        assertEquals(listOf(HomeStyle.TODAY, HomeStyle.PERSONAL, HomeStyle.PROFESSIONAL, HomeStyle.LEARNING, HomeStyle.CALM), HomeStyle.SELECTABLE)
     }
 
     @Test fun accentRecolorsBothPalettesAndKeepsTheRest() {

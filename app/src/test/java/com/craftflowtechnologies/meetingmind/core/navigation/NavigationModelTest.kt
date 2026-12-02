@@ -93,6 +93,14 @@ class NavigationModelTest {
         assertEquals(HomeStyle.TODAY, HomeStyle.LEARNING.effectiveFor(setOf(WORK)))
         assertEquals(HomeStyle.PROFESSIONAL, HomeStyle.PROFESSIONAL.effectiveFor(setOf(WORK)))
         assertEquals(listOf(HomeStyle.TODAY, HomeStyle.CALM), HomeStyle.selectableFor(setOf(FAITH)))
+        assertEquals(HomeStyle.TODAY, HomeStyle.PERSONAL.effectiveFor(setOf(WORK)))
+        assertEquals(listOf(HomeStyle.TODAY, HomeStyle.PERSONAL, HomeStyle.CALM), HomeStyle.selectableFor(setOf(com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.PERSONAL)))
+    }
+
+    @Test fun `the Personal home leads the bar with Personal`() {
+        val personal = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.PERSONAL
+        assertEquals(personal, BarConfig.lead(HomeStyle.PERSONAL, com.craftflowtechnologies.meetingmind.core.identity.AppIdentity(spaces = setOf(WORK, LEARNING, personal))))
+        assertEquals(BarSlot.PERSONAL, BarConfig.slots(setOf(WORK, LEARNING, personal), personal).first())
     }
 
     @Test fun `space cards say something true and short`() {

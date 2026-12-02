@@ -1,11 +1,20 @@
 # Status
 
-Updated: 2026-11-27. **Shipping branch: `release/1.0-paid-launch`** (Head: see `git log -1`).
+Updated: 2026-12-02. **Shipping branch: `release/1.0-paid-launch`** (Head: see `git log -1`).
 
 ## Latest dev build (2026-11-27)
 - `MeetingMind-Dev-3b19f7b8.apk` on `apk-downloads` (arm64, 92,832,666 bytes, sha256 `786a9e68…`), built from `ccr-4eced482-bn5f1l` with Personal ("Your garden"). Key scan: only the Firebase key.
 - Full unit suite before it: 4,214 tests. Every failure also fails on `48da219d` (before Personal), except a race in `AudioExtractorTest`, now fixed: PrivacyNoCloudPathTest (2), GeminiHttpTransport, SermonTranscriptSection, ProcessingScheduler, TranscriptToolEngine, GeminiTranslationEngine, MomentStage, ImportViewModel (2), NoteEditorUnveil and Processing screenshots, TodayHeroSun (6), DesignSystemGuard (AiCraft.kt). Six classes could not start here because Robolectric could not download its Android 16 jar (network), not a code fault.
 - Not installed on a phone yet.
+
+## Personal v3 and one bar for every space (2026-12-02, branch `ccr-4eced482-bn5f1l`)
+- **Design:** canvas "MeetingMind: Personal vertical redesign", page "v3 · Cohesive, light & dark". Outfit headings, the app's own background in both themes; the light theme never paints a dark sky (all four garden phases are pastel).
+- **One space bar** (`core/ui/SpaceBar.kt`): docked, labelled, a **Home** place that leaves the space, the current place in the space's colour. Unlike the app's floating main bar on purpose. Used by Work (`VerticalBar`), Learning (`LearningSpaceScreen`: Learn, Library, Progress), Faith (Faith, Bible, Prayer, Plans) and Personal (Garden, Practices, gold ＋, Sky, Seeds). Inside a space its bar replaces the main bar.
+- **Personal garden page** (`PersonalHomeScreen`): the garden in a rounded card, the day's question (Answer out loud / Write), To tend today with a tick per practice, **Recently added** (every Personal note: journal, ideas, memos, talk notes; drafts hidden until written in), seed packets, Seed jar and Your sky tiles.
+- **＋ Add to your garden** (`PersonalSpace.kt`): answer the question, plant something, drop an idea, write in your journal, notes from a talk or video.
+- **Personal main home** (`HomeStyle.PERSONAL`, offered in Settings › Appearance when Personal is on): the Today frame with the day's question in the sky (instead of verse or stats), then the garden window, To tend today, Seed jar and Sky, and Recently added; the rest of Today (spaces, capture, bento, timeline) below. The main bar leads with Personal on this home.
+- **Light-mode fixes:** Seed jar lists on the app background; Your sky in light is a star chart (ink-blue stars, the chosen constellation in deep gold).
+- **Open:** not checked on a phone; `LearnHomeScreen.kt` is unrouted dead code; Faith sub-screens and the Learn bar have no screenshots yet.
 
 ## Personal: "Your garden", complete (2026-11-27, branch `ccr-4eced482-bn5f1l`)
 - **What it is:** Personal has its own home and bar place. Design: canvas "MeetingMind: Personal vertical redesign", page "Your garden (new)".

@@ -250,7 +250,7 @@ private fun SectionHeader(title: String, action: String? = null, actionTag: Stri
 
 /** What's growing, with today's tick on each row. An empty garden invites a first practice. */
 @Composable
-private fun ToTend(state: PersonalUiState, tiles: GardenTiles, onOpenPlant: (String) -> Unit, onPlantNew: () -> Unit, onOpenPractices: () -> Unit, onTend: (String, Boolean) -> Unit) {
+internal fun ToTend(state: PersonalUiState, tiles: GardenTiles, onOpenPlant: (String) -> Unit, onPlantNew: () -> Unit, onOpenPractices: () -> Unit, onTend: (String, Boolean) -> Unit) {
     val colors = MM.colors
     val growing = state.plants.filter { !it.bloomed }
     SectionHeader(stringResource(R.string.garden_to_tend), stringResource(R.string.garden_all_practices), "personal_practices_tile", onOpenPractices)
@@ -313,7 +313,7 @@ private fun TendRow(plant: GardenPlantUi, tiles: GardenTiles, onOpenPlant: (Stri
 
 /** Everything added to Personal lately, so what the person keeps is always one tap away. */
 @Composable
-private fun Recent(recent: List<RecentUi>, onOpenNote: (String) -> Unit) {
+internal fun Recent(recent: List<RecentUi>, onOpenNote: (String) -> Unit) {
     val colors = MM.colors
     SectionHeader(stringResource(R.string.garden_recent))
     Column(
@@ -506,7 +506,7 @@ private fun Packet(packet: SeedPacketUi, tiles: GardenTiles, onOpenNote: (String
 }
 
 @Composable
-private fun JarTile(state: PersonalUiState, tiles: GardenTiles, onClick: () -> Unit, modifier: Modifier) {
+internal fun JarTile(state: PersonalUiState, tiles: GardenTiles, onClick: () -> Unit, modifier: Modifier) {
     PastelTile(
         top = tiles.jarTop, bottom = tiles.jarBottom, ink = tiles.jarInk, inkSoft = tiles.jarInkSoft,
         title = stringResource(R.string.garden_seed_jar),
@@ -516,7 +516,7 @@ private fun JarTile(state: PersonalUiState, tiles: GardenTiles, onClick: () -> U
 }
 
 @Composable
-private fun SkyTile(state: PersonalUiState, tiles: GardenTiles, onClick: () -> Unit, modifier: Modifier) {
+internal fun SkyTile(state: PersonalUiState, tiles: GardenTiles, onClick: () -> Unit, modifier: Modifier) {
     PastelTile(
         top = tiles.skyTop, bottom = tiles.skyBottom, ink = tiles.skyInk, inkSoft = tiles.skyInkSoft,
         title = stringResource(R.string.garden_sky_tile), line = pluralStringResource(R.plurals.garden_lights_count, state.lights, state.lights),

@@ -230,7 +230,9 @@ fun HomeHeroHeader(
     onToggleMode: () -> Unit = {},
     onOpenDevotional: () -> Unit = {},
     /** Fixes the sky to a moment (previews and screenshots); null follows the clock. */
-    at: Calendar? = null
+    at: Calendar? = null,
+    /** Replaces the scripture, quote or stats line at the foot of the sky (the Personal home's question). */
+    banner: (@Composable () -> Unit)? = null
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         TopRow(identity, inboxCount, showSwitch, switchLabel, onAvatar, onSearch, onInbox, onSwitch)
@@ -251,7 +253,8 @@ fun HomeHeroHeader(
             quoteText = quoteText,
             quoteAuthor = quoteAuthor,
             onToggleMode = onToggleMode,
-            onOpenDevotional = onOpenDevotional
+            onOpenDevotional = onOpenDevotional,
+            banner = banner
         )
     }
 }
@@ -336,7 +339,8 @@ private fun HeroStage(
     quoteText: String? = null,
     quoteAuthor: String? = null,
     onToggleMode: () -> Unit = {},
-    onOpenDevotional: () -> Unit = {}
+    onOpenDevotional: () -> Unit = {},
+    banner: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
     val look = LocalAppLook.current
@@ -462,7 +466,7 @@ private fun HeroStage(
                     .padding(start = 20.dp, end = 20.dp, bottom = 48.dp)
             ) {
                 // Scripture and the devotional quote belong to Faith; without it the hero shows the day's stats.
-                when (if (identity.showsFaith) displayMode else HomeHeroDisplayMode.STATS) {
+                if (banner != null) banner() else when (if (identity.showsFaith) displayMode else HomeHeroDisplayMode.STATS) {
                     HomeHeroDisplayMode.DAILY_SCRIPTURE -> {
                         HeroScriptureBanner(
                             reference = refToUse,

@@ -103,6 +103,14 @@ private fun HomeThumbnail(style: HomeStyle) {
                 Row(horizontalArrangement = Arrangement.spacedBy(MM.space.xs)) { repeat(3) { Dot() } }
                 Line(); Line()
             }
+            HomeStyle.PERSONAL -> {
+                // A garden: a soft sky over a green bed, then the question and a row of tiles.
+                Box(Modifier.fillMaxWidth().height(22.dp).background(c.accentWash, MM.radius.small)) {
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(7.dp).background(com.craftflowtechnologies.meetingmind.ui.theme.GardenColors.Leaf1.copy(alpha = 0.6f), MM.radius.small))
+                }
+                Block(com.craftflowtechnologies.meetingmind.ui.theme.GardenColors.Gold, 8.dp)
+                Line()
+            }
             HomeStyle.CALM -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(MM.space.xs)) { repeat(3) { Dot() } }
                 Block(c.surface, 14.dp)

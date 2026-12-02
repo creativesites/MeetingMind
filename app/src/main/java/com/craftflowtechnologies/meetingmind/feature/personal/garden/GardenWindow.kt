@@ -48,12 +48,14 @@ fun GardenWindowTile(
     modifier: Modifier = Modifier,
     height: Dp = 232.dp,
     /** Fixed in tests; the phone's clock otherwise. */
-    now: LocalDateTime? = null
+    now: LocalDateTime? = null,
+    /** Shown in place of the day's question, where the question is already on screen (the Personal home). */
+    line: String? = null
 ) {
     val at = now ?: remember { LocalDateTime.now() }
     val phase = GardenTime.phase(at.toLocalTime())
     val palette = GardenColors.palette(phase, MM.colors.isDark)
-    val question = GardenQuestions.forDay(at.toLocalDate(), at.toLocalTime())
+    val question = line ?: GardenQuestions.forDay(at.toLocalDate(), at.toLocalTime())
     val label = if (phase == GardenPhase.DUSK || phase == GardenPhase.NIGHT) {
         stringResource(R.string.window_waiting_evening)
     } else {
@@ -85,7 +87,7 @@ fun GardenWindowTile(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(stringResource(R.string.window_title), color = palette.inkSoft, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.4.sp)
-            Text(question, color = palette.ink, fontFamily = FontFamily.Serif, fontSize = 19.sp, lineHeight = 24.sp, textAlign = TextAlign.Center, maxLines = 3)
+            Text(question, color = palette.ink, fontFamily = com.craftflowtechnologies.meetingmind.feature.personal.GardenSerif, fontWeight = FontWeight.Medium, fontSize = 19.sp, lineHeight = 24.sp, textAlign = TextAlign.Center, maxLines = 3)
             Box(
                 Modifier.padding(top = 4.dp).heightIn(min = 34.dp).clip(RoundedCornerShape(17.dp)).background(GardenColors.Gold).padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center

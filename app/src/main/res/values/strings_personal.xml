@@ -63,6 +63,11 @@
     <string name="personal_new_journal">Write in your journal</string>
     <string name="personal_new_journal_line">A private page, just for you</string>
     <string name="personal_new_talk_line">Paste a link; keep what\'s worth trying</string>
+    <string name="garden_home_line_empty">Plant something small to grow this week</string>
+    <plurals name="garden_home_line">
+        <item quantity="one">%1$d practice growing in your garden</item>
+        <item quantity="other">%1$d practices growing in your garden</item>
+    </plurals>
     <string name="garden_answer_aloud">Answer out loud</string>
     <string name="garden_write">Write</string>
     <plurals name="garden_lights_count">

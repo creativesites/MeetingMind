@@ -122,7 +122,9 @@ fun HomeBento(
     data: BentoData,
     actions: BentoActions,
     modifier: Modifier = Modifier,
-    circles: HomeCircles = HomeCircles.Loading
+    circles: HomeCircles = HomeCircles.Loading,
+    /** False on the Personal home, which shows the garden itself above the bento. */
+    showGarden: Boolean = true
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (sections.layout) {
@@ -134,16 +136,16 @@ fun HomeBento(
                 }
                 CreateAndCircles(actions, circles, index = 3)
                 if (sections.work) WorkTile(data, actions.onWork, index = 4)
-                if (sections.personal) Reveal(5) { GardenWindowTile(actions.onPersonal, height = 200.dp) }
+                if (sections.personal && showGarden) Reveal(5) { GardenWindowTile(actions.onPersonal, height = 200.dp) }
             }
             HomeLayout.WORK_PERSONAL -> {
                 WorkTile(data, actions.onWork, index = 0)
-                Reveal(1) { GardenWindowTile(actions.onPersonal) }
+                if (showGarden) Reveal(1) { GardenWindowTile(actions.onPersonal) }
                 CreateAndCircles(actions, circles, index = 2)
                 PlanCard(data.plan, index = 4)
             }
             HomeLayout.PERSONAL -> {
-                Reveal(0) { GardenWindowTile(actions.onPersonal) }
+                if (showGarden) Reveal(0) { GardenWindowTile(actions.onPersonal) }
                 CreateAndCircles(actions, circles, index = 1)
                 PlanCard(data.plan, index = 3)
             }
