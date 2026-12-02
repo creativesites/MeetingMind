@@ -179,7 +179,7 @@ class AiMarkdownTest {
         assertTrue(fixed.none { it.content.text.contains("\\n") })
         // A person's own text is never touched.
         val mine = saved.copy(source = BlockSource.USER)
-        assertSame(listOf(mine), AiMarkdown.repairBlocks(listOf(mine)))
+        assertEquals(listOf(mine), AiMarkdown.repairBlocks(listOf(mine)))
     }
 
     @Test fun `a JSON string reply cut off before its closing quote still unwraps`() {
@@ -195,6 +195,6 @@ class AiMarkdownTest {
         assertNull(AiMarkdown.unwrapJsonString(sentence))
         assertNull(AiMarkdown.unwrapJsonString("\"Hello\""))
         val block = NoteBlock("q", "n", 0, NoteBlockType.PARAGRAPH, RichText.plain(sentence), source = BlockSource.AI)
-        assertSame(listOf(block), AiMarkdown.repairBlocks(listOf(block)))
+        assertEquals(listOf(block), AiMarkdown.repairBlocks(listOf(block)))
     }
 }

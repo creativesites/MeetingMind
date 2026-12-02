@@ -26,7 +26,8 @@ object EmptyTemplateSections {
     /** [blocks] without the untouched template sections of [workflow]; [blocks] itself when none. */
     fun prune(blocks: List<NoteBlock>, workflow: RecordingType): List<NoteBlock> {
         if (blocks.none { it.type == NoteBlockType.RECORDING }) return blocks
-        if (blocks.none { it.source in AI_SOURCES }) return blocks
+        // The recording's own card is not AI text: wait until processing has written something.
+        if (blocks.none { it.type != NoteBlockType.RECORDING && it.source in AI_SOURCES }) return blocks
         val userSections = Workflows.template(workflow).sections.filter { it.source == SectionSource.USER }
         if (userSections.isEmpty()) return blocks
         val removable = userSections.filter { section -> isUntouched(blocks, section.key, section.title) }.map { it.key }.toSet()

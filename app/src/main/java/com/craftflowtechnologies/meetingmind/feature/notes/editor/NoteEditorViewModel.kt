@@ -9,6 +9,10 @@ import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
 import com.craftflowtechnologies.meetingmind.core.export.ExportFormat
 import com.craftflowtechnologies.meetingmind.core.export.NoteExportOptions
 import com.craftflowtechnologies.meetingmind.core.export.NoteExportService
+import com.craftflowtechnologies.meetingmind.core.export.SubtitleExporter
+import com.craftflowtechnologies.meetingmind.core.model.Speaker
+import com.craftflowtechnologies.meetingmind.core.notes.TranscriptCopyOptions
+import com.craftflowtechnologies.meetingmind.core.notes.TranscriptText
 import com.craftflowtechnologies.meetingmind.core.model.Attachment
 import com.craftflowtechnologies.meetingmind.core.model.AttachmentKind
 import com.craftflowtechnologies.meetingmind.core.model.BlockSource
@@ -1529,6 +1533,113 @@ class NoteEditorViewModel(application: Application, val noteId: String) : Androi
 
     fun fileSafeTitle(): String =
         (_note.value?.title?.ifBlank { null } ?: "Note").replace(Regex("[^\\p{L}\\p{N} ._-]"), "").trim().take(60).ifBlank { "Note" }
+
+    // ------------------------------------------------------------ take it with you
+
+    /** The meeting of the note's first recording block, or null when the note has no recording. */
+    private fun firstRecordingMeetingId(): String? =
+        _blocks.value.firstOrNull { it.type == NoteBlockType.RECORDING }?.payload?.get(NoteBlock.PAYLOAD_MEETING_ID)
+
+    /** A recording's transcript as plain text, with speakers' current names. */
+    private suspend fun transcriptText(meetingId: String): String = withContext(Dispatchers.IO) {
+        val segments = transcriptOf(meetingId)
+        val speakers = database.speakerDao().getSpeakersForMeetingDirect(meetingId).map {
+            Speaker(it.id, it.meetingId, it.speakerIndex, it.originalLabel, it.customName, it.colorHex, it.confidence)
+        }
+        TranscriptText.format(segments, speakers, TranscriptCopyOptions(speakers = true))
+    }
+
+    /** The text of what [what] names, as plain words. A note with a transcript puts a rule and a heading between them. */
+    suspend fun takeItText(what: TakeWhat): String {
+        val note = copyText(CopyKind.PLAIN).first
+        if (what == TakeWhat.NOTE) return note
+        val transcript = firstRecordingMeetingId()?.let { transcriptText(it) }.orEmpty()
+        return when {
+            what == TakeWhat.TRANSCRIPT -> transcript
+            transcript.isBlank() -> note
+            else -> "$note\n\n---\n\nTranscript\n\n$transcript"
+        }
+    }
+
+    /**
+     * Writes what [what] names as [how] into the shareable cache folder and returns the file, or null
+     * when the format does not apply or the write fails. Whole-note PDF, Word and Markdown reuse the
+     * note exporter. Transcript and combined takes have no PDF or Word writer, so they fall back to a
+     * text file: check the returned file's extension for its real type.
+     */
+    suspend fun takeItFile(what: TakeWhat, how: TakeHow): File? {
+        val dir = File(getApplication<Application>().cacheDir, "exports").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val title = fileSafeTitle()
+        val exportFormat = exportFormatFor(how)
+        val meetingId = firstRecordingMeetingId()
+        return runCatching {
+            when {
+                what == TakeWhat.NOTE && exportFormat != null -> exportForSharing(exportFormat, includePrivate = false)
+                // The transcript alone as a document: the recording's own transcript exporter, with times and speakers.
+                what == TakeWhat.TRANSCRIPT && meetingId != null && exportFormat != null -> transcriptDocument(meetingId, exportFormat, dir, title)
+                exportFormat != null || how == TakeHow.TEXT ->
+                    writeCacheText(File(dir, "$title.${if (how == TakeHow.MARKDOWN) "md" else "txt"}"), takeItText(what))
+                what == TakeWhat.TRANSCRIPT && meetingId != null && how == TakeHow.SRT ->
+                    writeCacheText(File(dir, "$title.srt"), SubtitleExporter.srt(transcriptOf(meetingId)))
+                what == TakeWhat.TRANSCRIPT && meetingId != null && how == TakeHow.VTT ->
+                    writeCacheText(File(dir, "$title.vtt"), SubtitleExporter.vtt(transcriptOf(meetingId)))
+                what == TakeWhat.TRANSCRIPT && meetingId != null && how == TakeHow.AUDIO -> copyRecordingAudio(meetingId, dir, title)
+                else -> null
+            }
+        }.getOrNull()
+    }
+
+    /** The recording's transcript as a PDF, Word or Markdown document, the way the recording page exports it. */
+    private suspend fun transcriptDocument(meetingId: String, format: ExportFormat, dir: File, title: String): File? = withContext(Dispatchers.IO) {
+        val meeting = com.craftflowtechnologies.meetingmind.core.repository.MeetingRepository(getApplication(), database).getMeetingByIdDirect(meetingId)
+            ?: return@withContext null
+        val file = File(dir, "$title transcript.${format.extension}")
+        file.outputStream().use { out ->
+            com.craftflowtechnologies.meetingmind.core.export.ExportManager.write(
+                format = format,
+                contentType = com.craftflowtechnologies.meetingmind.core.export.ExportContentType.TRANSCRIPT,
+                meeting = meeting,
+                segments = transcriptOf(meetingId),
+                decisions = emptyList(),
+                actionItems = emptyList(),
+                summaryText = null,
+                out = out
+            )
+        }
+        file.takeIf { it.length() > 0 }
+    }
+
+    /** The export writer a format uses, or null for the formats that are not whole-note exports. */
+    private fun exportFormatFor(how: TakeHow): ExportFormat? = when (how) {
+        TakeHow.PDF -> ExportFormat.PDF
+        TakeHow.WORD -> ExportFormat.DOCX
+        TakeHow.MARKDOWN -> ExportFormat.MARKDOWN
+        else -> null
+    }
+
+    private suspend fun writeCacheText(file: File, text: String): File = withContext(Dispatchers.IO) {
+        file.apply { writeText(text) }
+    }
+
+    /** Copies the recording's audio file into the cache folder, keeping its extension. Null when it is not a local file. */
+    private suspend fun copyRecordingAudio(meetingId: String, dir: File, title: String): File? {
+        val source = recordings.value[meetingId]?.audioPath?.let { File(it) }?.takeIf { it.isFile } ?: return null
+        val name = if (source.extension.isEmpty()) title else "$title.${source.extension}"
+        return withContext(Dispatchers.IO) { source.copyTo(File(dir, name), overwrite = true) }
+    }
+
+    /** The MIME type to give the share sheet for [how]. */
+    fun mimeFor(how: TakeHow): String = when (how) {
+        TakeHow.COPY, TakeHow.TEXT -> "text/plain"
+        TakeHow.PDF -> ExportFormat.PDF.mimeType
+        TakeHow.WORD -> ExportFormat.DOCX.mimeType
+        TakeHow.MARKDOWN -> ExportFormat.MARKDOWN.mimeType
+        TakeHow.SRT -> ExportFormat.SRT.mimeType
+        TakeHow.VTT -> ExportFormat.VTT.mimeType
+        TakeHow.AUDIO -> "audio/*"
+        TakeHow.PICTURE -> "image/png"
+    }
 
     // ------------------------------------------------------------ saving
 
