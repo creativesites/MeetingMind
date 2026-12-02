@@ -120,4 +120,37 @@ class LlmModelResolverTest {
             LlmModelResolver.resolveForModeOrNull(storage, ModelCapability.TRANSCRIPT_CLEANUP, ModelTier.RECOMMENDED)
         )
     }
+
+    @Test
+    fun `a retired model is passed over when anything else is installed`() {
+        val storage = FakeModelStorage(setOf(ModelCatalog.deepseekR1DistillQwen15b.id, ModelCatalog.qwen25_0_5bInstruct.id))
+        assertEquals(
+            ModelCatalog.qwen25_0_5bInstruct.id,
+            LlmModelResolver.resolve(ModelCatalog.deepseekR1DistillQwen15b.id, storage)
+        )
+    }
+
+    @Test
+    fun `a retired model still runs when it is the only one installed`() {
+        val storage = FakeModelStorage(setOf(ModelCatalog.deepseekR1DistillQwen15b.id))
+        assertEquals(
+            ModelCatalog.deepseekR1DistillQwen15b.id,
+            LlmModelResolver.resolve(ModelCatalog.qwen25_1_5bInstruct.id, storage)
+        )
+    }
+
+    @Test
+    fun `every stage uses the model the person picked when it is installed`() {
+        val storage = FakeModelStorage(setOf(ModelCatalog.qwen25_0_5bInstruct.id, ModelCatalog.phi4MiniInstruct.id))
+        val before = LlmModelResolver.userSelectedModelId
+        try {
+            LlmModelResolver.userSelectedModelId = ModelCatalog.phi4MiniInstruct.id
+            assertEquals(
+                ModelCatalog.phi4MiniInstruct.id,
+                LlmModelResolver.resolveForModeOrNull(storage, ModelCapability.TRANSCRIPT_CLEANUP, ModelTier.LIGHTWEIGHT)
+            )
+        } finally {
+            LlmModelResolver.userSelectedModelId = before
+        }
+    }
 }

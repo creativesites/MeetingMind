@@ -917,11 +917,14 @@ class ModelRepository(
     private val aiModelDao = database.aiModelDao()
 
     val models: Flow<List<AiModelInfo>> = aiModelDao.getAllModels().map { entities ->
-        if (entities.isEmpty()) {
+        val all = if (entities.isEmpty()) {
             ModelCatalog.entries
         } else {
             entities.map { it.toDomain() }
         }
+        // A retired model stays listed only where it is already installed, so it can be removed.
+        // A model this phone can't run (LiteRT-LM on a 32-bit phone) is never offered.
+        all.filter { (it.id !in ModelCatalog.retiredLlmIds || it.isInstalled) && com.craftflowtechnologies.meetingmind.ai.llm.LocalLanguageModels.runsOnThisPhone(it.id) }
     }.flowOn(Dispatchers.IO)
 
     /** Ensures the catalog has been written to Room at least once, reflecting real on-disk install state. */

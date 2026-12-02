@@ -186,7 +186,14 @@ object TranscriptQualityEvaluator {
  * Metrics only — this never contains transcript text, which is why it is safe to store alongside
  * the meeting and to include in a diagnostic export.
  */
-fun TranscriptQualityReport.toJson(): String = org.json.JSONObject().apply {
+fun TranscriptQualityReport.toJson(): String = toJson(emptyMap())
+
+/**
+ * [toJson] plus [provenance]: what produced this transcript and its notes (model ids, how much
+ * speech the detector found). Values must be ids and numbers, never transcript text.
+ */
+fun TranscriptQualityReport.toJson(provenance: Map<String, Any?>): String = org.json.JSONObject().apply {
+    provenance.forEach { (key, value) -> if (value != null) put(key, value) }
     put("wordCount", wordCount)
     put("paragraphCount", paragraphCount)
     put("utteranceCount", utteranceCount)

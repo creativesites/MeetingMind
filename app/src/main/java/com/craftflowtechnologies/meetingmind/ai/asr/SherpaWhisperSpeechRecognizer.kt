@@ -55,16 +55,13 @@ class SherpaWhisperSpeechRecognizer(
 
         return try {
             onProgress(0.05f, "Preparing audio for transcription...")
-            val decoded = AudioFormatConverter.decodeToMono16k(audioFile)
-            if (decoded.samples.isEmpty()) {
+            val decoded = com.craftflowtechnologies.meetingmind.core.audio.PreparedAudio.open(audioFile)
+            if (decoded.sampleCount == 0L) {
                 onProgress(1.0f, "No audio to transcribe")
                 return AiResult.Success(emptyList())
             }
 
-            val whisperLanguage = when (val lang = options.language.lowercase().trim()) {
-                "", "auto" -> ""
-                else -> lang
-            }
+            val whisperLanguage = WhisperLanguage.toWhisperCode(options.language)
             val config = OfflineRecognizerConfig(
                 featConfig = FeatureConfig(sampleRate = AudioFormatConverter.TARGET_SAMPLE_RATE, featureDim = FEATURE_DIM),
                 modelConfig = OfflineModelConfig(
@@ -86,11 +83,13 @@ class SherpaWhisperSpeechRecognizer(
             val recognizer = SherpaEngineManager.getOrCreateRecognizer(cacheKey, config)
 
             val sampleRate = AudioFormatConverter.TARGET_SAMPLE_RATE
-            val decodedDurationMs = decoded.samples.size.toLong() * 1000L / sampleRate
+            val decodedDurationMs = decoded.sampleCount * 1000L / sampleRate
             val windows = AsrContextBuilder.buildWindows(
                 regions = speechRegions,
                 totalDurationMs = minOf(totalDurationMs.takeIf { it > 0 } ?: decodedDurationMs, decodedDurationMs),
-                config = options.windowConfig
+                // Whisper hears at most 30 s per decode; keep windows well inside it, even after a
+                // short trailing window is absorbed into the one before.
+                config = if (options.windowConfig == com.craftflowtechnologies.meetingmind.ai.transcript.AsrWindowConfig()) WHISPER_WINDOWS else options.windowConfig
             )
             if (windows.isEmpty()) {
                 onProgress(1.0f, "No speech to transcribe")
@@ -110,7 +109,7 @@ class SherpaWhisperSpeechRecognizer(
                         if (alreadyDone.isNotEmpty()) "Resuming — transcribing ${index + 1} of ${windows.size}..."
                         else "Transcribing ${index + 1} of ${windows.size}..."
                     )
-                    val words = decodeWindow(recognizer, decoded.samples, sampleRate, window)
+                    val words = decodeWindow(recognizer, decoded, sampleRate, window)
                     checkpoints?.append(meetingId, modelId, windows, index, words)
                     options.onWindowDone?.invoke(window.startMs, window.endMs, words)
                     perWindowWords += words
@@ -129,21 +128,23 @@ class SherpaWhisperSpeechRecognizer(
 
     private fun decodeWindow(
         recognizer: com.k2fsa.sherpa.onnx.OfflineRecognizer,
-        samples: FloatArray,
+        audio: com.craftflowtechnologies.meetingmind.core.audio.PcmAudio,
         sampleRate: Int,
         window: AsrWindow
     ): List<CanonicalWord> {
-        val startSample = (window.startMs * sampleRate / 1000L).toInt().coerceIn(0, samples.size)
-        val endSample = (window.endMs * sampleRate / 1000L).toInt().coerceIn(startSample, samples.size)
+        val startSample = (window.startMs * sampleRate / 1000L).toInt().coerceIn(0, audio.sampleCount.toInt())
+        val endSample = (window.endMs * sampleRate / 1000L).toInt().coerceIn(startSample, audio.sampleCount.toInt())
         if (endSample <= startSample) return emptyList()
 
         val stream = recognizer.createStream()
         return try {
-            stream.acceptWaveform(samples.copyOfRange(startSample, endSample), sampleRate)
+            stream.acceptWaveform(audio.read(startSample.toLong(), endSample.toLong()), sampleRate)
             recognizer.decode(stream)
             val result = recognizer.getResult(stream)
             if (result.text.isBlank()) emptyList()
-            else buildWords(result.text, result.tokens, result.timestamps, window.startMs, window.endMs)
+            else WhisperHallucinationFilter.clean(
+                buildWords(result.text, result.tokens, result.timestamps, window.startMs, window.endMs)
+            )
         } finally {
             stream.release()
         }
@@ -154,8 +155,10 @@ class SherpaWhisperSpeechRecognizer(
      *
      * Whisper tokens use byte-level BPE with leading space indicators (' ', 'Ġ', or ' ').
      * If token-level decomposition is present, it constructs words and aligns their start times
-     * to the earliest token's timestamp. If token timestamps are unavailable, it falls back to
-     * linearly interpolating word boundaries across the window duration.
+     * to the earliest token's timestamp. If there are fewer timestamps than tokens (sherpa-onnx
+     * sometimes returns none for Whisper), the token timings are ignored: the words are spread
+     * across the window in proportion to their length, ending exactly at [windowEndMs]. With no
+     * tokens at all, it falls back to splitting the text on whitespace and interpolating evenly.
      */
     internal fun buildWords(
         text: String,
@@ -184,6 +187,13 @@ class SherpaWhisperSpeechRecognizer(
                     pending.last().text.append(cleaned)
                 }
             }
+        }
+
+        // Token timings are only trusted when there is one per token. Otherwise every word would
+        // share the window start, so keep the words and spread them across the window by length.
+        if (tokens.isNotEmpty() && timestamps.size < tokens.size) {
+            val textOnly = pending.map { it.text.toString().trim() }.filter { it.isNotEmpty() }
+            if (textOnly.isNotEmpty()) return spreadByLength(textOnly, windowStartMs, windowEndMs)
         }
 
         val wordsFromTokens = pending.mapIndexedNotNull { index, word ->
@@ -223,8 +233,34 @@ class SherpaWhisperSpeechRecognizer(
         }
     }
 
+    /**
+     * Gives each word a share of the window in proportion to its character length, in order, so
+     * longer words get more time. The last word ends exactly at [windowEndMs].
+     */
+    private fun spreadByLength(words: List<String>, windowStartMs: Long, windowEndMs: Long): List<CanonicalWord> {
+        val durationMs = (windowEndMs - windowStartMs).coerceAtLeast(0L)
+        val totalChars = words.sumOf { it.length.toLong() }.coerceAtLeast(1L)
+        var consumedChars = 0L
+        return words.mapIndexed { index, wordText ->
+            val startChars = consumedChars
+            consumedChars += wordText.length
+            val start = windowStartMs + durationMs * startChars / totalChars
+            val end = if (index == words.lastIndex) windowEndMs else windowStartMs + durationMs * consumedChars / totalChars
+            CanonicalWord(
+                id = "w${windowStartMs}_$index",
+                text = wordText,
+                startMs = start,
+                endMs = maxOf(end, start),
+                confidence = null,
+                source = TranscriptSource.LOCAL_ASR
+            )
+        }
+    }
+
     private companion object {
         const val FEATURE_DIM = 80
-        const val NUM_THREADS = 2
+        /** Up to four big cores; two on small phones. */
+        val NUM_THREADS = Runtime.getRuntime().availableProcessors().let { if (it >= 6) 4 else 2 }
+        val WHISPER_WINDOWS = com.craftflowtechnologies.meetingmind.ai.transcript.AsrWindowConfig(targetWindowMs = 24_000L, maxWindowMs = 27_000L)
     }
 }

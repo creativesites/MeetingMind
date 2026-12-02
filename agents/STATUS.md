@@ -10,6 +10,14 @@ Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
 - **Defaults taken (founder to confirm):** free 30 min refills monthly (server); the 30 free actions stay a second meter; Switch home in menu + avatar long-press.
 - **Not verified on a device.** The notification-stop path skips the pre-flight (uses the default rule).
 
+## Transcription and local AI overhaul (2026-12-02, branch `ccr-82a8bf7e-2m3b8h`)
+- **Why:** notes from local models got worse and one recording transcribed nothing. Audit and plan: `docs/TRANSCRIPTION_AND_LOCAL_AI_AUDIT.md`; Part 3 there lists what was done.
+- **LLM:** each model's own chat template, factual sampling, a real output cap, `<think>` stripped before parsing, one model per recording (kept loaded), `[L1]` line ids. DeepSeek-R1 retired (hidden unless installed).
+- **Audio:** decode once to a 16 kHz PCM cache that VAD and ASR stream from (`core/audio/PreparedAudio.kt`); upward gain for quiet audio; VAD retries at 0.3 and keeps loud stretches it missed; the decoder's real output format is read; mic source `VOICE_RECOGNITION`. Whisper language codes, hallucination filter and word timing fixed.
+- **Gemma 4 E2B on LiteRT-LM 0.16.1** (`LiteRtLmLanguageModel`, about +21 MB arm64). Offered and suggested on 64-bit phones with 6 GB+ RAM. The file is pinned (hash checked) and was run here with the app's prompt: good notes. `JsonRepair` fixes its stray `}`. Not yet run on a phone.
+- **Golden set:** the developer "Run audio benchmark" row also scores transcripts against `name.ref.txt` (word error rate, speech kept, speed). Recordings still need collecting.
+- **Open:** nothing run on a phone; diarization still loads the whole recording into memory; Parakeet beam search and the map-reduce note pipeline not started.
+
 ## Learning homes, study studio, titles and questions (2026-12-02)
 - **Approved design:** `design/learning-homes/` (canvas "MeetingMind: Learning homes redesign"). Every Learning screen works in light and dark.
 - **Learn home style (main home):** `feature/learn/mainhome`: morning (today's classes, Record this class, warm-up), evening (night sky, Tonight's path, from class today, exams), first day (courses, class times, first lecture). Class times: `ClassTimetableStore` (by hand) plus calendar events matched to course names/codes when calendar access is granted.

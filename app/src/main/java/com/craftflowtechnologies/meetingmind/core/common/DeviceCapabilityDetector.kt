@@ -36,7 +36,7 @@ object DeviceCapabilityDetector {
         // Several speech models exist (Parakeet, Whisper, Omnilingual); which one suits depends on
         // the phone's memory and the language. The phone's own language is the best guess here.
         val recommendedAsr = recommendedAsrModelId(totalRamGb, java.util.Locale.getDefault().language)
-        val recommendedLlm = recommendedLlmModelId(totalRamGb)
+        val recommendedLlm = recommendedLlmModelId(totalRamGb, is64Bit = isArm64)
 
         return DeviceCapabilities(
             totalRamGb = "%.1f".format(totalRamGb).toFloat(),
@@ -50,20 +50,23 @@ object DeviceCapabilityDetector {
     }
 
     /**
-     * Two real Meeting Intelligence models exist as of Phase 3C: Recommended (1.5B, needs
-     * [ModelCatalog.qwen25_1_5bInstruct]'s recommendedRamMb) and Lightweight (0.5B, for devices
-     * under that bar). This is only ever a starting suggestion the user can override in Model
-     * Manager — it never auto-downloads anything. Pulled out as a pure function (no Context) so
-     * the threshold logic itself is directly unit-testable without Robolectric.
+     * The language model to suggest: Gemma 4 E2B on a 64-bit phone with its recommended memory
+     * (LiteRT-LM ships only 64-bit code), Qwen2.5 1.5B on a phone with enough for that, else
+     * Qwen2.5 0.5B. Only ever a starting suggestion the user can override in Model Manager; it
+     * never downloads anything. Pure (no Context), so the thresholds are unit-testable.
      */
-    fun recommendedLlmModelId(totalRamGb: Float): String {
+    fun recommendedLlmModelId(totalRamGb: Float, is64Bit: Boolean = is64BitPhone()): String {
         val totalRamMb = totalRamGb * 1024f
-        return if (totalRamMb < ModelCatalog.qwen25_1_5bInstruct.recommendedRamMb) {
-            ModelCatalog.qwen25_0_5bInstruct.id
-        } else {
-            ModelCatalog.qwen25_1_5bInstruct.id
+        return when {
+            is64Bit && totalRamMb >= ModelCatalog.gemma4E2bInstruct.recommendedRamMb -> ModelCatalog.gemma4E2bInstruct.id
+            totalRamMb >= ModelCatalog.qwen25_1_5bInstruct.recommendedRamMb -> ModelCatalog.qwen25_1_5bInstruct.id
+            else -> ModelCatalog.qwen25_0_5bInstruct.id
         }
     }
+
+    /** True when this phone runs 64-bit code (and so can run LiteRT-LM models). True where unknown. */
+    fun is64BitPhone(): Boolean =
+        runCatching { android.os.Build.SUPPORTED_64_BIT_ABIS.isNotEmpty() }.getOrDefault(true)
 
     /** The speech model to suggest for [language] on a phone with [totalRamGb]. Pure, see [AsrModelResolver.recommended]. */
     fun recommendedAsrModelId(totalRamGb: Float, language: String?): String =

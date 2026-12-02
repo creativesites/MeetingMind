@@ -7,7 +7,7 @@ import com.craftflowtechnologies.meetingmind.ai.cloud.GeminiIntelligenceEngine
 import com.craftflowtechnologies.meetingmind.ai.common.AiResult
 import com.craftflowtechnologies.meetingmind.ai.llm.FallbackMeetingIntelligenceEngine
 import com.craftflowtechnologies.meetingmind.ai.llm.MeetingIntelligenceEngine
-import com.craftflowtechnologies.meetingmind.ai.llm.MediaPipeLanguageModel
+import com.craftflowtechnologies.meetingmind.ai.llm.LocalLanguageModels
 import com.craftflowtechnologies.meetingmind.ai.llm.RealMeetingIntelligenceEngine
 import com.craftflowtechnologies.meetingmind.ai.llm.RecordingTitles
 import com.craftflowtechnologies.meetingmind.ai.modelmanagement.LlmEngineManager
@@ -80,7 +80,7 @@ object RecordingTitleBackfill {
 
             val localEngine: MeetingIntelligenceEngine? = installedModel?.let { modelId ->
                 RealMeetingIntelligenceEngine(
-                    languageModel = MediaPipeLanguageModel(context, modelStorage, modelId = modelId),
+                    languageModel = LocalLanguageModels.create(context, modelStorage, modelId),
                     contextLengthTokens = ModelCatalog.entries.find { it.id == modelId }?.contextLengthTokens
                         ?: DEFAULT_CONTEXT_TOKENS
                 )

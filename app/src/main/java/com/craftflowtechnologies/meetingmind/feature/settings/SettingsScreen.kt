@@ -1239,7 +1239,14 @@ private fun AudioBenchmarkRow() {
                 report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val dir = context.getExternalFilesDir("benchmark") ?: context.filesDir
                     dir.mkdirs()
-                    runCatching { com.craftflowtechnologies.meetingmind.core.audio.AudioBenchmark.runFolder(dir) + "\n\nFolder: ${dir.path}" }.getOrElse { "The benchmark stopped: ${it.message}" }
+                    val sound = runCatching { com.craftflowtechnologies.meetingmind.core.audio.AudioBenchmark.runFolder(dir) }.getOrElse { "The sound benchmark stopped: ${it.message}" }
+                    // Recordings with a `name.ref.txt` are also transcribed and scored for accuracy.
+                    val words = runCatching {
+                        com.craftflowtechnologies.meetingmind.ai.benchmark.TranscriptGoldenSet.runFolder(
+                            dir, com.craftflowtechnologies.meetingmind.ai.modelmanagement.LocalModelStorage(context)
+                        )
+                    }.getOrElse { "The transcript benchmark stopped: ${it.message}" }
+                    "$sound\n\n$words\n\nFolder: ${dir.path}"
                 }
                 running = false
             }
@@ -1248,7 +1255,7 @@ private fun AudioBenchmarkRow() {
     ) {
         Column(Modifier.weight(1f)) {
             Text("Run audio benchmark (developer)", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-            Text(if (running) "Scoring…" else "Scores the sound detector on recordings and labels in this app's benchmark folder.", fontSize = 12.5.sp, color = InkMuted)
+            Text(if (running) "Scoring…" else "Scores the sound detector and transcript accuracy on recordings, labels and reference texts in this app's benchmark folder.", fontSize = 12.5.sp, color = InkMuted)
         }
     }
     report?.let { r ->

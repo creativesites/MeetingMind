@@ -91,6 +91,13 @@ object AsrModelResolver {
         val family = familyOf(modelId) ?: return Fit.NONE
         val code = normalizeLanguage(language)
         return when {
+            // Language not known: Parakeet and Whisper write punctuated, cased text; Omnilingual
+            // writes lowercase with no punctuation, which reads badly and weakens the notes. It
+            // still works, so it is used only when nothing else is installed.
+            code.isBlank() || code == "auto" -> when (family) {
+                Family.PARAKEET, Family.WHISPER -> Fit.BEST
+                Family.OMNILINGUAL -> Fit.WORKS
+            }
             SupportedLanguages.isAfricanLanguage(code) -> when (family) {
                 Family.OMNILINGUAL -> Fit.BEST
                 Family.WHISPER -> if (code in WHISPER_AFRICAN_LANGUAGES) Fit.WORKS else Fit.NONE

@@ -41,6 +41,8 @@ okhttp = "4.12.0"
 revenuecat = "10.28.0"
 commonsCompress = "1.28.0"
 mediapipeTasksGenai = "0.10.35"
+# 0.16.1 is the newest release whose Kotlin metadata this project's Kotlin 2.2 compiler can read.
+litertlm = "0.16.1"
 media3 = "1.11.0"
 workRuntimeKtx = "2.11.2"
 javaDiffUtils = "4.12"
@@ -105,6 +107,7 @@ revenuecat-purchases = { group = "com.revenuecat.purchases", name = "purchases",
 okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp" }
 commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commonsCompress" }
 mediapipe-tasks-genai = { group = "com.google.mediapipe", name = "tasks-genai", version.ref = "mediapipeTasksGenai" }
+litertlm-android = { group = "com.google.ai.edge.litertlm", name = "litertlm-android", version.ref = "litertlm" }
 androidx-media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
 androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
 androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }

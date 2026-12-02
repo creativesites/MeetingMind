@@ -300,6 +300,9 @@ dependencies {
   // On-device LLM runtime for local Meeting Intelligence (see docs/AI_ARCHITECTURE.md). Runs a
   // downloaded-on-demand .task model fully offline; never makes a network call itself.
   implementation(libs.mediapipe.tasks.genai)
+  // Second on-device LLM runtime, for `.litertlm` models (Gemma 4). Fully offline. Ships 64-bit
+  // native code only; on armeabi-v7a the LiteRT-LM models are simply unavailable.
+  implementation(libs.litertlm.android)
   // Global playback architecture: a single MediaSessionService-backed player, exposing standard
   // Android media controls (notification/lock-screen/Bluetooth). See docs/ARCHITECTURE.md.
   implementation(libs.androidx.media3.session)

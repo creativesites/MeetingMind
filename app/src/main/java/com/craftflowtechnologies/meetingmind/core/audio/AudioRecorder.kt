@@ -108,7 +108,10 @@ class AudioRecorder(private val context: Context) {
         )
         try {
             recorder.apply {
-                setAudioSource(MediaRecorder.AudioSource.MIC)
+                // Tuned for speech recognition: no automatic gain pumping or aggressive noise
+                // suppression, which smear consonants. Quiet results are levelled before
+                // transcription (core/audio/PreparedAudio.kt).
+                setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
                 setOutputFormat(if (useAdts) MediaRecorder.OutputFormat.AAC_ADTS else MediaRecorder.OutputFormat.MPEG_4)
                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                 setAudioEncodingBitRate(128000)

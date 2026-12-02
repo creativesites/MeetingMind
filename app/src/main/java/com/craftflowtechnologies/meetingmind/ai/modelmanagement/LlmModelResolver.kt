@@ -16,6 +16,20 @@ import com.craftflowtechnologies.meetingmind.core.model.ModelCapability
 object LlmModelResolver {
 
     /**
+     * The model the person picked in Settings, kept current by the preferences store. Null when
+     * they never chose one. Every on-device stage (cleanup, notes, sermons, lectures, Ask) prefers
+     * it, so the choice they made is what actually writes their notes.
+     */
+    @Volatile var userSelectedModelId: String? = null
+
+    /** Installed language models, best first, with retired models only as a last resort. */
+    private fun installedFor(modelStorage: ModelStorage, capability: ModelCapability) =
+        ModelCatalog.entries
+            .filter { capability in it.capability }
+            .filter { modelStorage.isInstalled(it.id) }
+            .let { all -> all.filter { it.id !in ModelCatalog.retiredLlmIds }.ifEmpty { all } }
+
+    /**
      * Returns the id of the LLM to run: [selectedModelId] when its files are really installed,
      * otherwise the best installed alternative (highest tier first, since a user who deleted their
      * pick is better served by the strongest thing they still have than by an arbitrary one).
@@ -29,11 +43,9 @@ object LlmModelResolver {
         modelStorage: ModelStorage,
         capability: ModelCapability = ModelCapability.SUMMARIZATION
     ): String {
-        if (modelStorage.isInstalled(selectedModelId)) return selectedModelId
+        if (modelStorage.isInstalled(selectedModelId) && selectedModelId !in ModelCatalog.retiredLlmIds) return selectedModelId
 
-        return ModelCatalog.entries
-            .filter { capability in it.capability }
-            .filter { modelStorage.isInstalled(it.id) }
+        return installedFor(modelStorage, capability)
             .maxByOrNull { it.tier.ordinal }
             ?.id
             ?: selectedModelId
@@ -49,9 +61,7 @@ object LlmModelResolver {
      * asked for.
      */
     fun resolveSmallestInstalled(modelStorage: ModelStorage, capability: ModelCapability): String? =
-        ModelCatalog.entries
-            .filter { capability in it.capability }
-            .filter { modelStorage.isInstalled(it.id) }
+        installedFor(modelStorage, capability)
             .minByOrNull { it.tier.ordinal }
             ?.id
 
@@ -68,10 +78,9 @@ object LlmModelResolver {
         capability: ModelCapability,
         preferredTier: com.craftflowtechnologies.meetingmind.core.model.ModelTier
     ): String? {
-        val installed = ModelCatalog.entries
-            .filter { capability in it.capability }
-            .filter { modelStorage.isInstalled(it.id) }
+        val installed = installedFor(modelStorage, capability)
         if (installed.isEmpty()) return null
+        userSelectedModelId?.let { chosen -> installed.find { it.id == chosen }?.let { return it.id } }
         return installed.find { it.tier == preferredTier }?.id
             ?: installed.minByOrNull { kotlin.math.abs(it.tier.ordinal - preferredTier.ordinal) }?.id
     }
