@@ -46,10 +46,17 @@ class StudyRepository(
     private val database: MeetMindDatabase
 ) {
     private val sessionDao = database.learningSessionDao()
+    private val noteDao = database.noteDao()
     private val conceptDao = database.learningConceptDao()
     private val activityDao = database.learningActivityDao()
     private val attemptDao = database.activityAttemptDao()
     private val scheduleDao = database.reviewScheduleDao()
+
+    /** The session with its note's live title, so Learning never shows a title the note no longer has. */
+    private suspend fun com.craftflowtechnologies.meetingmind.core.database.LearningSessionEntity.withLiveTitle(): LearningSession {
+        val live = noteDao.getById(noteId)?.title?.trim().orEmpty()
+        return (if (live.isNotBlank()) copy(title = live) else this).toDomain()
+    }
     private val noteRepository = NoteRepository(context, database)
 
     suspend fun getOrCreateSessionForNote(noteId: String, courseName: String? = null): LearningSession = withContext(Dispatchers.IO) {
@@ -128,14 +135,14 @@ class StudyRepository(
     }
 
     suspend fun getSession(id: String): LearningSession? = withContext(Dispatchers.IO) {
-        sessionDao.getById(id)?.toDomain()
+        sessionDao.getById(id)?.withLiveTitle()
     }
 
     fun observeSession(id: String): Flow<LearningSession?> =
-        sessionDao.observeById(id).map { it?.toDomain() }
+        sessionDao.observeById(id).map { it?.withLiveTitle() }
 
     fun observeAllSessions(): Flow<List<LearningSession>> =
-        sessionDao.observeAll().map { list -> list.map { it.toDomain() } }
+        sessionDao.observeAll().map { list -> list.map { it.withLiveTitle() } }
 
     fun observeConcepts(sessionId: String): Flow<List<LearningConcept>> =
         conceptDao.observeBySession(sessionId).map { list -> list.map { it.toDomain() } }

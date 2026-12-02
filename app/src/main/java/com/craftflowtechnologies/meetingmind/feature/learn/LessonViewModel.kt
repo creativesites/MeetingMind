@@ -216,6 +216,17 @@ class LessonViewModel(
         }
     }
 
+    /**
+     * Renames the lecture. The lecture's title is its note's title, so renaming the note is the
+     * whole job: the session, its activities and the course lists follow from there.
+     */
+    fun renameLecture(newTitle: String) {
+        val clean = newTitle.trim()
+        if (clean.isBlank()) return
+        _state.update { it.copy(title = clean) }
+        viewModelScope.launch { services.notes.renameNote(noteId, clean) }
+    }
+
     // ---------------------------------------------------------------- Ask about this lecture
 
     /** Changes where Ask looks. Only "this course" is offered when the lecture has a course. */

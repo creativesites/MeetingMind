@@ -63,6 +63,7 @@ fun CourseScreen(
     onOpenExamPlan: () -> Unit,
     onOpenLecture: (CourseLecture) -> Unit,
     onAddLecture: () -> Unit,
+    onRename: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     StudyTheme {
@@ -77,7 +78,7 @@ fun CourseScreen(
                     }
                     return@HomeScaffold
                 }
-                item(key = "title") { Title(state) }
+                item(key = "title") { Title(state, onRename) }
                 item(key = "status") { Status(state, onOpenExamPlan) }
                 item(key = "knowing") { Knowing(state) }
                 item(key = "actions") { Actions(onPractise, onOpenExamPlan) }
@@ -104,7 +105,7 @@ private fun Back(onBack: () -> Unit) {
 }
 
 @Composable
-private fun Title(state: CourseUiState) {
+private fun Title(state: CourseUiState, onRename: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(MM.space.xs)) {
         state.code?.let { Text(it, style = MM.type.caption, color = MM.colors.accent) }
         Text(
@@ -118,6 +119,7 @@ private fun Title(state: CourseUiState) {
             style = MM.type.secondary,
             color = MM.colors.inkSecondary
         )
+        TextAction("Rename course", onRename, modifier = Modifier.testTag("course_rename"))
     }
 }
 
