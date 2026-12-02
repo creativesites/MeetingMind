@@ -595,6 +595,21 @@ fun NoteEditorScreen(
                 .padding(padding),
             contentPadding = PaddingValues(start = 14.dp, end = 20.dp, bottom = 120.dp)
         ) {
+            // The lecture's view switch, at the top of its note: Notes is selected, Study opens the lesson.
+            if (onOpenLesson != null && com.craftflowtechnologies.meetingmind.feature.learn.LessonEntry.shows(
+                    currentNote.workflow,
+                    notebooks.firstOrNull { it.id == currentNote.notebookId }?.space
+                )
+            ) item(key = "lesson_tabs") {
+                com.craftflowtechnologies.meetingmind.feature.learn.ui.common.LectureTabs(
+                    selected = com.craftflowtechnologies.meetingmind.feature.learn.ui.common.LectureTab.NOTES,
+                    onSelect = { tab ->
+                        if (tab == com.craftflowtechnologies.meetingmind.feature.learn.ui.common.LectureTab.STUDY) onOpenLesson(currentNote.id)
+                    },
+                    showPractice = false,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)
+                )
+            }
             if (showLessonFilter) {
                 item(key = "lesson_filter") {
                     LessonNoteFilterBar(

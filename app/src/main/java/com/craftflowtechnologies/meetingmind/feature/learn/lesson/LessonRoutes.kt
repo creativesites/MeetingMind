@@ -40,6 +40,7 @@ import com.craftflowtechnologies.meetingmind.feature.readtome.ReadToMeSheet
  * - [onPractise] (sessionId): the practice round for the whole lecture: the bar's Practice pill, and "Quiz me on this"
  *   after an Ask answer.
  * - [onQuizConcept] (sessionId, conceptId): a practice round for one concept, from the concept sheet's "Quiz me on this".
+ * - [onRename] (): renames the lecture, which renames its note. The pencil in the lesson header. The main session wires it.
  * - [onOpenRecording] (meetingId, startAtMs): the recording's detail, at a moment, when the lesson cannot play it in
  *   place (the "Listen and fix" line; null start for the top of the recording).
  * - [onCreateCircle]: the share sheet's "Create a study circle" (the host opens the Circle form).
@@ -52,6 +53,8 @@ data class LessonActions(
     val onQuizConcept: (sessionId: String, conceptId: String) -> Unit,
     val onOpenRecording: (meetingId: String, startAtMs: Long?) -> Unit,
     val onCreateCircle: () -> Unit = {},
+    /** Renames the lecture (and its note). The default does nothing until the main session wires it. */
+    val onRename: () -> Unit = {},
     /** Opens Plans from the allowance panel (the trigger says why). The default does nothing. */
     val onOpenPlans: (PaywallTrigger) -> Unit = {},
     /** "Explain it aloud" for one concept of this lecture. */
@@ -72,6 +75,7 @@ fun LessonHost(noteId: String, actions: LessonActions) {
     val conceptFlags by vm.conceptFlags.collectAsState()
     val askTurns by vm.askTurns.collectAsState()
     val askScope by vm.askScope.collectAsState()
+    val checkMarks by vm.checkMarks.collectAsState()
     var openConcept by rememberSaveable { mutableStateOf<String?>(null) }
     var askOpen by rememberSaveable { mutableStateOf(false) }
     var readAloud by remember { mutableStateOf(false) }
@@ -127,6 +131,9 @@ fun LessonHost(noteId: String, actions: LessonActions) {
         onOpenPremiumPlans = { actions.onOpenPlans(PaywallTrigger.PREMIUM_ACTION) },
         onToggleConceptHidden = { id -> vm.toggleConceptHidden(id) },
         onRenameConcept = vm::renameConcept,
+        onRename = actions.onRename,
+        checkMarks = checkMarks,
+        onMarkAnswer = { check, answer -> vm.markAnswer(check, answer) },
         ask = ask,
         onAskQuestion = vm::ask,
         onAskGeneral = vm::askGenerally,

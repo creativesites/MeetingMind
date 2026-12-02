@@ -19,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Pause
@@ -27,14 +29,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -54,8 +60,6 @@ import androidx.compose.ui.unit.dp
 import com.craftflowtechnologies.meetingmind.core.aireport.AiFeature
 import com.craftflowtechnologies.meetingmind.core.aireport.AiReportSource
 import com.craftflowtechnologies.meetingmind.core.aireport.ReportAiAction
-import com.craftflowtechnologies.meetingmind.core.companion.CompanionPage
-import com.craftflowtechnologies.meetingmind.core.companion.CompanionState
 import com.craftflowtechnologies.meetingmind.core.ui.mm.EmptyState
 import com.craftflowtechnologies.meetingmind.core.ui.mm.HeroCard
 import com.craftflowtechnologies.meetingmind.core.ui.mm.MMCard
@@ -63,38 +67,49 @@ import com.craftflowtechnologies.meetingmind.core.ui.mm.PrimaryButton
 import com.craftflowtechnologies.meetingmind.core.ui.mm.SecondaryButton
 import com.craftflowtechnologies.meetingmind.core.ui.mm.StatusKind
 import com.craftflowtechnologies.meetingmind.core.ui.mm.StatusLine
-import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.ZuriSlot
 import com.craftflowtechnologies.meetingmind.feature.learn.ExplainMode
+import com.craftflowtechnologies.meetingmind.feature.learn.ExplainState
 import com.craftflowtechnologies.meetingmind.feature.learn.LessonKitStatus
 import com.craftflowtechnologies.meetingmind.feature.learn.LessonSection
 import com.craftflowtechnologies.meetingmind.feature.learn.LessonState
 import com.craftflowtechnologies.meetingmind.feature.learn.LessonTerm
+import com.craftflowtechnologies.meetingmind.feature.learn.PartState
 import com.craftflowtechnologies.meetingmind.feature.learn.QuickCheck
+import com.craftflowtechnologies.meetingmind.feature.learn.StudyCheck
 import com.craftflowtechnologies.meetingmind.feature.learn.StressedMoment
 import com.craftflowtechnologies.meetingmind.feature.learn.StudyKit
 import com.craftflowtechnologies.meetingmind.feature.learn.StudyTheme
 import com.craftflowtechnologies.meetingmind.feature.learn.TimeRange
-import com.craftflowtechnologies.meetingmind.feature.learn.ExplainState
 import com.craftflowtechnologies.meetingmind.feature.learn.formatLectureTime
+import com.craftflowtechnologies.meetingmind.feature.learn.lesson.CheckMarkState
 import com.craftflowtechnologies.meetingmind.feature.learn.lesson.ConceptFlags
 import com.craftflowtechnologies.meetingmind.feature.learn.lesson.LegacyLesson
 import com.craftflowtechnologies.meetingmind.feature.learn.lesson.LessonAskScope
+import com.craftflowtechnologies.meetingmind.feature.learn.lesson.partStates
+import com.craftflowtechnologies.meetingmind.feature.learn.lesson.stressedBySection
 import com.craftflowtechnologies.meetingmind.feature.learn.ui.ask.AskCiteTarget
 import com.craftflowtechnologies.meetingmind.feature.learn.ui.ask.AskSheet
 import com.craftflowtechnologies.meetingmind.feature.learn.ui.ask.AskSheetScope
 import com.craftflowtechnologies.meetingmind.feature.learn.ui.ask.LessonAskUi
 import com.craftflowtechnologies.meetingmind.feature.learn.ui.ask.toSheetUi
+import com.craftflowtechnologies.meetingmind.feature.learn.ui.common.LectureTab
+import com.craftflowtechnologies.meetingmind.feature.learn.ui.common.LectureTabs
 import com.craftflowtechnologies.meetingmind.feature.learn.ui.lesson.LessonOverflowMenu
+import com.craftflowtechnologies.meetingmind.ui.theme.LearningReadingFamily
+import com.craftflowtechnologies.meetingmind.ui.theme.LearningTheme
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
+import kotlinx.coroutines.launch
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /**
- * The Study lesson page (design/study/Lesson.dc.html). The lecture is the page: a summary to hear, what the lecturer
- * stressed (each one plays from its moment), the sections with tappable terms, a quick check after each section,
- * and a bottom bar with Listen, the Practice pill and Ask.
+ * The Study lesson page, the approved study studio (design/learning-homes/StudioMath.dc.html and StudioHistory.dc.html).
+ * The lecture is the page: its title, the Notes · Study · Practice tabs, the lecture in parts (tap one to jump to it),
+ * "In 30 seconds", then each section: its body, its blocks (chart, formula, table...), the stressed moments said in
+ * it, and its checks. A bottom bar holds Listen, "Practise this lecture" and Ask.
  *
- * Stateless: [state] and [explain] come from the view model. [openConceptId] opens the concept sheet.
+ * Stateless: [state], [explain], [checkMarks] come from the view model. [openConceptId] opens the concept sheet.
  */
 @Composable
 fun LessonScreen(
@@ -120,7 +135,7 @@ fun LessonScreen(
     reviewsPaused: Boolean = false,
     /** Per concept: hidden, reported, edited. The concept sheet reads it. */
     conceptFlags: Map<String, ConceptFlags> = emptyMap(),
-    /** Opens the lecture's full notes (the overflow menu, and the note offer when the lesson cannot be made). */
+    /** Opens the lecture's note: the Notes tab, the overflow's "Open full notes", and the note offer. */
     onOpenNote: () -> Unit = {},
     onExplainAloud: ((conceptId: String) -> Unit)? = null,
     onTogglePauseReviews: () -> Unit = {},
@@ -133,8 +148,14 @@ fun LessonScreen(
     onOpenPremiumPlans: () -> Unit = {},
     onToggleConceptHidden: (String) -> Unit = {},
     onRenameConcept: (conceptId: String, name: String) -> Unit = { _, _ -> },
+    /** Renames the lecture (and so its note). The pencil in the header. */
+    onRename: () -> Unit = {},
     /** Opens Plans, for the allowance panel. Null when this build cannot sell plans: the panel then has no button. */
     onSeePlans: (() -> Unit)? = null,
+    /** Per check id: a written answer's marking. */
+    checkMarks: Map<String, CheckMarkState> = emptyMap(),
+    /** Marks a written answer (EXPLAIN, ARGUE) for [check]. */
+    onMarkAnswer: (StudyCheck, String) -> Unit = { _, _ -> },
     /** Non-null while the Ask sheet is open. */
     ask: LessonAskUi? = null,
     onAskQuestion: (String) -> Unit = {},
@@ -147,13 +168,22 @@ fun LessonScreen(
         val c = MM.colors
         val kit = state.kit
         val openConcept = openConceptId?.let { id -> state.concepts.firstOrNull { it.id == id } }
-        val zuri = if (state.status is LessonKitStatus.Generating) CompanionState.THINKING else CompanionState.CURIOUS
-        Box(modifier.fillMaxSize().background(c.background)) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 120.dp)) {
+        val scrollState = rememberScrollState()
+        val scope = rememberCoroutineScope()
+        // Where the viewport and each section sit on screen. A part tap turns those into a scroll position.
+        val viewportTop = remember { FloatHolder() }
+        val sectionRoots = remember { mutableMapOf<Int, Float>() }
+        val parts = kit?.let { partStates(it.sections, state.concepts, state.playheadMs) }.orEmpty()
+        val stressedSplit = kit?.let { stressedBySection(it.sections, it.stressed) }
+        Box(
+            modifier.fillMaxSize().background(c.background).onGloballyPositioned { viewportTop.value = it.positionInRoot().y }
+        ) {
+            Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(bottom = 120.dp)) {
                 LessonTopBar(
                     courseName = state.courseName,
                     reviewsPaused = reviewsPaused,
                     onBack = onBack,
+                    onRename = onRename,
                     onOpenNote = onOpenNote,
                     onTogglePauseReviews = onTogglePauseReviews,
                     onShareStudyPack = onShareStudyPack,
@@ -162,16 +192,49 @@ fun LessonScreen(
                     onToggleAutoPack = onToggleAutoPack,
                     onOpenPremiumPlans = onOpenPremiumPlans
                 )
-                LessonHeader(title = state.title, metaLine = state.metaLine, zuriState = zuri)
+                LessonHeader(title = state.title, metaLine = state.metaLine)
+                LectureTabs(
+                    selected = LectureTab.STUDY,
+                    onSelect = { tab ->
+                        when (tab) {
+                            LectureTab.NOTES -> onOpenNote()
+                            LectureTab.PRACTICE -> onPractice()
+                            LectureTab.STUDY -> Unit
+                        }
+                    },
+                    practiceCount = state.practiceCount,
+                    modifier = Modifier.padding(start = MM.space.l, end = MM.space.l, top = MM.space.l)
+                )
+                if (kit != null && kit.sections.isNotEmpty() && state.status == LessonKitStatus.Ready) {
+                    PartMap(
+                        sections = kit.sections,
+                        states = parts,
+                        stressedCount = kit.stressed.size,
+                        onTap = { index ->
+                            sectionRoots[index]?.let { root ->
+                                val target = (root - viewportTop.value + scrollState.value - 8f).roundToInt().coerceAtLeast(0)
+                                scope.launch { scrollState.animateScrollTo(target) }
+                            }
+                        }
+                    )
+                }
                 LectureCard(state = state, onPlayFrom = onPlayFrom, onTogglePlay = onTogglePlay)
                 if (kit != null && state.status == LessonKitStatus.Ready) {
                     LessonBody(
                         kit = kit,
                         noteId = state.noteId,
+                        parts = parts,
+                        unplaced = stressedSplit?.unplaced.orEmpty(),
+                        bySection = stressedSplit?.bySection.orEmpty(),
+                        checkMarks = checkMarks,
+                        onMarkAnswer = onMarkAnswer,
                         onHearSummary = onHearSummary,
                         onPlayFrom = onPlayFrom,
                         onOpenConcept = onOpenConcept,
-                        onFixAudio = onFixAudio
+                        onFixAudio = onFixAudio,
+                        anchorFor = { index ->
+                            Modifier.onGloballyPositioned { sectionRoots[index] = it.positionInRoot().y }
+                        }
                     )
                 } else {
                     LessonStatusPanel(status = state.status, onGenerate = onGenerate, onOpenNote = onOpenNote, onSeePlans = onSeePlans)
@@ -225,11 +288,17 @@ fun LessonScreen(
     }
 }
 
+/** A mutable float that Compose does not track: the viewport's top, read when a part is tapped. */
+private class FloatHolder {
+    var value: Float = 0f
+}
+
 @Composable
 private fun LessonTopBar(
     courseName: String?,
     reviewsPaused: Boolean,
     onBack: () -> Unit,
+    onRename: () -> Unit,
     onOpenNote: () -> Unit,
     onTogglePauseReviews: () -> Unit,
     onShareStudyPack: () -> Unit,
@@ -248,11 +317,13 @@ private fun LessonTopBar(
         }
         Text(
             courseName.orEmpty(),
-            style = MM.type.caption.copy(fontFamily = FontFamily.Monospace),
+            style = MM.type.caption.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
             color = c.accent,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f).padding(start = MM.space.xs)
         )
+        IconButton(onClick = onRename) {
+            Icon(Icons.Rounded.Edit, contentDescription = "Rename this lecture", tint = c.ink)
+        }
         LessonOverflowMenu(
             reviewsPaused = reviewsPaused,
             onOpenNotes = onOpenNote,
@@ -266,18 +337,102 @@ private fun LessonTopBar(
     }
 }
 
+/** The serif title and the meta line. Titles come from the note. */
 @Composable
-private fun LessonHeader(title: String, metaLine: String, zuriState: CompanionState) {
+private fun LessonHeader(title: String, metaLine: String) {
     val c = MM.colors
-    Row(
+    Column(
         Modifier.fillMaxWidth().padding(start = MM.space.xl, end = MM.space.l, top = MM.space.s),
-        verticalAlignment = Alignment.Top
+        verticalArrangement = Arrangement.spacedBy(MM.space.xs)
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MM.space.xs)) {
-            Text(title, style = MM.type.display, color = c.ink, modifier = Modifier.semantics { heading() })
-            Text(metaLine, style = MM.type.secondary, color = c.inkMuted)
+        Text(
+            title,
+            style = MM.type.display.copy(fontFamily = LearningReadingFamily),
+            color = c.ink,
+            modifier = Modifier.semantics { heading() }
+        )
+        Text(metaLine, style = MM.type.secondary, color = c.inkSecondary)
+    }
+}
+
+/** "The lecture in N parts": one dot per section, with its state. Tapping a part scrolls to that section. */
+@Composable
+private fun PartMap(sections: List<LessonSection>, states: List<PartState>, stressedCount: Int, onTap: (Int) -> Unit) {
+    val c = MM.colors
+    MMCard(
+        modifier = Modifier.padding(start = MM.space.l, end = MM.space.l, top = MM.space.l),
+        contentPadding = MM.space.l
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("The lecture in ${sections.size} parts", style = MM.type.bodyStrong, color = c.ink, modifier = Modifier.weight(1f))
+            if (stressedCount > 0) {
+                Text(stressedCountLabel(stressedCount), style = MM.type.caption.copy(fontWeight = FontWeight.SemiBold), color = c.goldInk)
+            }
         }
-        ZuriSlot(page = CompanionPage.STUDY_HOME, size = 44.dp, state = zuriState)
+        Row(Modifier.fillMaxWidth().padding(top = MM.space.m), verticalAlignment = Alignment.Top) {
+            sections.forEachIndexed { i, section ->
+                val state = states.getOrElse(i) { PartState.NEW }
+                PartItem(
+                    number = i + 1,
+                    title = section.title,
+                    state = state,
+                    onClick = { onTap(i) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PartItem(number: Int, title: String, state: PartState, onClick: () -> Unit, modifier: Modifier) {
+    val c = MM.colors
+    val stateColor = when (state) {
+        PartState.SOLID -> c.success
+        PartState.CURRENT -> c.goldInk
+        PartState.SHAKY -> c.warning
+        PartState.NEW -> c.inkSecondary
+    }
+    Column(
+        modifier
+            .heightIn(min = MMSize.minTouch)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "Part $number, $title, ${state.label}" }
+            .padding(horizontal = MM.space.xs),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(MM.space.xs)
+    ) {
+        Box(
+            Modifier
+                .size(32.dp)
+                .clip(MM.radius.pill)
+                .background(if (state == PartState.SOLID) c.accent else c.surface, MM.radius.pill)
+                .border(
+                    if (state == PartState.CURRENT) 3.dp else 2.dp,
+                    when (state) {
+                        PartState.SOLID -> c.accent
+                        PartState.CURRENT -> c.gold
+                        PartState.SHAKY -> c.warning
+                        PartState.NEW -> c.inkMuted
+                    },
+                    MM.radius.pill
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            when (state) {
+                PartState.SOLID -> Icon(Icons.Rounded.Check, contentDescription = null, tint = c.onAccent, modifier = Modifier.size(MMSize.iconSmall))
+                PartState.CURRENT -> Box(Modifier.size(10.dp).clip(MM.radius.pill).background(c.gold, MM.radius.pill))
+                else -> Spacer(Modifier.size(0.dp))
+            }
+        }
+        Text(
+            title,
+            style = MM.type.caption.copy(fontWeight = FontWeight.SemiBold),
+            color = c.ink,
+            textAlign = TextAlign.Center,
+            maxLines = 2
+        )
+        Text(state.label, style = MM.type.caption, color = stateColor, textAlign = TextAlign.Center)
     }
 }
 
@@ -291,13 +446,7 @@ private fun LectureCard(state: LessonState, onPlayFrom: (Long) -> Unit, onToggle
         contentPadding = MM.space.l
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            // Title and count stack, so neither squeezes the other at large text sizes or on narrow phones.
-            Column(Modifier.weight(1f)) {
-                Text("The lecture, at a glance", style = MM.type.bodyStrong, color = c.ink)
-                if (stressed.isNotEmpty()) {
-                    Text(stressedCountLabel(stressed.size), style = MM.type.caption, color = c.goldInk)
-                }
-            }
+            Text("The lecture, at a glance", style = MM.type.bodyStrong, color = c.ink, modifier = Modifier.weight(1f))
             IconButton(onClick = onTogglePlay) {
                 Icon(
                     if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -320,10 +469,16 @@ private fun LectureCard(state: LessonState, onPlayFrom: (Long) -> Unit, onToggle
 private fun LessonBody(
     kit: StudyKit,
     noteId: String,
+    parts: List<PartState>,
+    unplaced: List<StressedMoment>,
+    bySection: List<List<StressedMoment>>,
+    checkMarks: Map<String, CheckMarkState>,
+    onMarkAnswer: (StudyCheck, String) -> Unit,
     onHearSummary: () -> Unit,
     onPlayFrom: (Long) -> Unit,
     onOpenConcept: (String) -> Unit,
-    onFixAudio: () -> Unit
+    onFixAudio: () -> Unit,
+    anchorFor: (Int) -> Modifier
 ) {
     val c = MM.colors
     val allTerms = kit.sections.flatMap { it.terms }
@@ -341,8 +496,21 @@ private fun LessonBody(
             Spacer(Modifier.height(MM.space.s))
             Text(linkTerms(kit.summary, allTerms, c.accent, onOpenConcept), style = MM.type.body, color = c.ink)
         }
-        if (kit.stressed.isNotEmpty()) StressedMoments(kit.stressed, onPlayFrom)
-        kit.sections.forEach { section -> SectionBlock(section, onOpenConcept) }
+        kit.sections.forEachIndexed { index, section ->
+            SectionBlock(
+                section = section,
+                state = parts.getOrElse(index) { PartState.NEW },
+                stressed = bySection.getOrElse(index) { emptyList() },
+                checkMarks = checkMarks,
+                onMarkAnswer = onMarkAnswer,
+                onPlayFrom = onPlayFrom,
+                onOpenConcept = onOpenConcept,
+                modifier = anchorFor(index)
+            )
+        }
+        if (unplaced.isNotEmpty()) {
+            StressedFallback(unplaced, onPlayFrom)
+        }
         hardToHearLine(kit.hardToHear)?.let { line ->
             StatusLine(
                 kind = StatusKind.Info,
@@ -355,58 +523,24 @@ private fun LessonBody(
     }
 }
 
+/** One section: its number, serif heading and state, its body, blocks, stressed moments, then its checks. */
 @Composable
-private fun StressedMoments(moments: List<StressedMoment>, onPlayFrom: (Long) -> Unit) {
+private fun SectionBlock(
+    section: LessonSection,
+    state: PartState,
+    stressed: List<StressedMoment>,
+    checkMarks: Map<String, CheckMarkState>,
+    onMarkAnswer: (StudyCheck, String) -> Unit,
+    onPlayFrom: (Long) -> Unit,
+    onOpenConcept: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val c = MM.colors
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = MM.space.l),
-        verticalArrangement = Arrangement.spacedBy(MM.space.s)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
-            FourPointStar(color = c.gold, dimension = 14.dp)
-            Text(
-                "What your lecturer stressed",
-                style = MM.type.heading,
-                color = c.ink,
-                modifier = Modifier.semantics { heading() }
-            )
-        }
-        moments.forEach { moment -> StressedRow(moment, onPlayFrom) }
-    }
-}
-
-@Composable
-private fun StressedRow(moment: StressedMoment, onPlayFrom: (Long) -> Unit) {
-    val c = MM.colors
-    val time = formatLectureTime(moment.startMs)
-    MMCard(contentPadding = MM.space.m) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MM.space.m)) {
-            SecondaryButton(
-                text = time,
-                onClick = { onPlayFrom(moment.startMs) },
-                modifier = Modifier.semantics { contentDescription = "Play from $time" },
-                leadingIcon = Icons.Rounded.PlayArrow
-            )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MM.space.xs)) {
-                Text(
-                    "“${moment.quote}”",
-                    style = MM.type.body.copy(fontStyle = FontStyle.Italic),
-                    color = c.ink
-                )
-                Text(moment.reason.label, style = MM.type.caption, color = c.goldInk)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SectionBlock(section: LessonSection, onOpenConcept: (String) -> Unit) {
-    val c = MM.colors
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = MM.space.l),
+        modifier.fillMaxWidth().padding(horizontal = MM.space.l),
         verticalArrangement = Arrangement.spacedBy(MM.space.m)
     ) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
             Text(
                 "%02d".format(section.index),
                 style = MM.type.caption.copy(fontFamily = FontFamily.Monospace),
@@ -414,13 +548,88 @@ private fun SectionBlock(section: LessonSection, onOpenConcept: (String) -> Unit
             )
             Text(
                 section.title,
-                style = MM.type.title,
+                style = MM.type.title.copy(fontFamily = LearningReadingFamily),
                 color = c.ink,
-                modifier = Modifier.semantics { heading() }
+                modifier = Modifier.weight(1f).semantics { heading() }
             )
+            PartChip(state)
         }
         Text(linkTerms(section.body, section.terms, c.accent, onOpenConcept), style = MM.type.body, color = c.ink)
-        section.quickCheck?.let { QuickCheckCard(it) }
+        section.blocks.forEach { block -> StudyBlockView(block, onPlayFrom) }
+        stressed.forEach { moment -> StressedQuote(moment, onPlayFrom) }
+        if (section.checks.isNotEmpty()) {
+            section.checks.forEach { check ->
+                StudyCheckCard(
+                    check = check,
+                    mark = checkMarks[check.id] ?: CheckMarkState(),
+                    onMark = { answer -> onMarkAnswer(check, answer) },
+                    onPlayFrom = onPlayFrom
+                )
+            }
+        } else {
+            section.quickCheck?.let { QuickCheckCard(it) }
+        }
+    }
+}
+
+/** The state chip beside a section heading. The word is the state's label; colour is never the only cue. */
+@Composable
+private fun PartChip(state: PartState) {
+    val c = MM.colors
+    val palette = LearningTheme.colors
+    val (wash, ink) = when (state) {
+        PartState.SOLID -> palette.successWash to c.success
+        PartState.CURRENT -> c.goldWash to c.goldInk
+        PartState.SHAKY -> palette.clayWash to c.warning
+        PartState.NEW -> c.surfaceSunk to c.inkSecondary
+    }
+    Text(
+        state.label,
+        style = MM.type.caption.copy(fontWeight = FontWeight.Bold),
+        color = ink,
+        modifier = Modifier
+            .clip(MM.radius.small)
+            .background(wash, MM.radius.small)
+            .padding(horizontal = MM.space.s, vertical = MM.space.xs)
+    )
+}
+
+/** A stressed moment said inside a section: its play button, the lecturer's words, and why it counts. */
+@Composable
+private fun StressedQuote(moment: StressedMoment, onPlayFrom: (Long) -> Unit) {
+    val c = MM.colors
+    val time = formatLectureTime(moment.startMs)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MM.space.m), verticalAlignment = Alignment.Top) {
+        SecondaryButton(
+            text = time,
+            onClick = { onPlayFrom(moment.startMs) },
+            modifier = Modifier.semantics { contentDescription = "Play from $time" },
+            leadingIcon = Icons.Rounded.PlayArrow
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MM.space.xs)) {
+            Text(
+                "“${moment.quote}”",
+                style = MM.type.body.copy(fontStyle = FontStyle.Italic, fontFamily = LearningReadingFamily),
+                color = c.ink
+            )
+            Text(moment.reason.label, style = MM.type.caption.copy(fontWeight = FontWeight.SemiBold), color = c.goldInk)
+        }
+    }
+}
+
+/** Stressed moments that fall in no section, kept on the page under their own heading. */
+@Composable
+private fun StressedFallback(moments: List<StressedMoment>, onPlayFrom: (Long) -> Unit) {
+    val c = MM.colors
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = MM.space.l),
+        verticalArrangement = Arrangement.spacedBy(MM.space.m)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
+            FourPointStar(color = c.gold, dimension = 14.dp)
+            Text("What your lecturer stressed", style = MM.type.heading, color = c.ink, modifier = Modifier.semantics { heading() })
+        }
+        moments.forEach { moment -> StressedQuote(moment, onPlayFrom) }
     }
 }
 
@@ -523,7 +732,7 @@ private fun LessonBottomBar(
             Icon(Icons.Rounded.Headphones, contentDescription = null, tint = c.ink, modifier = Modifier.size(MMSize.icon))
         }
         PrimaryButton(
-            text = "Practice · $practiceCount",
+            text = "Practise this lecture · $practiceCount",
             onClick = onPractice,
             modifier = Modifier.weight(1f)
         )
