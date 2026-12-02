@@ -27,6 +27,7 @@ import com.craftflowtechnologies.meetingmind.feature.learn.lesson.LegacyLesson
 import com.craftflowtechnologies.meetingmind.feature.learn.lesson.LessonAi
 import com.craftflowtechnologies.meetingmind.feature.learn.lesson.LessonAskScope
 import com.craftflowtechnologies.meetingmind.feature.learn.lesson.LessonAskTurn
+import com.craftflowtechnologies.meetingmind.feature.learn.lesson.CheckMarkState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,7 +50,9 @@ import java.util.UUID
 class LessonViewModel(
     application: Application,
     val noteId: String,
-    private val services: StudyServices = StudyServices.forApp(application)
+    private val services: StudyServices = StudyServices.forApp(application),
+    /** Marks written answers (EXPLAIN, ARGUE). Null: the checks show their rubric as a self-check. */
+    private val answerMarker: AnswerMarker? = null
 ) : AndroidViewModel(application) {
 
     private val _state = MutableStateFlow(
@@ -77,6 +80,10 @@ class LessonViewModel(
     private val _conceptFlags = MutableStateFlow<Map<String, ConceptFlags>>(emptyMap())
     /** Per concept: hidden from practice, reported, edited by the learner. Read by the concept sheet. */
     val conceptFlags: StateFlow<Map<String, ConceptFlags>> = _conceptFlags.asStateFlow()
+
+    private val _checkMarks = MutableStateFlow<Map<String, CheckMarkState>>(emptyMap())
+    /** Per check id: a written answer's marking (loading, result, error). Read by the lesson's check cards. */
+    val checkMarks: StateFlow<Map<String, CheckMarkState>> = _checkMarks.asStateFlow()
 
     private val _askTurns = MutableStateFlow<List<LessonAskTurn>>(emptyList())
     val askTurns: StateFlow<List<LessonAskTurn>> = _askTurns.asStateFlow()
@@ -165,6 +172,40 @@ class LessonViewModel(
                 releaseIfLocal(model)
             }
         }
+    }
+
+    // ---------------------------------------------------------------- written checks
+
+    /**
+     * Marks a written answer (EXPLAIN or ARGUE) against this lecture's words. The result lands in [checkMarks] under the
+     * check's id. With no marker wired, the check is only marked as a self-check, so its rubric shows.
+     */
+    fun markAnswer(check: StudyCheck, answer: String) {
+        val text = answer.trim()
+        if (text.isEmpty()) return
+        val marker = answerMarker
+        if (marker == null) {
+            setMark(check.id, CheckMarkState(selfCheck = true))
+            return
+        }
+        val open = lecture
+        if (open == null) {
+            setMark(check.id, CheckMarkState(error = "This lesson is still opening. Try again in a moment."))
+            return
+        }
+        setMark(check.id, CheckMarkState(loading = true))
+        viewModelScope.launch {
+            val lectureText = open.segments.joinToString(" ") { textOf(it) }
+            val outcome = runCatching { marker.mark(check, text, lectureText) }.getOrElse { Result.failure(it) }
+            outcome.fold(
+                onSuccess = { setMark(check.id, CheckMarkState(result = it)) },
+                onFailure = { setMark(check.id, CheckMarkState(error = "This answer could not be marked. Try again.")) }
+            )
+        }
+    }
+
+    private fun setMark(checkId: String, state: CheckMarkState) {
+        _checkMarks.update { it + (checkId to state) }
     }
 
     fun clearExplain() {
