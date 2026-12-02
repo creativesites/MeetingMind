@@ -365,7 +365,9 @@ class LessonViewModel(
     }
 
     private suspend fun generateKit(model: ResolvedLanguageModel, open: OpenLecture): StudyKitResult =
-        StudyKitGenerator(model.languageModel, model.modelId, model.contextLengthTokens).generate(
+        StudyKitGenerator(
+            model.languageModel, model.modelId, model.contextLengthTokens, domain = open.session.domain
+        ).generate(
             StudyLectureInput(open.session.id, open.meetingId, open.segments)
         ) { step -> _state.update { it.copy(status = LessonKitStatus.Generating(step)) } }
 

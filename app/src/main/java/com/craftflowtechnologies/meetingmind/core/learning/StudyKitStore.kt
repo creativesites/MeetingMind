@@ -64,6 +64,7 @@ class StudyKitStore(private val directory: File) {
             put("summary", kit.summary)
             put("modelId", kit.modelId)
             put("createdAt", kit.createdAt)
+            put("style", StudyContentJson.encodeStyle(kit.style))
             put("stressed", JSONArray().apply {
                 kit.stressed.forEach { m ->
                     put(JSONObject().apply {
@@ -97,6 +98,9 @@ class StudyKitStore(private val directory: File) {
                                 put("conceptId", q.conceptId ?: JSONObject.NULL)
                             }
                         } ?: JSONObject.NULL)
+                        put("endMs", s.endMs ?: JSONObject.NULL)
+                        put("blocks", StudyContentJson.encodeBlocks(s.blocks))
+                        put("checks", StudyContentJson.encodeChecks(s.checks))
                     })
                 }
             })
@@ -151,7 +155,11 @@ class StudyKitStore(private val directory: File) {
                                 answer = q.getString("answer"),
                                 conceptId = q.optStringOrNull("conceptId")
                             )
-                        }
+                        },
+                        // Kits saved before studio content have none of these: they read as empty.
+                        blocks = StudyContentJson.decodeBlocks(o.optJSONArray("blocks")),
+                        checks = StudyContentJson.decodeChecks(o.optJSONArray("checks")),
+                        endMs = if (o.isNull("endMs") || !o.has("endMs")) null else o.getLong("endMs")
                     )
                 },
                 hardToHear = json.getJSONArray("hardToHear").objects { r ->
@@ -167,6 +175,7 @@ class StudyKitStore(private val directory: File) {
                 rightWhys = json.getJSONObject("rightWhys").let { obj ->
                     obj.keys().asSequence().associateWith { obj.getString(it) }
                 },
+                style = StudyContentJson.decodeStyle(json),
                 modelId = json.getString("modelId"),
                 createdAt = json.getLong("createdAt")
             )
