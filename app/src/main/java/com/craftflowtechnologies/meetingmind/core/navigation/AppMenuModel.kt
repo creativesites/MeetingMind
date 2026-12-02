@@ -14,13 +14,15 @@ sealed interface MenuTarget {
     class Run(val action: () -> Unit) : MenuTarget
     /** Opens "Notes from a YouTube video", with the kind pre-set for [from] (Sermon for Faith, Lecture for Learning). */
     data class YouTube(val from: NotebookSpace? = null) : MenuTarget
+    /** Moves the home to its next mode (the switch the home header used to show). Handled by the host that opened the menu. */
+    data object SwitchHome : MenuTarget
 }
 
 /** What a row's icon is; the UI maps it to an image, so this model stays pure and JVM-testable. */
 enum class MenuIcon {
     HOME, PULSE, TASKS, INBOX, REVIEW, RECORD, LEARN, PRACTICE, LIBRARY, FAITH, BIBLE, DEVOTIONAL, PRAY,
     PRAYER_LIST, PLANS, TESTIMONIES, JOURNAL, NOTES, SEARCH, CIRCLES, IMPORT, CREATE, ARCHIVE,
-    SETTINGS, PLAN, AI, APPEARANCE, BACKUP, INTEGRATIONS, VIDEO, GARDEN, LANTERN, SKY, SEED_JAR, PRACTICES
+    SETTINGS, PLAN, AI, APPEARANCE, BACKUP, INTEGRATIONS, VIDEO, GARDEN, LANTERN, SKY, SEED_JAR, PRACTICES, SWITCH
 }
 
 data class MenuEntry(val id: String, val label: String, val icon: MenuIcon, val target: MenuTarget, val hint: String? = null)
@@ -97,6 +99,7 @@ object AppMenuModel {
         "everyday", "Everyday", listOf(
             go("everyday.home", "Today", MenuIcon.HOME, Routes.HOME),
             go("everyday.notes", "Notes", MenuIcon.NOTES, Routes.NOTES),
+            MenuEntry("everyday.switch_home", "Switch home", MenuIcon.SWITCH, MenuTarget.SwitchHome, "Move to your next home"),
             MenuEntry("everyday.create", "New", MenuIcon.CREATE, MenuTarget.Create, "Record, write, photos, import"),
             MenuEntry("everyday.youtube", "Notes from a YouTube video", MenuIcon.VIDEO, MenuTarget.YouTube(), "Paste a link to a public video"),
             go("everyday.tasks", "Tasks", MenuIcon.TASKS, Routes.TASKS),

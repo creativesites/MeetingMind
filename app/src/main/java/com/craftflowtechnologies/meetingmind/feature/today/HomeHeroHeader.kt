@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,7 +53,6 @@ import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -61,14 +61,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import com.craftflowtechnologies.meetingmind.core.usage.AiActivity
+import com.craftflowtechnologies.meetingmind.core.usage.AiTime
+import com.craftflowtechnologies.meetingmind.core.ui.mm.glow.GlowButton
+import com.craftflowtechnologies.meetingmind.core.ui.mm.glow.GlowPeekCard
+import com.craftflowtechnologies.meetingmind.core.ui.mm.glow.rememberAiTime
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -232,10 +247,14 @@ fun HomeHeroHeader(
     /** Fixes the sky to a moment (previews and screenshots); null follows the clock. */
     at: Calendar? = null,
     /** Replaces the scripture, quote or stats line at the foot of the sky (the Personal home's question). */
-    banner: (@Composable () -> Unit)? = null
+    banner: (@Composable () -> Unit)? = null,
+    /** The AI time the Glow button shows. The default reads the live usage state. */
+    aiTime: AiTime = rememberAiTime(),
+    /** Opens "Your AI time" (the peek card's "See where it went"). */
+    onOpenAiTime: () -> Unit = {}
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        TopRow(identity, inboxCount, showSwitch, switchLabel, onAvatar, onSearch, onInbox, onSwitch)
+        TopRow(identity, inboxCount, showSwitch, switchLabel, onAvatar, onSearch, onInbox, onSwitch, aiTime, onOpenAiTime)
         Spacer(Modifier.height(18.dp))
         HeroStage(
             greeting = greeting,
@@ -259,6 +278,7 @@ fun HomeHeroHeader(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun TopRow(
     identity: AppIdentity,
@@ -268,10 +288,16 @@ internal fun TopRow(
     onAvatar: () -> Unit,
     onSearch: () -> Unit,
     onInbox: () -> Unit,
-    onSwitch: () -> Unit
+    onSwitch: () -> Unit,
+    aiTime: AiTime,
+    onOpenAiTime: () -> Unit
 ) {
     val look = LocalAppLook.current
     val dateLabel = remember { SimpleDateFormat("EEEE, d MMM", Locale.getDefault()).format(Date()) }
+    val job by AiActivity.job.collectAsState()
+    var peekOpen by remember { mutableStateOf(false) }
+    // "Switch home" lives in the menu and on a long-press of the avatar, where the switch button was.
+    val switchHome: (() -> Unit)? = if (showSwitch) onSwitch else null
 
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp)) {
         Box(
@@ -280,7 +306,16 @@ internal fun TopRow(
                 .border(1.dp, Hairline, CircleShape)
                 .padding(3.dp)
         ) {
-            Avatar(identity, 44.dp, Modifier.testTag("home_avatar"), onClick = onAvatar)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(44.dp)
+                    .clip(CircleShape)
+                    .combinedClickable(onClick = onAvatar, onLongClick = switchHome)
+                    .semantics { contentDescription = "Your profile and menu" + (if (switchHome != null) ". Long-press to switch home" else "") }
+                    .testTag("home_avatar")
+            ) {
+                Avatar(identity, 44.dp)
+            }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -294,7 +329,7 @@ internal fun TopRow(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(4.dp)) {
                 // The app menu: every space and feature, and Settings (core/navigation/AppMenu.kt).
                 val appMenu = com.craftflowtechnologies.meetingmind.core.navigation.LocalAppMenu.current
-                DockButton(Color.Transparent, "home_menu_button", { appMenu.open(null) }) {
+                DockButton(Color.Transparent, "home_menu_button", { appMenu.open(null, switchHome = switchHome) }) {
                     Icon(Icons.Outlined.Apps, contentDescription = "Menu: every space and feature, and Settings", tint = InkNavy, modifier = Modifier.size(19.dp))
                 }
                 DockButton(Color.Transparent, "home_search_button", onSearch) {
@@ -305,8 +340,21 @@ internal fun TopRow(
                         if (inboxCount > 0) Badge(containerColor = look.accent) { Text("$inboxCount", color = OnSky, fontSize = 10.sp) }
                     }) { Icon(Icons.Outlined.Notifications, contentDescription = "Inbox", tint = InkNavy, modifier = Modifier.size(19.dp)) }
                 }
-                if (showSwitch) DockButton(look.accentSoft, "home_switch_button", onSwitch) {
-                    Icon(Icons.Outlined.SwapHoriz, contentDescription = "Switch to $switchLabel", tint = look.accent, modifier = Modifier.size(19.dp))
+                // Glow: the AI time orb. Tap opens the peek card anchored under it; outside tap closes it.
+                Box(Modifier.wrapContentSize()) {
+                    GlowButton(time = aiTime, working = job != null, onClick = { peekOpen = !peekOpen })
+                    if (peekOpen) Popup(
+                        alignment = Alignment.TopEnd,
+                        offset = IntOffset(0, with(LocalDensity.current) { 56.dp.roundToPx() }),
+                        onDismissRequest = { peekOpen = false },
+                        properties = PopupProperties(focusable = true)
+                    ) {
+                        GlowPeekCard(
+                            time = aiTime,
+                            working = job != null,
+                            onSeeWhereItWent = { peekOpen = false; onOpenAiTime() }
+                        )
+                    }
                 }
             }
         }
