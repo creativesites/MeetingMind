@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Study studio, History lecture</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0E7490}a:hover{color:#0B5568}
+</style>
+</helmet>
+<div style="width: 390px; height: 2900px; box-sizing: border-box; background: {{t.bg}}; font-family: Inter, system-ui, sans-serif; color: {{t.ink}}; display: flex; flex-direction: column; position: relative; overflow: hidden">
+
+  <div style="display: flex; align-items: center; gap: 6px; padding: 14px 8px 0">
+    <button aria-label="Back" style="width: 48px; height: 48px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{t.ink}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+    <span style="flex: 1; font-size: 12px; font-weight: 700; color: {{t.roseText}}; letter-spacing: 0.04em">HIST 210 · LECTURE 4</span>
+    <button aria-label="Rename this lecture" style="width: 48px; height: 48px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{t.ink}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></button>
+    <button aria-label="More" style="width: 48px; height: 48px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="{{t.ink}}" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg></button>
+  </div>
+  <div style="padding: 2px 20px 0">
+    <h1 style="margin: 0; font-family: Fraunces, Georgia, serif; font-size: 30px; font-weight: 600; line-height: 1.15">The July Crisis, 1914</h1>
+    <div style="font-size: 13px; color: {{t.ink2}}; margin-top: 6px">Thu 14 Nov · 52 min · YouTube lecture</div>
+  </div>
+
+  <div role="tablist" aria-label="View" style="margin: 16px 16px 0; height: 48px; border-radius: 24px; background: {{t.track}}; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px; box-sizing: border-box">
+    <button role="tab" aria-selected="false" style="border: none; background: transparent; border-radius: 20px; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; color: {{t.ink2}}">Notes</button>
+    <button role="tab" aria-selected="true" style="border: none; background: {{t.surface}}; border-radius: 20px; font-family: Inter, sans-serif; font-size: 14px; font-weight: 700; color: {{t.ink}}; box-shadow: 0 1px 3px rgba(0,0,0,0.12)">Study</button>
+    <button role="tab" aria-selected="false" style="border: none; background: transparent; border-radius: 20px; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; color: {{t.ink2}}">Practice · 6</button>
+  </div>
+
+  <div style="margin: 16px 16px 0; border-radius: 24px; background: {{t.accentSoft}}; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <span style="font-size: 14px; font-weight: 700; color: {{t.accentSoftInk}}">In 30 seconds</span>
+      <button style="height: 40px; padding: 0 14px; border-radius: 20px; background: {{t.accent}}; border: none; color: {{t.onAccent}}; font-size: 14px; font-weight: 600; font-family: Inter, sans-serif; display: flex; align-items: center; gap: 6px"><svg width="12" height="12" viewBox="0 0 24 24" fill="{{t.onAccent}}" aria-hidden="true"><path d="M7 5v14l12-7z"></path></svg>Hear it</button>
+    </div>
+    <div style="font-size: 15px; line-height: 1.55">One murder in Sarajevo became a world war in 37 days. Each step was someone's decision. The exam question is whose decisions mattered most.</div>
+  </div>
+
+  <div style="padding: 28px 20px 0; display: flex; align-items: baseline; gap: 10px">
+    <span style="font-family: JetBrains Mono, monospace; font-size: 12px; color: {{t.accentText}}">01</span>
+    <h2 style="flex: 1; margin: 0; font-family: Fraunces, Georgia, serif; font-size: 23px; font-weight: 600">37 days, step by step</h2>
+  </div>
+  <div style="padding: 8px 20px 0; font-size: 14px; color: {{t.ink2}}">Tap a date to see what was decided.</div>
+
+  <div style="margin: 12px 16px 0; border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 18px 14px 16px">
+    <div style="position: relative; height: 64px">
+      <div style="position: absolute; left: 14px; right: 14px; top: 15px; height: 3px; border-radius: 2px; background: {{t.line}}"></div>
+      <div style="position: absolute; left: 14px; top: 15px; height: 3px; border-radius: 2px; background: {{t.rose}}; width: {{progress}}"></div>
+      <div style="position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between">
+        <sc-for list="{{events}}" as="e" hint-placeholder-count="5">
+          <button onClick="{{e.pick}}" aria-label="{{e.aria}}" style="width: 56px; display: flex; flex-direction: column; align-items: center; gap: 6px; border: none; background: transparent; padding: 0; font-family: Inter, sans-serif">
+            <span style="width: {{e.size}}; height: {{e.size}}; margin-top: {{e.offset}}; border-radius: 50%; background: {{e.fill}}; border: 3px solid {{t.rose}}; box-sizing: border-box"></span>
+            <span style="font-size: 11px; font-weight: 700; color: {{e.labelColor}}">{{e.date}}</span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+    <div style="margin-top: 10px; border-radius: 16px; background: {{t.track}}; padding: 14px">
+      <div style="font-size: 12px; font-weight: 700; color: {{t.roseText}}">{{cur.when}}</div>
+      <div style="font-size: 17px; font-weight: 700; margin-top: 4px">{{cur.title}}</div>
+      <div style="font-size: 14px; line-height: 1.5; color: {{t.ink2}}; margin-top: 4px">{{cur.body}}</div>
+      <div style="font-size: 12px; color: {{t.ink2}}; margin-top: 8px; font-family: JetBrains Mono, monospace">Lecture {{cur.at}}</div>
+    </div>
+  </div>
+
+  <div style="padding: 28px 20px 0; display: flex; align-items: baseline; gap: 10px">
+    <span style="font-family: JetBrains Mono, monospace; font-size: 12px; color: {{t.accentText}}">02</span>
+    <h2 style="flex: 1; margin: 0; font-family: Fraunces, Georgia, serif; font-size: 23px; font-weight: 600">Who wanted what</h2>
+  </div>
+  <div style="margin: 12px 16px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+    <div style="border-radius: 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 14px"><div style="font-size: 15px; font-weight: 700">Austria-Hungary</div><div style="font-size: 13px; color: {{t.ink2}}; line-height: 1.45; margin-top: 4px">Wanted to crush Serbia before it grew stronger.</div></div>
+    <div style="border-radius: 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 14px"><div style="font-size: 15px; font-weight: 700">Germany</div><div style="font-size: 13px; color: {{t.ink2}}; line-height: 1.45; margin-top: 4px">Promised Austria full support, whatever came.</div></div>
+    <div style="border-radius: 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 14px"><div style="font-size: 15px; font-weight: 700">Russia</div><div style="font-size: 13px; color: {{t.ink2}}; line-height: 1.45; margin-top: 4px">Backed Serbia and mobilised first, on 30 July.</div></div>
+    <div style="border-radius: 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 14px"><div style="font-size: 15px; font-weight: 700">Britain</div><div style="font-size: 13px; color: {{t.ink2}}; line-height: 1.45; margin-top: 4px">Hesitated, then went to war over Belgium.</div></div>
+  </div>
+
+  <div style="margin: 16px 16px 0; display: flex; gap: 12px; align-items: flex-start; padding: 4px 4px 0">
+    <button aria-label="Play 31:20" style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid {{t.line}}; background: {{t.surface}}; color: {{t.ink}}; font-family: JetBrains Mono, monospace; font-size: 13px; display: flex; align-items: center; gap: 6px; flex-shrink: 0"><svg width="10" height="10" viewBox="0 0 24 24" fill="{{t.ink}}" aria-hidden="true"><path d="M7 5v14l12-7z"></path></svg>31:20</button>
+    <div><div style="font-family: Fraunces, Georgia, serif; font-style: italic; font-size: 16px; line-height: 1.45">"Don't write that the war just happened. Examiners want decisions, and the people who made them."</div><div style="font-size: 12px; color: {{t.goldText}}; font-weight: 600; margin-top: 4px">Your lecturer named the exam</div></div>
+  </div>
+
+  <div style="padding: 28px 20px 0; display: flex; align-items: baseline; gap: 10px">
+    <span style="font-family: JetBrains Mono, monospace; font-size: 12px; color: {{t.accentText}}">03</span>
+    <h2 style="flex: 1; margin: 0; font-family: Fraunces, Georgia, serif; font-size: 23px; font-weight: 600">Who was to blame?</h2>
+    <span style="font-size: 12px; font-weight: 600; color: {{t.goldText}}; background: {{t.goldSoft}}; border-radius: 10px; padding: 4px 8px">On the exam</span>
+  </div>
+  <div style="margin: 12px 16px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+    <div style="border-radius: 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; border-top: 4px solid {{t.rose}}; padding: 14px">
+      <div style="font-size: 12px; color: {{t.ink2}}">Fischer, 1961</div>
+      <div style="font-family: Fraunces, Georgia, serif; font-size: 17px; font-weight: 600; margin-top: 4px">Germany planned it</div>
+      <div style="font-size: 13px; color: {{t.ink2}}; line-height: 1.45; margin-top: 6px">Leaders saw a war to win early, and used the crisis.</div>
+    </div>
+    <div style="border-radius: 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; border-top: 4px solid {{t.accent}}; padding: 14px">
+      <div style="font-size: 12px; color: {{t.ink2}}">Clark, 2012</div>
+      <div style="font-family: Fraunces, Georgia, serif; font-size: 17px; font-weight: 600; margin-top: 4px">Sleepwalkers</div>
+      <div style="font-size: 13px; color: {{t.ink2}}; line-height: 1.45; margin-top: 6px">Every power took risks. The blame is shared.</div>
+    </div>
+  </div>
+
+  <div style="margin: 16px 16px 0; border-radius: 24px; background: {{t.surface}}; border: 2px solid {{t.accent}}; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: {{t.accentText}}">Check yourself · argue a point</span>
+      <span style="font-size: 12px; color: {{t.ink2}}">6 marks</span>
+    </div>
+    <div style="font-size: 16px; line-height: 1.5; font-weight: 500">"Germany bears the main responsibility." Give one point for and one against, using this lecture.</div>
+    <label for="arg" style="font-size: 13px; color: {{t.ink2}}">Your answer</label>
+    <textarea id="arg" rows="5" style="border-radius: 14px; border: 1px solid {{t.lineStrong}}; background: {{t.bg}}; color: {{t.ink}}; padding: 12px 14px; font-size: 15px; line-height: 1.5; font-family: Inter, sans-serif; resize: none">For: the blank cheque on 5 July let Austria push Serbia hard. Against: Russia mobilised first, on 30 July.</textarea>
+    <div style="display: flex; gap: 8px">
+      <button onClick="{{mark}}" style="flex: 1; height: 48px; border-radius: 24px; background: {{t.accent}}; border: none; color: {{t.onAccent}}; font-size: 15px; font-weight: 700; font-family: Inter, sans-serif">Mark my answer</button>
+      <button style="height: 48px; width: 48px; border-radius: 24px; background: transparent; border: 1px solid {{t.lineStrong}}; display: flex; align-items: center; justify-content: center" aria-label="Answer by voice"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{t.ink}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button>
+    </div>
+    <sc-if value="{{marked}}" hint-placeholder-val="{{ false }}">
+      <div style="border-radius: 16px; background: {{t.track}}; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+        <div style="font-size: 15px; font-weight: 700">4 of 6. A solid answer.</div>
+        <div style="display: flex; gap: 8px; font-size: 14px; line-height: 1.45"><span style="color: {{t.goodText}}; font-weight: 700">✓</span><span>A point for, with evidence: the blank cheque, 5 July.</span></div>
+        <div style="display: flex; gap: 8px; font-size: 14px; line-height: 1.45"><span style="color: {{t.goodText}}; font-weight: 700">✓</span><span>A point against: Russia's early mobilisation.</span></div>
+        <div style="display: flex; gap: 8px; font-size: 14px; line-height: 1.45"><span style="color: {{t.goldText}}; font-weight: 700">+</span><span>For full marks, name a historian. Fischer or Clark, from 38:45.</span></div>
+      </div>
+    </sc-if>
+  </div>
+
+  <div style="margin: 12px 16px 0; border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+    <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: {{t.accentText}}">Check yourself · put in order</span>
+    <div style="font-size: 15px; font-weight: 500">Tap these in the order they happened.</div>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <button style="min-height: 48px; border-radius: 14px; border: 1px solid {{t.lineStrong}}; background: {{t.bg}}; color: {{t.ink}}; font-size: 14px; font-family: Inter, sans-serif; text-align: left; padding: 0 14px">Russia mobilises</button>
+      <button style="min-height: 48px; border-radius: 14px; border: 1px solid {{t.lineStrong}}; background: {{t.bg}}; color: {{t.ink}}; font-size: 14px; font-family: Inter, sans-serif; text-align: left; padding: 0 14px">Austria's ultimatum to Serbia</button>
+      <button style="min-height: 48px; border-radius: 14px; border: 1px solid {{t.lineStrong}}; background: {{t.bg}}; color: {{t.ink}}; font-size: 14px; font-family: Inter, sans-serif; text-align: left; padding: 0 14px">Germany's blank cheque</button>
+    </div>
+  </div>
+
+  <div style="flex: 1"></div>
+  <div style="margin: 0 12px 18px; height: 72px; border-radius: 36px; background: {{t.surface}}; border: 1px solid {{t.line}}; box-shadow: 0 8px 24px rgba(0,0,0,0.12); display: flex; align-items: center; gap: 6px; padding: 0 8px">
+    <button style="width: 64px; height: 56px; border: none; background: transparent; color: {{t.ink}}; font-size: 12px; font-weight: 600; font-family: Inter, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{t.ink}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"></path><rect x="3" y="14" width="4" height="6" rx="1.5"></rect><rect x="17" y="14" width="4" height="6" rx="1.5"></rect></svg>Listen</button>
+    <button style="flex: 1; height: 56px; border-radius: 28px; background: {{t.accent}}; border: none; color: {{t.onAccent}}; font-size: 16px; font-weight: 700; font-family: Inter, sans-serif">Practise this lecture · 6</button>
+    <button style="width: 64px; height: 56px; border: none; background: transparent; color: {{t.ink}}; font-size: 12px; font-weight: 600; font-family: Inter, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{t.ink}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Ask</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":2900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { ev: 1, marked: false }; }
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const t = dark ? {
+      bg: '#0B1022', surface: '#141B33', track: '#1C2442', line: '#2A3355', lineStrong: '#4A5580',
+      ink: '#F4F5FA', ink2: '#A9B0C8', accent: '#5CC8DD', onAccent: '#062430', accentText: '#7FDBEC',
+      accentSoft: '#16314A', accentSoftInk: '#A7E3EF', goldText: '#F5C46B', goldSoft: '#3A2E12',
+      goodText: '#6EE7A0', rose: '#F472B6', roseText: '#F9A8D4'
+    } : {
+      bg: '#F7F6F2', surface: '#FFFFFF', track: '#EFEDE6', line: '#E4E2DA', lineStrong: '#B9B5AA',
+      ink: '#18181B', ink2: '#5B5B66', accent: '#0E7490', onAccent: '#FFFFFF', accentText: '#0B6A82',
+      accentSoft: '#E3F1F5', accentSoftInk: '#0B5568', goldText: '#8A5A0B', goldSoft: '#FFF1D6',
+      goodText: '#15803D', rose: '#BE185D', roseText: '#9D174D'
+    };
+    const list = [
+      { date: '28 Jun', when: 'Sunday 28 June', title: 'Franz Ferdinand is shot in Sarajevo', body: 'A Bosnian Serb student kills the heir to Austria-Hungary. Vienna blames Serbia.', at: '04:10' },
+      { date: '5 Jul', when: 'Sunday 5 July', title: 'The blank cheque', body: 'Germany promises Austria full support against Serbia, whatever Russia does.', at: '12:35' },
+      { date: '23 Jul', when: 'Thursday 23 July', title: 'Austria’s ultimatum', body: 'Ten demands, written to be refused. Serbia accepts nearly all of them.', at: '19:50' },
+      { date: '30 Jul', when: 'Thursday 30 July', title: 'Russia mobilises', body: 'The Tsar orders full mobilisation. Germany treats it as a step to war.', at: '27:05' },
+      { date: '4 Aug', when: 'Tuesday 4 August', title: 'Britain declares war', body: 'Germany invades Belgium. Britain enters to defend Belgian neutrality.', at: '33:40' }
+    ];
+    const ev = this.state.ev;
+    const events = list.map((e, i) => ({ ...e,
+      aria: e.date + ': ' + e.title,
+      size: i === ev ? '32px' : '22px', offset: i === ev ? '0px' : '5px',
+      fill: i <= ev ? t.rose : t.surface,
+      labelColor: i === ev ? t.ink : t.ink2,
+      pick: () => this.setState({ ev: i }) }));
+    return { t, events, cur: list[ev], progress: (ev * 25) + '%',
+      mark: () => this.setState({ marked: true }), marked: this.state.marked };
+  }
+}
+</script>
+</body>
+</html>

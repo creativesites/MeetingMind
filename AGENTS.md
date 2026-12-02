@@ -37,7 +37,7 @@ Full list: `agents/PRODUCT.md`. The short version:
 - Every note gets its moment every time it is opened, including notes with no speech, typed notes, failed notes and sacred notes (founder decision, 2026-10-14). See `agents/PRODUCT.md`.
 - Circle content lives on the server. Personal notes stay local.
 - Learning is in the MVP (founder decision, 2026-11-16). Release 1 scope follows `design/learning-vertical-design-spec.md`: Learn, Library, Progress, Practice as a mode, Ask Learning. Exam prep is Release 2 and Teach-Back is 1.1; their code is kept but has no entry point.
-- Study (the approved redesign canvas, `design/study/`, `feature/learn/`) runs beside Learning on its own `learn_study` routes until the founder decides how to combine them (2026-11-27). Rules: `docs/mvp/STUDY_AUDIT.md`.
+- Learning runs on the Study design (`feature/learn/`, `design/study/`); the homes and study studio follow `design/learning-homes/` (approved 2026-12-02). Every Learning screen works in light and dark. Titles come from the note. Questions follow the subject's `SubjectStyle`, never template cards.
 
 ## Reporting
 

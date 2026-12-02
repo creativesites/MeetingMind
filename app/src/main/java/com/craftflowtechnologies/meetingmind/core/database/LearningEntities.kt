@@ -201,7 +201,8 @@ data class LearningActivityEntity(
     @ColumnInfo(defaultValue = "0") val isStale: Boolean = false,
     val createdAt: Long,
     val updatedAt: Long,
-    @ColumnInfo(defaultValue = "[]") val rubricJson: String = "[]"
+    @ColumnInfo(defaultValue = "[]") val rubricJson: String = "[]",
+    @ColumnInfo(defaultValue = "{}") val extrasJson: String = "{}"
 ) {
     fun toDomain(): LearningActivity = LearningActivity(
         id = id,
@@ -221,7 +222,8 @@ data class LearningActivityEntity(
         isStale = isStale,
         createdAt = createdAt,
         updatedAt = updatedAt,
-        rubric = TeachBackCriterion.parseList(rubricJson)
+        rubric = TeachBackCriterion.parseList(rubricJson),
+        extras = com.craftflowtechnologies.meetingmind.core.model.ActivityExtras.parse(extrasJson)
     )
 
     companion object {
@@ -240,7 +242,8 @@ data class LearningActivityEntity(
             isStale = domain.isStale,
             createdAt = domain.createdAt,
             updatedAt = domain.updatedAt,
-            rubricJson = TeachBackCriterion.listToJson(domain.rubric)
+            rubricJson = TeachBackCriterion.listToJson(domain.rubric),
+            extrasJson = domain.extras.toJson()
         )
     }
 }

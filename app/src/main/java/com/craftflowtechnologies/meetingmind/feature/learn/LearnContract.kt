@@ -51,7 +51,12 @@ data class LessonSection(
     val body: String,
     val terms: List<LessonTerm> = emptyList(),
     val quickCheck: QuickCheck? = null,
-    val startMs: Long? = null
+    val startMs: Long? = null,
+    /** Charts, formulas, tables, timelines... chosen by the subject (StudyBlocks.kt). Older kits have none. */
+    val blocks: List<StudyBlock> = emptyList(),
+    /** Exam-style questions for this section. Older kits have only [quickCheck]. */
+    val checks: List<StudyCheck> = emptyList(),
+    val endMs: Long? = null
 )
 
 /** A tappable term inside a section body: the exact text to underline and the concept it opens. */
@@ -74,6 +79,8 @@ data class StudyKit(
     val optionWhys: List<OptionWhy> = emptyList(),
     /** The reason the right answer is right, per multiple-choice activity id. */
     val rightWhys: Map<String, String> = emptyMap(),
+    /** How this lecture's subject is examined; null for kits made before 2026-12. */
+    val style: SubjectStyle? = null,
     val modelId: String,
     val createdAt: Long
 )
