@@ -1085,6 +1085,12 @@ fun NoteEditorScreen(
                 .take(3)
         },
         actionCount = remember(blocks) { blocks.count { it.type == NoteBlockType.CHECKLIST } },
+        // The opening reveal shows what this kind of note holds, then offers its three ways in.
+        cards = remember(blocks, note?.workflow, note?.title) {
+            note?.let { n -> com.craftflowtechnologies.meetingmind.feature.moments.RevealCards.from(blocks, n.workflow, n.title) }.orEmpty()
+        },
+        onTranscript = dockCard?.let { { selectView(NoteOpenView.TRANSCRIPT) } },
+        onListen = dockCard?.takeIf { it.audioPath != null || it.youtube != null }?.let { { playDock() } },
         onShare = {
             createController.open(
                 com.craftflowtechnologies.meetingmind.core.create.CreateSeed(
