@@ -107,7 +107,7 @@ import kotlin.math.roundToInt
  * The Study lesson page, the approved study studio (design/learning-homes/StudioMath.dc.html and StudioHistory.dc.html).
  * The lecture is the page: its title, the Notes · Study · Practice tabs, the lecture in parts (tap one to jump to it),
  * "In 30 seconds", then each section: its body, its blocks (chart, formula, table...), the stressed moments said in
- * it, and its checks. A bottom bar holds Listen, "Practise this lecture" and Ask.
+ * it, and its checks. A bottom bar holds Listen, "Practise · N" and Ask.
  *
  * Stateless: [state], [explain], [checkMarks] come from the view model. [openConceptId] opens the concept sheet.
  */
@@ -732,7 +732,7 @@ private fun LessonBottomBar(
             Icon(Icons.Rounded.Headphones, contentDescription = null, tint = c.ink, modifier = Modifier.size(MMSize.icon))
         }
         PrimaryButton(
-            text = "Practise this lecture · $practiceCount",
+            text = "Practise · $practiceCount",
             onClick = onPractice,
             modifier = Modifier.weight(1f)
         )

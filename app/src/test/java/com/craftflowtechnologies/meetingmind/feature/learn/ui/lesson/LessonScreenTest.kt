@@ -134,7 +134,7 @@ class LessonScreenTest {
     fun `the practice pill shows the count and fires onPractice`() {
         show()
 
-        compose.onNodeWithText("Practise this lecture · 8").performClick()
+        compose.onNodeWithText("Practise · 8").performClick()
 
         assertEquals(1, calls.practice)
     }

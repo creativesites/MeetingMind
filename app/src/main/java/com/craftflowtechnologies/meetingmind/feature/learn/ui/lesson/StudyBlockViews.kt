@@ -128,7 +128,7 @@ internal fun ChartBlockView(chart: StudyBlock.Chart, onPlayFrom: (Long) -> Unit)
     val yMaxRaw = (allPoints.map { it.y } + guideY).maxOrNull() ?: 1f
     val yMax = if (yMaxRaw <= yMin) yMin + 1f else yMaxRaw
     val first = chart.series.firstOrNull()?.points?.sortedBy { it.x }.orEmpty()
-    var position by rememberSaveable(chart.title) { mutableStateOf(0f) }
+    var position by rememberSaveable(chart.title) { mutableStateOf(0.5f) }
     val pointIndex = if (first.isEmpty()) 0 else (position * (first.size - 1)).roundToInt().coerceIn(0, first.size - 1)
     val marked = first.getOrNull(pointIndex)
 
@@ -184,7 +184,7 @@ internal fun ChartBlockView(chart: StudyBlock.Chart, onPlayFrom: (Long) -> Unit)
             drawText(unwrapped(chart.yLabel, labelStyle), topLeft = Offset(left + 4f, top - 22f))
         }
         if (chart.explorable && marked != null) {
-            Text("Move along the first line", style = MM.type.secondary, color = c.inkSecondary)
+            Text("Move the point along the curve", style = MM.type.secondary, color = c.inkSecondary)
             Slider(
                 value = position,
                 onValueChange = { position = it },

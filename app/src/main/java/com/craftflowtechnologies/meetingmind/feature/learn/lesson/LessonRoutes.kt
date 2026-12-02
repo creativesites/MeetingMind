@@ -68,7 +68,14 @@ data class LessonActions(
 @Composable
 fun LessonHost(noteId: String, actions: LessonActions) {
     val app = LocalContext.current.applicationContext as Application
-    val vm: LessonViewModel = viewModel(key = "lesson-$noteId", factory = viewModelFactory { initializer { LessonViewModel(app, noteId) } })
+    val vm: LessonViewModel = viewModel(key = "lesson-$noteId", factory = viewModelFactory { initializer {
+        LessonViewModel(
+            app, noteId,
+            answerMarker = com.craftflowtechnologies.meetingmind.ai.learning.LessonAnswerMarker.forEngine(
+                com.craftflowtechnologies.meetingmind.ai.learning.LearningAiEngine()
+            )
+        )
+    } })
     val state by vm.state.collectAsState()
     val explain by vm.explain.collectAsState()
     val reviewsPaused by vm.reviewsPaused.collectAsState()
@@ -77,6 +84,7 @@ fun LessonHost(noteId: String, actions: LessonActions) {
     val askScope by vm.askScope.collectAsState()
     val checkMarks by vm.checkMarks.collectAsState()
     var openConcept by rememberSaveable { mutableStateOf<String?>(null) }
+    var renameOpen by rememberSaveable { mutableStateOf(false) }
     var askOpen by rememberSaveable { mutableStateOf(false) }
     var readAloud by remember { mutableStateOf(false) }
     var sharePack by remember { mutableStateOf<String?>(null) }
@@ -131,7 +139,7 @@ fun LessonHost(noteId: String, actions: LessonActions) {
         onOpenPremiumPlans = { actions.onOpenPlans(PaywallTrigger.PREMIUM_ACTION) },
         onToggleConceptHidden = { id -> vm.toggleConceptHidden(id) },
         onRenameConcept = vm::renameConcept,
-        onRename = actions.onRename,
+        onRename = { renameOpen = true; actions.onRename() },
         checkMarks = checkMarks,
         onMarkAnswer = { check, answer -> vm.markAnswer(check, answer) },
         ask = ask,
@@ -157,6 +165,16 @@ fun LessonHost(noteId: String, actions: LessonActions) {
         )
     }
     if (readAloud) ReadToMeSheet(noteId, onDismiss = { readAloud = false })
+    if (renameOpen) {
+        // Renames the note itself, so Notes, the lesson and every Learning list show the new name.
+        com.craftflowtechnologies.meetingmind.feature.learn.ui.common.RenameSheet(
+            title = "Rename this lecture",
+            label = "Lecture name",
+            initial = state.title,
+            onSave = { name -> vm.renameLecture(name); renameOpen = false },
+            onDismiss = { renameOpen = false }
+        )
+    }
 }
 
 private val ListenSpeeds = listOf(1f, 1.25f, 1.5f, 1.75f, 2f, 0.75f)
