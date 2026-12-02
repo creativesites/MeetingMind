@@ -429,6 +429,10 @@ private fun LearnPane(
                 })
             }
         }
+        // On the Learn home only (not inside the Learning space): Personal, one card away.
+        if (isHome) item(key = "personal") {
+            com.craftflowtechnologies.meetingmind.feature.personal.PersonalHomeCard()
+        }
         if (sessions.isNotEmpty()) item(key = "create") {
             Row(horizontalArrangement = Arrangement.spacedBy(MM.space.s), verticalAlignment = Alignment.CenterVertically) {
                 SecondaryButton(EntryPoints.learnRecordLecture.label, onClick = actions.onRecordLecture, modifier = Modifier.testTag("learn_record_lecture"), leadingIcon = Icons.Rounded.Mic)

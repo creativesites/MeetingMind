@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.Church
+import androidx.compose.material.icons.filled.LocalFlorist
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Work
@@ -54,7 +55,9 @@ fun HomeQuickAccessRow(
     onOpenLearn: (() -> Unit)? = null,
     showWork: Boolean = true,
     showLearn: Boolean = true,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Personal's garden; by default from the app's nav, so every home's row offers it. */
+    onOpenPersonal: (() -> Unit)? = com.craftflowtechnologies.meetingmind.feature.personal.LocalPersonalNav.current?.onOpenGarden
 ) {
     // Only the spaces the person uses (Settings › What it's for). The row checks this itself, so
     // every home that shows it hides a turned-off space without each caller remembering to.
@@ -67,6 +70,7 @@ fun HomeQuickAccessRow(
         if (work) add(QuickAccessItem(EntryPoints.quickWork.id, EntryPoints.quickWork.label, Icons.Filled.Work, onOpenWork))
         if (learn) add(QuickAccessItem(EntryPoints.quickLearn.id, EntryPoints.quickLearn.label, Icons.Filled.School, onOpenLearn!!))
         if (faith) add(QuickAccessItem(EntryPoints.quickFaith.id, EntryPoints.quickFaith.label, Icons.Filled.Church, onOpenFaith))
+        if (onOpenPersonal != null && NotebookSpace.PERSONAL in identity.spaces) add(QuickAccessItem("quick_personal", "Personal", Icons.Filled.LocalFlorist, onOpenPersonal))
         onOpenCreate?.let { add(QuickAccessItem(EntryPoints.quickCreate.id, EntryPoints.quickCreate.label, Icons.Filled.Palette, it)) }
         if (faith) {
             add(QuickAccessItem(EntryPoints.quickPrayer.id, EntryPoints.quickPrayer.label, Icons.Filled.Favorite, onOpenPrayer))

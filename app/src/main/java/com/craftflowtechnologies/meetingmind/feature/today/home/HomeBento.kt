@@ -136,16 +136,16 @@ fun HomeBento(
                 }
                 CreateAndCircles(actions, circles, index = 3)
                 if (sections.work) WorkTile(data, actions.onWork, index = 4)
-                if (sections.personal && showGarden) Reveal(5) { GardenWindowTile(actions.onPersonal, height = 200.dp) }
+                if (sections.personal && showGarden) Reveal(5) { PersonalTile(actions.onPersonal, height = 200.dp) }
             }
             HomeLayout.WORK_PERSONAL -> {
                 WorkTile(data, actions.onWork, index = 0)
-                if (showGarden) Reveal(1) { GardenWindowTile(actions.onPersonal) }
+                if (showGarden) Reveal(1) { PersonalTile(actions.onPersonal) }
                 CreateAndCircles(actions, circles, index = 2)
                 PlanCard(data.plan, index = 4)
             }
             HomeLayout.PERSONAL -> {
-                if (showGarden) Reveal(0) { GardenWindowTile(actions.onPersonal) }
+                if (showGarden) Reveal(0) { PersonalTile(actions.onPersonal) }
                 CreateAndCircles(actions, circles, index = 1)
                 PlanCard(data.plan, index = 3)
             }
@@ -510,5 +510,18 @@ private fun StoryCardTile(index: Int, card: StoryCardData, onReport: (com.craftf
                 }
             }
         }
+    }
+}
+
+/**
+ * Personal on the Today home: the full Personal card (question, practices to tick, idea, journal,
+ * seed jar) in the app; the garden window where the app's nav isn't there to take its taps.
+ */
+@Composable
+private fun PersonalTile(onPersonal: () -> Unit, height: androidx.compose.ui.unit.Dp = 232.dp) {
+    if (com.craftflowtechnologies.meetingmind.feature.personal.LocalPersonalNav.current != null) {
+        com.craftflowtechnologies.meetingmind.feature.personal.PersonalHomeCard()
+    } else {
+        GardenWindowTile(onPersonal, height = height)
     }
 }

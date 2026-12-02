@@ -68,6 +68,9 @@
         <item quantity="one">%1$d practice growing in your garden</item>
         <item quantity="other">%1$d practices growing in your garden</item>
     </plurals>
+    <string name="personal_card_idea">Idea</string>
+    <string name="personal_card_journal">Journal</string>
+    <string name="personal_card_jar_count">Jar · %1$d</string>
     <string name="garden_answer_aloud">Answer out loud</string>
     <string name="garden_write">Write</string>
     <plurals name="garden_lights_count">

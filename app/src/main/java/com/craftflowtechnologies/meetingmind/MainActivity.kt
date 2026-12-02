@@ -480,6 +480,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                     launchSingleTop = true
                 }
             },
+            onOpenGarden = { navController.navigate(Routes.PERSONAL) { launchSingleTop = true } },
             onPlace = { place ->
                 val route = when (place) {
                     com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.GARDEN -> Routes.PERSONAL
@@ -498,6 +499,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
     androidx.compose.runtime.CompositionLocalProvider(
         com.craftflowtechnologies.meetingmind.core.navigation.LocalAppMenu provides appMenu.controller,
         com.craftflowtechnologies.meetingmind.feature.importing.LocalYouTubeSheet provides youTubeSheet.controller,
+        com.craftflowtechnologies.meetingmind.feature.personal.LocalPersonalNav provides personalNav,
         com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionOpenSettings provides { navController.navigate(com.craftflowtechnologies.meetingmind.feature.settings.companion.CompanionSettingsRoute) },
         com.craftflowtechnologies.meetingmind.core.ui.mm.LocalAiOpenSettings provides { navController.navigate(Routes.SETTINGS) }
     ) {

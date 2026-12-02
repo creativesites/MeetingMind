@@ -30,7 +30,9 @@ data class PersonalNav(
     /** Leaves Personal for the main home. */
     val onHome: () -> Unit = onBack,
     /** Moves between Personal's places from its bar. */
-    val onPlace: (PersonalPlace) -> Unit = {}
+    val onPlace: (PersonalPlace) -> Unit = {},
+    /** Opens the garden from elsewhere in the app (the homes' Personal card). */
+    val onOpenGarden: () -> Unit = {}
 )
 
 /** The Plant sheet's opening: blank, from a note's line, or a practice planted again. */
