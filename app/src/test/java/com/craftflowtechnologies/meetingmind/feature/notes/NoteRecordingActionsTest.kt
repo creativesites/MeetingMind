@@ -53,7 +53,8 @@ class NoteRecordingActionsTest {
                 NoteRecordingPlayButton(title = "Filtering channels", playing = true, onClick = { played++ })
             }
         }
-        compose.onNodeWithContentDescription("Play Filtering channels").performClick()
+        // While it plays, the button says what a tap does now.
+        compose.onNodeWithContentDescription("Pause Filtering channels").performClick()
         assertEquals(1, played)
     }
 }
