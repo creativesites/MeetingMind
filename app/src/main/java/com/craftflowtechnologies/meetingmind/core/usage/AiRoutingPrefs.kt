@@ -100,6 +100,9 @@ object PreflightRule {
         !facts.cloudWouldBeUsed -> ProcessingChoice.PHONE
         isLong(facts.durationMs) && prefs.longRecordingChoice != null -> prefs.longRecordingChoice
         prefs.shortOnPhone && facts.onFree && facts.minutes < SHORT_ON_PHONE_MINUTES -> ProcessingChoice.PHONE
+        // Nobody was asked (e.g. stopped from the notification) and the cloud can't listen to all of it: the phone
+        // listens for free and the cloud only writes, instead of running out part way.
+        !facts.closedTesting && facts.minutesLeft != null && facts.minutes > facts.minutesLeft -> ProcessingChoice.HYBRID
         else -> ProcessingChoice.CLOUD
     }
 

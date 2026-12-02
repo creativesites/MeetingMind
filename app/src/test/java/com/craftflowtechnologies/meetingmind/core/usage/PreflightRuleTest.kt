@@ -137,4 +137,16 @@ class PreflightRuleTest {
         assertEquals(49L, PreflightRule.minutesOf(48 * min + 10_000))
         assertEquals(0L, PreflightRule.minutesOf(0))
     }
+
+    @Test fun `a long recording nobody was asked about, with too few minutes, has the phone listen and the cloud write`() {
+        assertEquals(ProcessingChoice.HYBRID, PreflightRule.defaultChoice(facts(48, left = 18, onFree = true), defaults))
+    }
+
+    @Test fun `a recording that fits stays in the cloud by default`() {
+        assertEquals(ProcessingChoice.CLOUD, PreflightRule.defaultChoice(facts(30, left = 200), defaults))
+    }
+
+    @Test fun `closed testing never falls back to hybrid`() {
+        assertEquals(ProcessingChoice.CLOUD, PreflightRule.defaultChoice(facts(48, closed = true, left = 1), defaults))
+    }
 }
