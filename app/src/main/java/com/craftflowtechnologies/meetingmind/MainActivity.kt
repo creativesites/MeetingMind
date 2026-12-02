@@ -1530,6 +1530,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 audioPath = audioPath,
                 durationMs = durationMs,
                 onNavigateBack = { navController.popBackStack() },
+                onSeePlans = { navController.navigate(Routes.paywallRoute("PREMIUM_ACTION")) },
                 onProcessingComplete = { finishedMeetingId ->
                     // A work recording with findings opens its Wrap-up (PLAN_PROFESSIONAL.md §4.3);
                     // a Sermon or Lecture/Lesson with a polished note opens straight into the note;
