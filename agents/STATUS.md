@@ -12,6 +12,15 @@ Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
 - **Data-loss fix:** learning session/concept/activity DAOs used INSERT OR REPLACE, whose delete cascaded to activities, attempts and schedules (pausing or re-courseing a lecture erased progress). Now `@Upsert` (`LearningUpsertKeepsProgressTest`).
 - **Not done:** warm-up answers not saved; Board opens the importer (no camera flow); quick-topic practice has no entry point; exam-week mock-day marker; "Making n%" shows "Making lesson…". Not verified on a device.
 
+
+## Meeting handoff to other apps (2026-11-29)
+- **What:** "Send to an app…" in a recording's ⋮ Options hands the meeting to another app on the phone as structured JSON (`meetingmind.meeting.v1`, MIME `application/vnd.meetingmind.meeting+json`). The spec is in `docs/MEETING_HANDOFF.md`. The first receiver is the founder's Zuri app.
+- **What's sent:** the title, time, named attendees, summary, decisions, and action items (with owner, due date and the line they came from). The transcript is sent only when the person turns it on. A confidential person's phone and email never leave.
+- **Optional auto-send:** after the person picks an app, "Send future work meetings automatically" uses an explicit broadcast (`…action.MEETING_HANDOFF`) with a read grant. On Android 14+ it shares its identity, so the receiver can check `getSentFromPackage()`.
+  - It covers work types only (`MeetingHandoffPrefs.AUTO_TYPES`). Journals, sermons, lectures and personal recordings are never sent automatically.
+- **Code:** `core/integrations/handoff/` (`MeetingHandoff`, `MeetingHandoffPrefs`) and `MeetingHandoffSheet`. There's one hook in `MeetingProcessingPipeline` after the meeting is marked READY, and a `<queries>` entry for the MIME type.
+- **Verified:** `assembleDebug` built on this merge. `MeetingHandoffTest` (7 tests) is written but not yet run, because `testDebugUnitTest` compile was blocked on `release/1.0-paid-launch` by the then-broken `PersonalPolishTest`.
+- **Open:** run `MeetingHandoffTest`; an end-to-end handoff to Zuri on the S20.
 ## Learning, Personal and tiering: production pass (2026-11-27)
 - **One branch has everything:** Learning on the Study design, `ccr-4eced482-bn5f1l` (Learning v1, garden Personal), and `release/1.0-paid-launch` (Sanctuary Personal, schema 32 variant) are merged here.
 - **Learning (`feature/learn/`, `learnGraph`):** Learning home (also the "Learning" home style), course, lesson (lecture ribbon, summary, sections, quick checks, concept sheet), Listen, Practice in ten formats, Explain it aloud (on-device speech only; typing otherwise), exam plan and cram sheet, one Ask sheet, study pack share, video into a course. Old Learning screens and `learn_study` routes are retired. Audit: `docs/mvp/STUDY_AUDIT.md`. Mockups: `design/study/`.

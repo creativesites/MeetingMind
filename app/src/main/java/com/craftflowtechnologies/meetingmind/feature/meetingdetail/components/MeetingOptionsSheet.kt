@@ -60,6 +60,8 @@ fun MeetingOptionsSheet(
     onShareAudio: () -> Unit,
     shareAudioEnabled: Boolean,
     onExport: () -> Unit,
+    /** Hands the meeting to another app as structured data (docs/MEETING_HANDOFF.md). */
+    onSendToApp: (() -> Unit)? = null,
     sheetState: SheetState = rememberModalBottomSheetState()
 ) {
     ModalBottomSheet(
@@ -108,6 +110,9 @@ fun MeetingOptionsSheet(
             HorizontalDivider(color = LineSoft)
 
             OptionRow(icon = Icons.Default.Download, label = "Export…", onClick = { onDismiss(); onExport() })
+            onSendToApp?.let { send ->
+                OptionRow(icon = Icons.Default.Share, label = "Send to an app…", onClick = { onDismiss(); send() })
+            }
         }
     }
 }
