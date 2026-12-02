@@ -17,6 +17,7 @@ import com.craftflowtechnologies.meetingmind.ai.learning.TeachBackEvaluation
 import com.craftflowtechnologies.meetingmind.ai.voice.read.ReadingCoordinator
 import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
 import com.craftflowtechnologies.meetingmind.core.learning.LearningAiStatus
+import com.craftflowtechnologies.meetingmind.core.learning.LectureQuestions
 import com.craftflowtechnologies.meetingmind.core.learning.StudyAiAnalytics
 import com.craftflowtechnologies.meetingmind.core.learning.SubjectDomain
 import com.craftflowtechnologies.meetingmind.core.model.ActivityAttempt
@@ -220,6 +221,10 @@ class LearnViewModel @JvmOverloads constructor(
 
     private val _practiceActivities = MutableStateFlow<List<LearningActivity>>(emptyList())
     val practiceActivities: StateFlow<List<LearningActivity>> = _practiceActivities.asStateFlow()
+
+    private val _quickTopicNotice = MutableStateFlow<String?>(null)
+    /** For a quick topic: the general-knowledge label when questions were made, or the calm message when none could be. */
+    val quickTopicNotice: StateFlow<String?> = _quickTopicNotice.asStateFlow()
 
     private val _currentActivityIndex = MutableStateFlow(0)
     val currentActivityIndex: StateFlow<Int> = _currentActivityIndex.asStateFlow()
@@ -748,6 +753,7 @@ class LearnViewModel @JvmOverloads constructor(
         onReady: (() -> Unit)? = null
     ) {
         val cleanTopic = topic.trim().ifBlank { "${domain.displayName} Essentials" }
+        _quickTopicNotice.value = null
         viewModelScope.launch(crashGuard) {
             _isLoadingPractice.value = true
             try {
@@ -766,26 +772,15 @@ class LearnViewModel @JvmOverloads constructor(
                     title = cleanTopic,
                     domain = resolvedDomain
                 )
-                val syntheticSegment = TranscriptSegment(
-                    id = "seg_${UUID.randomUUID()}",
-                    meetingId = "quick_${session.id}",
-                    startMs = 0L,
-                    endMs = 60_000L,
-                    text = "Core university lecture on $cleanTopic in ${resolvedDomain.displayName}. Key definitions, formulas, worked examples, and exam applications for $cleanTopic."
-                )
-                val synthesis = runCatching {
-                    aiEngine.synthesizeLecture(
-                        noteId = note.id,
-                        sessionId = session.id,
-                        segments = listOf(syntheticSegment),
-                        domain = resolvedDomain,
-                        marks = emptyList()
-                    )
-                }.getOrNull()
-                if (synthesis != null && synthesis.concepts.isNotEmpty()) {
+                // No lecture here: questions come from general knowledge, through the AI only. Nothing is invented
+                // offline; the learner is told what to do instead.
+                val synthesis = runCatching { aiEngine.synthesizeGeneralTopic(session.id, cleanTopic, resolvedDomain) }.getOrNull()
+                if (synthesis != null && synthesis.activities.isNotEmpty()) {
                     learningRepo.saveConceptsAndActivities(session.id, synthesis.concepts, synthesis.activities)
+                    _quickTopicNotice.value = LectureQuestions.GeneralKnowledgeLabel
+                } else {
+                    _quickTopicNotice.value = LectureQuestions.noAiTopicMessage(cleanTopic)
                 }
-                learningRepo.bootstrapSessionMaterials(session.id, force = false, allowDefaultFallback = true)
                 val deck = learningRepo.getPracticeDeck(
                     activityTypes = _practiceFilter.value.matchingTypes(),
                     sessionId = session.id

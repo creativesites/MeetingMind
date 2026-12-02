@@ -7,6 +7,8 @@ import com.craftflowtechnologies.meetingmind.feature.learn.PracticeExplain
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeFillGap
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeItem
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeMatch
+import com.craftflowtechnologies.meetingmind.feature.learn.PracticeNumber
+import com.craftflowtechnologies.meetingmind.feature.learn.PracticeWritten
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeOrder
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeShortAnswer
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeTrueFalse
@@ -106,10 +108,23 @@ internal object PracticeBuilder {
                 activityId = id, conceptId = concept, sourceLabel = label, sourceStartMs = start, sourceEndMs = end,
                 meetingId = meeting, prompt = prompt, steps = variant.steps, answer = variant.answer
             )
+            // A number item needs its number; without one it is asked as a worked example.
+            PracticeFormat.NUMBER -> variant.numericAnswer?.let { n ->
+                PracticeNumber(
+                    activityId = id, conceptId = concept, sourceLabel = label, sourceStartMs = start, sourceEndMs = end,
+                    meetingId = meeting, prompt = prompt, numericAnswer = n, unit = variant.unit,
+                    tolerance = variant.tolerance, steps = variant.steps, answer = variant.answer
+                )
+            } ?: toItem(variant.copy(format = PracticeFormat.WORKED), card, kit, siblingNames)
             PracticeFormat.SHORT -> PracticeShortAnswer(
                 activityId = id, conceptId = concept, sourceLabel = label, sourceStartMs = start, sourceEndMs = end,
                 meetingId = meeting, prompt = prompt, modelAnswer = variant.answer,
                 keyPoints = variant.keyPoints
+            )
+            PracticeFormat.WRITTEN -> PracticeWritten(
+                activityId = id, conceptId = concept, sourceLabel = label, sourceStartMs = start, sourceEndMs = end,
+                meetingId = meeting, prompt = prompt, modelAnswer = variant.answer, rubric = variant.keyPoints,
+                marks = variant.marks ?: variant.keyPoints.size.coerceAtLeast(1), sourceMs = start
             )
             PracticeFormat.EXPLAIN -> PracticeExplain(
                 activityId = id, conceptId = concept, sourceLabel = label, sourceStartMs = start, sourceEndMs = end,

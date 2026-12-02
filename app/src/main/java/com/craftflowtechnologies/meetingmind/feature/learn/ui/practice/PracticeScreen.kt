@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material3.Text
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.craftflowtechnologies.meetingmind.core.companion.CompanionPage
@@ -25,6 +27,8 @@ import com.craftflowtechnologies.meetingmind.feature.learn.PracticeExplain
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeFillGap
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeItem
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeMatch
+import com.craftflowtechnologies.meetingmind.feature.learn.PracticeNumber
+import com.craftflowtechnologies.meetingmind.feature.learn.PracticeWritten
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeOrder
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeShortAnswer
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeTrueFalse
@@ -79,6 +83,15 @@ fun PracticeScreen(
                 modifier.fillMaxSize().background(MM.colors.background).statusBarsPadding().navigationBarsPadding()
             ) {
                 PracticeHeader(state.index, state.total, onClose)
+                // Said once at the top of the round, not on every item.
+                state.notice?.takeIf { state.index == 0 }?.let {
+                    Text(
+                        it,
+                        style = MM.type.caption,
+                        color = MM.colors.inkSecondary,
+                        modifier = Modifier.padding(horizontal = MM.space.l).testTag("practice_notice")
+                    )
+                }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     key(state.index, item.activityId) {
                         PracticeItemView(
@@ -145,6 +158,8 @@ private fun PracticeItemView(
         is PracticeShortAnswer -> ShortAnswerItem(
             item, index, feedback, state.revealed, state.recallHints, onAnswer, onRate, onContinue, onPlaySource
         )
+        is PracticeNumber -> NumberItem(item, index, feedback, onAnswer, onNotSure, onContinue, onPlaySource)
+        is PracticeWritten -> WrittenItem(item, index, feedback, state.marking, onAnswer, onNotSure, onContinue, onPlaySource)
         is PracticeExplain -> ExplainItem(
             item, index, feedback, state.revealed, state.recallHints, onReveal, onRate, onContinue, onPlaySource,
             onExplainAloud = item.conceptId?.let { id -> { onExplainAloud(id) } }
