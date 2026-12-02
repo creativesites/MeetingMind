@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>When the time runs out</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#5B5BD6}a:hover{color:#4747B8}
+</style>
+</helmet>
+<div style="width: 390px; height: 1180px; box-sizing: border-box; background: #C9C8D6; font-family: Inter, system-ui, sans-serif; color: #1E1B2E; position: relative; overflow: hidden">
+  <div style="position: absolute; left: 0; right: 0; top: 48px; bottom: 0; background: #F7F6F2; border-radius: 28px 28px 0 0; padding: 10px 0 0; display: flex; flex-direction: column">
+    <div style="width: 40px; height: 4px; border-radius: 2px; background: #D0CDDC; align-self: center"></div>
+    <div style="display: flex; flex-direction: column; align-items: center; padding: 20px 24px 0; text-align: center">
+      <dc-import name="Orb" size="{{ 150 }}" box="{{ 156 }}" frac="{{ 0 }}" label="0" unit="till 1 Jan" hint-size="156px,156px"></dc-import>
+      <h1 style="margin: 8px 0 0; font-family: Outfit, sans-serif; font-size: 24px">Your 30 free minutes are used</h1>
+      <p style="margin: 8px 0 0; font-size: 15px; color: #5B5B66; line-height: 1.5">Cloud AI rests until Glow refills. Everything you made stays, and your phone keeps working.</p>
+    </div>
+
+    <div style="margin: 18px 16px 0; border-radius: 22px; background: #FFFFFF; border: 1px solid #E4E2EE; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 14px; font-weight: 700">Refills in 29 nights</span><span style="font-size: 13px; color: #5B5B66">1 Jan</span></div>
+      <div style="display: flex; flex-wrap: wrap; gap: 5px" aria-label="29 nights until the refill">
+        <sc-for list="{{nights}}" as="n" hint-placeholder-count="29">
+          <span style="width: 9px; height: 9px; border-radius: 5px; background: {{n.c}}"></span>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="padding: 20px 20px 10px"><h2 style="margin: 0; font-size: 17px; font-weight: 700">Still free, right now</h2></div>
+    <div style="margin: 0 16px; border-radius: 22px; background: #FFFFFF; border: 1px solid #E4E2EE; display: flex; flex-direction: column">
+      <sc-for list="{{free}}" as="f" hint-placeholder-count="5">
+        <div style="display: flex; align-items: center; gap: 12px; padding: 13px 16px; border-bottom: {{f.border}}">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+          <span style="flex: 1"><span style="display: block; font-size: 14px; font-weight: 600">{{f.t}}</span><span style="display: block; font-size: 12px; color: #5B5B66; margin-top: 1px">{{f.l}}</span></span>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="padding: 20px 20px 10px"><h2 style="margin: 0; font-size: 17px; font-weight: 700">Want cloud AI back today?</h2></div>
+    <div style="display: flex; flex-direction: column; gap: 10px; padding: 0 16px">
+      <div style="border-radius: 22px; background: #1E1B2E; color: #FFFFFF; padding: 16px; display: flex; align-items: center; gap: 12px">
+        <dc-import name="Orb" size="{{ 52 }}" box="{{ 52 }}" frac="{{ 1 }}" label="30h" unit="" pro="{{ true }}" dark="{{ true }}" hint-size="52px,52px"></dc-import>
+        <div style="flex: 1"><div style="font-size: 15px; font-weight: 700">Pro</div><div style="font-size: 13px; color: #C9C8D6; margin-top: 2px">30 hours a month and every extra · $12.99 a month</div></div>
+        <button style="height: 44px; padding: 0 16px; border-radius: 22px; border: none; background: #FFFFFF; color: #1E1B2E; font-weight: 700; font-size: 14px; font-family: Inter, sans-serif">See Pro</button>
+      </div>
+      <div style="border-radius: 22px; background: #FFFFFF; border: 1px solid #E4E2EE; padding: 14px 16px; display: flex; align-items: center; gap: 12px">
+        <div style="flex: 1"><div style="font-size: 15px; font-weight: 700">Use your own Gemini key</div><div style="font-size: 13px; color: #5B5B66; margin-top: 2px">Your key, your Google bill · $4.99 a month</div></div>
+        <a href="#" style="font-size: 14px; font-weight: 700; text-decoration: none; min-height: 44px; display: flex; align-items: center">Set up</a>
+      </div>
+    </div>
+    <div style="padding: 14px 20px 0; font-size: 12px; color: #5B5B66; line-height: 1.45; text-align: center">We tell you once, here. No pop-ups while you're working.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const nights = Array.from({ length: 29 }, (_, i) => ({ c: i === 0 ? '#5B5BD6' : '#D8D5E6' }));
+    const items = [
+      ['Recording and notes on this phone', 'Private, offline, as many as you like'],
+      ['Read to Me', 'Any note, read aloud'],
+      ['Search and your saved lessons', 'Everything you already made'],
+      ['Practice and Explain it aloud', 'From lessons you already have'],
+      ['Journal, garden and tasks', 'Never counted, ever']
+    ];
+    const free = items.map((x, i) => ({ t: x[0], l: x[1], border: i < items.length - 1 ? '1px solid #EFEDE6' : 'none' }));
+    return { nights, free };
+  }
+}
+</script>
+</body>
+</html>

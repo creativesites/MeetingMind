@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Glow states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 1080px; box-sizing: border-box; background: #F7F6F2; font-family: Inter, system-ui, sans-serif; color: #1E1B2E; padding: 24px 20px; display: flex; flex-direction: column; gap: 18px">
+  <div>
+    <h1 style="margin: 0; font-family: Outfit, sans-serif; font-size: 26px">Glow, state by state</h1>
+    <p style="margin: 6px 0 0; font-size: 14px; color: #5B5B66; line-height: 1.45">One orb of liquid light. Its level is the time left, its colour says how comfortable that is, and it moves only when AI is working.</p>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+    <sc-for list="{{cells}}" as="c" hint-placeholder-count="8">
+      <div style="border-radius: 22px; background: {{c.bg}}; border: 1px solid #E4E2EE; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+        <dc-import name="Orb" size="{{ 104 }}" box="{{ 108 }}" frac="{{c.frac}}" label="{{c.label}}" unit="{{c.unit}}" working="{{c.working}}" pro="{{c.pro}}" dark="{{c.dark}}" hint-size="108px,108px"></dc-import>
+        <div style="font-size: 14px; font-weight: 700; color: {{c.ink}}">{{c.name}}</div>
+        <div style="font-size: 12px; line-height: 1.4; color: {{c.ink2}}">{{c.line}}</div>
+      </div>
+    </sc-for>
+  </div>
+  <div style="border-radius: 22px; background: #FFFFFF; border: 1px solid #E4E2EE; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+    <div style="font-size: 14px; font-weight: 700">In the header, at 36 dp</div>
+    <div style="display: flex; gap: 14px; align-items: center">
+      <dc-import name="Orb" size="{{ 36 }}" box="{{ 40 }}" frac="{{ 1 }}" label="30" unit="" hint-size="40px,40px"></dc-import>
+      <dc-import name="Orb" size="{{ 36 }}" box="{{ 40 }}" frac="{{ 0.6 }}" label="18" unit="" hint-size="40px,40px"></dc-import>
+      <dc-import name="Orb" size="{{ 36 }}" box="{{ 40 }}" frac="{{ 0.3 }}" label="9" unit="" hint-size="40px,40px"></dc-import>
+      <dc-import name="Orb" size="{{ 36 }}" box="{{ 40 }}" frac="{{ 0.1 }}" label="3" unit="" hint-size="40px,40px"></dc-import>
+      <dc-import name="Orb" size="{{ 36 }}" box="{{ 40 }}" frac="{{ 0 }}" label="0" unit="" hint-size="40px,40px"></dc-import>
+      <dc-import name="Orb" size="{{ 36 }}" box="{{ 40 }}" frac="{{ 0.8 }}" label="24h" unit="" pro="{{ true }}" hint-size="40px,40px"></dc-import>
+    </div>
+    <div style="font-size: 12px; color: #5B5B66; line-height: 1.4">The number is minutes left (hours on Pro). TalkBack reads "18 minutes of AI time left. Open details".</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const L = (o) => ({ bg: '#FFFFFF', ink: '#1E1B2E', ink2: '#5B5B66', dark: false, pro: false, working: false, unit: 'min left', ...o });
+    return { cells: [
+      L({ name: 'Fresh month', frac: 1, label: '30', line: '30 free minutes. Calm teal, still water.' }),
+      L({ name: 'Plenty', frac: 0.6, label: '18', line: 'Over half left. Nothing to think about.' }),
+      L({ name: 'Getting low', frac: 0.3, label: '9', line: 'Glow warms to amber. Still no pop-ups.' }),
+      L({ name: 'Nearly out', frac: 0.1, label: '3', line: 'Coral with a soft pulse: worth a glance.' }),
+      L({ name: 'Working', frac: 0.47, label: '14', working: true, line: 'AI is listening: it ripples and you watch it drain.' }),
+      L({ name: 'Resting', frac: 0, label: '0', unit: 'till 1 Jan', line: 'Out of cloud time. On-phone AI keeps going.' }),
+      L({ name: 'Pro', frac: 0.8, label: '24h', unit: 'left', pro: true, line: 'Hours, not minutes. Indigo, the Pro colour.' }),
+      L({ name: 'Dark mode', frac: 0.6, label: '18', dark: true, bg: '#141B33', ink: '#F4F5FA', ink2: '#A9B0C8', line: 'Same orb on a night-glass base.' })
+    ] };
+  }
+}
+</script>
+</body>
+</html>
