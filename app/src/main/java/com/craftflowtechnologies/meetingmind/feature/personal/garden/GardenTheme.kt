@@ -10,7 +10,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -20,27 +19,25 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.RowScope
 import com.craftflowtechnologies.meetingmind.feature.personal.GardenSerif
-import com.craftflowtechnologies.meetingmind.ui.theme.LocalMMColors
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
-import com.craftflowtechnologies.meetingmind.ui.theme.gardenMMColors
 import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 import com.craftflowtechnologies.meetingmind.ui.theme.GardenColors
-import com.craftflowtechnologies.meetingmind.ui.theme.GardenPalette
 import com.craftflowtechnologies.meetingmind.ui.theme.GardenPhase
 import java.time.LocalTime
 
 
 /**
- * Wraps a garden page or sheet host in the garden's colours for the current time of day and the app's
- * theme. Do not nest it: the inner call would read the garden's own dark flag as the theme.
+ * A garden page or sheet host. Personal was redesigned (ccr-4eced482-bn5f1l) to sit on the app's own
+ * light and dark colours, like its garden home, so the Sanctuary's pages keep the app theme as it is.
+ * [phase] stays for callers that pass the time of day.
  */
 @Composable
+@Suppress("UNUSED_PARAMETER")
 fun GardenTheme(
     phase: GardenPhase = GardenTime.phase(LocalTime.now()),
     content: @Composable () -> Unit
 ) {
-    val palette = GardenColors.palette(phase, MM.colors.isDark)
-    CompositionLocalProvider(LocalMMColors provides gardenMMColors(palette), content = content)
+    content()
 }
 
 /** A garden page's top bar: a 48 dp back button, the page title in the garden serif, and optional actions. */
