@@ -1762,10 +1762,9 @@ private fun LearnHomeHost(
     navController: NavHostController,
     onNavigateBottomNav: ((com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination) -> Unit)? = null
 ) {
-    // The Learning home style: the same Learning home as the Learning place, with Home current.
-    com.craftflowtechnologies.meetingmind.feature.learn.home.LearningHomeHost(
+    // The Learning home style: the Learn home (morning, study night, first day), with Home current.
+    com.craftflowtechnologies.meetingmind.feature.learn.mainhome.LearnMainHomeHost(
         onNavigateBottomNav = onNavigateBottomNav,
-        actions = com.craftflowtechnologies.meetingmind.feature.learn.learningHomeActions(navController),
-        asHome = true
+        actions = com.craftflowtechnologies.meetingmind.feature.learn.learningHomeActions(navController)
     )
 }
