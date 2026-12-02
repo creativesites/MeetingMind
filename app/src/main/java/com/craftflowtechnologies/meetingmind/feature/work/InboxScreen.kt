@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -103,7 +105,6 @@ import com.craftflowtechnologies.meetingmind.feature.today.InterFamily
 import com.craftflowtechnologies.meetingmind.feature.today.OutfitFamily
 import com.craftflowtechnologies.meetingmind.ui.theme.Accent
 import com.craftflowtechnologies.meetingmind.ui.theme.AccentWash
-import com.craftflowtechnologies.meetingmind.ui.theme.Background
 import com.craftflowtechnologies.meetingmind.ui.theme.Danger
 import com.craftflowtechnologies.meetingmind.ui.theme.DangerWash
 import com.craftflowtechnologies.meetingmind.ui.theme.FixedWhite
@@ -112,6 +113,7 @@ import com.craftflowtechnologies.meetingmind.ui.theme.InkMuted
 import com.craftflowtechnologies.meetingmind.ui.theme.InkSecondary
 import com.craftflowtechnologies.meetingmind.ui.theme.Line
 import com.craftflowtechnologies.meetingmind.ui.theme.LineSoft
+import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.OnInk
 import com.craftflowtechnologies.meetingmind.ui.theme.Speaker2
@@ -265,9 +267,6 @@ fun InboxScreen(
         if (undo == current) undo = null
     }
 
-    val visibleOpen = remember(openItems, activeFilter) {
-        if (activeFilter == InboxFilter.FILED) emptyList() else openItems.filter { InboxRules.matches(activeFilter, it) }
-    }
     fun countFor(filter: InboxFilter): Int =
         if (filter == InboxFilter.FILED) filedItems.size else openItems.count { InboxRules.matches(filter, it) }
 
@@ -341,106 +340,25 @@ fun InboxScreen(
             onFailed = { message -> Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
         )
     } else {
-        Scaffold(containerColor = Background) { padding ->
-            LazyColumn(
-                Modifier.fillMaxSize().padding(padding).testTag("work_inbox"),
-                contentPadding = PaddingValues(bottom = 48.dp)
-            ) {
-                item(key = "header") {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.ink)
-                        }
-                        if (companionShown) {
-                            ZuriSlot(CompanionPage.HOME, 36.dp)
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Work Inbox", style = MM.type.title, color = MM.colors.ink)
-                                if (openItems.isNotEmpty()) {
-                                    Surface(shape = CircleShape, color = MM.colors.accentWash) {
-                                        Text(
-                                            "${openItems.size}",
-                                            style = MM.type.caption,
-                                            color = MM.colors.accent,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                            }
-                            Text(
-                                "Things to file. Nothing is filed without you.",
-                                style = MM.type.secondary,
-                                color = MM.colors.inkSecondary,
-                                modifier = Modifier.padding(top = 2.dp)
-                            )
-                        }
-                    }
-                }
-
-                item(key = "capture") {
-                    InboxCaptureTiles(
-                        onVoice = { filePicker.launch(arrayOf("audio/*", "video/*")) },
-                        onScan = { scan() },
-                        onPaste = { showCaptureTextSheet = true },
-                        onFile = { filePicker.launch(arrayOf("*/*")) }
-                    )
-                }
-
-                item(key = "filters") {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        InboxFilter.entries.forEach { f ->
-                            FilterChip(
-                                label = "${f.label} (${countFor(f)})",
-                                selected = activeFilter == f,
-                                onClick = { activeFilter = f }
-                            )
-                        }
-                    }
-                }
-
-                if (activeFilter == InboxFilter.FILED) {
-                    if (filedItems.isEmpty()) {
-                        item(key = "filed-empty") { EmptyLine("Nothing filed yet.") }
-                    }
-                    items(filedItems, key = { "filed-${it.id}" }) { filed ->
-                        InboxFiledRow(item = filed, onOpen = { inspectingId = filed.id })
-                    }
-                } else if (openItems.isEmpty()) {
-                    item(key = "empty") {
-                        InboxEmptyState(onSeeFiled = { activeFilter = InboxFilter.FILED })
-                    }
-                } else if (visibleOpen.isEmpty()) {
-                    item(key = "empty-filter") { EmptyLine("Nothing in '${activeFilter.label}'.") }
-                } else {
-                    items(visibleOpen, key = { it.id }) { row ->
-                        InboxItemCard(
-                            item = row,
-                            linked = linkedMeetings[row.id],
-                            suggestion = InboxRules.suggestion(row),
-                            onOpen = { inspectingId = row.id },
-                            onFile = { filing -> fileWith(row, filing) },
-                            onChange = { picking = row },
-                            onDismiss = { dismiss(row) },
-                            onTranscribe = transcribeActionFor(row)
-                        )
-                    }
-                }
-            }
-        }
+        InboxListContent(
+            openItems = openItems,
+            filedItems = filedItems,
+            linkedMeetings = linkedMeetings,
+            activeFilter = activeFilter,
+            countFor = { countFor(it) },
+            onFilter = { activeFilter = it },
+            companionSlot = if (companionShown) ({ ZuriSlot(CompanionPage.HOME, 36.dp) }) else null,
+            onNavigateBack = onNavigateBack,
+            onVoice = { filePicker.launch(arrayOf("audio/*", "video/*")) },
+            onScan = { scan() },
+            onPaste = { showCaptureTextSheet = true },
+            onFile = { filePicker.launch(arrayOf("*/*")) },
+            onOpenItem = { inspectingId = it },
+            onFileItem = { row, filing -> fileWith(row, filing) },
+            onChange = { picking = it },
+            onDismiss = { dismiss(it) },
+            transcribeFor = { transcribeActionFor(it) }
+        )
     }
 
     SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
@@ -590,16 +508,17 @@ internal fun InboxInlineAudioPlayer(
 internal fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = if (selected) Ink else SurfaceBase,
-        modifier = Modifier.border(1.dp, if (selected) Ink else LineSoft, RoundedCornerShape(50))
+        shape = MM.radius.pill,
+        color = if (selected) MM.colors.ink else MM.colors.surface,
+        border = if (selected) null else BorderStroke(MMSize.hairline, MM.colors.line),
+        modifier = Modifier.heightIn(min = MMSize.minTouch)
     ) {
         Text(
             label,
-            fontSize = 12.sp,
+            style = MM.type.secondary,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) OnInk else InkSecondary,
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+            color = if (selected) MM.colors.onInk else MM.colors.inkSecondary,
+            modifier = Modifier.padding(horizontal = MM.space.m, vertical = MM.space.s)
         )
     }
 }
@@ -803,6 +722,136 @@ private fun FileToSheet(item: InboxItemEntity, viewModel: WorkViewModel, onDismi
                 }
             }
             Row(Modifier.padding(top = 14.dp)) { Chip("Just a note") { onPick(Filing(FilingAction.NOTE, title = item.title)) } }
+        }
+    }
+}
+
+/**
+ * The Inbox list: the header, capture tiles, filters, then the items for the chosen filter. It holds no
+ * state of its own, so the screen can be shot in tests; [InboxScreen] owns the data and the actions.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun InboxListContent(
+    openItems: List<InboxItemEntity>,
+    filedItems: List<InboxItemEntity>,
+    linkedMeetings: Map<String, InboxLinkedMeeting>,
+    activeFilter: InboxFilter,
+    countFor: (InboxFilter) -> Int,
+    onFilter: (InboxFilter) -> Unit,
+    companionSlot: (@Composable () -> Unit)?,
+    onNavigateBack: () -> Unit,
+    onVoice: () -> Unit,
+    onScan: () -> Unit,
+    onPaste: () -> Unit,
+    onFile: () -> Unit,
+    onOpenItem: (String) -> Unit,
+    onFileItem: (InboxItemEntity, Filing) -> Unit,
+    onChange: (InboxItemEntity) -> Unit,
+    onDismiss: (InboxItemEntity) -> Unit,
+    transcribeFor: (InboxItemEntity) -> (() -> Unit)?
+) {
+    val visibleOpen = remember(openItems, activeFilter) {
+        if (activeFilter == InboxFilter.FILED) emptyList() else openItems.filter { InboxRules.matches(activeFilter, it) }
+    }
+    Scaffold(containerColor = MM.colors.background) { padding ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding).testTag("work_inbox"),
+            contentPadding = PaddingValues(bottom = MM.space.xxl)
+        ) {
+            item(key = "header") {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = MM.space.s, vertical = MM.space.s),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.ink)
+                    }
+                    companionSlot?.let {
+                        it()
+                        Spacer(Modifier.width(MM.space.s))
+                    }
+                    Column(Modifier.weight(1f).padding(horizontal = MM.space.s)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Work Inbox", style = MM.type.title, color = MM.colors.ink)
+                            if (openItems.isNotEmpty()) {
+                                Surface(shape = CircleShape, color = MM.colors.accentWash) {
+                                    Text(
+                                        "${openItems.size}",
+                                        style = MM.type.caption,
+                                        color = MM.colors.accent,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            "Things to file. Nothing is filed without you.",
+                            style = MM.type.secondary,
+                            color = MM.colors.inkSecondary,
+                            modifier = Modifier.padding(top = MM.space.xs)
+                        )
+                    }
+                }
+            }
+
+            item(key = "capture") {
+                InboxCaptureTiles(
+                    onVoice = onVoice,
+                    onScan = onScan,
+                    onPaste = onPaste,
+                    onFile = onFile
+                )
+            }
+
+            item(key = "filters") {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    InboxFilter.entries.forEach { f ->
+                        FilterChip(
+                            label = "${f.label} (${countFor(f)})",
+                            selected = activeFilter == f,
+                            onClick = { onFilter(f) }
+                        )
+                    }
+                }
+            }
+
+            if (activeFilter == InboxFilter.FILED) {
+                if (filedItems.isEmpty()) {
+                    item(key = "filed-empty") { EmptyLine("Nothing filed yet.") }
+                }
+                items(filedItems, key = { "filed-${it.id}" }) { filed ->
+                    InboxFiledRow(item = filed, onOpen = { onOpenItem(filed.id) })
+                }
+            } else if (openItems.isEmpty()) {
+                item(key = "empty") {
+                    InboxEmptyState(onSeeFiled = { onFilter(InboxFilter.FILED) })
+                }
+            } else if (visibleOpen.isEmpty()) {
+                item(key = "empty-filter") { EmptyLine("Nothing in '${activeFilter.label}'.") }
+            } else {
+                items(visibleOpen, key = { it.id }) { row ->
+                    InboxItemCard(
+                        item = row,
+                        linked = linkedMeetings[row.id],
+                        suggestion = InboxRules.suggestion(row),
+                        onOpen = { onOpenItem(row.id) },
+                        onFile = { filing -> onFileItem(row, filing) },
+                        onChange = { onChange(row) },
+                        onDismiss = { onDismiss(row) },
+                        onTranscribe = transcribeFor(row)
+                    )
+                }
+            }
         }
     }
 }

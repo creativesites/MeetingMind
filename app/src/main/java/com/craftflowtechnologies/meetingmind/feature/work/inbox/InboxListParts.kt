@@ -7,18 +7,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -42,6 +45,8 @@ import com.craftflowtechnologies.meetingmind.feature.work.formatSource
 import com.craftflowtechnologies.meetingmind.feature.work.kindMeta
 import com.craftflowtechnologies.meetingmind.feature.work.relativeTimeLabel
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
+import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
+
 
 /**
  * The four ways in (#8a): Voice note · Scan · Paste note · File. Each opens the same thing it names;
@@ -54,14 +59,19 @@ internal fun InboxCaptureTiles(
     onPaste: () -> Unit,
     onFile: () -> Unit
 ) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    // A 2 by 2 grid, so each label has room at 1.3x font and never truncates.
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = MM.space.l),
+        verticalArrangement = Arrangement.spacedBy(MM.space.s)
     ) {
-        CaptureTile(Icons.Filled.GraphicEq, "Voice note", "Audio or video", Modifier.weight(1f), onVoice)
-        CaptureTile(Icons.Filled.DocumentScanner, "Scan", "Camera to PDF", Modifier.weight(1f), onScan)
-        CaptureTile(Icons.Filled.ContentPaste, "Paste note", "Text or a link", Modifier.weight(1f), onPaste)
-        CaptureTile(Icons.AutoMirrored.Filled.InsertDriveFile, "File", "PDF, image, any", Modifier.weight(1f), onFile)
+        Row(horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
+            CaptureTile(Icons.Filled.GraphicEq, "Voice note", "Audio or video", Modifier.weight(1f), onVoice)
+            CaptureTile(Icons.Filled.DocumentScanner, "Scan", "Camera to PDF", Modifier.weight(1f), onScan)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
+            CaptureTile(Icons.Filled.ContentPaste, "Paste note", "Text or a link", Modifier.weight(1f), onPaste)
+            CaptureTile(Icons.AutoMirrored.Filled.InsertDriveFile, "File", "PDF, image, any", Modifier.weight(1f), onFile)
+        }
     }
 }
 
@@ -71,19 +81,19 @@ private fun CaptureTile(icon: ImageVector, label: String, subtitle: String, modi
         modifier
             .clip(MM.radius.card)
             .background(MM.colors.surface)
-            .border(1.dp, MM.colors.lineSoft, MM.radius.card)
+            .border(MMSize.hairline, MM.colors.lineSoft, MM.radius.card)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 12.dp)
+            .padding(horizontal = MM.space.s, vertical = MM.space.m)
     ) {
         Box(
-            Modifier.size(32.dp).clip(MM.radius.small).background(MM.colors.accentWash),
+            Modifier.size(MM.space.xxl).clip(MM.radius.small).background(MM.colors.accentWash),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = MM.colors.accent, modifier = Modifier.size(18.dp))
+            Icon(icon, contentDescription = null, tint = MM.colors.accent, modifier = Modifier.size(MMSize.iconSmall))
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(MM.space.s))
         Text(label, style = MM.type.bodyStrong, color = MM.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(subtitle, style = MM.type.caption, color = MM.colors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(subtitle, style = MM.type.caption, color = MM.colors.inkMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -92,6 +102,7 @@ private fun CaptureTile(icon: ImageVector, label: String, subtitle: String, modi
  * the state (transcribing, reading page N of M, couldn't be read), the suggestion pill in the project's
  * colour, and the actions: File to <project> (one tap, confirm-only), Change…, and Dismiss (with Undo, by the caller).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun InboxItemCard(
     item: InboxItemEntity,
@@ -113,22 +124,22 @@ internal fun InboxItemCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 10.dp)
+            .padding(horizontal = MM.space.l)
+            .padding(bottom = MM.space.s)
             .clip(MM.radius.card)
             .background(MM.colors.surface)
-            .border(1.dp, MM.colors.lineSoft, MM.radius.card)
+            .border(MMSize.hairline, MM.colors.lineSoft, MM.radius.card)
             .clickable(onClick = onOpen)
-            .padding(14.dp)
+            .padding(MM.space.m)
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Box(
                 Modifier.size(38.dp).clip(MM.radius.small).background(MM.colors.surfaceSunk),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(kind.icon, contentDescription = null, tint = MM.colors.inkSecondary, modifier = Modifier.size(18.dp))
+                Icon(kind.icon, contentDescription = null, tint = MM.colors.inkSecondary, modifier = Modifier.size(MMSize.iconSmall))
             }
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Column(Modifier.weight(1f).padding(start = MM.space.m)) {
                 Text(
                     item.title?.takeIf { it.isNotBlank() } ?: kind.label,
                     style = MM.type.bodyStrong,
@@ -150,7 +161,7 @@ internal fun InboxItemCard(
                         color = MM.colors.inkSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 6.dp)
+                        modifier = Modifier.padding(top = MM.space.s)
                     )
                 }
                 state?.let {
@@ -158,7 +169,7 @@ internal fun InboxItemCard(
                         it.text,
                         style = MM.type.caption,
                         color = if (it.problem) MM.colors.danger else MM.colors.inkSecondary,
-                        modifier = Modifier.padding(top = 6.dp)
+                        modifier = Modifier.padding(top = MM.space.s)
                     )
                 }
             }
@@ -166,20 +177,22 @@ internal fun InboxItemCard(
 
         proposal?.let { SuggestionPill(it) }
 
-        Row(
-            Modifier.fillMaxWidth().padding(top = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        // Whole buttons wrap to the next line; a label never breaks across two, so each stays readable at 1.3x.
+        FlowRow(
+            Modifier.fillMaxWidth().padding(top = MM.space.s),
+            horizontalArrangement = Arrangement.spacedBy(MM.space.xs),
+            verticalArrangement = Arrangement.spacedBy(MM.space.xs)
         ) {
             proposal?.let { p ->
-                Button(onClick = { onFile(p) }) { Text(InboxRules.fileToLabel(p.targetLabel ?: "a note")) }
+                Button(onClick = { onFile(p) }, modifier = Modifier.heightIn(min = MMSize.minTouch)) {
+                    Text(InboxRules.fileToLabel(p.targetLabel ?: "a note"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             onTranscribe?.let { start ->
-                OutlinedButton(onClick = start) { Text("Transcribe") }
+                OutlinedButton(onClick = start, modifier = Modifier.heightIn(min = MMSize.minTouch)) { Text("Transcribe", maxLines = 1) }
             }
-            OutlinedButton(onClick = onChange) { Text("Change…") }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = onDismiss) { Text("Dismiss") }
+            OutlinedButton(onClick = onChange, modifier = Modifier.heightIn(min = MMSize.minTouch)) { Text("Change…", maxLines = 1) }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = MMSize.minTouch)) { Text("Dismiss", maxLines = 1) }
         }
     }
 }
@@ -190,14 +203,14 @@ private fun SuggestionPill(filing: Filing) {
     val tint = filing.targetId?.let { projectColor(it) } ?: MM.colors.accent
     Row(
         Modifier
-            .padding(top = 10.dp)
+            .padding(top = MM.space.s)
             .clip(MM.radius.pill)
             .background(MM.colors.surfaceSunk)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = MM.space.s, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(8.dp).clip(MM.radius.pill).background(tint))
-        Spacer(Modifier.width(6.dp))
+        Box(Modifier.size(MM.space.s).clip(MM.radius.pill).background(tint))
+        Spacer(Modifier.width(MM.space.s))
         Text(
             "Suggested · ${destinationName(filing)}",
             style = MM.type.caption,
@@ -215,16 +228,16 @@ internal fun InboxFiledRow(item: InboxItemEntity, onOpen: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 10.dp)
+            .padding(horizontal = MM.space.l)
+            .padding(bottom = MM.space.s)
             .clip(MM.radius.card)
             .background(MM.colors.surface)
             .clickable(onClick = onOpen)
-            .padding(14.dp),
+            .padding(MM.space.m),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MM.colors.success, modifier = Modifier.size(20.dp))
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MM.colors.success, modifier = Modifier.size(MMSize.iconSmall))
+        Column(Modifier.weight(1f).padding(start = MM.space.m)) {
             Text(
                 item.title?.takeIf { it.isNotBlank() } ?: "Filed item",
                 style = MM.type.bodyStrong,
@@ -249,28 +262,28 @@ internal fun InboxEmptyState(onSeeFiled: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = MM.space.l, vertical = MM.space.s)
             .clip(MM.radius.card)
             .background(MM.colors.surface)
-            .border(1.dp, MM.colors.lineSoft, MM.radius.card)
-            .padding(20.dp)
+            .border(MMSize.hairline, MM.colors.lineSoft, MM.radius.card)
+            .padding(MM.space.l)
     ) {
         Text("Inbox clear", style = MM.type.heading, color = MM.colors.ink)
         Text(
             "Nothing is waiting for you. MeetingMind suggests where each thing belongs; you decide.",
             style = MM.type.secondary,
             color = MM.colors.inkSecondary,
-            modifier = Modifier.padding(top = 6.dp)
+            modifier = Modifier.padding(top = MM.space.s)
         )
-        Text("What belongs here", style = MM.type.overline, color = MM.colors.inkMuted, modifier = Modifier.padding(top = 14.dp))
+        Text("What belongs here", style = MM.type.overline, color = MM.colors.inkMuted, modifier = Modifier.padding(top = MM.space.m))
         listOf(
             "Voice notes and recordings, transcribed on this phone",
             "PDFs and scans, read on this phone",
             "Links and text you share from any app"
         ).forEach { line ->
-            Text("· $line", style = MM.type.secondary, color = MM.colors.inkSecondary, modifier = Modifier.padding(top = 4.dp))
+            Text("· $line", style = MM.type.secondary, color = MM.colors.inkSecondary, modifier = Modifier.padding(top = MM.space.xs))
         }
-        Row(Modifier.padding(top = 14.dp)) {
+        Row(Modifier.padding(top = MM.space.m)) {
             OutlinedButton(onClick = onSeeFiled) { Text("See filed") }
         }
     }
