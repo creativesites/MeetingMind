@@ -226,7 +226,12 @@ class NoteEditorViewModel(application: Application, val noteId: String) : Androi
             var lastObservedUpdatedAt = doc.note.updatedAt
             synced = doc.blocks.sortedBy { it.position }
             // AI paragraphs saved with the model's JSON wrapper read as the Markdown inside (no migration).
-            _blocks.value = BlockEditing.ensureTrailingParagraph(com.craftflowtechnologies.meetingmind.core.notes.AiMarkdown.repairBlocks(doc.blocks.sortedBy { it.position }), noteId)
+            // Untouched template sections of a recording's note are not shown (display only; the next save writes the note without them).
+            val shownOnLoad = com.craftflowtechnologies.meetingmind.core.notes.EmptyTemplateSections.prune(
+                com.craftflowtechnologies.meetingmind.core.notes.AiMarkdown.repairBlocks(doc.blocks.sortedBy { it.position }),
+                doc.note.workflow
+            )
+            _blocks.value = BlockEditing.ensureTrailingParagraph(shownOnLoad, noteId)
             opened = com.craftflowtechnologies.meetingmind.core.notes.NoteSnapshot(doc.note.title, doc.blocks.sortedBy { it.position })
             _loaded.value = true
             // Keep note-level fields (title from a recording, status) current, and reload blocks
