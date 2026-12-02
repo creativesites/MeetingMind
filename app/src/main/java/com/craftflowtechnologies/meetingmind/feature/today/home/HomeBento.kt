@@ -320,7 +320,9 @@ private fun WorkTile(data: BentoData, onClick: () -> Unit, index: Int) {
         Spacer(Modifier.weight(1f))
         Text("Executive pulse", color = Ink, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
         Text(
-            if (data.todayCount == 0) "Nothing on your calendar today" else "${data.todayCount} on your calendar today",
+            // todayCount is everything on today (notes and recordings too), not calendar events: it read
+            // "1 on your calendar today" before calendar access was even granted.
+            when (data.todayCount) { 0 -> "Nothing on today yet"; 1 -> "1 thing on today"; else -> "${data.todayCount} things on today" },
             color = InkSoft, fontFamily = InterFamily, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp).fillMaxWidth(0.6f)
         )
     }

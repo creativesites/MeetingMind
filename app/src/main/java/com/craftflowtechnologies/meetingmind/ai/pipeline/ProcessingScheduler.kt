@@ -54,9 +54,13 @@ object ProcessingScheduler {
         meetingId: String,
         audioPath: String? = null,
         durationMs: Long? = null,
-        expectedSpeakerCount: Int? = null
+        expectedSpeakerCount: Int? = null,
+        resumed: Boolean = false
     ): UUID? {
         activeWork(context, meetingId)?.let { return it.id }
+        // A person asking for processing (a new recording, Retry) starts with a clean count; only
+        // the automatic resume on app start keeps counting towards giving up.
+        if (!resumed) ProcessingAttempts.clear(context, meetingId)
 
         val database = MeetMindDatabase.getInstance(context)
         val meeting = database.meetingDao().getMeetingById(meetingId) ?: return null
@@ -151,7 +155,7 @@ object ProcessingScheduler {
         if (activeWork(context, meeting.id) != null) return null
         val path = meeting.audioFilePath
         if (com.craftflowtechnologies.meetingmind.core.youtube.YouTubeUrlParser.isYouTubeUrl(path)) {
-            return enqueue(context, meeting.id, path, meeting.durationMs)?.let { meeting.id }
+            return enqueue(context, meeting.id, path, meeting.durationMs, resumed = true)?.let { meeting.id }
         }
         val salvaged = com.craftflowtechnologies.meetingmind.core.audio.RecordingAudioSalvager
             .salvageForRecovery(context, meeting.id, path)
@@ -184,7 +188,7 @@ object ProcessingScheduler {
                 )
             )
         }
-        return enqueue(context, meeting.id, salvaged.file.absolutePath, repairedDuration)?.let { meeting.id }
+        return enqueue(context, meeting.id, salvaged.file.absolutePath, repairedDuration, resumed = true)?.let { meeting.id }
     }
 
     /**

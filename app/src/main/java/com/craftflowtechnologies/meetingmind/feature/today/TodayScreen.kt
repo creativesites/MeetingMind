@@ -254,7 +254,7 @@ fun TodayScreen(
     val devOpened = devotional?.note?.metadata?.get(com.craftflowtechnologies.meetingmind.core.devotional.DevotionalNotes.META_OPENED) != null
     val bentoFmt = timeFormat()
     val bentoData = BentoData(
-        weekCount = stats.weekCount,
+        weekCount = stats.faithDays,
         devotionalTitle = devotional?.devotional?.title ?: "A word for your day",
         devotionalSub = devotional?.devotional?.scripture?.firstOrNull()?.display() ?: "Scripture, a reflection and a prayer",
         devotionalNew = !devOpened,

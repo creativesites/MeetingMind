@@ -688,7 +688,8 @@ internal fun RecordingBlock(
             // Every recording that didn't become notes can be run again from here: failed, waiting for a
             // speech model, or saved but never processed. The scheduler picks the right engine (an installed
             // speech model or Internet mode); the badge turns to "Transcribing…" and the notification shows progress.
-            if (card.status in RetryableStatuses && card.audioPath != null && video == null) {
+            // A YouTube import retries too: it has no audio file, and the scheduler re-reads its link from the recording.
+            if (card.status in RetryableStatuses && (card.audioPath != null || video != null)) {
                 val retryScope = androidx.compose.runtime.rememberCoroutineScope()
                 var retrying by remember(card.meetingId, card.status) { mutableStateOf(false) }
                 Row(
@@ -699,7 +700,7 @@ internal fun RecordingBlock(
                         when (card.status) {
                             "MODEL_REQUIRED" -> "Get a speech model or use Internet mode, then try again."
                             "SAVED" -> "The audio is safe. Make notes from it now."
-                            else -> "Processing stopped. The audio is safe."
+                            else -> if (video != null) "Notes couldn't be made from this video yet. The link is saved." else "Processing stopped. The audio is safe."
                         },
                         fontSize = 12.5.sp,
                         color = InkSecondary,

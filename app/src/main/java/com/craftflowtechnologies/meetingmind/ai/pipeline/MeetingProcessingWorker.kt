@@ -88,6 +88,18 @@ class MeetingProcessingWorker(
         val route = processingChoice.route(cloudAllowed = processingProfile == com.craftflowtechnologies.meetingmind.core.model.ProcessingProfile.INTERNET)
 
         val database = MeetMindDatabase.getInstance(applicationContext)
+
+        // A run that keeps being killed before it finishes (out of memory while on-device models
+        // load) must not restart forever on every app open: after a few starts, stop and offer Retry.
+        if (ProcessingAttempts.exhausted(ProcessingAttempts.begin(applicationContext, meetingId))) {
+            ProcessingAttempts.clear(applicationContext, meetingId)
+            markFailed(database, meetingId, ProcessingAttempts.GAVE_UP_MESSAGE)
+            AppNotifications.processingFinished(applicationContext, meetingId, recordingTitle, AppNotifications.Outcome.FAILED, ProcessingAttempts.GAVE_UP_MESSAGE)
+            // Success, like any other recorded outcome: a failed item would cancel the recordings queued behind it.
+            return Result.success(workDataOf(KEY_RESULT_MEETING_ID to meetingId, KEY_RESULT_STATUS to MeetingStatus.ERROR.name))
+        }
+        // Set when Android stopped the run and will start it again: that start keeps its count.
+        var stoppedBySystem = false
         var lastForegroundUpdate = 0L
         var wakeLock: PowerManager.WakeLock? = null
 
@@ -195,6 +207,7 @@ class MeetingProcessingWorker(
                 // Never leave a frozen percentage: say it was interrupted. WorkManager re-runs the
                 // job (resuming from the ASR checkpoint), and the re-run overwrites this row.
                 markJobInterrupted(database, meetingId, overrideFailed = true)
+                stoppedBySystem = true
                 throw e
             }
             Result.failure(workDataOf(KEY_ERROR to "Cancelled"))
@@ -207,6 +220,7 @@ class MeetingProcessingWorker(
             Result.failure(workDataOf(KEY_ERROR to reason))
         } finally {
             runCatching { wakeLock?.takeIf { it.isHeld }?.release() }
+            if (!stoppedBySystem) runCatching { ProcessingAttempts.clear(applicationContext, meetingId) }
         }
     }
 

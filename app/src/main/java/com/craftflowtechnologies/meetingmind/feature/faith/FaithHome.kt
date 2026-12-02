@@ -496,7 +496,8 @@ private fun BibleCard(state: FaithHomeState, actions: FaithHomeActions, today: L
                     if (place == null) EntryPoints.faithStartReading.label else "${EntryPoints.faithContinue.label} · ${place.display()}",
                     style = MM.type.bodyStrong, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
-                if (place == null) Text("Begin with the Gospel of John", style = MM.type.secondary, color = c.inkSecondary)
+                // Only when there's nothing to read yet: under "Today's reading" it contradicted the header.
+                if (place == null && state.today == null) Text("Begin with the Gospel of John", style = MM.type.secondary, color = c.inkSecondary)
             }
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.inkMuted, modifier = Modifier.padding(end = 6.dp))
         }

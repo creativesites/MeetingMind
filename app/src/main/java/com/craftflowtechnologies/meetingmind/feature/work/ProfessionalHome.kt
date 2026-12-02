@@ -131,7 +131,7 @@ fun ProfessionalHome(
     val stories by today.stories.collectAsState()
     val devotional by today.devotional.collectAsState()
     val stats by today.stats.collectAsState()
-    val faithData = faithBentoData(stats.weekCount, devotional)
+    val faithData = faithBentoData(stats.faithDays, devotional)
     val settings by work.settings.collectAsState()
     val myTasks by work.myTasks.collectAsState()
     val waitingOn by work.waitingOn.collectAsState()
