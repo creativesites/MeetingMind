@@ -32,6 +32,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -112,10 +113,12 @@ internal fun PersonAvatar(p: WorkPerson, size: Dp = 36.dp) = Avatar(p.initials, 
 
 @Composable
 internal fun Chip(label: String, selected: Boolean = false, color: Color = Accent, onClick: () -> Unit) {
+    // The chip stays compact on screen; its touch target is at least 48dp tall.
     Surface(
         onClick = onClick, shape = RoundedCornerShape(50),
         color = if (selected) color else SurfaceBase,
-        border = if (selected) null else BorderStroke(1.dp, Line)
+        border = if (selected) null else BorderStroke(1.dp, Line),
+        modifier = Modifier.minimumInteractiveComponentSize()
     ) {
         Text(label, fontSize = 13.sp, color = if (selected) (if (color == Accent) OnAccent else OnInk) else Ink, fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))

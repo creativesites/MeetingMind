@@ -176,6 +176,55 @@ fun AskScreen(
         }
     }
 
+    AskContent(
+        label = label, hasEntity = initial.type != null, initialLabel = initial.label,
+        entityOn = entityOn, thisMonth = thisMonth, question = question, asked = asked,
+        instant = instant, instantRan = instantRan, answer = answer, streaming = streaming, working = working,
+        confidential = confidential, onNavigateBack = onNavigateBack,
+        onEntity = { entityOn = it }, onThisMonth = { thisMonth = !thisMonth }, onQuestion = { question = it },
+        onSend = { submit(question); question = "" }, onStop = ::stop, onSuggest = { submit(it) },
+        onRetry = { asked?.let { submit(it) } }, onOpenInstant = { source = it }, onOpenSource = ::openSource
+    )
+
+    source?.let { s ->
+        SourceSheet(
+            source = s,
+            onOpenInTranscript = { meetingId, at -> source = null; onOpenMeeting(meetingId, at) },
+            onDismiss = { source = null }
+        )
+    }
+}
+
+/**
+ * The Ask page without its data: the scope chips, the question, the answer and its sources. Stateless, so
+ * it can be shot in tests; [AskScreen] owns the scope, the ask job and the source sheet.
+ */
+@Composable
+internal fun AskContent(
+    label: String,
+    hasEntity: Boolean,
+    initialLabel: String,
+    entityOn: Boolean,
+    thisMonth: Boolean,
+    question: String,
+    asked: String?,
+    instant: List<InstantLine>,
+    instantRan: Boolean,
+    answer: ScopedAnswer?,
+    streaming: String?,
+    working: Boolean,
+    confidential: Boolean,
+    onNavigateBack: () -> Unit,
+    onEntity: (Boolean) -> Unit,
+    onThisMonth: () -> Unit,
+    onQuestion: (String) -> Unit,
+    onSend: () -> Unit,
+    onStop: () -> Unit,
+    onSuggest: (String) -> Unit,
+    onRetry: () -> Unit,
+    onOpenInstant: (SourceRef) -> Unit,
+    onOpenSource: (AskSource) -> Unit
+) {
     Scaffold(
         containerColor = SurfaceBase,
         bottomBar = {
@@ -183,9 +232,9 @@ fun AskScreen(
                 text = question,
                 placeholder = "Ask about $label",
                 working = working,
-                onChange = { question = it },
-                onSend = { submit(question); question = "" },
-                onStop = ::stop
+                onChange = onQuestion,
+                onSend = onSend,
+                onStop = onStop
             )
         }
     ) { padding ->
@@ -211,11 +260,11 @@ fun AskScreen(
                 Modifier.padding(top = MM.space.s).horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(MM.space.s)
             ) {
-                if (initial.type != null) {
-                    Chip(initial.label, selected = entityOn) { entityOn = true }
+                if (hasEntity) {
+                    Chip(initialLabel, selected = entityOn) { onEntity(true) }
                 }
-                Chip("All of Work", selected = !entityOn) { entityOn = false }
-                Chip("This month", selected = thisMonth) { thisMonth = !thisMonth }
+                Chip("All of Work", selected = !entityOn) { onEntity(false) }
+                Chip("This month", selected = thisMonth) { onThisMonth() }
             }
 
             if (confidential) {
@@ -242,7 +291,7 @@ fun AskScreen(
                     modifier = Modifier.padding(top = MM.space.xs)
                 )
                 Column(Modifier.padding(top = MM.space.m).testTag("ask_suggestions"), verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
-                    suggestedQuestions().forEach { s -> SuggestionRow(s) { submit(s.text) } }
+                    suggestedQuestions().forEach { s -> SuggestionRow(s) { onSuggest(s.text) } }
                 }
             } else {
                 QuestionBubble(q)
@@ -251,7 +300,7 @@ fun AskScreen(
                         ran = instantRan,
                         lines = instant,
                         label = label,
-                        onOpen = { line -> line.itemId?.let { source = SourceRef(itemId = it, meetingId = line.meetingId) } }
+                        onOpen = { line -> line.itemId?.let { onOpenInstant(SourceRef(itemId = it, meetingId = line.meetingId)) } }
                     )
                 } else {
                     ModelPanel(
@@ -260,9 +309,9 @@ fun AskScreen(
                         working = working,
                         label = label,
                         confidential = confidential,
-                        onStop = ::stop,
-                        onRetry = { submit(q) },
-                        onOpenSource = ::openSource
+                        onStop = onStop,
+                        onRetry = onRetry,
+                        onOpenSource = onOpenSource
                     )
                 }
             }
@@ -270,13 +319,6 @@ fun AskScreen(
         }
     }
 
-    source?.let { s ->
-        SourceSheet(
-            source = s,
-            onOpenInTranscript = { meetingId, at -> source = null; onOpenMeeting(meetingId, at) },
-            onDismiss = { source = null }
-        )
-    }
 }
 
 @Composable

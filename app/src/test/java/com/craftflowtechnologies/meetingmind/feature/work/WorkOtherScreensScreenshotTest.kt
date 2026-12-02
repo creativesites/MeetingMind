@@ -22,6 +22,23 @@ import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanion
 import com.craftflowtechnologies.meetingmind.core.database.InboxItemEntity
 import com.craftflowtechnologies.meetingmind.core.model.NoteStatus
 import com.craftflowtechnologies.meetingmind.core.work.ContextHeader
+import com.craftflowtechnologies.meetingmind.core.work.Brief
+import com.craftflowtechnologies.meetingmind.core.work.BriefEvidence
+import com.craftflowtechnologies.meetingmind.core.work.BriefLine
+import com.craftflowtechnologies.meetingmind.core.work.BriefOptions
+import com.craftflowtechnologies.meetingmind.core.work.BriefSentence
+import com.craftflowtechnologies.meetingmind.core.work.BriefStatus
+import com.craftflowtechnologies.meetingmind.core.work.BriefTarget
+import com.craftflowtechnologies.meetingmind.core.work.PrepProse
+import com.craftflowtechnologies.meetingmind.core.work.PrepPack
+import com.craftflowtechnologies.meetingmind.core.work.LastMeeting
+import com.craftflowtechnologies.meetingmind.core.work.AgendaLine
+import com.craftflowtechnologies.meetingmind.core.work.AgendaKind
+import com.craftflowtechnologies.meetingmind.ai.assistant.AskScope
+import com.craftflowtechnologies.meetingmind.ai.assistant.AskSource
+import com.craftflowtechnologies.meetingmind.ai.assistant.ScopedAnswer
+import com.craftflowtechnologies.meetingmind.ai.assistant.ScopedReason
+import com.craftflowtechnologies.meetingmind.ai.assistant.SourceKind
 import com.craftflowtechnologies.meetingmind.core.work.ContextType
 import com.craftflowtechnologies.meetingmind.core.work.Direction
 import com.craftflowtechnologies.meetingmind.core.work.Filing
@@ -238,4 +255,105 @@ class WorkOtherScreensScreenshotTest {
     @Test fun settings_light() = shoot("work_settings", false) { WorkSettingsContent(WorkSettings(), onNavigateBack = {}, set = {}) }
     @Test fun settings_dark() = shoot("work_settings", true) { WorkSettingsContent(WorkSettings(), onNavigateBack = {}, set = {}) }
     @Test fun settings_x13_light() = shoot("work_settings", false, large = true) { WorkSettingsContent(WorkSettings(), onNavigateBack = {}, set = {}) }
+
+    // ---------------------------------------------------------------- brief
+
+    private val briefTarget = BriefTarget.forMeeting("m1")
+    private val brief = Brief(
+        target = briefTarget, title = "Acme kickoff", generatedAt = now, status = BriefStatus.ATTENTION,
+        progress = 1 to 3,
+        executive = listOf(BriefSentence("Scope is agreed for phase one, and the quote is the one open thing.", listOf("c1"))),
+        changes = listOf(BriefLine("Phase one scope agreed", "d1")),
+        decisions = listOf(BriefLine("Phase one ships without SSO", "d1", "Decided Oct 6")),
+        youOwe = listOf(BriefLine("Send the revised quote to Acme", "c1", "Due Friday")),
+        theyOwe = listOf(BriefLine("Sign-off on the migration plan", "c2")),
+        risks = listOf(BriefLine("Billing cutover has no owner", "q1")),
+        questions = emptyList(), next7 = listOf(BriefLine("Confirm the Friday demo", "t2")),
+        decisionsRequired = emptyList(), recommended = emptyList(),
+        evidence = listOf(BriefEvidence("c1", "e1", "I'll send the revised quote by Friday.", "m1", "Acme kickoff", now, 120_000L)),
+        confidential = false
+    )
+
+    @Composable
+    private fun BriefCase(b: Brief?, writing: Boolean = false, open: Set<String> = emptySet()) = BriefContent(
+        target = briefTarget, options = BriefOptions(), brief = b, writing = writing, open = open,
+        exportMenu = false, onExportMenu = {}, onToggle = {}, onCopy = {}, onShare = {}, onExport = {},
+        onShape = {}, onRefresh = {}, onNavigateBack = {}, onOpenMeeting = { _, _ -> }, onOpenTarget = null,
+        aiReport = {}
+    )
+
+    @Test fun brief_populated_light() = shoot("brief", false) { BriefCase(brief) }
+    @Test fun brief_populated_dark() = shoot("brief", true) { BriefCase(brief) }
+    @Test fun brief_populated_x13_light() = shoot("brief", false, large = true) { BriefCase(brief) }
+    @Test fun brief_writing_light() = shoot("brief_writing", false) { BriefCase(null, writing = true) }
+
+    // ---------------------------------------------------------------- prepare
+
+    private val prepTarget = PrepTarget.Entity(ContextType.PERSON, "pr")
+    private val prepPack = PrepPack(
+        title = "Priya Shah",
+        lastMeeting = LastMeeting("m1", "Weekly 1:1 with Priya", now - 3 * day, "Blockers: the design handoff is late.", 240_000L, "q1"),
+        youOwe = projectItems.take(1), theyOwe = projectItems.subList(1, 2), decisions = listOf(projectItems[3]),
+        questions = listOf(projectItems[2]),
+        agenda = listOf(AgendaLine(AgendaKind.OVERDUE, "Send the revised quote", "c1"), AgendaLine(AgendaKind.DECIDE, "Phase one ships without SSO", "d1"))
+    )
+
+    @Composable
+    private fun PrepareCase(pack: PrepPack?, material: List<Note> = emptyList()) = PrepareContent(
+        target = prepTarget, headline = "Priya Shah", clock = null, pack = pack, material = material,
+        onNavigateBack = {}, onOpenMeeting = { _, _ -> }, onOpenNote = {}, onSource = {}, onRecord = {}
+    )
+
+    @Test fun prepare_populated_light() = shoot("prepare", false) { PrepareCase(prepPack, projectNotes) }
+    @Test fun prepare_populated_dark() = shoot("prepare", true) { PrepareCase(prepPack, projectNotes) }
+    @Test fun prepare_populated_x13_light() = shoot("prepare", false, large = true) { PrepareCase(prepPack, projectNotes) }
+
+    @Composable
+    private fun PrepareSheetCase() = PrepareSheetContent(
+        pack = prepPack, prose = PrepProse(BriefSentence("Last time you agreed the design handoff date.", listOf("q1")), emptyList()),
+        onOpenFull = {}, onDismiss = {}, onOpenMeeting = { _, _ -> }, open = {}
+    )
+
+    @Test fun prepare_sheet_light() = shoot("prepare_sheet", false) { PrepareSheetCase() }
+    @Test fun prepare_sheet_dark() = shoot("prepare_sheet", true) { PrepareSheetCase() }
+
+    // ---------------------------------------------------------------- ask
+
+    private val askSources = listOf(
+        AskSource(1, SourceKind.RECORDING, "Acme kickoff", "Sam owns the migration plan.", meetingId = "m1", startMs = 95_000L),
+        AskSource(2, SourceKind.NOTE, "Pricing options", "Three tiers, annual discount.", noteId = "n2")
+    )
+    private val askAnswer = ScopedAnswer(
+        text = "The revised quote is yours and due Friday, and Priya is waiting on the migration plan [1].",
+        cited = listOf(askSources[0]), sources = askSources
+    )
+    private val askScope = AskScope(type = ContextType.PERSON, id = "pr", label = "Priya Shah")
+
+    @Composable
+    private fun AskCase(asked: String?, answer: ScopedAnswer?, working: Boolean = false) = AskContent(
+        label = "Priya Shah", hasEntity = true, initialLabel = "Priya Shah", entityOn = true, thisMonth = false,
+        question = "", asked = asked, instant = emptyList(), instantRan = false, answer = answer, streaming = null,
+        working = working, confidential = false, onNavigateBack = {}, onEntity = {}, onThisMonth = {},
+        onQuestion = {}, onSend = {}, onStop = {}, onSuggest = {}, onRetry = {}, onOpenInstant = {}, onOpenSource = {}
+    )
+
+    @Test fun ask_empty_light() = shoot("ask_empty", false) { AskCase(null, null) }
+    @Test fun ask_empty_dark() = shoot("ask_empty", true) { AskCase(null, null) }
+    @Test fun ask_answer_light() = shoot("ask_answer", false) { AskCase("What is open with Priya?", askAnswer) }
+    @Test fun ask_answer_dark() = shoot("ask_answer", true) { AskCase("What is open with Priya?", askAnswer) }
+    @Test fun ask_answer_x13_light() = shoot("ask_answer", false, large = true) { AskCase("What is open with Priya?", askAnswer) }
+
+    @Composable
+    private fun ScopedAskCase(a: ScopedAnswer?, q: String = "What do I owe?") = ScopedAskContent(
+        initial = askScope, scope = askScope, question = q, answer = a, streamingText = null, working = false,
+        onOpenFull = {}, onScopeChip = {}, onLimit = {}, onQuestion = {}, onAsk = {}, onStop = {},
+        onDismiss = {}, onOpenMeeting = { _, _ -> }, onOpenNote = {}
+    )
+
+    @Test fun scoped_ask_answer_light() = shoot("scoped_ask", false) { ScopedAskCase(askAnswer) }
+    @Test fun scoped_ask_answer_dark() = shoot("scoped_ask", true) { ScopedAskCase(askAnswer) }
+    @Test fun scoped_ask_answer_x13_light() = shoot("scoped_ask", false, large = true) { ScopedAskCase(askAnswer) }
+    @Test fun scoped_ask_nothing_light() = shoot("scoped_ask_nothing", false) {
+        ScopedAskCase(ScopedAnswer(null, emptyList(), askSources, ScopedReason.NOTHING_FOUND), "Anything about Mars?")
+    }
 }

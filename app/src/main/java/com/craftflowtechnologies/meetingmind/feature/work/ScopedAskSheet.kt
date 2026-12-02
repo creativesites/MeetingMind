@@ -131,6 +131,44 @@ fun ScopedAskSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = SurfaceBase
     ) {
+        ScopedAskContent(
+            initial = initial, scope = scope, question = question, answer = answer, streamingText = streamingText,
+            working = working, onOpenFull = onOpenFull,
+            onScopeChip = {
+                if (isScopedNow) { scope = AskScope(); answer = null }
+                else if (hasInitialScope) { scope = initial; answer = null }
+            },
+            onLimit = { scope = initial; answer = null },
+            onQuestion = { question = it }, onAsk = { ask() }, onStop = { stopAsk() },
+            onDismiss = onDismiss, onOpenMeeting = onOpenMeeting, onOpenNote = onOpenNote
+        )
+    }
+}
+
+/**
+ * The scoped Ask sheet without its data: the scope chips, the question field, the answer and its sources.
+ * Stateless, so it can be shot in tests; [ScopedAskSheet] owns the scope, the question and the ask job.
+ */
+@Composable
+internal fun ScopedAskContent(
+    initial: AskScope,
+    scope: AskScope,
+    question: String,
+    answer: ScopedAnswer?,
+    streamingText: String?,
+    working: Boolean,
+    onOpenFull: ((AskScope) -> Unit)?,
+    onScopeChip: () -> Unit,
+    onLimit: () -> Unit,
+    onQuestion: (String) -> Unit,
+    onAsk: () -> Unit,
+    onStop: () -> Unit,
+    onDismiss: () -> Unit,
+    onOpenMeeting: (String, Long?) -> Unit,
+    onOpenNote: (String) -> Unit
+) {
+    val hasInitialScope = initial.type != null || initial.from != null
+    val isScopedNow = scope.type != null || scope.from != null
         Column(
             Modifier
                 .fillMaxWidth()
@@ -149,48 +187,37 @@ fun ScopedAskSheet(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Accent,
-                    modifier = Modifier.padding(vertical = 4.dp).clickable { stopAsk(); onDismiss(); open(scope) }.testTag("ask_open_full")
+                    modifier = Modifier.padding(vertical = 4.dp).clickable { onStop(); onDismiss(); open(scope) }.testTag("ask_open_full")
                 )
             }
             Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip(if (isScopedNow) "${scope.label}  ✕" else scope.label, selected = isScopedNow) {
-                    if (isScopedNow) {
-                        scope = AskScope()
-                        answer = null
-                    } else if (hasInitialScope) {
-                        scope = initial
-                        answer = null
-                    }
-                }
+                Chip(if (isScopedNow) "${scope.label}  ✕" else scope.label, selected = isScopedNow) { onScopeChip() }
                 if (hasInitialScope && !isScopedNow) {
-                    Chip("Limit to ${initial.label}", selected = false) {
-                        scope = initial
-                        answer = null
-                    }
+                    Chip("Limit to ${initial.label}", selected = false) { onLimit() }
                 }
             }
             OutlinedTextField(
                 value = question,
-                onValueChange = { question = it },
+                onValueChange = onQuestion,
                 placeholder = { Text("What did we decide? What do I owe?") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("ask_field"),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { ask() }),
+                keyboardActions = KeyboardActions(onSend = { onAsk() }),
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (question.isNotEmpty() && !working) {
-                            IconButton(onClick = { question = "" }) {
+                            IconButton(onClick = { onQuestion("") }) {
                                 Icon(Icons.Filled.Close, contentDescription = "Clear question", tint = InkMuted, modifier = Modifier.size(18.dp))
                             }
                         }
                         if (working) {
-                            IconButton(onClick = ::stopAsk) {
+                            IconButton(onClick = onStop) {
                                 Icon(Icons.Filled.Stop, contentDescription = "Stop", tint = Accent, modifier = Modifier.size(18.dp))
                             }
                         } else {
                             val canAsk = question.isNotBlank()
-                            IconButton(onClick = ::ask, enabled = canAsk) {
+                            IconButton(onClick = onAsk, enabled = canAsk) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.Send,
                                     contentDescription = "Ask",
@@ -213,7 +240,7 @@ fun ScopedAskSheet(
                     AiThinkingSkeleton(
                         label = "Searching ${scope.label.lowercase()}…",
                         modifier = Modifier.padding(top = 12.dp),
-                        onStop = ::stopAsk
+                        onStop = onStop
                     )
                 }
                 else -> Column(Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
@@ -242,12 +269,12 @@ fun ScopedAskSheet(
                         ScopedReason.UNCITED -> AiRecoveryBanner(
                             message = "I couldn't ground an answer in your record, so I won't guess. These are the closest sources:",
                             modifier = Modifier.padding(top = 8.dp),
-                            onRetry = ::ask
+                            onRetry = onAsk
                         )
                         ScopedReason.FAILED -> AiRecoveryBanner(
                             message = "Ask didn't work this time. These are the sources it found:",
                             modifier = Modifier.padding(top = 8.dp),
-                            onRetry = ::ask
+                            onRetry = onAsk
                         )
                         ScopedReason.NOTHING_FOUND -> if (a.text == null) {
                             Text("Nothing in ${scope.label.lowercase()} matched that question.", fontSize = 13.5.sp, color = InkSecondary, modifier = Modifier.padding(top = 8.dp))
@@ -270,7 +297,6 @@ fun ScopedAskSheet(
                 }
             }
         }
-    }
 }
 
 @Composable
