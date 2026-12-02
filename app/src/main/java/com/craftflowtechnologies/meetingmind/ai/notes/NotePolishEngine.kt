@@ -13,6 +13,7 @@ import com.craftflowtechnologies.meetingmind.core.model.TranscriptSegment
 import com.craftflowtechnologies.meetingmind.core.model.Workflows
 import com.craftflowtechnologies.meetingmind.core.notes.MarkdownImport
 import com.craftflowtechnologies.meetingmind.core.notes.NoteCitations
+import com.craftflowtechnologies.meetingmind.core.notes.NoteRecipes
 import com.craftflowtechnologies.meetingmind.core.work.Mark
 import java.util.Locale
 
@@ -152,23 +153,23 @@ class NotePolishEngine(
         append(renderBoundedTranscript(segments))
     }
 
-    private fun workflowGuidance(type: RecordingType): String = when (type) {
-        RecordingType.SERMON ->
-            "- Organize the sermon clearly: Main Theme, Scripture Readings, Sermon Outline (ordered points with sub-bullets), Memorable Quotes (`> `), and Practical Application as stated by the preacher."
-        RecordingType.LECTURE, RecordingType.RESEARCH ->
-            "- Organize as high-yield study notes: Overview, Core Concepts & Definitions (`**Term**: explanation`), Detailed Breakdown by topic (`###`), Worked Examples or Evidence, and Key Takeaways (`> `)."
-        RecordingType.BIBLE_STUDY, RecordingType.DEVOTIONAL ->
-            "- Organize into Passage(s), Key Observations, Discussion / Insights, and Questions Raised."
-        RecordingType.MEETING, RecordingType.CLIENT_CALL, RecordingType.ONE_ON_ONE, RecordingType.STANDUP ->
-            "- Organize into Overview, Key Discussion Points, Decisions Made, and Action Items (`- [ ] owner: task`)."
-        RecordingType.INTERVIEW, RecordingType.CONSULTATION ->
-            "- Organize into Context, Key Questions & Answers, Notable Quotes (`> `), and Agreed Next Steps (`- [ ]`)."
-        RecordingType.MOTIVATION ->
-            "- Organize for fast reading and high retention: `## Key Bytes (Quick Read)` (3–6 punchy, memorable takeaways), `## Core Mindset Shift`, `## Key Principles & Stories`, `## Memorable Quotes` (`> `), and `## Daily Habits & Challenge` (`- [ ]`)."
-        RecordingType.LIFE_SKILLS ->
-            "- Organize as an actionable playbook: `## Key Bytes (Quick Read)` (3–6 high-retention takeaways), `## Overview`, `## Step-by-Step Playbook` (`1. ` ordered steps), `## Do's & Mistakes to Avoid`, and `## Action Checklist` (`- [ ]`)."
-        else ->
-            "- Organize into `## Key Bytes (Quick Read)`, a brief Overview, Key Points (`- `), and Next Steps (`- [ ]`) if any were mentioned."
+    /** The note's shape for [type], from its recipe: the sections, in order, with one line of guidance each. */
+    private fun workflowGuidance(type: RecordingType): String = buildString {
+        val recipe = NoteRecipes.forType(type)
+        appendLine("- Organize into these `##` sections, in this order. Leave out any section the recording gives nothing for; never write an empty heading or a placeholder:")
+        recipe.sections.forEach { section ->
+            appendLine("- `## ${section.title}`: ${section.guidance}")
+        }
+        variantGuidance(type)?.let { appendLine("- $it") }
+    }.trimEnd()
+
+    /** Extra rules for the types that share a recipe with a different way of working. */
+    private fun variantGuidance(type: RecordingType): String? = when (type) {
+        RecordingType.BIBLE_STUDY ->
+            "For a Bible study, read the sections as observations by person, then questions, then conclusions. Attribute views; never add your own interpretation."
+        RecordingType.DICTATION ->
+            "For a dictation, write clean text only, under the first section; leave out the others."
+        else -> null
     }
 
     /** The transcript as the model sees it: numbered lines, as many as fit, so `[n]` cites a real moment. */

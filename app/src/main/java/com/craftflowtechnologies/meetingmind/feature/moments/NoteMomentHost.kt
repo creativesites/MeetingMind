@@ -193,7 +193,12 @@ fun NoteFirstKeep(
     meta: String,
     keyPoints: List<String>,
     actionCount: Int,
-    onShare: () -> Unit
+    onShare: () -> Unit,
+    /** The opening reveal's cards ([RevealCards]); shown only in the reveal, never the First Keep. */
+    cards: List<RevealCard> = emptyList(),
+    /** The reveal's doors. Each closes the reveal, then calls its callback. Null leaves the door out. */
+    onTranscript: (() -> Unit)? = null,
+    onListen: (() -> Unit)? = null
 ) {
     NoteArrivalMilestone(state)
     val plan = state.plan as? MomentPlan.FirstKeep ?: return
@@ -209,7 +214,10 @@ fun NoteFirstKeep(
     FirstKeepOverlay(
         plan = plan,
         form = settings.form,
-        note = FirstKeepNote(facts.title, meta, keyPoints.take(3)),
+        note = FirstKeepNote(
+            facts.title, meta, keyPoints.take(3),
+            cards = if (state.openReveal) cards.map { it.label to it.text } else emptyList()
+        ),
         headline = copy.headline,
         subline = copy.subline,
         openLabel = stringResource(R.string.companion_moment_open_note),
@@ -220,10 +228,13 @@ fun NoteFirstKeep(
         key = if (state.openReveal) "reveal:${facts.noteId}" else "firstkeep:${facts.noteId}",
         onOpen = state::closeOverlay,
         onShare = { state.closeOverlay(); onShare() },
+        onTranscript = if (state.openReveal) onTranscript?.let { door -> { state.closeOverlay(); door() } } else null,
+        onListen = if (state.openReveal) onListen?.let { door -> { state.closeOverlay(); door() } } else null,
         // The opening reveal dissolves into the note on its own, after a beat on the finished card.
         onEnd = {
             if (state.openReveal) closer.launch {
-                kotlinx.coroutines.delay(OpenRevealHoldMs)
+                // With doors to choose from, the finished card stays long enough to pick one.
+                kotlinx.coroutines.delay(if (onTranscript != null || onListen != null) OpenRevealDoorsHoldMs else OpenRevealHoldMs)
                 state.closeOverlay()
             }
         }
@@ -253,6 +264,7 @@ private fun NoteArrivalMilestone(state: NoteMomentState) {
 
 /** How long the opening reveal rests on its finished card before showing the note. */
 private const val OpenRevealHoldMs = 900L
+private const val OpenRevealDoorsHoldMs = 2_800L
 
 /** The opening reveal's lines, by the note's type ([OpenReveal.kindOf]). */
 @Composable

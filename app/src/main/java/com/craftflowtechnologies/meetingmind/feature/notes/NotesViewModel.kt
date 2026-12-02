@@ -15,9 +15,14 @@ import com.craftflowtechnologies.meetingmind.core.model.Workflows
 import com.craftflowtechnologies.meetingmind.core.notes.LibraryItem
 import com.craftflowtechnologies.meetingmind.core.notes.LibraryMode
 import com.craftflowtechnologies.meetingmind.core.notes.NoteLibraryStore
+import com.craftflowtechnologies.meetingmind.core.notes.TranscriptText
+import com.craftflowtechnologies.meetingmind.core.model.Speaker
+import com.craftflowtechnologies.meetingmind.core.repository.TranscriptRepository
 import com.craftflowtechnologies.meetingmind.core.repository.NoteRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
@@ -148,6 +153,36 @@ class NotesViewModel(application: Application, val scope: NotesScope = NotesScop
         val note = notes.createNote(title = title, notebookId = nb, initialBlocks = blocks, useTemplate = false)
         noteAi.dismiss(job.id)
         onCreated(note.id)
+    }
+
+    // ------------------------------------------------------------ recordings in the library
+
+    /** The meeting behind each of [noteIds] that has one. Keys are note ids. */
+    suspend fun meetingIdsFor(noteIds: List<String>): Map<String, String> = withContext(Dispatchers.IO) {
+        if (noteIds.isEmpty()) return@withContext emptyMap()
+        db.noteDao().getMeetingsForNotes(noteIds).mapNotNull { m -> m.noteId?.let { it to m.id } }.toMap()
+    }
+
+    /** A note's recording: its meeting id and audio file. The file is null when it is not on this phone (a YouTube note, say). */
+    suspend fun recordingFor(noteId: String): Pair<String, java.io.File?>? = withContext(Dispatchers.IO) {
+        val meeting = db.meetingDao().getMeetingByNoteId(noteId) ?: return@withContext null
+        val file = meeting.audioFilePath?.let { java.io.File(it) }?.takeIf { it.exists() }
+        meeting.id to file
+    }
+
+    /** The recording's words with its speakers named, as copyable text. Empty when there is no transcript. */
+    suspend fun transcriptText(meetingId: String): String = withContext(Dispatchers.IO) {
+        val segments = TranscriptRepository(db).getTranscriptDirect(meetingId).segments
+        val speakers = db.speakerDao().getSpeakersForMeetingDirect(meetingId).map {
+            Speaker(it.id, it.meetingId, it.speakerIndex, it.originalLabel, it.customName, it.colorHex, it.confidence)
+        }
+        TranscriptText.format(segments, speakers)
+    }
+
+    /** The live note a meeting belongs to, or null when it is gone or in the Trash. */
+    suspend fun noteForMeeting(meetingId: String): Note? = withContext(Dispatchers.IO) {
+        val noteId = db.meetingDao().getMeetingById(meetingId)?.noteId ?: return@withContext null
+        notes.getNote(noteId)?.takeIf { it.deletedAt == null }
     }
 
     /** Creates an empty note (in this notebook, when inside one) and hands back its id. */

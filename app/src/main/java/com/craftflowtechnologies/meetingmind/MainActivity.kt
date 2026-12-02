@@ -1207,6 +1207,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
                 onOpenNotebook = { navController.navigate(Routes.notebookRoute(it)) },
                 onOpenArchive = { navController.navigate(Routes.NOTES_ARCHIVE) },
+                onOpenNoteIn = { id, view -> navController.navigate(Routes.noteRoute(id, view = view)) },
+                onOpenRecording = { navController.navigate(Routes.meetingDetailRoute(it)) },
                 onNavigateBack = null,
                 onNavigateBottomNav = navigateToPrimary,
                 onOpenFaith = { navController.navigate(Routes.FAITH) },
@@ -1477,6 +1479,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
                 onOpenNotebook = { navController.navigate(Routes.notebookRoute(it)) },
                 onOpenArchive = { navController.navigate(Routes.NOTES_ARCHIVE) },
+                onOpenNoteIn = { id, view -> navController.navigate(Routes.noteRoute(id, view = view)) },
+                onOpenRecording = { navController.navigate(Routes.meetingDetailRoute(it)) },
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateBottomNav = navigateToPrimary,
                 onOpenPaywall = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) }
@@ -1491,18 +1495,24 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenNotebook = { navController.navigate(Routes.notebookRoute(it)) },
                 onOpenArchive = {},
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateBottomNav = navigateToPrimary
+                onNavigateBottomNav = navigateToPrimary,
+                onOpenNoteIn = { id, view -> navController.navigate(Routes.noteRoute(id, view = view)) },
+                onOpenRecording = { navController.navigate(Routes.meetingDetailRoute(it)) }
             )
         }
         composable(
             Routes.NOTE,
             arguments = listOf(
                 navArgument("noteId") { type = NavType.StringType },
-                navArgument("media") { type = NavType.BoolType; defaultValue = false }
+                navArgument("media") { type = NavType.BoolType; defaultValue = false },
+                navArgument("view") { type = NavType.StringType; nullable = true; defaultValue = null }
             )
         ) { backStackEntry ->
             val noteId = backStackEntry.arguments?.getString("noteId").orEmpty()
             val media = backStackEntry.arguments?.getBoolean("media") ?: false
+            // The view the note opens on; null (no argument) keeps the saved choice.
+            val initialView = backStackEntry.arguments?.getString("view")
+                ?.let { arg -> com.craftflowtechnologies.meetingmind.core.notes.NoteOpenView.entries.firstOrNull { it.name == arg } }
             val app = context.applicationContext as android.app.Application
             val vm: com.craftflowtechnologies.meetingmind.feature.notes.editor.NoteEditorViewModel = viewModel(
                 key = "note-$noteId",
@@ -1521,6 +1531,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onRecordHere = { navController.navigate(Routes.recordIntoNoteRoute(it)) },
                 onOpenTasks = { navController.navigate(Routes.TASKS) },
                 startWithMediaPicker = media,
+                initialView = initialView,
                 onCreateCircle = { navController.navigate(Routes.circleCreateRoute("faith")) },
                 onOpenStudyStudio = { id -> navController.navigate(Routes.learningSessionRoute(id)) },
                 onOpenPaywall = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) },

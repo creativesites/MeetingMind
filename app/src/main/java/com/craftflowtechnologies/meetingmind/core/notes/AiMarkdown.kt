@@ -49,12 +49,30 @@ object AiMarkdown {
             val inner = if ('\n' in t) t.substringAfter('\n').removeSuffix("```").trim() else ""
             when (language) {
                 // Strict: a JSON code sample (`{"name": "Bob"}`) stays a code block; only Markdown wrapped in JSON unwraps.
-                "json", "" -> unwrapJson(inner, strict = true)?.let { return it }
+                "json", "" -> {
+                    unwrapJson(inner, strict = true)?.let { return it }
+                    unwrapJsonString(inner)?.let { return it }
+                }
                 "markdown", "md" -> return unwrapJson(inner, strict = false) ?: inner
             }
             return raw
         }
-        return unwrapJson(t, strict = false) ?: raw
+        return unwrapJson(t, strict = false) ?: unwrapJsonString(t) ?: raw
+    }
+
+    /**
+     * The Markdown in a reply that is one whole JSON string literal (`"## Overview\n\nText"`), or
+     * null when [text] isn't one. A reply cut off before its closing quote still unwraps. The text
+     * must read as Markdown: it has an escaped newline or Markdown markers, so a quoted sentence
+     * such as `"Hello" said Bob` stays as it is.
+     */
+    fun unwrapJsonString(text: String): String? {
+        val t = text.trim()
+        if (!t.startsWith("\"")) return null
+        val md = Scan(t).wholeString()?.trim() ?: return null
+        if (md.isEmpty()) return null
+        if (!t.contains("\\n") && '\n' !in md && !MarkdownImport.looksLikeMarkdown(md)) return null
+        return md
     }
 
     /**
@@ -106,7 +124,7 @@ object AiMarkdown {
         if (!looksWrapped(block.content.text)) return null
         val source = if (block.type == NoteBlockType.MARKDOWN) block.content.text else rawMarkdown(block.content)
         return if (block.type == NoteBlockType.MARKDOWN) clean(source).takeIf { it != source }
-        else unwrapJson(source, strict = false)
+        else unwrapJson(source, strict = false) ?: unwrapJsonString(source)
     }
 
     private fun repaired(b: NoteBlock, idFor: (NoteBlock, Int) -> String): List<NoteBlock>? {
@@ -128,10 +146,10 @@ object AiMarkdown {
         }
     }
 
-    /** Fast check before any parsing: the text opens like a JSON object, perhaps in a fence. */
+    /** Fast check before any parsing: the text opens like a JSON object or string, perhaps in a fence. */
     private fun looksWrapped(text: String): Boolean {
         val t = text.trimStart()
-        return t.startsWith("{") || t.startsWith("```")
+        return t.startsWith("{") || t.startsWith("```") || t.startsWith("\"")
     }
 
     /**
@@ -174,6 +192,16 @@ object AiMarkdown {
             if (!obj(depth = 0)) return false
             ws()
             return i >= s.length
+        }
+
+        /**
+         * The whole text is one JSON string literal, decoded, or null. Its closing quote may be
+         * missing (a reply cut off); anything after the closing quote makes it not a whole string.
+         */
+        fun wholeString(): String? {
+            if (s.isEmpty() || s[0] != '"') return null
+            val v = string()
+            return if (i >= s.length) v else null
         }
 
         private fun ws() { while (i < s.length && s[i].isWhitespace()) i++ }

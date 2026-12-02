@@ -5,6 +5,7 @@ import com.craftflowtechnologies.meetingmind.core.model.ActionItem
 import com.craftflowtechnologies.meetingmind.core.model.Decision
 import com.craftflowtechnologies.meetingmind.core.model.Meeting
 import com.craftflowtechnologies.meetingmind.core.model.TranscriptSegment
+import com.craftflowtechnologies.meetingmind.core.notes.NoteRecipes
 import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -17,6 +18,8 @@ import java.util.zip.ZipOutputStream
  * styles.xml isn't necessary for a document this simple to render correctly.
  */
 object DocxExporter {
+
+    private fun todoTitle(meeting: Meeting): String = NoteRecipes.forType(meeting.recordingType).todoTitle ?: "To do"
 
     private fun writeHeader(doc: DocxBody, meeting: Meeting) {
         doc.title(meeting.title)
@@ -36,7 +39,7 @@ object DocxExporter {
             decisions.forEach { doc.bullet("[${it.type.name}] ${it.text}") }
         }
         if (actionItems.isNotEmpty()) {
-            doc.heading("Action Items")
+            doc.heading(todoTitle(meeting))
             actionItems.forEach { doc.bullet("${if (it.isCompleted) "☑" else "☐"} ${actionItemSummary(it)}") }
         }
         doc.writeTo(out)
@@ -45,7 +48,7 @@ object DocxExporter {
     fun actionItems(meeting: Meeting, actionItems: List<ActionItem>, out: OutputStream) {
         val doc = DocxBody()
         writeHeader(doc, meeting)
-        doc.heading("Action Items")
+        doc.heading(todoTitle(meeting))
         if (actionItems.isEmpty()) {
             doc.body("No action items were found in this recording.")
         } else {
