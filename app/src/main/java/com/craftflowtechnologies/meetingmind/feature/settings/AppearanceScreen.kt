@@ -112,7 +112,7 @@ fun AppearanceScreen(vm: AppearanceViewModel, onNavigateBack: () -> Unit) {
             Label("Home")
             HomePicker(a.homeStyle, onSelect = { h -> vm.update { it.copy(homeStyle = h) } })
 
-            if (a.homeStyle == HomeStyle.TODAY) {
+            if (a.homeStyle == HomeStyle.TODAY || a.homeStyle == HomeStyle.HORIZON) {
                 Label("On the Today home")
                 HomeSection.entries.forEach { s ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
