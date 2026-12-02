@@ -42,7 +42,8 @@ object TakeItOptions {
                 addAll(listOf(TakeHow.COPY, TakeHow.TEXT, TakeHow.PDF, TakeHow.WORD, TakeHow.SRT, TakeHow.VTT))
                 if (hasAudioFile) add(TakeHow.AUDIO)
             }
-            TakeWhat.BOTH -> listOf(TakeHow.COPY, TakeHow.PDF, TakeHow.WORD, TakeHow.MARKDOWN, TakeHow.TEXT)
+            // Note and transcript together go out as text; a document of each is one tap away on its own tab.
+            TakeWhat.BOTH -> listOf(TakeHow.COPY, TakeHow.MARKDOWN, TakeHow.TEXT)
         }
     }
 

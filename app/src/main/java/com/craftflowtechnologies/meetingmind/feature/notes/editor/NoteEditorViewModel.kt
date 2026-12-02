@@ -1567,6 +1567,8 @@ class NoteEditorViewModel(application: Application, val noteId: String) : Androi
         return runCatching {
             when {
                 what == TakeWhat.NOTE && exportFormat != null -> exportForSharing(exportFormat, includePrivate = false)
+                // The transcript alone as a document: the recording's own transcript exporter, with times and speakers.
+                what == TakeWhat.TRANSCRIPT && meetingId != null && exportFormat != null -> transcriptDocument(meetingId, exportFormat, dir, title)
                 exportFormat != null || how == TakeHow.TEXT ->
                     writeCacheText(File(dir, "$title.${if (how == TakeHow.MARKDOWN) "md" else "txt"}"), takeItText(what))
                 what == TakeWhat.TRANSCRIPT && meetingId != null && how == TakeHow.SRT ->
@@ -1577,6 +1579,26 @@ class NoteEditorViewModel(application: Application, val noteId: String) : Androi
                 else -> null
             }
         }.getOrNull()
+    }
+
+    /** The recording's transcript as a PDF, Word or Markdown document, the way the recording page exports it. */
+    private suspend fun transcriptDocument(meetingId: String, format: ExportFormat, dir: File, title: String): File? = withContext(Dispatchers.IO) {
+        val meeting = com.craftflowtechnologies.meetingmind.core.repository.MeetingRepository(getApplication(), database).getMeetingByIdDirect(meetingId)
+            ?: return@withContext null
+        val file = File(dir, "$title transcript.${format.extension}")
+        file.outputStream().use { out ->
+            com.craftflowtechnologies.meetingmind.core.export.ExportManager.write(
+                format = format,
+                contentType = com.craftflowtechnologies.meetingmind.core.export.ExportContentType.TRANSCRIPT,
+                meeting = meeting,
+                segments = transcriptOf(meetingId),
+                decisions = emptyList(),
+                actionItems = emptyList(),
+                summaryText = null,
+                out = out
+            )
+        }
+        file.takeIf { it.length() > 0 }
     }
 
     /** The export writer a format uses, or null for the formats that are not whole-note exports. */

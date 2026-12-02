@@ -27,9 +27,9 @@ class TakeItOptionsTest {
         assertEquals(without + TakeHow.AUDIO, with)
     }
 
-    @Test fun `the combined take offers the note formats without picture, subtitles or audio`() {
+    @Test fun `the combined take offers only the text formats it can write as one file`() {
         assertEquals(
-            listOf(TakeHow.COPY, TakeHow.PDF, TakeHow.WORD, TakeHow.MARKDOWN, TakeHow.TEXT),
+            listOf(TakeHow.COPY, TakeHow.MARKDOWN, TakeHow.TEXT),
             TakeItOptions.formatsFor(TakeWhat.BOTH, hasRecording = true, hasAudioFile = true, isPrivate = false)
         )
     }
