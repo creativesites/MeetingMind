@@ -417,7 +417,7 @@ class NoteRepository(
         endKeys: Set<String> = emptySet()
     ) = withContext(Dispatchers.IO) {
         val current = noteDao.getBlocks(noteId).map { it.toDomain() }
-        if (noteDao.getById(noteId) == null) return@withContext
+        val workflow = (noteDao.getById(noteId) ?: return@withContext).toDomain().workflow
         val editedKeys = current.filter { it.sectionKey in keys && (it.isUserEdited || it.source == BlockSource.USER) }
             .mapNotNull { it.sectionKey }.toSet()
         val kept = current.filterNot { it.sectionKey in keys && it.sectionKey !in editedKeys }
@@ -426,7 +426,9 @@ class NoteRepository(
         val (freshAtEnd, freshAfterRecording) = fresh.partition { it.sectionKey in endKeys }
         val assembled = kept.toMutableList().apply { addAll(insertAt, freshAfterRecording); addAll(freshAtEnd) }
         // A YouTube note's source line stays the last block, below the transcript, after every run.
-        val merged = com.craftflowtechnologies.meetingmind.core.youtube.YouTubeSource.ensure(assembled, noteId, youTubeSourceInfo(noteId)) { newId("block") }
+        val withSource = com.craftflowtechnologies.meetingmind.core.youtube.YouTubeSource.ensure(assembled, noteId, youTubeSourceInfo(noteId)) { newId("block") }
+        // The person's template sections nobody filled in go once the AI sections are written.
+        val merged = com.craftflowtechnologies.meetingmind.core.notes.EmptyTemplateSections.prune(withSource, workflow)
         val keptRefIds = kept.mapNotNull { it.payload[NoteBlock.PAYLOAD_SCRIPTURE_REF_ID] }.toSet()
         val freshBlockIds = fresh.map { it.id }.toSet()
         database.withTransaction {

@@ -151,4 +151,50 @@ class AiMarkdownTest {
         assertFalse(preview, preview.contains("{") || preview.contains("\\n") || preview.contains("#") || preview.contains("sermon_notes"))
         assertTrue(preview, preview.contains("Main Theme Believers are urged"))
     }
+
+    // ---------------------------------------------------------------- a reply that is one JSON string
+
+    /** A model returned the whole note as one JSON string literal (quotes and escapes included). */
+    private val stringReply = "\"## Overview\\n\\nSpeaker 1 and Speaker 2 conducted a walkthrough.\\n\\n---\\n\\n## Agenda\\n\\n- Dynamic channel filtering\\n- Fact cards\""
+    private val stringMarkdown = "## Overview\n\nSpeaker 1 and Speaker 2 conducted a walkthrough.\n\n---\n\n## Agenda\n\n- Dynamic channel filtering\n- Fact cards"
+
+    @Test fun `a whole JSON string reply unwraps through clean`() {
+        assertEquals(stringMarkdown, AiMarkdown.clean(stringReply))
+        assertEquals(stringMarkdown, AiMarkdown.clean("```json\n$stringReply\n```"))
+        val blocks = MarkdownImport.parse(stringReply, "n", BlockSource.AI)
+        assertClean(blocks)
+        assertTrue(blocks.any { it.type == NoteBlockType.HEADING_2 && it.content.text == "Agenda" })
+        assertTrue(blocks.any { it.type == NoteBlockType.BULLET && it.content.text == "Fact cards" })
+    }
+
+    @Test fun `a saved AI paragraph holding a JSON string repairs into blocks`() {
+        val saved = NoteBlock("p", "n", 0, NoteBlockType.PARAGRAPH, RichText.plain(stringReply), source = BlockSource.AI)
+        assertTrue(AiMarkdown.needsRepair(saved))
+        val fixed = AiMarkdown.repairBlocks(listOf(saved))
+        assertClean(fixed)
+        assertTrue(fixed.any { it.type == NoteBlockType.HEADING_2 && it.content.text == "Overview" })
+        assertTrue(fixed.any { it.type == NoteBlockType.PARAGRAPH && it.content.text == "Speaker 1 and Speaker 2 conducted a walkthrough." })
+        assertTrue(fixed.any { it.type == NoteBlockType.HEADING_2 && it.content.text == "Agenda" })
+        assertTrue(fixed.any { it.type == NoteBlockType.BULLET && it.content.text == "Dynamic channel filtering" })
+        assertTrue(fixed.none { it.content.text.contains("\\n") })
+        // A person's own text is never touched.
+        val mine = saved.copy(source = BlockSource.USER)
+        assertSame(listOf(mine), AiMarkdown.repairBlocks(listOf(mine)))
+    }
+
+    @Test fun `a JSON string reply cut off before its closing quote still unwraps`() {
+        assertEquals(
+            "## Overview\n\nSpeaker 1 and Speaker 2 conducted",
+            AiMarkdown.clean("\"## Overview\\n\\nSpeaker 1 and Speaker 2 conducted")
+        )
+    }
+
+    @Test fun `a quoted sentence stays as it is`() {
+        val sentence = "\"Hello\" said Bob"
+        assertEquals(sentence, AiMarkdown.clean(sentence))
+        assertNull(AiMarkdown.unwrapJsonString(sentence))
+        assertNull(AiMarkdown.unwrapJsonString("\"Hello\""))
+        val block = NoteBlock("q", "n", 0, NoteBlockType.PARAGRAPH, RichText.plain(sentence), source = BlockSource.AI)
+        assertSame(listOf(block), AiMarkdown.repairBlocks(listOf(block)))
+    }
 }

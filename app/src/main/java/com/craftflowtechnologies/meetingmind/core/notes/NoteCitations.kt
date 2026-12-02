@@ -23,16 +23,30 @@ object NoteCitations {
 
     data class Cite(val n: Int, val startMs: Long, val endMs: Long?, val segmentId: String?, val quote: String)
 
-    /**
-     * `[3]`, `[1, 4]` or `[2][5]`, with the space before it; never a link (`[text](url)`), a
-     * footnote label (`[2]:`) or an index (`a[0]`, `x[1][2]`).
-     */
-    private val MARKER = Regex("""\s?(?<![\p{L}\p{N}\]_`])((?:\[\d{1,3}(?:\s*,\s*\d{1,3})*])+)(?![(:])""")
-    private val NUMBER = Regex("""\d{1,3}""")
+    /** A line cited, or a run of lines `a–b` (both inclusive; `first == last` for one line). */
+    data class Ref(val first: Int, val last: Int)
 
-    /** The markers in [text], each with its range (a leading space included) and the numbers it cites. */
-    fun markers(text: String): List<Pair<IntRange, List<Int>>> =
-        MARKER.findAll(text).map { m -> m.range to NUMBER.findAll(m.groupValues[1]).map { it.value.toInt() }.toList() }.toList()
+    /** Longest run of lines one range may cite; a longer one is read as its first line only. */
+    private const val RANGE_MAX = 50
+
+    /**
+     * `[3]`, `[1, 4]`, `[98–101, 116]` or `[2][5]`, with the space before it; never a link
+     * (`[text](url)`), a footnote label (`[2]:`) or an index (`a[0]`, `x[1][2]`). A range joins
+     * its numbers with a hyphen, an en dash or an em dash.
+     */
+    private const val ITEM = """\d{1,3}(?:\s*[-–—]\s*\d{1,3})?"""
+    private val MARKER = Regex("""\s?(?<![\p{L}\p{N}\]_`])((?:\[$ITEM(?:\s*,\s*$ITEM)*])+)(?![(:])""")
+    private val NUMBER = Regex("""(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?""")
+
+    /** The markers in [text], each with its range (a leading space included) and the lines it cites. */
+    fun markers(text: String): List<Pair<IntRange, List<Ref>>> =
+        MARKER.findAll(text).map { m -> m.range to refsIn(m.groupValues[1]) }.toList()
+
+    private fun refsIn(group: String): List<Ref> = NUMBER.findAll(group).map { m ->
+        val a = m.groupValues[1].toInt()
+        val b = m.groupValues[2].ifEmpty { null }?.toInt() ?: a
+        if (b < a || b - a + 1 > RANGE_MAX) Ref(a, a) else Ref(a, b)
+    }.toList()
 
     /** `[Speaker 3]`: a model's speaker tag, noise in notes (the speaker is shown with the transcript). */
     private val SPEAKER_TAG = Regex("""\s?\[speaker\s*\d{1,2}]""", RegexOption.IGNORE_CASE)
@@ -55,10 +69,21 @@ object NoteCitations {
         for (range in cuts.asReversed()) {
             out = out.withEditedText(out.text.removeRange(range))
         }
-        val cites = found.flatMap { it.second }.distinct().mapNotNull { n ->
-            numbered[n]?.let { seg -> Cite(n, seg.startMs, seg.endMs.takeIf { it > seg.startMs }, seg.id, (seg.cleanedText ?: seg.text).trim().take(QUOTE_MAX)) }
-        }
+        val cites = found.flatMap { it.second }.distinct().mapNotNull { cite(it, numbered) }.distinctBy { it.n }
         return out to cites
+    }
+
+    /**
+     * The moment one cited line or range points at. A range starts at its first line (its
+     * `n` is that line's number), ends at the last line of the range that exists, and quotes every
+     * line in it. Null when no line of the range exists.
+     */
+    private fun cite(ref: Ref, numbered: Map<Int, TranscriptSegment>): Cite? {
+        val lines = (ref.first..ref.last).mapNotNull { numbered[it] }
+        val start = lines.firstOrNull() ?: return null
+        val end = lines.last()
+        val quote = lines.map { (it.cleanedText ?: it.text).trim() }.filter { it.isNotEmpty() }.joinToString(" ").take(QUOTE_MAX)
+        return Cite(ref.first, start.startMs, end.endMs.takeIf { it > start.startMs }, start.id, quote)
     }
 
     fun encode(cites: List<Cite>): String = JSONArray(cites.map { c ->
