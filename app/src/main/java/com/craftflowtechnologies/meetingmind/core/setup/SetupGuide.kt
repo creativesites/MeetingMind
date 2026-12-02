@@ -114,7 +114,7 @@ data class SetupState(
 
 object SetupGuide {
 
-    /** The language model that suits this phone: 1.5B with enough memory, otherwise 0.5B. */
+    /** The language model that suits this phone: see [DeviceCapabilityDetector.recommendedLlmModelId]. */
     fun recommendedThinker(totalRamGb: Float): AiModelInfo =
         ModelCatalog.entries.firstOrNull { it.id == DeviceCapabilityDetector.recommendedLlmModelId(totalRamGb) } ?: ModelCatalog.qwen25_0_5bInstruct
 

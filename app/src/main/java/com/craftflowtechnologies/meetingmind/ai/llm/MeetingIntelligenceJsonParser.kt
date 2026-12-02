@@ -194,7 +194,7 @@ object MeetingIntelligenceJsonParser {
         val end = cleaned.lastIndexOf('}')
         if (start == -1 || end == -1 || end < start) return null
         return try {
-            JSONObject(cleaned.substring(start, end + 1))
+            JSONObject(JsonRepair.dropStrayClosers(cleaned.substring(start, end + 1)))
         } catch (e: Exception) {
             null
         }

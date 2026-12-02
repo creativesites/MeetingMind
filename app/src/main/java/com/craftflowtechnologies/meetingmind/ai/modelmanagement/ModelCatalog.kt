@@ -455,13 +455,14 @@ object ModelCatalog {
     )
 
     /**
-     * Gemma 4 E2B instruct (Apache-2.0), in LiteRT-LM `.litertlm` format, run by
-     * [com.craftflowtechnologies.meetingmind.ai.llm.LiteRtLmLanguageModel]. The runtime is in the
-     * app; the model is NOT offered yet: its exact size and sha256 must be pinned from the real
-     * file first, and that could not be done from the build machine (no Hugging Face access). Every
-     * download here is checksum-verified before use, and a guessed hash would fail every install.
-     * To enable it: run `tools/pin-model.sh` with [GEMMA4_E2B_URL], fill in [files], and move
-     * this entry from [awaitingChecksum] to [entries].
+     * Gemma 4 E2B instruct (Apache-2.0, ungated), in LiteRT-LM `.litertlm` format, run by
+     * [com.craftflowtechnologies.meetingmind.ai.llm.LiteRtLmLanguageModel].
+     *
+     * Verified 2026-12-02: downloaded the whole file and hashed it (matches Hugging Face's
+     * x-linked-etag), then loaded it with LiteRT-LM 0.16.1 (the version in the app) on CPU and ran
+     * the real extraction prompt: correct, grounded notes. Its JSON has a stray `}` after each
+     * list, which [com.craftflowtechnologies.meetingmind.ai.llm.JsonRepair] fixes. The model card
+     * lists 32k context; 4096 keeps the KV cache small on a phone.
      */
     val gemma4E2bInstruct = AiModelInfo(
         id = "llm_gemma_4_e2b_it",
@@ -478,8 +479,8 @@ object ModelCatalog {
             ModelFileSpec(
                 fileName = "gemma-4-E2B-it.litertlm",
                 downloadUrl = GEMMA4_E2B_URL,
-                sha256 = "",
-                sizeBytes = 0L
+                sha256 = "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c",
+                sizeBytes = 2_588_147_712L
             )
         ),
         minimumRamMb = 4096,
@@ -492,8 +493,11 @@ object ModelCatalog {
         tier = ModelTier.RECOMMENDED
     )
 
-    /** Defined but not offered: see [gemma4E2bInstruct]. Never in [entries] while a hash is blank. */
-    val awaitingChecksum: List<AiModelInfo> = listOf(gemma4E2bInstruct)
+    /**
+     * Models defined but not offered until their size and sha256 are pinned (`tools/pin-model.sh`).
+     * Never in [entries] while a hash is blank.
+     */
+    val awaitingChecksum: List<AiModelInfo> = emptyList()
 
     /**
      * Language models kept only so an existing download keeps working. They are not offered for
@@ -514,6 +518,7 @@ object ModelCatalog {
         qwen25_1_5bInstruct,
         qwen25_0_5bInstruct,
         deepseekR1DistillQwen15b,
-        phi4MiniInstruct
+        phi4MiniInstruct,
+        gemma4E2bInstruct
     )
 }

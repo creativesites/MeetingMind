@@ -15,10 +15,26 @@ class DeviceCapabilityDetectorTest {
     }
 
     @Test
-    fun `recommends the Recommended model well above the threshold`() {
+    fun `recommends Gemma 4 on a 64-bit phone with plenty of memory`() {
+        assertEquals(
+            ModelCatalog.gemma4E2bInstruct.id,
+            DeviceCapabilityDetector.recommendedLlmModelId(totalRamGb = 8.0f)
+        )
+    }
+
+    @Test
+    fun `recommends the Recommended model between its threshold and Gemma's`() {
         assertEquals(
             ModelCatalog.qwen25_1_5bInstruct.id,
-            DeviceCapabilityDetector.recommendedLlmModelId(totalRamGb = 8.0f)
+            DeviceCapabilityDetector.recommendedLlmModelId(totalRamGb = 5.0f)
+        )
+    }
+
+    @Test
+    fun `never recommends Gemma 4 on a 32-bit phone, which can't run it`() {
+        assertEquals(
+            ModelCatalog.qwen25_1_5bInstruct.id,
+            DeviceCapabilityDetector.recommendedLlmModelId(totalRamGb = 8.0f, is64Bit = false)
         )
     }
 

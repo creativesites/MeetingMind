@@ -58,7 +58,8 @@ class SetupGuideTest {
 
     @Test fun `smaller phones get the smaller thinker`() {
         assertEquals(ModelCatalog.qwen25_0_5bInstruct.id, SetupGuide.recommendedThinker(3f).id)
-        assertEquals(ModelCatalog.qwen25_1_5bInstruct.id, SetupGuide.recommendedThinker(8f).id)
+        assertEquals(ModelCatalog.qwen25_1_5bInstruct.id, SetupGuide.recommendedThinker(5f).id)
+        assertEquals(ModelCatalog.gemma4E2bInstruct.id, SetupGuide.recommendedThinker(8f).id)
     }
 
     @Test fun `downloads show as progress for their job`() {

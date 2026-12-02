@@ -923,7 +923,8 @@ class ModelRepository(
             entities.map { it.toDomain() }
         }
         // A retired model stays listed only where it is already installed, so it can be removed.
-        all.filter { it.id !in ModelCatalog.retiredLlmIds || it.isInstalled }
+        // A model this phone can't run (LiteRT-LM on a 32-bit phone) is never offered.
+        all.filter { (it.id !in ModelCatalog.retiredLlmIds || it.isInstalled) && com.craftflowtechnologies.meetingmind.ai.llm.LocalLanguageModels.runsOnThisPhone(it.id) }
     }.flowOn(Dispatchers.IO)
 
     /** Ensures the catalog has been written to Room at least once, reflecting real on-disk install state. */

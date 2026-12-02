@@ -22,6 +22,12 @@ class ModelCatalogPinningTest {
     }
 
     @Test
+    fun `Gemma 4 is offered and runs on LiteRT-LM`() {
+        assertTrue(ModelCatalog.gemma4E2bInstruct in ModelCatalog.entries)
+        assertTrue(LocalLanguageModels.isLiteRtLm(ModelCatalog.gemma4E2bInstruct.id))
+    }
+
+    @Test
     fun `task files run on MediaPipe`() {
         assertFalse(LocalLanguageModels.isLiteRtLm(ModelCatalog.qwen25_1_5bInstruct.id))
         assertFalse(LocalLanguageModels.isLiteRtLm(ModelCatalog.phi4MiniInstruct.id))

@@ -12,6 +12,10 @@ object LocalLanguageModels {
         ModelCatalog.entries.find { it.id == modelId }
             ?.files?.firstOrNull()?.fileName?.endsWith(".litertlm", ignoreCase = true) == true
 
+    /** False for a LiteRT-LM model on a 32-bit phone: the runtime ships only 64-bit native code. */
+    fun runsOnThisPhone(modelId: String): Boolean =
+        !isLiteRtLm(modelId) || com.craftflowtechnologies.meetingmind.core.common.DeviceCapabilityDetector.is64BitPhone()
+
     fun create(context: Context, modelStorage: ModelStorage, modelId: String): LanguageModel =
         if (isLiteRtLm(modelId)) LiteRtLmLanguageModel(context, modelStorage, modelId)
         else MediaPipeLanguageModel(context, modelStorage, modelId = modelId)

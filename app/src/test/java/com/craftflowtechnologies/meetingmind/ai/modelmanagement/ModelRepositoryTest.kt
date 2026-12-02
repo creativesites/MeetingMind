@@ -53,7 +53,10 @@ class ModelRepositoryTest {
         val models = repository.models.first()
 
         // Retired models are listed only once installed; with nothing installed, every other entry shows.
-        assertEquals(ModelCatalog.entries.count { it.id !in ModelCatalog.retiredLlmIds }, models.size)
+        assertEquals(
+            ModelCatalog.entries.count { it.id !in ModelCatalog.retiredLlmIds && com.craftflowtechnologies.meetingmind.ai.llm.LocalLanguageModels.runsOnThisPhone(it.id) },
+            models.size
+        )
         assertFalse("A retired model must not be offered", models.any { it.id in ModelCatalog.retiredLlmIds })
         assertFalse("No model should be pre-marked installed", models.any { it.isInstalled })
     }
