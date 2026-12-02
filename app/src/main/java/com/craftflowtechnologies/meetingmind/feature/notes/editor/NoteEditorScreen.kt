@@ -134,6 +134,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.craftflowtechnologies.meetingmind.core.audio.PlaybackController
+import com.craftflowtechnologies.meetingmind.core.notes.NoteOpenView
+import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.displayName
 import com.craftflowtechnologies.meetingmind.core.common.Formatters
 import com.craftflowtechnologies.meetingmind.core.export.ExportFormat
 import com.craftflowtechnologies.meetingmind.core.model.Attachment
@@ -166,7 +168,9 @@ fun NoteEditorScreen(
     onOpenStudyStudio: (noteId: String) -> Unit = {},
     onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger) -> Unit = {},
     /** Opens the Study lesson for a Lecture or Research note (docs/mvp/STUDY_AUDIT.md §3.1). */
-    onOpenLesson: ((noteId: String) -> Unit)? = null
+    onOpenLesson: ((noteId: String) -> Unit)? = null,
+    /** Where the note opens, when the caller chose (Notes home's "Open transcript"); null follows the person's choice per type. */
+    initialView: com.craftflowtechnologies.meetingmind.core.notes.NoteOpenView? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -297,6 +301,99 @@ fun NoteEditorScreen(
     var exporting by remember { mutableStateOf(false) }
     var pendingCapture by remember { mutableStateOf<Pair<File, Boolean>?>(null) }
 
+    // A note, three ways in (Notes redesign N2): its recording docked under the title, then
+    // Notes · Transcript · Ask. Only a recording with words to show is docked; one still being
+    // made keeps its card in the note, where its progress and retry live.
+    val playback by PlaybackController.state.collectAsState()
+    val dockCard = remember(blocks, recordings) {
+        blocks.firstOrNull { it.type == NoteBlockType.RECORDING }
+            ?.payload?.get(NoteBlock.PAYLOAD_MEETING_ID)?.let { recordings[it] }
+            ?.takeIf { it.status == "READY" || it.status == "COMPLETED" }
+    }
+    val openViews = remember { com.craftflowtechnologies.meetingmind.core.notes.NoteOpenViewStore.from(context) }
+    var chosenView by rememberSaveable { mutableStateOf(initialView) }
+    var switchedEarly by rememberSaveable { mutableStateOf(initialView != null) }
+    var viewSuggestion by remember { mutableStateOf<NoteOpenView?>(null) }
+    val openedAt = remember { android.os.SystemClock.elapsedRealtime() }
+    LaunchedEffect(dockCard != null, note?.workflow) {
+        val type = note?.workflow ?: return@LaunchedEffect
+        if (dockCard == null) return@LaunchedEffect
+        if (chosenView == null) chosenView = openViews.preferred(type)
+        viewSuggestion = openViews.suggestion(type)
+        // Staying where the note opened, past the first moments, ends any streak toward a new default.
+        kotlinx.coroutines.delay(OPEN_VIEW_SETTLE_MS)
+        if (!switchedEarly) openViews.recordStayed(type)
+    }
+    val currentView = if (dockCard == null) NoteOpenView.NOTES else chosenView ?: NoteOpenView.NOTES
+    val selectView: (NoteOpenView) -> Unit = { next ->
+        val type = note?.workflow
+        if (type != null && next != currentView && !switchedEarly &&
+            android.os.SystemClock.elapsedRealtime() - openedAt < OPEN_VIEW_SETTLE_MS
+        ) {
+            switchedEarly = true
+            openViews.recordSwitch(type, next)
+        }
+        chosenView = next
+    }
+    var transcript by remember(dockCard?.meetingId) {
+        mutableStateOf<Pair<List<com.craftflowtechnologies.meetingmind.core.model.TranscriptSegment>, List<com.craftflowtechnologies.meetingmind.core.model.Speaker>>?>(null)
+    }
+    val transcriptView = remember { TranscriptViewState() }
+    var transcriptCopied by remember { mutableStateOf(false) }
+    suspend fun loadTranscript(card: RecordingCard) = transcript ?: viewModel.transcriptWithSpeakers(card.meetingId).also {
+        transcript = it
+        PlaybackController.setSegments(card.meetingId, it.first)
+    }
+    LaunchedEffect(dockCard?.meetingId, currentView) {
+        val card = dockCard ?: return@LaunchedEffect
+        if (currentView == NoteOpenView.TRANSCRIPT || playback.isFor(card)) loadTranscript(card)
+    }
+    // One tap, the words as said; the options only when the person chose them.
+    val copyTranscript: (com.craftflowtechnologies.meetingmind.core.notes.TranscriptCopyOptions) -> Unit = { options ->
+        dockCard?.let { card ->
+            scope.launch {
+                val (segments, speakers) = loadTranscript(card)
+                val text = com.craftflowtechnologies.meetingmind.core.notes.TranscriptText.format(segments, speakers, options)
+                if (text.isBlank()) { snackbar.showSnackbar("There's no transcript to copy yet"); return@launch }
+                val clip = android.content.ClipData.newPlainText(card.title.ifBlank { "Transcript" }, text)
+                // A private note's words stay out of clipboard previews.
+                if (note?.isPrivate == true && android.os.Build.VERSION.SDK_INT >= 24) {
+                    clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+                }
+                context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(clip)
+                transcriptCopied = true
+                snackbar.showSnackbar("Transcript copied · ${com.craftflowtechnologies.meetingmind.core.notes.TranscriptText.wordCount(text)} words")
+                transcriptCopied = false
+            }
+        }
+    }
+    val playDock: () -> Unit = {
+        dockCard?.let { card ->
+            val video = card.youtube
+            val path = card.audioPath
+            when {
+                video != null -> if (!com.craftflowtechnologies.meetingmind.core.youtube.YouTubeSource.open(context, video, null)) onOpenRecording(card.meetingId, null)
+                playback.isActiveFor(card) -> PlaybackController.togglePlayPause()
+                path != null -> PlaybackController.play(context, card.meetingId, card.title, File(path))
+                else -> onOpenRecording(card.meetingId, null)
+            }
+        }
+    }
+    // A line of the transcript plays from where it was said, right here in the note.
+    val playDockAt: (Long) -> Unit = { ms ->
+        dockCard?.let { card ->
+            val video = card.youtube
+            val path = card.audioPath
+            when {
+                video != null -> if (!com.craftflowtechnologies.meetingmind.core.youtube.YouTubeSource.open(context, video, ms)) onOpenRecording(card.meetingId, ms)
+                path != null -> PlaybackController.playAt(context, card.meetingId, card.title, File(path), ms)
+                else -> onOpenRecording(card.meetingId, ms)
+            }
+        }
+    }
+    val companionSettings = com.craftflowtechnologies.meetingmind.core.ui.mm.companion.rememberCompanionSettings().value
+    val companionName = companionSettings.displayName(companionSettings.form ?: com.craftflowtechnologies.meetingmind.core.companion.CompanionForm.ZURI)
+
     LaunchedEffect(gone) { if (gone) onNavigateBack() }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); viewModel.consumeMessage() } }
 
@@ -385,10 +482,12 @@ fun NoteEditorScreen(
     // Bring a block into view when something asks for it (a citation, a new block) and it's off screen.
     LaunchedEffect(focus?.serial) {
         val target = focus?.target?.blockId ?: return@LaunchedEffect
+        if (currentView != NoteOpenView.NOTES) { chosenView = NoteOpenView.NOTES; kotlinx.coroutines.yield() }
         if (listState.layoutInfo.visibleItemsInfo.any { it.key == target }) return@LaunchedEffect
         val index = blocks.indexOfFirst { it.id == target }.takeIf { it >= 0 } ?: return@LaunchedEffect
         val leading = 2 + (if (aiJobs.isNotEmpty() && !aiSheetOpen) 1 else 0) +
-            (if (note?.workflow == com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER_REQUEST) 1 else 0)
+            (if (note?.workflow == com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER_REQUEST) 1 else 0) +
+            (if (dockCard != null) 2 + (if (viewSuggestion != null) 1 else 0) else 0)
         runCatching { listState.animateScrollToItem(leading + index) }
     }
     val drag = remember { BlockDragState() }
@@ -587,10 +686,15 @@ fun NoteEditorScreen(
         val showLessonFilter = remember(currentNote.workflow, blocks) {
             shouldShowLessonFilterBar(currentNote.workflow, null, blocks)
         }
-        val visible = remember(visibleRaw, lessonFilter, showLessonFilter) {
-            if (showLessonFilter) lessonFilter.apply(visibleRaw) else visibleRaw
+        val visible = remember(visibleRaw, lessonFilter, showLessonFilter, dockCard?.meetingId) {
+            val shown = if (showLessonFilter) lessonFilter.apply(visibleRaw) else visibleRaw
+            // The docked recording sits under the title; its card isn't repeated in the body.
+            val docked = dockCard?.meetingId
+            if (docked == null) shown
+            else shown.filterNot { it.type == NoteBlockType.RECORDING && it.payload[NoteBlock.PAYLOAD_MEETING_ID] == docked }
         }
         val indexOf = remember(blocks) { blocks.withIndex().associate { (i, b) -> b.id to i } }
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -694,6 +798,34 @@ fun NoteEditorScreen(
                     onDetails = { if (currentNote.workflow == com.craftflowtechnologies.meetingmind.core.model.RecordingType.SERMON) showDetails = true }
                 )
             }
+            dockCard?.let { card ->
+                item(key = "dock") {
+                    NoteRecordingDock(
+                        card = card,
+                        playback = playback,
+                        copied = transcriptCopied,
+                        onPlayPause = playDock,
+                        onOpenRecording = { onOpenRecording(card.meetingId, if (playback.isFor(card)) playback.positionMs else null) },
+                        onTranscript = { selectView(NoteOpenView.TRANSCRIPT) },
+                        onCopyTranscript = { copyTranscript(com.craftflowtechnologies.meetingmind.core.notes.TranscriptCopyOptions()) },
+                        modifier = Modifier.padding(start = 8.dp, top = 14.dp)
+                    )
+                }
+                item(key = "view_tabs") {
+                    NoteViewTabs(currentView, selectView, Modifier.padding(start = 8.dp, top = 12.dp))
+                }
+                viewSuggestion?.let { suggested ->
+                    item(key = "view_suggestion") {
+                        OpenViewSuggestion(
+                            typeLabel = currentNote.workflow.displayName,
+                            view = suggested,
+                            onAccept = { openViews.setPreferred(currentNote.workflow, suggested); chosenView = suggested; viewSuggestion = null },
+                            onDecline = { openViews.decline(currentNote.workflow); viewSuggestion = null },
+                            modifier = Modifier.padding(start = 8.dp, top = 12.dp)
+                        )
+                    }
+                }
+            }
             val currentNotebook = notebooks.firstOrNull { it.id == currentNote.notebookId }
             // The one lesson entry: Lecture and Research notes, and notes in a Learning notebook.
             if (onOpenLesson != null && com.craftflowtechnologies.meetingmind.feature.learn.LessonEntry.shows(currentNote.workflow, currentNotebook?.space)) item(key = "lesson") {
@@ -789,6 +921,20 @@ fun NoteEditorScreen(
                     }
                 }
             }
+            if (currentView == NoteOpenView.TRANSCRIPT) noteTranscriptItems(
+                segments = transcript?.first,
+                speakers = transcript?.second.orEmpty(),
+                state = transcriptView,
+                currentSegmentId = playback.currentSegmentId.takeIf { dockCard?.let(playback::isFor) == true },
+                copied = transcriptCopied,
+                onCopyAll = { copyTranscript(transcriptView.options) },
+                onPlayAt = playDockAt
+            ) else if (currentView == NoteOpenView.ASK) noteAskItems(
+                companionName = companionName,
+                hint = "Ask about this recording",
+                suggestions = askSuggestions(com.craftflowtechnologies.meetingmind.core.model.Workflows.space(currentNote.workflow)),
+                onAsk = { q -> viewModel.runAi(com.craftflowtechnologies.meetingmind.ai.notes.NoteAiTool.ASK, q); aiSheetOpen = true }
+            ) else {
             itemsIndexed(visible, key = { _, b -> b.id }) { _, block ->
                 val index = indexOf[block.id] ?: 0
                 val dragging = drag.draggingId == block.id
@@ -882,6 +1028,30 @@ fun NoteEditorScreen(
                     }
                 )
             }
+            }
+        }
+        // While this note's recording plays, a small player stays in reach at the bottom.
+        val miniCard = dockCard
+        androidx.compose.animation.AnimatedVisibility(
+            visible = miniCard != null && playback.isActiveFor(miniCard) && !textFocused && !titleFocused,
+            enter = fadeIn() + androidx.compose.animation.slideInVertically { it },
+            exit = fadeOut() + androidx.compose.animation.slideOutVertically { it },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(padding).padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            NoteMiniPlayer(
+                playback = playback,
+                speakerLine = transcript?.let { (segments, speakers) ->
+                    segments.firstOrNull { it.id == playback.currentSegmentId }
+                        ?.let { com.craftflowtechnologies.meetingmind.core.notes.TranscriptBlocks.speakerLabel(it, speakers) }
+                } ?: miniCard?.title,
+                askLabel = "Ask",
+                onToggle = { PlaybackController.togglePlayPause() },
+                onAsk = {
+                    selectView(NoteOpenView.ASK)
+                    scope.launch { runCatching { listState.animateScrollToItem(0) } }
+                }
+            )
+        }
         }
     }
     }
@@ -1609,6 +1779,9 @@ private fun NoteEditorSkeleton(modifier: Modifier = Modifier) {
 
 /** How many separate lines of your own text before the editor offers to make them one block. */
 private const val TIDY_SUGGEST_AT = 25
+
+/** A switch of view this soon after opening counts toward the person's own default for the type. */
+private const val OPEN_VIEW_SETTLE_MS = 15_000L
 
 @Composable
 private fun PendingDiffsBanner(count: Int, onAcceptAll: () -> Unit, onDiscardAll: () -> Unit) {

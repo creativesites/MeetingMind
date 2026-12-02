@@ -1099,6 +1099,15 @@ class NoteEditorViewModel(application: Application, val noteId: String) : Androi
     suspend fun transcriptOf(meetingId: String): List<com.craftflowtechnologies.meetingmind.core.model.TranscriptSegment> =
         com.craftflowtechnologies.meetingmind.core.repository.TranscriptRepository(database).getTranscriptDirect(meetingId).segments
 
+    /** A recording's words and who said them: the note's Transcript view and its one-tap copy. */
+    suspend fun transcriptWithSpeakers(meetingId: String): Pair<List<com.craftflowtechnologies.meetingmind.core.model.TranscriptSegment>, List<com.craftflowtechnologies.meetingmind.core.model.Speaker>> {
+        val segments = transcriptOf(meetingId)
+        val speakers = database.speakerDao().getSpeakersForMeetingDirect(meetingId).map {
+            com.craftflowtechnologies.meetingmind.core.model.Speaker(it.id, it.meetingId, it.speakerIndex, it.originalLabel, it.customName, it.colorHex, it.confidence)
+        }
+        return segments to speakers
+    }
+
     /** The note's cover picture: shown on its timeline card and at the top of the note. */
     fun setCover(uri: Uri) {
         viewModelScope.launch {
