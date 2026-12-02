@@ -658,7 +658,11 @@ internal fun NoteCard(
     onTogglePin: () -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Replaces the type-icon box at the start of the card (a play button, for a recording). */
+    leadingAction: (@Composable () -> Unit)? = null,
+    /** Sits after the text, before the pin (a "more" button, for a recording). */
+    trailingAction: (@Composable () -> Unit)? = null
 ) {
     val c = MM.colors
     val dark = c.isDark
@@ -685,8 +689,10 @@ internal fun NoteCard(
         )
         Spacer(Modifier.width(MM.space.s))
 
-        // Space / type icon box
-        Box(
+        // Space / type icon box, or the given leading action
+        if (leadingAction != null) {
+            leadingAction()
+        } else Box(
             Modifier
                 .size(40.dp)
                 .background(tint.copy(alpha = 0.12f), MM.radius.small),
@@ -789,6 +795,8 @@ internal fun NoteCard(
                 }
             }
         }
+
+        trailingAction?.invoke()
 
         if (showPin) {
             IconButton(onClick = onTogglePin) {
