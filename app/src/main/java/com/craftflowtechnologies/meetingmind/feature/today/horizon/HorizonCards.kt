@@ -40,7 +40,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MenuBook
@@ -671,7 +671,7 @@ private fun NeedCard(
 private fun NeedIcon(kind: HorizonNeedKind, color: Color) {
     val icon = when (kind) {
         HorizonNeedKind.TASK -> Icons.Outlined.CheckCircle
-        HorizonNeedKind.PROCESSING -> Icons.Rounded.AutoAwesome
+        HorizonNeedKind.PROCESSING -> Icons.Rounded.GraphicEq
         HorizonNeedKind.READING -> Icons.Rounded.MenuBook
     }
     Box(
