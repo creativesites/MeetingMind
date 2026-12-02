@@ -131,7 +131,12 @@ private fun navItems(slots: List<BarSlot>) = listOf(
     NavItem(BottomNavDestination.NOTES, stringResource(R.string.nav_notes), Icons.AutoMirrored.Filled.Notes, Icons.AutoMirrored.Outlined.Notes),
     NavItem(BottomNavDestination.NEW, "New", Icons.Filled.Add, Icons.Filled.Add, isAction = true)
 ) + slots.map(::slotItem) +
-    NavItem(BottomNavDestination.SETTINGS, stringResource(R.string.nav_settings), Icons.Filled.Settings, Icons.Outlined.Settings)
+    // Every space comes first (founder, 2026-12-02). Settings keeps its place only while there is room for it;
+    // it is always in the app menu from the avatar.
+    (if (slots.size <= BarConfig.MIN_PLACES) listOf(NavItem(BottomNavDestination.SETTINGS, stringResource(R.string.nav_settings), Icons.Filled.Settings, Icons.Outlined.Settings)) else emptyList())
+
+/** More than this many items and the bar goes dense: tighter icons, and the current one shows its icon only. */
+private const val DENSE_ITEMS = 6
 
 /** Below this width the bar's six items do not fit with New's label, so New shows only its icon. */
 private val COMPACT_BAR_WIDTH = 380.dp
@@ -157,15 +162,23 @@ fun AppBottomNavigationBar(
     onNavigate: (BottomNavDestination) -> Unit,
     showNewAction: Boolean = true
 ) {
+    val items = navItems(rememberBarSlots())
+    val dense = items.size > DENSE_ITEMS
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = if (dense) 8.dp else 16.dp)
             .padding(top = 4.dp, bottom = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        val compact = maxWidth < COMPACT_BAR_WIDTH
+        val compact = dense || maxWidth < COMPACT_BAR_WIDTH
+        // Every space must fit, down to a 320 dp phone: icons tighten as the bar fills.
+        val iconSize = when {
+            dense && maxWidth < COMPACT_BAR_WIDTH -> 36.dp
+            dense -> 40.dp
+            else -> 42.dp
+        }
         Surface(
             shape = RoundedCornerShape(percent = 50),
             color = SurfaceBase,
@@ -178,11 +191,11 @@ fun AppBottomNavigationBar(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
             ) {
-                navItems(rememberBarSlots()).forEach { item ->
+                items.forEach { item ->
                     when {
                         item.isAction -> if (showNewAction) NewAction(compact) { onNavigate(BottomNavDestination.NEW) }
-                        item.destination == current -> ActiveNavChip(item)
-                        else -> InactiveNavIcon(item, onNavigate)
+                        item.destination == current -> ActiveNavChip(item, showLabel = !dense)
+                        else -> InactiveNavIcon(item, onNavigate, iconSize)
                     }
                 }
             }
@@ -229,7 +242,7 @@ private fun NewAction(compact: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ActiveNavChip(item: NavItem) {
+private fun ActiveNavChip(item: NavItem, showLabel: Boolean = true) {
     val background by animateColorAsState(AccentWash, label = "navChipBackground")
     val height by animateDpAsState(44.dp, spring(), label = "navChipHeight")
     Surface(
@@ -241,7 +254,9 @@ private fun ActiveNavChip(item: NavItem) {
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 13.dp)
+            modifier = Modifier
+                .padding(horizontal = if (showLabel) 13.dp else 11.dp)
+                .semantics(mergeDescendants = true) { contentDescription = "${item.label}, current" }
         ) {
             Icon(
                 imageVector = item.selectedIcon,
@@ -249,24 +264,26 @@ private fun ActiveNavChip(item: NavItem) {
                 tint = Accent,
                 modifier = Modifier.size(18.dp)
             )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = item.label,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.1).sp,
-                color = Ink
-            )
+            if (showLabel) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = item.label,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.1).sp,
+                    color = Ink
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun InactiveNavIcon(item: NavItem, onNavigate: (BottomNavDestination) -> Unit) {
+private fun InactiveNavIcon(item: NavItem, onNavigate: (BottomNavDestination) -> Unit, size: androidx.compose.ui.unit.Dp = 42.dp) {
     IconButton(
         onClick = { onNavigate(item.destination) },
         modifier = Modifier
-            .size(42.dp)
+            .size(size)
             .testTag(item.destination.testTag())
     ) {
         Icon(

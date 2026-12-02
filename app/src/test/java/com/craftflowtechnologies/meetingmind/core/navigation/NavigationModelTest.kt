@@ -21,8 +21,8 @@ import org.junit.Test
 /** The bar, the app menu, background schedules and homes all follow the spaces a person chose. */
 class NavigationModelTest {
 
-    // ---- Bar (Work spec R2 table, plus Faith and Personal claiming places under the same rule).
-    @Test fun `bar places follow the R2 table`() {
+    // ---- Bar: every space the person uses has a place (founder, 2026-12-02); Tasks then Search fill up to two.
+    @Test fun `bar places follow the person's spaces`() {
         assertEquals(listOf(BarSlot.WORK, BarSlot.LEARN), BarConfig.slots(setOf(WORK, LEARNING)))
         assertEquals(listOf(BarSlot.WORK, BarSlot.TASKS), BarConfig.slots(setOf(WORK)))
         assertEquals(listOf(BarSlot.LEARN, BarSlot.TASKS), BarConfig.slots(setOf(LEARNING)))
@@ -31,15 +31,25 @@ class NavigationModelTest {
         assertEquals(listOf(BarSlot.FAITH, BarSlot.PERSONAL), BarConfig.slots(setOf(FAITH, PERSONAL)))
         assertEquals(listOf(BarSlot.WORK, BarSlot.PERSONAL), BarConfig.slots(setOf(WORK, PERSONAL)))
         assertEquals(listOf(BarSlot.WORK, BarSlot.FAITH), BarConfig.slots(setOf(WORK, FAITH)))
+        // Three or four spaces: every one of them, Personal included, and no filler.
+        assertEquals(listOf(BarSlot.WORK, BarSlot.LEARN, BarSlot.PERSONAL), BarConfig.slots(setOf(WORK, LEARNING, PERSONAL)))
+        assertEquals(listOf(BarSlot.WORK, BarSlot.LEARN, BarSlot.FAITH, BarSlot.PERSONAL), BarConfig.slots(NotebookSpace.entries.toSet()))
+    }
+
+    @Test fun `personal is never pushed off the bar`() {
+        listOf(setOf(PERSONAL), setOf(WORK, PERSONAL), setOf(WORK, LEARNING, PERSONAL), setOf(WORK, LEARNING, FAITH, PERSONAL)).forEach { spaces ->
+            assertTrue("Personal missing for $spaces", BarSlot.PERSONAL in BarConfig.slots(spaces))
+            spaces.forEach { space -> assertTrue("$space missing for $spaces", BarConfig.slotFor(space) in BarConfig.slots(spaces)) }
+        }
     }
 
     @Test fun `the home's vertical leads the bar`() {
         val all = NotebookSpace.entries.toSet()
-        assertEquals(listOf(BarSlot.WORK, BarSlot.LEARN), BarConfig.slots(AppIdentity(all), HomeStyle.TODAY))
-        assertEquals(listOf(BarSlot.LEARN, BarSlot.WORK), BarConfig.slots(AppIdentity(all), HomeStyle.LEARNING))
-        assertEquals(listOf(BarSlot.PERSONAL, BarSlot.WORK), BarConfig.slots(AppIdentity(all), HomeStyle.PERSONAL))
+        assertEquals(listOf(BarSlot.WORK, BarSlot.LEARN, BarSlot.FAITH, BarSlot.PERSONAL), BarConfig.slots(AppIdentity(all), HomeStyle.TODAY))
+        assertEquals(listOf(BarSlot.LEARN, BarSlot.WORK, BarSlot.FAITH, BarSlot.PERSONAL), BarConfig.slots(AppIdentity(all), HomeStyle.LEARNING))
+        assertEquals(listOf(BarSlot.PERSONAL, BarSlot.WORK, BarSlot.LEARN, BarSlot.FAITH), BarConfig.slots(AppIdentity(all), HomeStyle.PERSONAL))
         val sanctuary = AppIdentity(all, look = com.craftflowtechnologies.meetingmind.core.identity.LookAndFeel.SANCTUARY)
-        assertEquals(listOf(BarSlot.FAITH, BarSlot.WORK), BarConfig.slots(sanctuary, HomeStyle.TODAY))
+        assertEquals(listOf(BarSlot.FAITH, BarSlot.WORK, BarSlot.LEARN, BarSlot.PERSONAL), BarConfig.slots(sanctuary, HomeStyle.TODAY))
     }
 
     @Test fun `a space that is off never gets a place`() {
