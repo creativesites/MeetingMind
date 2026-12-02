@@ -66,7 +66,9 @@ class CourseViewModel(
     private val courseId: String,
     source: LearningHomeSource,
     private val now: () -> Long = System::currentTimeMillis,
-    private val format: LearningFormat = LearningFormat.system()
+    private val format: LearningFormat = LearningFormat.system(),
+    /** Writes the new course name (LearningRepository.renameCourse in the app). */
+    private val rename: suspend (courseId: String, name: String) -> Unit = { _, _ -> }
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CourseUiState())
@@ -78,5 +80,12 @@ class CourseViewModel(
                 _state.value = CourseBuilder.build(courseId, inputs, now(), format)
             }
         }
+    }
+
+    /** Renames the course. The course list is a live flow, so the page updates by itself. */
+    fun renameCourse(name: String) {
+        val clean = name.trim()
+        if (clean.isBlank()) return
+        viewModelScope.launch { rename(courseId, clean) }
     }
 }

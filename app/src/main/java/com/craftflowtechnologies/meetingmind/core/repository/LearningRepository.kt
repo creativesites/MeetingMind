@@ -295,6 +295,29 @@ class LearningRepository(
     }
 
     /**
+     * Renames a course and updates the `courseName` copy on every session of its notes, so Learning
+     * screens that read the session never show the old name.
+     */
+    suspend fun renameCourse(courseId: String, newName: String): LearningCourse? = withContext(Dispatchers.IO) {
+        val cleanName = newName.trim()
+        if (cleanName.isBlank()) return@withContext null
+        database.withTransaction {
+            val existing = notebookDao.getById(courseId) ?: return@withTransaction null
+            if (existing.space != NotebookSpace.LEARNING.name) return@withTransaction null
+            val course = createOrUpdateCourse(id = courseId, name = cleanName)
+            val now = clock()
+            for (session in sessionDao.getAllSessions()) {
+                val inCourse = noteDao.getById(session.noteId)?.notebookId == courseId
+                if (inCourse && session.courseName != cleanName) {
+                    // update, not upsert: REPLACE would delete the row and cascade to its activities.
+                    sessionDao.update(session.copy(courseName = cleanName, updatedAt = now))
+                }
+            }
+            course
+        }
+    }
+
+    /**
      * Creates a new [NotebookSpace.LEARNING] course directly from one or more recorded lecture/study notes,
      * auto-detecting the academic [SubjectDomain] and course title if omitted, linking the notes to the course,
      * and ensuring each note has an active [LearningSession] with extracted concepts and practice activities.
@@ -397,18 +420,27 @@ class LearningRepository(
 
     // ---------------------------------------------------------------- sessions
 
+    /**
+     * The note's live title, so a session never shows a title its note no longer has. Falls back to
+     * the session's copy when the note is gone or untitled.
+     */
+    private suspend fun LearningSessionEntity.withLiveTitle(): LearningSessionEntity {
+        val live = noteDao.getById(noteId)?.title?.trim().orEmpty()
+        return if (live.isNotBlank() && live != title) copy(title = live) else this
+    }
+
     fun observeSessions(): Flow<List<LearningSession>> =
         sessionDao.observeAll()
-            .map { rows -> rows.map { it.toDomain() } }
+            .map { rows -> rows.map { it.withLiveTitle().toDomain() } }
             .flowOn(Dispatchers.IO)
 
     fun observeSessionByNoteId(noteId: String): Flow<LearningSession?> =
         sessionDao.observeByNoteId(noteId)
-            .map { it?.toDomain() }
+            .map { it?.withLiveTitle()?.toDomain() }
             .flowOn(Dispatchers.IO)
 
     fun observeSessionDetail(sessionId: String): Flow<LearningSessionDetail?> = combine(
-        sessionDao.observeById(sessionId),
+        sessionDao.observeById(sessionId).map { it?.withLiveTitle() },
         conceptDao.observeBySession(sessionId),
         activityDao.observeBySession(sessionId),
         attemptDao.observeBySession(sessionId),
@@ -426,7 +458,7 @@ class LearningRepository(
     }.flowOn(Dispatchers.IO)
 
     suspend fun getSessionDetail(sessionId: String): LearningSessionDetail? = withContext(Dispatchers.IO) {
-        val session = sessionDao.getById(sessionId)?.toDomain() ?: return@withContext null
+        val session = sessionDao.getById(sessionId)?.withLiveTitle()?.toDomain() ?: return@withContext null
         LearningSessionDetail(
             session = session,
             concepts = conceptDao.getBySession(sessionId).map { it.toDomain() },
@@ -500,6 +532,47 @@ class LearningRepository(
         )
         sessionDao.upsert(created)
         created.toDomain()
+    }
+
+    /**
+     * The one place a note's title reaches Learning. Called by [NoteRepository] on every title write.
+     * The session takes the new title, and the activities drop the old title from their prompts and
+     * expected answers (the prompts quote it, e.g. "... in Week 3: Entropy").
+     */
+    suspend fun onNoteTitleChanged(noteId: String, oldTitle: String, newTitle: String) {
+        val session = sessionDao.getByNoteId(noteId) ?: return
+        val cleanNew = newTitle.trim()
+        if (cleanNew.isBlank()) return
+        val now = clock()
+        if (session.title != cleanNew) {
+            // update, not upsert: REPLACE would delete the row and cascade to its activities.
+            sessionDao.update(session.copy(title = cleanNew, updatedAt = now))
+        }
+        retitleActivities(session.id, listOf(session.title, oldTitle), cleanNew, now)
+    }
+
+    /** Replaces quoted titles in a session's activities. Returns how many activities changed. */
+    private suspend fun retitleActivities(sessionId: String, oldTitles: List<String>, newTitle: String, now: Long): Int {
+        val olds = oldTitles
+            .map { it.trim() }
+            .filter { it.isNotBlank() && it != newTitle }
+            .distinct()
+            .sortedByDescending { it.length }
+        if (olds.isEmpty()) return 0
+        var changed = 0
+        for (activity in activityDao.getBySession(sessionId)) {
+            var prompt = activity.prompt
+            var expected = activity.expectedAnswer
+            for (old in olds) {
+                prompt = prompt.replace(old, newTitle)
+                expected = expected.replace(old, newTitle)
+            }
+            if (prompt != activity.prompt || expected != activity.expectedAnswer) {
+                activityDao.update(activity.copy(prompt = prompt, expectedAnswer = expected, updatedAt = now))
+                changed++
+            }
+        }
+        return changed
     }
 
     suspend fun toggleSessionPause(sessionId: String): LearningSession? = withContext(Dispatchers.IO) {
@@ -957,8 +1030,20 @@ class LearningRepository(
         val existingSessions = sessionDao.getAllSessions()
         val sessionsByNoteId = existingSessions.associateBy { it.noteId }.toMutableMap()
 
-        // 1. Repair existing sessions whose courseName was set to the note title or "Course" when no course matches
+        // 0. Repair titles that drifted from their note (sessions written before titles followed notes).
         for (session in existingSessions) {
+            val noteTitle = (activeNotes.firstOrNull { it.id == session.noteId } ?: noteDao.getById(session.noteId))
+                ?.title?.trim().orEmpty()
+            if (noteTitle.isNotBlank() && noteTitle != session.title) {
+                onNoteTitleChanged(session.noteId, session.title, noteTitle)
+            }
+        }
+        val sessionsAfterTitles = sessionDao.getAllSessions()
+        sessionsByNoteId.clear()
+        sessionsByNoteId.putAll(sessionsAfterTitles.associateBy { it.noteId })
+
+        // 1. Repair existing sessions whose courseName was set to the note title or "Course" when no course matches
+        for (session in sessionsAfterTitles) {
             val note = activeNotes.firstOrNull { it.id == session.noteId } ?: noteDao.getById(session.noteId)
             val nb = note?.notebookId?.let { learningNotebooksById[it] }
             val matchingCourseNb = nb ?: learningNotebooks.firstOrNull { cNb ->
@@ -977,7 +1062,7 @@ class LearningRepository(
                 }
             if (desiredCourseName != session.courseName) {
                 val repaired = session.copy(courseName = desiredCourseName, updatedAt = now)
-                sessionDao.upsert(repaired)
+                sessionDao.update(repaired)
                 sessionsByNoteId[session.noteId] = repaired
             }
         }

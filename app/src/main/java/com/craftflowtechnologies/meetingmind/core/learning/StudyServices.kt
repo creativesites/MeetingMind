@@ -53,7 +53,8 @@ class StudyServices(
         val segments = meetingId?.let { transcripts.getTranscriptDirect(it).segments }.orEmpty()
         return OpenLecture(
             noteId = noteId,
-            title = session.title,
+            // The note's title is the source; the session's copy only backs it up.
+            title = note.title.trim().ifBlank { session.title },
             session = session,
             meeting = meeting,
             segments = segments
