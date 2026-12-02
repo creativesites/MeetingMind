@@ -1,6 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.work
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -164,7 +165,10 @@ internal fun WorkTextField(
     clearLabel: String? = null
 ) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = MMSize.minTouch).background(MM.colors.surfaceSunk, MM.radius.small).padding(start = MM.space.m),
+        modifier.fillMaxWidth().heightIn(min = MMSize.minTouch)
+            .background(MM.colors.surface, MM.radius.small)
+            .border(MMSize.hairline, MM.colors.line, MM.radius.small)
+            .padding(start = MM.space.m),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, null, Modifier.size(MMSize.iconSmall), tint = MM.colors.inkMuted)

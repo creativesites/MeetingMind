@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Text
@@ -216,7 +215,7 @@ private fun PersonLine(
     Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).padding(vertical = MM.space.s)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(MMSize.minTouch).background(MM.colors.accentWash, RoundedCornerShape(percent = 50)),
+                Modifier.size(MMSize.minTouch).background(MM.colors.accentWash, MM.radius.pill),
                 contentAlignment = Alignment.Center
             ) { Text(person.initials, style = MM.type.caption, color = MM.colors.accent) }
             Column(Modifier.weight(1f).padding(start = MM.space.m)) {
@@ -240,7 +239,7 @@ private fun OrganisationLine(org: WorkPerson, people: Int, onOpen: () -> Unit) {
         Modifier.fillMaxWidth().heightIn(min = MMSize.minTouch).clickable(role = Role.Button, onClick = onOpen).padding(vertical = MM.space.s),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(MMSize.minTouch).background(MM.colors.surfaceSunk, RoundedCornerShape(percent = 50)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(MMSize.minTouch).background(MM.colors.surfaceSunk, MM.radius.pill), contentAlignment = Alignment.Center) {
             Text(org.initials, style = MM.type.caption, color = MM.colors.inkSecondary)
         }
         Column(Modifier.weight(1f).padding(start = MM.space.m)) {

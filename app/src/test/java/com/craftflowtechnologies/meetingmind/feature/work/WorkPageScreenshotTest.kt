@@ -43,10 +43,13 @@ class WorkPageScreenshotTest {
     private val startOfToday = Calendar.getInstance().apply { clear(); set(2025, Calendar.OCTOBER, 9) }.timeInMillis
     private val now = startOfToday + 11 * hour
 
-    private fun shoot(name: String, dark: Boolean, content: @Composable () -> Unit) {
+    private fun shoot(name: String, dark: Boolean, fontScale: Float = 1f, content: @Composable () -> Unit) {
         rule.setContent {
             MMPreviewFrame(dark) {
+                val base = androidx.compose.ui.platform.LocalDensity.current
                 androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density, base.fontScale * fontScale),
+                    
                     com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionForceCanvas provides true,
                     com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionReducedMotion provides true
                 ) {
@@ -68,7 +71,8 @@ class WorkPageScreenshotTest {
                 }
             }
         }
-        rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/work/${name}_${if (dark) "dark" else "light"}.png")
+        val suffix = if (fontScale != 1f) "_font13" else ""
+        rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/work/${name}${suffix}_${if (dark) "dark" else "light"}.png")
     }
 
     // ---------------------------------------------------------------- fixtures
@@ -144,6 +148,9 @@ class WorkPageScreenshotTest {
 
     @Test fun home_populated_light() = shoot("home_populated", false) { HomeCase(homeModel(next, needs, listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
     @Test fun home_populated_dark() = shoot("home_populated", true) { HomeCase(homeModel(next, needs, listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
+    // 1.3x font: the Today home must not clip at the largest common setting.
+    @Test fun home_populated_font13_light() = shoot("home_populated", false, 1.3f) { HomeCase(homeModel(next, needs, listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
+    @Test fun home_populated_font13_dark() = shoot("home_populated", true, 1.3f) { HomeCase(homeModel(next, needs, listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
     @Test fun home_free_day_light() = shoot("home_free_day", false) { HomeCase(homeModel(WorkNow.Free("2 meetings earlier today", {}, {}), emptyList(), listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
     @Test fun home_free_day_dark() = shoot("home_free_day", true) { HomeCase(homeModel(WorkNow.Free("2 meetings earlier today", {}, {}), emptyList(), listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
     @Test fun home_first_day_light() = shoot("home_first_day", false) { HomeCase(homeModel(WorkNow.Free(null, {}, {}), full = false), recent = false) }
