@@ -208,6 +208,7 @@ fun TodayScreen(
 
     // The avatar opens the app menu; the photo itself is changed in Settings › Account.
     val appMenu = com.craftflowtechnologies.meetingmind.core.navigation.LocalAppMenu.current
+    val aiTime = com.craftflowtechnologies.meetingmind.core.ui.mm.glow.rememberAiTime()
     val calendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) viewModel.setCalendarEnabled(true) }
 
     // Refresh each minute while Home is showing.
@@ -246,6 +247,7 @@ fun TodayScreen(
     }
     val inboxCount = jobs.size + (if (rhythm != null) 1 else 0) + (if ((upNext as? UpNextTile.Event)?.prep != null) 1 else 0) + (if (memories.isNotEmpty()) 1 else 0)
     val switchTo = when (focus) { TodayFocus.ALL -> TodayFocus.FAITH; TodayFocus.FAITH -> TodayFocus.WORK; TodayFocus.WORK -> TodayFocus.ALL }
+    val switchHome: (() -> Unit)? = if (viewModel.canSwitchFocus(identity)) ({ viewModel.setFocus(switchTo) }) else null
 
     // The Today home: the sections for the spaces this person chose, and the data its tiles read.
     val sections = HomeSections.of(identity, focus)
@@ -305,7 +307,7 @@ fun TodayScreen(
                     // The floating "Up next" card is hidden on the Today home; the layout reads cleaner without it.
                     showTile = false,
                     listState = listState,
-                    onAvatar = { appMenu.open(null) },
+                    onAvatar = { appMenu.open(null, switchHome = switchHome) },
                     onSearch = onSearch,
                     onInbox = { showInbox = true },
                     onSwitch = { viewModel.setFocus(switchTo) },
@@ -316,6 +318,7 @@ fun TodayScreen(
                     quoteAuthor = devData?.insight?.author,
                     onToggleMode = { viewModel.cycleHomeHeroMode() },
                     onOpenDevotional = onOpenDevotional,
+                    aiTime = aiTime,
                     banner = personal?.let { p ->
                         {
                             com.craftflowtechnologies.meetingmind.feature.personal.PersonalHeroQuestion(
@@ -325,6 +328,15 @@ fun TodayScreen(
                         }
                     }
                 )
+            }
+            // "AI is working": a strip under the hero while cloud AI runs (AiActivity.job is set by the pipeline).
+            item(key = "ai-working") {
+                val job by com.craftflowtechnologies.meetingmind.core.usage.AiActivity.job.collectAsState()
+                job?.let { active ->
+                    com.craftflowtechnologies.meetingmind.core.ui.mm.glow.AiWorkingStrip(
+                        job = active, time = aiTime, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
             }
             if (viewModel.canSwitchFocus(identity)) item(key = "focus") {
                 com.craftflowtechnologies.meetingmind.feature.today.home.HomeModeSwitch(
