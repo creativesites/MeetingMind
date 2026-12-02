@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.LinkAnnotation
@@ -49,8 +50,16 @@ class LessonScreenTest {
 
     private val calls = Calls()
 
+    /**
+     * A lesson made before the studio (2026-12): sections with a quick check and no blocks or checks. Phones keep
+     * such kits, so the screen must still show them this way; the studio's blocks and checks are LessonStudioTest's.
+     */
+    private val classicKit = StudySamples.kit.copy(
+        sections = StudySamples.kit.sections.map { it.copy(blocks = emptyList(), checks = emptyList()) }
+    )
+
     private fun show(
-        state: LessonState = StudySamples.lesson(),
+        state: LessonState = StudySamples.lesson(kitOverride = classicKit),
         explain: ExplainState = ExplainState(),
         openConceptId: String? = null
     ) {
@@ -84,18 +93,19 @@ class LessonScreenTest {
         show()
 
         compose.onNodeWithText("3 stressed moments").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Play from 14:02").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Play from 41:30").assertIsDisplayed()
-        compose.onNodeWithText("Said it twice").assertIsDisplayed()
-        compose.onNodeWithText("Named the exam").assertIsDisplayed()
-        compose.onNodeWithText("Slowed right down").assertIsDisplayed()
+        // The moments sit inline in the sections they belong to, below the fold: scroll to each, then check it.
+        compose.onNodeWithContentDescription("Play from 14:02").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Play from 41:30").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Said it twice").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Named the exam").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Slowed right down").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun `tapping a stressed moment plays from its time`() {
         show()
 
-        compose.onNodeWithContentDescription("Play from 41:30").performClick()
+        compose.onNodeWithContentDescription("Play from 41:30").performScrollTo().performClick()
 
         assertEquals(listOf(41 * 60_000L + 30_000L), calls.playedFrom)
     }
@@ -154,7 +164,7 @@ class LessonScreenTest {
     fun `quick check reveals its answer inline`() {
         show()
 
-        compose.onAllNodesWithText("Reveal").onFirst().performClick()
+        compose.onAllNodesWithText("Reveal").onFirst().performScrollTo().performClick()
 
         compose.onNodeWithText("It grabs its substrate easily. It reaches half speed at a low concentration.")
             .assertIsDisplayed()
