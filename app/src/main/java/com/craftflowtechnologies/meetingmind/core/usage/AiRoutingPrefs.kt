@@ -126,17 +126,18 @@ object AiRoutingPrefsStore {
 
     fun load(context: Context): AiRoutingPrefs {
         val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        // The two switches live in "Your AI time" (Make it last): one source of truth, AiTimeStore.
+        val sheet = AiTimeStore(context).prefs()
         return AiRoutingPrefs(
-            shortOnPhone = p.getBoolean("shortOnPhone", true),
-            askBeforeLong = p.getBoolean("askBeforeLong", true),
+            shortOnPhone = sheet.shortRecordingsOnPhone,
+            askBeforeLong = sheet.askBeforeLongCloudJobs,
             longRecordingChoice = p.getString("longRecordingChoice", null)?.let { runCatching { ProcessingChoice.valueOf(it) }.getOrNull() }
         )
     }
 
     fun save(context: Context, prefs: AiRoutingPrefs) {
+        AiTimeStore(context).save(AiTimePrefs(shortRecordingsOnPhone = prefs.shortOnPhone, askBeforeLongCloudJobs = prefs.askBeforeLong))
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putBoolean("shortOnPhone", prefs.shortOnPhone)
-            .putBoolean("askBeforeLong", prefs.askBeforeLong)
             .putString("longRecordingChoice", prefs.longRecordingChoice?.name)
             .apply()
     }
