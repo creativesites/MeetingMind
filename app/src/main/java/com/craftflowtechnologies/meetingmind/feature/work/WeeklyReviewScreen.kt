@@ -38,9 +38,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.craftflowtechnologies.meetingmind.core.database.ItemEntity
 import com.craftflowtechnologies.meetingmind.core.timeline.WorkWeek
 import com.craftflowtechnologies.meetingmind.core.work.BriefTarget
@@ -48,18 +50,12 @@ import com.craftflowtechnologies.meetingmind.core.work.ContextType
 import com.craftflowtechnologies.meetingmind.core.work.PlanChoice
 import com.craftflowtechnologies.meetingmind.core.work.PlanDecision
 import com.craftflowtechnologies.meetingmind.core.work.WeeklyReviewData
-import com.craftflowtechnologies.meetingmind.ui.theme.Accent
-import com.craftflowtechnologies.meetingmind.ui.theme.AccentWash
-import com.craftflowtechnologies.meetingmind.ui.theme.Ink
-import com.craftflowtechnologies.meetingmind.ui.theme.InkMuted
-import com.craftflowtechnologies.meetingmind.ui.theme.InkSecondary
-import com.craftflowtechnologies.meetingmind.ui.theme.LineSoft
-import com.craftflowtechnologies.meetingmind.ui.theme.OnAccent
-import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceBase
-import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceRaised
+import com.craftflowtechnologies.meetingmind.ui.theme.MM
+import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
 
 /**
  * The weekly review (docs/PLAN_PROFESSIONAL.md D5.6): the week's facts, the five questions, and
@@ -80,15 +76,15 @@ fun WeeklyReviewScreen(
     // What to do with each open item. Everything starts as "carry", so doing nothing loses nothing.
     val choices = remember { mutableStateMapOf<String, PlanDecision>() }
 
-    Scaffold(containerColor = SurfaceBase) { padding ->
+    Scaffold(containerColor = MM.colors.surface) { padding ->
         val r = review
-        LazyColumn(Modifier.fillMaxSize().padding(padding).testTag("weekly_review"), contentPadding = PaddingValues(bottom = 48.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding).testTag("weekly_review"), contentPadding = PaddingValues(bottom = MM.space.xxl)) {
             item {
-                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 6.dp, end = 8.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Ink) }
+                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = MM.space.s, end = MM.space.s, top = MM.space.s), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.ink) }
                     Column(Modifier.weight(1f)) {
-                        Text("Weekly review", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink, letterSpacing = (-0.5).sp)
-                        if (r != null) Text("${day(r.from)} – ${day(r.to)}", fontSize = 13.sp, color = InkMuted)
+                        Text("Weekly review", style = MM.type.title, color = MM.colors.ink)
+                        if (r != null) Text("${day(r.from)} – ${day(r.to)}", style = MM.type.secondary, color = MM.colors.inkMuted)
                     }
                 }
             }
@@ -100,10 +96,10 @@ fun WeeklyReviewScreen(
             if (r.changed.isEmpty()) item { EmptyLine("Nothing moved this week.") }
             r.changed.forEach { g ->
                 item(key = "cg-${g.title}") {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
-                        Text(g.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkSecondary,
+                    Column(Modifier.fillMaxWidth().padding(horizontal = MM.space.l, vertical = MM.space.xs)) {
+                        Text(g.title, style = MM.type.secondary, fontWeight = FontWeight.SemiBold, color = MM.colors.inkSecondary,
                             modifier = if (g.entityType != null && g.entityId != null) Modifier.clickable { onOpenContext(g.entityType, g.entityId) } else Modifier)
-                        g.lines.take(4).forEach { Text("• ${it.text}", fontSize = 14.sp, color = Ink, modifier = Modifier.padding(top = 2.dp)) }
+                        g.lines.take(4).forEach { Text("• ${it.text}", style = MM.type.body, color = MM.colors.ink, modifier = Modifier.padding(top = MM.space.xs)) }
                     }
                 }
             }
@@ -128,10 +124,10 @@ fun WeeklyReviewScreen(
             if (r.projects.isEmpty()) item { EmptyLine("No project is asking for you.") }
             items(r.projects, key = { "pj-" + it.projectId }) { p ->
                 val why = listOfNotNull(p.overdue.takeIf { it > 0 }?.let { "$it overdue" }, p.proposedDecisions.takeIf { it > 0 }?.let { "$it to decide" }, p.openRisks.takeIf { it > 0 }?.let { "$it open ${if (it == 1) "risk" else "risks"}" })
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp).clip(RoundedCornerShape(14.dp)).background(SurfaceRaised).border(1.dp, LineSoft, RoundedCornerShape(14.dp))
-                    .clickable { onOpenContext(ContextType.PROJECT, p.projectId) }.padding(14.dp)) {
-                    Text(p.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                    Text(why.joinToString(" · "), fontSize = 12.sp, color = InkSecondary)
+                Column(Modifier.fillMaxWidth().padding(horizontal = MM.space.l, vertical = 3.dp).clip(MM.radius.card).background(MM.colors.surfaceRaised).border(MMSize.hairline, MM.colors.lineSoft, MM.radius.card)
+                    .clickable { onOpenContext(ContextType.PROJECT, p.projectId) }.padding(MM.space.m)) {
+                    Text(p.name, style = MM.type.body, fontWeight = FontWeight.SemiBold, color = MM.colors.ink)
+                    Text(why.joinToString(" · "), style = MM.type.caption, color = MM.colors.inkSecondary)
                 }
             }
 
@@ -140,28 +136,28 @@ fun WeeklyReviewScreen(
             val plan = r.planItems
             if (plan.isEmpty()) item { EmptyLine("Nothing open to plan. Enjoy the clear week.") }
             else {
-                item { Text("Carry keeps it (a date that has passed moves to Monday). Choose a day to move it, or drop it.", fontSize = 13.sp, color = InkSecondary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+                item { Text("Carry keeps it (a date that has passed moves to Monday). Choose a day to move it, or drop it.", style = MM.type.secondary, color = MM.colors.inkSecondary, modifier = Modifier.padding(horizontal = MM.space.l, vertical = MM.space.xs)) }
                 items(plan, key = { "plan-" + it.id }) { item ->
                     val d = choices[item.id] ?: PlanDecision(item.id, PlanChoice.CARRY)
                     PlanRow(item, d, viewModel.nextMonday) { choices[item.id] = it }
                 }
                 item {
                     val changing = choices.values.count { it.choice != PlanChoice.CARRY }
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp)
-                        .clip(RoundedCornerShape(50)).background(Accent).clickable {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = MM.space.l).padding(top = MM.space.m)
+                        .clip(MM.radius.pill).background(MM.colors.accent).clickable {
                             viewModel.applyPlan(plan.map { choices[it.id] ?: PlanDecision(it.id, PlanChoice.CARRY) }) { n ->
                                 choices.clear()
                                 Toast.makeText(context, if (n == 0) "Next week's plan is set" else "Next week's plan is set · $n updated", Toast.LENGTH_SHORT).show()
                             }
-                        }.padding(vertical = 14.dp).testTag("weekly_create_plan"), contentAlignment = Alignment.Center) {
-                        Text("Create next week's plan" + if (changing > 0) " · $changing changes" else "", color = OnAccent, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                        }.padding(vertical = MM.space.m).testTag("weekly_create_plan"), contentAlignment = Alignment.Center) {
+                        Text("Create next week's plan" + if (changing > 0) " · $changing changes" else "", color = MM.colors.onAccent, fontWeight = FontWeight.SemiBold, style = MM.type.body)
                     }
                 }
             }
 
             item {
-                Row(Modifier.padding(horizontal = 16.dp).padding(top = 18.dp)) { Pill("✨ Create brief") { onOpenBrief(BriefTarget.weekly) } }
-                Text("A short status, with every line traced to what was said, ready to send.", fontSize = 12.sp, color = InkMuted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
+                Row(Modifier.padding(horizontal = MM.space.l).padding(top = MM.space.l)) { Pill("Create brief") { onOpenBrief(BriefTarget.weekly) } }
+                Text("A short status, with every line traced to what was said, ready to send.", style = MM.type.caption, color = MM.colors.inkMuted, modifier = Modifier.padding(horizontal = MM.space.l, vertical = MM.space.s))
             }
         }
     }
@@ -170,7 +166,7 @@ fun WeeklyReviewScreen(
 @Composable
 private fun Facts(r: WeeklyReviewData) {
     val w: WorkWeek = r.week.work ?: WorkWeek(0, 0, 0, 0, 0, 0)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = MM.space.l).padding(top = MM.space.s), horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
         Fact("${w.meetings}", "Meetings", Modifier.weight(1f))
         Fact("${w.decisions}", "Decisions", Modifier.weight(1f))
         Fact("${w.commitmentsMade}", "Promised", Modifier.weight(1f))
@@ -181,17 +177,17 @@ private fun Facts(r: WeeklyReviewData) {
 
 @Composable
 private fun Fact(number: String, label: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(SurfaceRaised).border(1.dp, LineSoft, RoundedCornerShape(14.dp)).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(number, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Text(label, fontSize = 10.sp, color = InkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Column(modifier.clip(MM.radius.card).background(MM.colors.surfaceRaised).border(MMSize.hairline, MM.colors.lineSoft, MM.radius.card).padding(vertical = MM.space.s), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(number, style = MM.type.title, fontWeight = FontWeight.Bold, color = MM.colors.ink)
+        Text(label, style = MM.type.caption, color = MM.colors.inkMuted, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
 private fun Line(item: ItemEntity, detail: String?) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
-        Text(item.text, fontSize = 14.sp, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (!detail.isNullOrBlank()) Text(detail, fontSize = 12.sp, color = InkMuted)
+    Column(Modifier.fillMaxWidth().padding(horizontal = MM.space.l, vertical = MM.space.xs)) {
+        Text(item.text, style = MM.type.body, color = MM.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (!detail.isNullOrBlank()) Text(detail, style = MM.type.caption, color = MM.colors.inkMuted)
     }
 }
 
@@ -199,14 +195,14 @@ private fun Line(item: ItemEntity, detail: String?) {
 @Composable
 private fun PlanRow(item: ItemEntity, d: PlanDecision, monday: Long, onChange: (PlanDecision) -> Unit) {
     var picking by remember(item.id) { androidx.compose.runtime.mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(SurfaceRaised).border(1.dp, LineSoft, RoundedCornerShape(14.dp)).padding(12.dp).testTag("plan_${item.id}")) {
-        Text(item.text, fontSize = 14.sp, color = if (d.choice == PlanChoice.DROP) InkMuted else Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = MM.space.l, vertical = MM.space.xs).clip(MM.radius.card).background(MM.colors.surfaceRaised).border(MMSize.hairline, MM.colors.lineSoft, MM.radius.card).padding(MM.space.m).testTag("plan_${item.id}")) {
+        Text(item.text, style = MM.type.body, color = if (d.choice == PlanChoice.DROP) MM.colors.inkMuted else MM.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        FlowRow(Modifier.padding(top = MM.space.s), horizontalArrangement = Arrangement.spacedBy(MM.space.s), verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
             Choice("Carry", d.choice == PlanChoice.CARRY) { picking = false; onChange(PlanDecision(item.id, PlanChoice.CARRY)) }
             Choice(if (d.choice == PlanChoice.RESCHEDULE && d.dueAt != null) "Move · ${day(d.dueAt)}" else "Move to…", d.choice == PlanChoice.RESCHEDULE) { picking = !picking }
             Choice("Drop", d.choice == PlanChoice.DROP) { picking = false; onChange(PlanDecision(item.id, PlanChoice.DROP)) }
         }
-        if (picking) FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (picking) FlowRow(Modifier.padding(top = MM.space.s), horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
             (0..4).forEach { i ->
                 val at = monday + i * 86_400_000L
                 Choice(SimpleDateFormat("EEE d", Locale.getDefault()).format(Date(at)), d.dueAt == at) { picking = false; onChange(PlanDecision(item.id, PlanChoice.RESCHEDULE, at, null)) }
@@ -217,8 +213,8 @@ private fun PlanRow(item: ItemEntity, d: PlanDecision, monday: Long, onChange: (
 
 @Composable
 private fun Choice(label: String, on: Boolean, onClick: () -> Unit) {
-    Box(Modifier.clip(RoundedCornerShape(50)).background(if (on) AccentWash else SurfaceBase).border(1.dp, if (on) Accent else LineSoft, RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp)) {
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = if (on) Accent else Ink)
+    Box(Modifier.heightIn(min = MMSize.minTouch).clip(MM.radius.pill).background(if (on) MM.colors.accentWash else MM.colors.surface).border(MMSize.hairline, if (on) MM.colors.accent else MM.colors.lineSoft, MM.radius.pill).clickable(role = Role.Button, onClick = onClick).padding(horizontal = MM.space.m, vertical = MM.space.s), contentAlignment = Alignment.Center) {
+        Text(label, style = MM.type.secondary, fontWeight = FontWeight.Medium, color = if (on) MM.colors.accent else MM.colors.ink)
     }
 }
 

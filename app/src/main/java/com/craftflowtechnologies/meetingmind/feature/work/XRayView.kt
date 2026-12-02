@@ -9,14 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Info
@@ -25,32 +21,23 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
 import com.craftflowtechnologies.meetingmind.core.work.XRayCluster
 import com.craftflowtechnologies.meetingmind.core.work.XRayGraph
 import com.craftflowtechnologies.meetingmind.core.work.XRayNode
 import com.craftflowtechnologies.meetingmind.core.work.XRayNodeType
-import com.craftflowtechnologies.meetingmind.ui.theme.Accent
-import com.craftflowtechnologies.meetingmind.ui.theme.AccentWash
-import com.craftflowtechnologies.meetingmind.ui.theme.Danger
-import com.craftflowtechnologies.meetingmind.ui.theme.Ink
-import com.craftflowtechnologies.meetingmind.ui.theme.InkFaint
-import com.craftflowtechnologies.meetingmind.ui.theme.InkMuted
-import com.craftflowtechnologies.meetingmind.ui.theme.InkSecondary
-import com.craftflowtechnologies.meetingmind.ui.theme.LineFaint
-import com.craftflowtechnologies.meetingmind.ui.theme.LineSoft
-import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceRaised
-import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceSunk
+import com.craftflowtechnologies.meetingmind.ui.theme.MM
+import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
 
 @Composable
 fun XRayView(
@@ -62,50 +49,47 @@ fun XRayView(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = MM.space.l, vertical = MM.space.s),
+        verticalArrangement = Arrangement.spacedBy(MM.space.l)
     ) {
         // Summary Masthead
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(AccentWash)
-                .border(1.dp, Accent.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
-                .padding(14.dp)
+                .clip(MM.radius.small)
+                .background(MM.colors.accentWash)
+                .border(MMSize.hairline, MM.colors.accent.copy(alpha = 0.25f), MM.radius.small)
+                .padding(MM.space.l)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(MM.space.s)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Info,
                         contentDescription = null,
-                        tint = Accent,
-                        modifier = Modifier.size(16.dp)
+                        tint = MM.colors.accent,
+                        modifier = Modifier.size(MMSize.iconSmall)
                     )
                     Text(
                         text = "Professional X-Ray",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Accent
+                        style = MM.type.caption,
+                        color = MM.colors.accent
                     )
                 }
 
                 Text(
                     text = graph.summary,
-                    fontSize = 13.sp,
-                    color = Ink,
-                    lineHeight = 18.sp
+                    style = MM.type.secondary,
+                    color = MM.colors.ink
                 )
 
                 if (graph.citedQuotes.isNotEmpty()) {
                     Text(
-                        text = "${graph.citedQuotes.size} cited source quotes in context pack",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = InkSecondary
+                        text = "${graph.citedQuotes.size} cited ${if (graph.citedQuotes.size == 1) "source quote" else "source quotes"} in context pack",
+                        style = MM.type.caption,
+                        color = MM.colors.inkSecondary
                     )
                 }
             }
@@ -123,40 +107,39 @@ fun XRayView(
     selectedNode?.let { node ->
         AlertDialog(
             onDismissRequest = { selectedNode = null },
-            containerColor = SurfaceRaised,
+            containerColor = MM.colors.surfaceRaised,
             title = {
                 Text(
                     text = node.title,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Ink
+                    style = MM.type.heading,
+                    color = MM.colors.ink
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
                     node.subtitle?.let {
-                        Text(text = it, fontSize = 13.sp, color = InkSecondary)
+                        Text(text = it, style = MM.type.secondary, color = MM.colors.inkSecondary)
                     }
                     node.citationQuote?.let { quote ->
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(SurfaceSunk)
-                                .border(1.dp, LineFaint, RoundedCornerShape(8.dp))
-                                .padding(10.dp)
+                                .clip(MM.radius.small)
+                                .background(MM.colors.surfaceSunk)
+                                .border(MMSize.hairline, MM.colors.lineFaint, MM.radius.small)
+                                .padding(MM.space.s)
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
                                 Icon(
                                     imageVector = Icons.Default.FormatQuote,
                                     contentDescription = null,
-                                    tint = Accent,
-                                    modifier = Modifier.size(16.dp)
+                                    tint = MM.colors.accent,
+                                    modifier = Modifier.size(MMSize.iconSmall)
                                 )
                                 Text(
                                     text = "\"$quote\"",
-                                    fontSize = 12.sp,
-                                    color = Ink
+                                    style = MM.type.caption,
+                                    color = MM.colors.ink
                                 )
                             }
                         }
@@ -165,7 +148,7 @@ fun XRayView(
             },
             confirmButton = {
                 TextButton(onClick = { selectedNode = null }) {
-                    Text("Close", color = Accent, fontWeight = FontWeight.SemiBold)
+                    Text("Close", style = MM.type.bodyStrong, color = MM.colors.accent)
                 }
             }
         )
@@ -178,19 +161,13 @@ private fun ClusterSection(
     cluster: XRayCluster,
     onNodeClick: (XRayNode) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = cluster.label.uppercase(),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp,
-            color = InkMuted
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
+        WorkSectionTitle(cluster.label, cluster.nodes.size.toString(), top = MM.space.xs)
 
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(MM.space.s),
+            verticalArrangement = Arrangement.spacedBy(MM.space.s)
         ) {
             cluster.nodes.forEach { node ->
                 XRayNodeChip(node = node, onClick = { onNodeClick(node) })
@@ -205,46 +182,49 @@ private fun XRayNodeChip(
     onClick: () -> Unit
 ) {
     val chipBorderColor = when (node.type) {
-        XRayNodeType.DECISION -> Accent.copy(alpha = 0.45f)
-        XRayNodeType.RISK -> Danger.copy(alpha = 0.45f)
-        else -> LineSoft
+        XRayNodeType.DECISION -> MM.colors.accent.copy(alpha = 0.45f)
+        XRayNodeType.RISK -> MM.colors.danger.copy(alpha = 0.45f)
+        else -> MM.colors.lineSoft
     }
 
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(SurfaceRaised)
-            .border(1.dp, chipBorderColor, RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .heightIn(min = MMSize.minTouch)
+            .clip(MM.radius.small)
+            .background(MM.colors.surfaceRaised)
+            .border(MMSize.hairline, chipBorderColor, MM.radius.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = MM.space.s, vertical = MM.space.xs)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(MM.space.xs)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(MM.space.xs)
             ) {
                 Text(
                     text = node.title,
-                    fontSize = 12.sp,
+                    style = MM.type.caption,
                     fontWeight = FontWeight.SemiBold,
-                    color = Ink,
-                    maxLines = 1
+                    color = MM.colors.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (node.citationQuote != null) {
                     Icon(
                         imageVector = Icons.Default.FormatQuote,
                         contentDescription = "Cited quote",
-                        tint = Accent,
-                        modifier = Modifier.size(12.dp)
+                        tint = MM.colors.accent,
+                        modifier = Modifier.size(MMSize.iconSmall)
                     )
                 }
             }
             node.subtitle?.let {
                 Text(
                     text = it,
-                    fontSize = 10.sp,
-                    color = InkSecondary,
-                    maxLines = 1
+                    style = MM.type.caption,
+                    color = MM.colors.inkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
