@@ -135,6 +135,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.craftflowtechnologies.meetingmind.core.audio.PlaybackController
 import com.craftflowtechnologies.meetingmind.core.notes.NoteOpenView
+import com.craftflowtechnologies.meetingmind.ai.notes.NoteAiTool
+import com.craftflowtechnologies.meetingmind.feature.notes.ai.ZuriAction
 import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.displayName
 import com.craftflowtechnologies.meetingmind.core.common.Formatters
 import com.craftflowtechnologies.meetingmind.core.export.ExportFormat
@@ -391,6 +393,32 @@ fun NoteEditorScreen(
             }
         }
     }
+    // A picture of the note to share (also Zuri's "A verse card").
+    val sharePicture: () -> Unit = {
+        note?.let { n ->
+            val body = n.plainText.lineSequence().map { it.trim() }
+                .filter { it.isNotEmpty() && it != n.title.trim() && it !in com.craftflowtechnologies.meetingmind.core.model.Workflows.template(n.workflow).sections.map { s -> s.title } }
+                .joinToString(" ").take(300).ifBlank { n.title }
+            val eyebrow = when (n.workflow) {
+                com.craftflowtechnologies.meetingmind.core.model.RecordingType.TESTIMONY -> "TESTIMONY"
+                com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER_REQUEST -> "PRAYER REQUEST"
+                com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER -> "PRAYER"
+                com.craftflowtechnologies.meetingmind.core.model.RecordingType.SERMON -> "SERMON NOTE"
+                else -> n.workflow.displayName
+            }
+            val theme = when (n.workflow) {
+                com.craftflowtechnologies.meetingmind.core.model.RecordingType.TESTIMONY -> "praise report, celebration and answered prayer: ${n.title.ifBlank { body.take(120) }}"
+                com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER_REQUEST -> "prayer request, hope, faith and trust: ${n.title.ifBlank { body.take(120) }}"
+                com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER -> "prayer, quiet reflection and peace: ${n.title.ifBlank { body.take(120) }}"
+                com.craftflowtechnologies.meetingmind.core.model.RecordingType.SERMON -> "sermon, reverence, scripture and worship: ${n.title.ifBlank { body.take(120) }}"
+                else -> n.title.ifBlank { body.take(120) }
+            }
+            onShareCard(com.craftflowtechnologies.meetingmind.feature.share.ShareRequest(
+                com.craftflowtechnologies.meetingmind.core.share.ShareCardContent(eyebrow, body, n.title.takeIf { it.isNotBlank() && it != body }, null, quoted = false),
+                theme = theme
+            ))
+        }
+    }
     val companionSettings = com.craftflowtechnologies.meetingmind.core.ui.mm.companion.rememberCompanionSettings().value
     val companionName = companionSettings.displayName(companionSettings.form ?: com.craftflowtechnologies.meetingmind.core.companion.CompanionForm.ZURI)
 
@@ -559,35 +587,13 @@ fun NoteEditorScreen(
                             coverPicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
                         })
                         DropdownMenuItem(text = { Text("Assistant") }, leadingIcon = { Icon(com.craftflowtechnologies.meetingmind.ui.icons.AiMark, null, tint = Accent) }, onClick = { showMenu = false; showAssistant = true })
-                        DropdownMenuItem(text = { Text("AI tools") }, leadingIcon = { Icon(com.craftflowtechnologies.meetingmind.ui.icons.AiMark, null, tint = Accent) }, onClick = { showMenu = false; showAiMenu = true })
+                        DropdownMenuItem(text = { Text(companionName) }, leadingIcon = { Icon(com.craftflowtechnologies.meetingmind.ui.icons.AiMark, null, tint = Accent) }, onClick = { showMenu = false; showAiMenu = true })
                         if (note?.plainText?.isNotBlank() == true && com.craftflowtechnologies.meetingmind.ai.voice.read.ReadToMeFlags.enabled(androidx.compose.ui.platform.LocalContext.current)) {
                             DropdownMenuItem(text = { Text("Read to me") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.GraphicEq, null) }, onClick = { showMenu = false; showReadToMe = true })
                         }
                         DropdownMenuItem(text = { Text("Share as a picture") }, leadingIcon = { Icon(Icons.Filled.Image, null) }, onClick = {
                             showMenu = false
-                            note?.let { n ->
-                                val body = n.plainText.lineSequence().map { it.trim() }
-                                    .filter { it.isNotEmpty() && it != n.title.trim() && it !in com.craftflowtechnologies.meetingmind.core.model.Workflows.template(n.workflow).sections.map { s -> s.title } }
-                                    .joinToString(" ").take(300).ifBlank { n.title }
-                                val eyebrow = when (n.workflow) {
-                                    com.craftflowtechnologies.meetingmind.core.model.RecordingType.TESTIMONY -> "TESTIMONY"
-                                    com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER_REQUEST -> "PRAYER REQUEST"
-                                    com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER -> "PRAYER"
-                                    com.craftflowtechnologies.meetingmind.core.model.RecordingType.SERMON -> "SERMON NOTE"
-                                    else -> n.workflow.displayName
-                                }
-                                val theme = when (n.workflow) {
-                                    com.craftflowtechnologies.meetingmind.core.model.RecordingType.TESTIMONY -> "praise report, celebration and answered prayer: ${n.title.ifBlank { body.take(120) }}"
-                                    com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER_REQUEST -> "prayer request, hope, faith and trust: ${n.title.ifBlank { body.take(120) }}"
-                                    com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER -> "prayer, quiet reflection and peace: ${n.title.ifBlank { body.take(120) }}"
-                                    com.craftflowtechnologies.meetingmind.core.model.RecordingType.SERMON -> "sermon, reverence, scripture and worship: ${n.title.ifBlank { body.take(120) }}"
-                                    else -> n.title.ifBlank { body.take(120) }
-                                }
-                                onShareCard(com.craftflowtechnologies.meetingmind.feature.share.ShareRequest(
-                                    com.craftflowtechnologies.meetingmind.core.share.ShareCardContent(eyebrow, body, n.title.takeIf { it.isNotBlank() && it != body }, null, quoted = false),
-                                    theme = theme
-                                ))
-                            }
+                            sharePicture()
                         })
                         DropdownMenuItem(text = { Text("Tidy into fewer blocks") }, leadingIcon = { Icon(Icons.Filled.ViewAgenda, null) }, onClick = { showMenu = false; viewModel.combineTextIntoMarkdown() })
                         DropdownMenuItem(text = { Text("Copy as…") }, leadingIcon = { Icon(Icons.Filled.ContentCopy, null) }, onClick = { showMenu = false; showCopyAs = true })
@@ -1206,23 +1212,48 @@ fun NoteEditorScreen(
         onOpenBible = { search -> showScriptureEntry = false; bibleDialog = search }
     )
     if (showReadToMe) com.craftflowtechnologies.meetingmind.feature.readtome.ReadToMeSheet(viewModel.noteId, onDismiss = { showReadToMe = false })
-    if (showAiMenu) com.craftflowtechnologies.meetingmind.feature.notes.ai.NoteAiMenu(
-        forNotebook = false,
-        isFaithOrSermon = note?.let { it.workflow in com.craftflowtechnologies.meetingmind.core.model.Workflows.faith } == true,
-        isPolishing = polishingNote,
-        onPick = { tool ->
-            showAiMenu = false
-            if (tool == com.craftflowtechnologies.meetingmind.ai.notes.NoteAiTool.ASK) showAsk = true else { viewModel.runAi(tool); aiSheetOpen = true }
-        },
-        onRelated = {
-            showAiMenu = false; showRelated = true; related = null
-            scope.launch { related = viewModel.relatedNotes() }
-        },
-        onPolishNote = { showAiMenu = false; viewModel.polishWholeNote() },
-        onDeepSynthesis = { showAiMenu = false; showDeepSynthesis = true },
-        onAutopilot = { showAiMenu = false; showAutopilot = true },
-        onDismiss = { showAiMenu = false }
-    )
+    // Zuri in a note (Notes redesign N5): what this kind of note needs first, then changes, then work across notes.
+    if (showAiMenu) note?.let { n ->
+        val space = notebooks.firstOrNull { it.id == n.notebookId }?.space ?: com.craftflowtechnologies.meetingmind.core.model.Workflows.space(n.workflow)
+        fun run(tool: com.craftflowtechnologies.meetingmind.ai.notes.NoteAiTool, question: String? = null) {
+            viewModel.runAi(tool, question); aiSheetOpen = true
+        }
+        fun firstLine(): String = blocks.firstOrNull { (it.type == NoteBlockType.CHECKLIST || it.type == NoteBlockType.BULLET) && it.content.text.isNotBlank() }
+            ?.content?.text?.trim() ?: n.title
+        com.craftflowtechnologies.meetingmind.feature.notes.ai.NoteZuriSheet(
+            menu = remember(n.workflow, space, dockCard != null) {
+                com.craftflowtechnologies.meetingmind.feature.notes.ai.NoteZuriMenus.forNote(n.workflow, space, dockCard != null)
+            },
+            companionName = companionName,
+            contextLine = if (dockCard != null) "Reads this note and its recording" else "Reads this note",
+            onThisPhone = n.isPrivate || noteStayOnDevice,
+            busyAction = if (polishingNote) com.craftflowtechnologies.meetingmind.feature.notes.ai.ZuriAction.POLISH_NOTE else null,
+            onAsk = { q -> showAiMenu = false; run(com.craftflowtechnologies.meetingmind.ai.notes.NoteAiTool.ASK, q) },
+            onAction = { action ->
+                showAiMenu = false
+                when (action) {
+                    ZuriAction.FOLLOW_UP -> run(NoteAiTool.FOLLOW_UP_BRIEF)
+                    ZuriAction.ACTIONS_TO_TASKS -> run(NoteAiTool.EXTRACT_ACTIONS)
+                    ZuriAction.OPEN_QUESTIONS, ZuriAction.FILL_GAPS -> run(NoteAiTool.UNRESOLVED_GAPS)
+                    ZuriAction.SUMMARIZE -> run(NoteAiTool.SUMMARIZE)
+                    ZuriAction.ORGANIZE -> run(NoteAiTool.ORGANIZE)
+                    ZuriAction.SMALL_GROUP_GUIDE -> run(NoteAiTool.STUDY_GUIDE)
+                    ZuriAction.QUESTION_BACK -> run(NoteAiTool.ASK, "From what I said here, what is one gentle question I could sit with?")
+                    ZuriAction.POLISH_NOTE, ZuriAction.TIDY_WORDS -> viewModel.polishWholeNote()
+                    ZuriAction.READ_PASSAGES -> bibleDialog = false
+                    ZuriAction.PLANT_STEP, ZuriAction.KEEP_SEED -> plantDraft = firstLine()
+                    ZuriAction.SHARE_CARD -> sharePicture()
+                    ZuriAction.PRACTISE, ZuriAction.EXPLAIN_BACK, ZuriAction.CRAM_SHEET ->
+                        onOpenLesson?.invoke(n.id) ?: onOpenStudyStudio(n.id)
+                    ZuriAction.DEEP_SYNTHESIS -> showDeepSynthesis = true
+                    ZuriAction.AUTOPILOT -> showAutopilot = true
+                    ZuriAction.RELATED_NOTES -> { showRelated = true; related = null; scope.launch { related = viewModel.relatedNotes() } }
+                    ZuriAction.READ_TO_ME -> showReadToMe = true
+                }
+            },
+            onDismiss = { showAiMenu = false }
+        )
+    }
     if (showAutopilot) {
         com.craftflowtechnologies.meetingmind.feature.automation.AutopilotSheet(
             target = com.craftflowtechnologies.meetingmind.feature.automation.AutopilotTarget.Note(viewModel.noteId),
