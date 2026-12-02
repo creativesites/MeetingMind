@@ -70,6 +70,23 @@ data class GardenTiles(
     val thumb: Color
 )
 
+/**
+ * The living layer of the garden at one hour: grass, clouds, birds, butterflies, pollen motes, sun
+ * rays, falling petals, morning dew and Zuri's speech bubble. 0 strengths switch a layer off.
+ */
+@Immutable
+data class GardenLife(
+    val grassA: Color, val grassB: Color, val grassC: Color,
+    val cloud: Color, val cloudAlpha: Float,
+    val birds: Float, val bird: Color,
+    val butterflies: Float,
+    val motes: Float, val mote: Color,
+    val rays: Float,
+    val petals: Float,
+    val dew: Float,
+    val bubble: Color, val bubbleInk: Color
+)
+
 /** Fixed colours for the garden and its plants. */
 object GardenColors {
     // The lantern gold, shared with the Bento circle tile, and the ink that reads on it.
@@ -117,6 +134,67 @@ object GardenColors {
     val JarShine = Color(0x59FFFFFF)
 
     fun palette(phase: GardenPhase, darkTheme: Boolean): GardenPalette = if (darkTheme) dark(phase) else light(phase)
+
+    // Butterfly wings: lantern gold and a soft rose.
+    val WingGold = Color(0xFFF2BC55)
+    val WingRose = Color(0xFFF2A7C9)
+    val WingVein = Color(0x66734A12)
+    /** Water drops when a plant is tended. */
+    val Drop = Color(0xFF8FC7E8)
+    val Dew = Color(0xFFFFFFFF)
+
+    /** The living layer for [phase] in the light or dark theme. */
+    fun life(phase: GardenPhase, darkTheme: Boolean): GardenLife = if (darkTheme) when (phase) {
+        GardenPhase.DAWN -> GardenLife(
+            grassA = Color(0xFF2E2547), grassB = Color(0xFF3A2E55), grassC = Color(0xFF251E3B),
+            cloud = Color(0xFF6A4A6A), cloudAlpha = 0.45f, birds = 0f, bird = Color(0xFFD6CBDC),
+            butterflies = 0f, motes = 0.2f, mote = Color(0xFFFFE9C8), rays = 0f, petals = 0.7f, dew = 0.5f,
+            bubble = Color(0xFF2A2140), bubbleInk = Color(0xFFF7F1EA)
+        )
+        GardenPhase.DAY -> GardenLife(
+            grassA = Color(0xFF1B3431), grassB = Color(0xFF22403B), grassC = Color(0xFF152A28),
+            cloud = Color(0xFF2A4A55), cloudAlpha = 0.6f, birds = 0.5f, bird = Color(0xFFC3D3CB),
+            butterflies = 0.9f, motes = 0.3f, mote = Color(0xFFFFF6D6), rays = 0.08f, petals = 1f, dew = 0f,
+            bubble = Color(0xFF1C2A33), bubbleInk = Color(0xFFEFF5F1)
+        )
+        GardenPhase.DUSK -> GardenLife(
+            grassA = Color(0xFF2A2246), grassB = Color(0xFF352B55), grassC = Color(0xFF211B3A),
+            cloud = Color(0xFF5A3E62), cloudAlpha = 0.5f, birds = 0f, bird = Color(0xFFD6CDE4),
+            butterflies = 0f, motes = 0f, mote = Color(0xFFFFF6D6), rays = 0f, petals = 0.7f, dew = 0f,
+            bubble = Color(0xFF2A2140), bubbleInk = Color(0xFFFBF6EE)
+        )
+        GardenPhase.NIGHT -> GardenLife(
+            grassA = Color(0xFF1E1B42), grassB = Color(0xFF26224F), grassC = Color(0xFF171437),
+            cloud = Color(0xFF2A2860), cloudAlpha = 0.45f, birds = 0f, bird = Color(0xFFC9C3DD),
+            butterflies = 0f, motes = 0f, mote = Color(0xFFFFF6D6), rays = 0f, petals = 0.5f, dew = 0f,
+            bubble = Color(0xFF221F4A), bubbleInk = Color(0xFFF4F1FA)
+        )
+    } else when (phase) {
+        GardenPhase.DAWN -> GardenLife(
+            grassA = Color(0xFF8DBE9E), grassB = Color(0xFFA3CDAE), grassC = Color(0xFF84B794),
+            cloud = Color(0xFFFFF1EA), cloudAlpha = 0.8f, birds = 0.8f, bird = Color(0xFF4E3F57),
+            butterflies = 0.6f, motes = 0.7f, mote = Color(0xFFFFF6D6), rays = 0.12f, petals = 1f, dew = 0.9f,
+            bubble = Color(0xFFFFFFFF), bubbleInk = Color(0xFF18181B)
+        )
+        GardenPhase.DAY -> GardenLife(
+            grassA = Color(0xFF86BE98), grassB = Color(0xFF9CCDA9), grassC = Color(0xFF7DB892),
+            cloud = Color(0xFFFFFFFF), cloudAlpha = 0.85f, birds = 1f, bird = Color(0xFF3A5446),
+            butterflies = 1f, motes = 0.8f, mote = Color(0xFFFFF6D6), rays = 0.16f, petals = 1f, dew = 0f,
+            bubble = Color(0xFFFFFFFF), bubbleInk = Color(0xFF18181B)
+        )
+        GardenPhase.DUSK -> GardenLife(
+            grassA = Color(0xFF8DBD9E), grassB = Color(0xFFA3CBAE), grassC = Color(0xFF86B496),
+            cloud = Color(0xFFFBE3E8), cloudAlpha = 0.7f, birds = 0.7f, bird = Color(0xFF4F4866),
+            butterflies = 0f, motes = 0f, mote = Color(0xFFFFF6D6), rays = 0.1f, petals = 1f, dew = 0f,
+            bubble = Color(0xFFFFFFFF), bubbleInk = Color(0xFF18181B)
+        )
+        GardenPhase.NIGHT -> GardenLife(
+            grassA = Color(0xFF98ADC6), grassB = Color(0xFFABBDD3), grassC = Color(0xFF8FA5C0),
+            cloud = Color(0xFFE8ECF8), cloudAlpha = 0.5f, birds = 0f, bird = Color(0xFF454E78),
+            butterflies = 0f, motes = 0f, mote = Color(0xFFFFF6D6), rays = 0f, petals = 0.6f, dew = 0f,
+            bubble = Color(0xFFFFFFFF), bubbleInk = Color(0xFF18181B)
+        )
+    }
 
     fun tiles(darkTheme: Boolean): GardenTiles = if (darkTheme) GardenTiles(
         jarTop = Color(0xFF2A2016), jarBottom = Color(0xFF1E1710), jarInk = Color(0xFFF6E6CF), jarInkSoft = Color(0xFFD3BC9A), jarGlass = Color(0x1AFFFFFF), jarLine = Color(0xFF6B5A44),

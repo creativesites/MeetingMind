@@ -46,6 +46,8 @@ class CompanionFrame {
     /** Parallax for the light (look plus scroll position): the shading field, specular, rim, contact shadow. */
     var lightX: Float = 0f
     var lightY: Float = 0f
+    /** In Personal's garden: the Orb's sprout is three leaves (see LocalCompanionGarden). */
+    var garden: Boolean = false
 }
 
 /** Below this [Pose.talk] the mouth or beak stays closed. */

@@ -34,7 +34,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,7 +61,6 @@ import com.craftflowtechnologies.meetingmind.ui.theme.GardenColors
 import com.craftflowtechnologies.meetingmind.ui.theme.InterFamily
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.OutfitFamily
-import kotlinx.coroutines.launch
 
 /** Personal's places, in its bar's order. */
 enum class PersonalPlace(val key: String) { GARDEN("garden"), PRACTICES("practices"), SKY("sky"), SEEDS("seeds") }
@@ -105,7 +103,6 @@ fun PersonalSpace(current: PersonalPlace, nav: PersonalNav, content: @Composable
     var planting by rememberSaveable { mutableStateOf(false) }
     val vm: PersonalViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     val youTube = LocalYouTubeSheet.current
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -125,7 +122,7 @@ fun PersonalSpace(current: PersonalPlace, nav: PersonalNav, content: @Composable
                     PersonalNewChoice.PLANT -> planting = true
                     PersonalNewChoice.IDEA -> nav.onCaptureIdea()
                     PersonalNewChoice.TALK -> youTube.open(NotebookSpace.PERSONAL)
-                    PersonalNewChoice.JOURNAL -> scope.launch { nav.onOpenNote(vm.startJournal()) }
+                    PersonalNewChoice.JOURNAL -> nav.onOpenJournal(null)
                 }
             }
         )

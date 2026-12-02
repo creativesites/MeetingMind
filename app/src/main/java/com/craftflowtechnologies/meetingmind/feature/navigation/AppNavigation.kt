@@ -33,6 +33,9 @@ object Routes {
     const val PERSONAL_SKY = "personal/sky"
     const val PERSONAL_SEEDS = "personal/seeds"
     /** The lantern: answering the day's question out loud. No question means today's. */
+    const val PERSONAL_JOURNAL = "personal/journal?q={q}"
+    fun journalRoute(question: String? = null) = "personal/journal" + (question?.let { "?q=" + android.net.Uri.encode(it) } ?: "")
+    const val PERSONAL_JOURNAL_PAGES = "personal/journal_pages"
     const val LANTERN = "personal/lantern?q={q}"
     fun lanternRoute(question: String? = null) = "personal/lantern" + (question?.let { "?q=" + android.net.Uri.encode(it) } ?: "")
     const val LEARNING_SESSION = "learning_session/{noteId}"

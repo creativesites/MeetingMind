@@ -5,18 +5,21 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.craftflowtechnologies.meetingmind.feature.personal.garden.PlantingCeremony
+import com.craftflowtechnologies.meetingmind.ui.theme.GardenColors
+import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.craftflowtechnologies.meetingmind.core.model.NotebookSpace
 import com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton
 import com.craftflowtechnologies.meetingmind.feature.importing.LocalYouTubeSheet
 import com.craftflowtechnologies.meetingmind.ui.theme.rememberSystemAnimationScale
-import kotlinx.coroutines.launch
 
 /** Where Personal's screens send the person. Kept in one place so the garden and its lists agree. */
 data class PersonalNav(
@@ -32,7 +35,11 @@ data class PersonalNav(
     /** Moves between Personal's places from its bar. */
     val onPlace: (PersonalPlace) -> Unit = {},
     /** Opens the garden from elsewhere in the app (the homes' Personal card). */
-    val onOpenGarden: () -> Unit = {}
+    val onOpenGarden: () -> Unit = {},
+    /** Opens the journal on today's page; with a question, straight to writing its answer. */
+    val onOpenJournal: (question: String?) -> Unit = {},
+    /** The journal's kept pages. */
+    val onOpenJournalPages: () -> Unit = {}
 )
 
 /** The Plant sheet's opening: blank, from a note's line, or a practice planted again. */
@@ -43,13 +50,12 @@ private data class PlantDraft(val title: String, val source: PlantSource?)
 fun PersonalHost(nav: PersonalNav, vm: PersonalViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val sheets = rememberPersonalSheets()
-    val scope = rememberCoroutineScope()
     val youTube = LocalYouTubeSheet.current
     PersonalHomeScreen(
         state = state,
         animate = rememberSystemAnimationScale() > 0f,
         onAnswerAloud = { nav.onAnswerAloud(state.question) },
-        onWriteAnswer = { scope.launch { nav.onOpenNote(vm.startWrittenAnswer(state.question)) } },
+        onWriteAnswer = { nav.onOpenJournal(state.question) },
         onOpenPlant = { sheets.openId = it },
         onPlantNew = { sheets.plant("") },
         onOpenSeedJar = nav.onOpenSeedJar,
@@ -60,6 +66,7 @@ fun PersonalHost(nav: PersonalNav, vm: PersonalViewModel = viewModel()) {
         onPlantSeed = { noteId, noteTitle, line -> sheets.plant(line, PlantSource(noteId, noteTitle)) },
         onTalkNotes = { youTube.open(NotebookSpace.PERSONAL) },
         onTend = { id, done -> vm.tend(id, done) },
+        onOpenJournal = nav.onOpenJournalPages,
         menuButton = { tint -> PersonalMenuButton(tint) }
     )
     PersonalSheetsHost(sheets, state, vm, nav.onOpenNote)
@@ -89,6 +96,8 @@ fun PersonalMenuButton(tint: Color, modifier: Modifier = Modifier) {
 /** Which sheet is open. The open and adjusting plant survive rotation; a half-typed draft does not. */
 private class PersonalSheets(open: MutableState<String?>, adjust: MutableState<String?>) {
     var draft by mutableStateOf<PlantDraft?>(null)
+    /** The title just planted, while its planting plays. */
+    var planted by mutableStateOf<String?>(null)
     var openId by open
     var adjustId by adjust
     fun plant(title: String, source: PlantSource? = null) { draft = PlantDraft(title, source) }
@@ -107,8 +116,20 @@ private fun PersonalSheetsHost(sheets: PersonalSheets, state: PersonalUiState, v
         PlantSheet(
             initialTitle = d.title, source = d.source,
             onDismiss = { sheets.draft = null },
-            onPlant = { vm.plant(it); sheets.draft = null }
+            onPlant = { vm.plant(it); sheets.draft = null; sheets.planted = it.title }
         )
+    }
+    sheets.planted?.let { title ->
+        val dark = MM.colors.isDark
+        Dialog(
+            onDismissRequest = { sheets.planted = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            PlantingCeremony(
+                title = title, palette = GardenColors.palette(state.phase, dark), life = GardenColors.life(state.phase, dark),
+                animate = rememberSystemAnimationScale() > 0f, onDone = { sheets.planted = null }
+            )
+        }
     }
     state.plants.firstOrNull { it.id == sheets.adjustId }?.let { plant ->
         AdjustSheet(plant, onDismiss = { sheets.adjustId = null }, onSave = { r, n -> vm.adjust(plant.id, r, n); sheets.adjustId = null })

@@ -24,6 +24,8 @@
     <string name="lantern_discard_body">What you\'ve said so far won\'t be kept.</string>
     <string name="lantern_discard_confirm">Let it go</string>
     <string name="lantern_discard_cancel">Keep talking</string>
+    <string name="lantern_kept_title">Kept.</string>
+    <string name="lantern_kept_line">Your sky has a new light.</string>
     <string name="lantern_elapsed">%1$d:%2$02d</string>
 
     <!-- Your garden: the home screen. -->
@@ -156,4 +158,64 @@
         <item quantity="one">%1$d day kept</item>
         <item quantity="other">%1$d days kept</item>
     </plurals>
+
+    <!-- The living garden: Zuri's lines and the tend reaction. Never guilt, never a streak. -->
+    <plurals name="garden_zuri_rooted">
+        <item quantity="one">First one this week. A good start.</item>
+        <item quantity="other">%d days this week. It\'s taking root.</item>
+    </plurals>
+    <string name="garden_zuri_morning">Morning. The garden\'s waking up with you.</string>
+    <string name="garden_zuri_bloomed">%1$s is part of you now.</string>
+    <string name="garden_zuri_noticing">Five minutes for %1$s today?</string>
+    <string name="garden_zuri_tended_all">Everything\'s tended. I\'ll keep an eye on it.</string>
+    <string name="garden_zuri_day">Everything\'s growing at its own pace.</string>
+    <string name="garden_zuri_empty">Plant something small. I\'ll keep it company.</string>
+    <string name="garden_zuri_evening">Long day? The question\'s ready when you are.</string>
+    <string name="garden_zuri_night">I\'ll keep watch. Sleep well.</string>
+    <string name="garden_new_leaf">A new leaf</string>
+    <string name="garden_tended_pop">Tended</string>
+
+    <!-- The planting, after "Plant it". -->
+    <string name="planting_zuri">A good one to grow.</string>
+    <string name="planting_card_kicker">PLANTED</string>
+    <string name="planting_card_line">Tend it once and it sprouts. A few more days and it fills out; missed days only rest it.</string>
+    <string name="planting_back">Back to the garden</string>
+
+    <!-- The journal: a cloth-bound book that opens, a page to write on, and the pages kept. -->
+    <string name="journal_cover_title">Journal</string>
+    <string name="journal_begin">Begin writing</string>
+    <string name="journal_talk">Talk instead</string>
+    <string name="journal_replay">Open it again</string>
+    <string name="journal_zuri_ready">Today\'s page is ready.</string>
+    <string name="journal_placeholder">Begin anywhere…</string>
+    <string name="journal_mood_label">How did today feel?</string>
+    <string name="journal_mood_choose">Today felt %1$s</string>
+    <string name="journal_margin_label">Zuri wonders</string>
+    <string name="journal_margin_answer">Answer it</string>
+    <string name="journal_margin_not_now">Not now</string>
+    <string name="journal_margin_placeholder">If you like…</string>
+    <string name="journal_tool_talk">Talk</string>
+    <string name="journal_tool_bloom">Press a bloom</string>
+    <string name="journal_tool_bloom_remove">Take the bloom out</string>
+    <string name="journal_tool_hand">Handwriting</string>
+    <string name="journal_tool_hand_off">Book type</string>
+    <string name="journal_done">Done</string>
+    <string name="journal_kept_title">Kept. Page %1$d.</string>
+    <string name="journal_kept_line">Closed and kept, just for you.</string>
+    <string name="journal_back_garden">Back to the garden</string>
+    <string name="journal_read">Read it</string>
+    <string name="journal_close">Close the journal</string>
+    <string name="journal_pages">Your pages</string>
+    <string name="journal_open_pages">Pages</string>
+    <string name="journal_pages_empty">No pages yet</string>
+    <string name="journal_pages_empty_line">Today\'s page is waiting.</string>
+    <string name="journal_write_today">Write today\'s page</string>
+    <string name="journal_newer">Newer</string>
+    <string name="journal_older">Older</string>
+    <string name="journal_year_ago">A YEAR AGO TODAY</string>
+    <string name="journal_turn_hint">Swipe to turn the page</string>
+    <string name="journal_pressed_from">Pressed from “%1$s”</string>
+    <string name="journal_home_row">Your journal</string>
+    <string name="journal_page_open">Open the page from %1$s</string>
+    <string name="journal_month_jump">Go to %1$s</string>
 </resources>

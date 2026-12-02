@@ -18,6 +18,16 @@ val InterFamily = FontFamily(
     Font(R.font.inter_600, FontWeight.SemiBold)
 )
 
+/** Fraunces, the journal's book face: dates and typed entries. Personal's journal only. */
+val FrauncesFamily = FontFamily(
+    Font(R.font.fraunces_400, FontWeight.Normal),
+    Font(R.font.fraunces_400_italic, FontWeight.Normal, androidx.compose.ui.text.font.FontStyle.Italic),
+    Font(R.font.fraunces_600, FontWeight.SemiBold)
+)
+
+/** Caveat, the journal's handwriting: the pencilled question, Zuri's margin notes, and entries in "Aa" hand mode. */
+val CaveatFamily = FontFamily(Font(R.font.caveat_500, FontWeight.Medium))
+
 /** Outfit 600, used by the Display token only. */
 val OutfitFamily = FontFamily(Font(R.font.outfit_600, FontWeight.SemiBold))
 

@@ -1,6 +1,10 @@
 package com.craftflowtechnologies.meetingmind.feature.personal
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -44,7 +48,18 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,10 +86,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.craftflowtechnologies.meetingmind.R
 import com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenScene
+import com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenZuri
+import com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenZuriMood
+import com.craftflowtechnologies.meetingmind.feature.personal.garden.rememberGardenTime
 import com.craftflowtechnologies.meetingmind.feature.personal.garden.Plant
 import com.craftflowtechnologies.meetingmind.feature.personal.garden.PlantLook
 import com.craftflowtechnologies.meetingmind.ui.theme.GardenColors
 import com.craftflowtechnologies.meetingmind.ui.theme.GardenPalette
+import com.craftflowtechnologies.meetingmind.ui.theme.GardenLife
 import com.craftflowtechnologies.meetingmind.ui.theme.InterFamily
 import com.craftflowtechnologies.meetingmind.ui.theme.OutfitFamily
 import com.craftflowtechnologies.meetingmind.ui.theme.GardenTiles
@@ -115,63 +134,155 @@ fun PersonalHomeScreen(
     onTalkNotes: () -> Unit = {},
     /** Tend (true) or take back (false) today for a practice. */
     onTend: (id: String, done: Boolean) -> Unit = { _, _ -> },
+    /** The journal's kept pages. */
+    onOpenJournal: () -> Unit = {},
     /** The app menu button; a slot so screenshot tests can leave it out. */
     menuButton: @Composable (tint: Color) -> Unit = {}
 ) {
     val colors = MM.colors
     val palette = GardenColors.palette(state.phase, colors.isDark)
+    val life = GardenColors.life(state.phase, colors.isDark)
     val tiles = GardenColors.tiles(colors.isDark)
+    val time = rememberGardenTime(animate)
+    val joy = rememberTendJoy()
+    val tend: (String, Boolean) -> Unit = { id, done ->
+        if (done) state.plants.firstOrNull { it.id == id }?.let { joy.start(it) }
+        onTend(id, done)
+    }
     Column(
         modifier.fillMaxSize().background(colors.background).verticalScroll(rememberScrollState())
-            .statusBarsPadding().padding(bottom = 24.dp).testTag("personal_home")
+            .padding(bottom = 24.dp).testTag("personal_home")
     ) {
-        Header(state, menuButton)
-        GardenCard(state, palette, animate, onOpenPlant, onPlantNew)
-        QuestionCard(state, animate, onAnswerAloud, onWriteAnswer, onOpenSky)
-        ToTend(state, tiles, onOpenPlant, onPlantNew, onOpenPractices, onTend)
-        if (state.recent.isNotEmpty()) Recent(state.recent, onOpenNote)
-        if (state.packets.any { it.unplanted > 0 }) PacketsSection(state.packets, tiles, onOpenNote, onPlantSeed)
-        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            JarTile(state, tiles, onOpenSeedJar, Modifier.weight(1f))
-            SkyTile(state, tiles, onOpenSky, Modifier.weight(1f))
-        }
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            QuietRow(Icons.Outlined.Mic, stringResource(R.string.garden_drop_idea), "personal_capture_idea", onCaptureIdea)
-            QuietRow(Icons.Outlined.PlayCircle, stringResource(R.string.garden_talk_notes), "personal_talk_notes", onTalkNotes)
+        GardenHero(state, palette, life, animate, time, joy, onOpenPlant, onPlantNew, menuButton)
+        // The day's sheet rises over the garden's foot, so the scene runs edge to edge behind it.
+        Column(
+            Modifier.overlapUp(SheetOverlap).fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)).background(colors.background)
+        ) {
+            Box(Modifier.padding(top = 10.dp).align(Alignment.CenterHorizontally).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(colors.line))
+            QuestionCard(state, animate, onAnswerAloud, onWriteAnswer, onOpenSky)
+            ToTend(state, tiles, onOpenPlant, onPlantNew, onOpenPractices, tend)
+            if (state.recent.isNotEmpty()) Recent(state.recent, onOpenNote)
+            if (state.packets.any { it.unplanted > 0 }) PacketsSection(state.packets, tiles, onOpenNote, onPlantSeed)
+            Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                JarTile(state, tiles, onOpenSeedJar, Modifier.weight(1f))
+                SkyTile(state, tiles, onOpenSky, Modifier.weight(1f))
+            }
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuietRow(Icons.Outlined.EditNote, stringResource(R.string.journal_home_row), "personal_journal_pages", onOpenJournal)
+                QuietRow(Icons.Outlined.Mic, stringResource(R.string.garden_drop_idea), "personal_capture_idea", onCaptureIdea)
+                QuietRow(Icons.Outlined.PlayCircle, stringResource(R.string.garden_talk_notes), "personal_talk_notes", onTalkNotes)
+            }
         }
     }
 }
 
+/** How far the day's sheet rises over the garden. */
+private val SheetOverlap = 28.dp
+
+/** Draws this [overlap] higher and takes that much less room, so it lies over what comes before. */
+private fun Modifier.overlapUp(overlap: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val up = overlap.roundToPx()
+    layout(placeable.width, (placeable.height - up).coerceAtLeast(0)) { placeable.place(0, -up) }
+}
+
+/**
+ * A tend being celebrated: which plant, when it started, and Zuri's line. One at a time; a new tend
+ * replaces it. Plain state, so a screenshot test can set it.
+ */
+@Stable
+class TendJoy {
+    var plantId by mutableStateOf<String?>(null); private set
+    var keptThisWeek by mutableIntStateOf(0); private set
+    var serial by mutableIntStateOf(0); private set
+
+    fun start(plant: GardenPlantUi) {
+        plantId = plant.id
+        val today = plant.week.any { it.state == DayState.TODAY }
+        keptThisWeek = plant.week.count { it.state == DayState.KEPT } + if (today || plant.week.isEmpty()) 1 else 0
+        serial++
+    }
+
+    fun clear() { plantId = null }
+}
+
 @Composable
-private fun Header(state: PersonalUiState, menuButton: @Composable (Color) -> Unit) {
-    val colors = MM.colors
-    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+fun rememberTendJoy(): TendJoy = remember { TendJoy() }
+
+/** How long Zuri celebrates a tend. */
+private const val JoyMillis = 2600L
+
+/**
+ * The garden, full bleed under the status bar: the living scene, the title painted on the sky,
+ * the plants on the front hill and Zuri on the far one.
+ */
+@Composable
+private fun GardenHero(
+    state: PersonalUiState,
+    palette: GardenPalette,
+    life: GardenLife,
+    animate: Boolean,
+    time: State<Float>,
+    joy: TendJoy,
+    onOpenPlant: (String) -> Unit,
+    onPlantNew: () -> Unit,
+    menuButton: @Composable (Color) -> Unit
+) {
+    val joyPlant = state.plants.firstOrNull { it.id == joy.plantId }
+    LaunchedEffect(joy.serial) {
+        if (joy.plantId == null) return@LaunchedEffect
+        delay(if (animate) JoyMillis + 900L else JoyMillis)
+        joy.clear()
+    }
+    val lines = GardenZuriMood.Lines(
+        morning = stringResource(R.string.garden_zuri_morning), day = stringResource(R.string.garden_zuri_day),
+        empty = stringResource(R.string.garden_zuri_empty), tendedAll = stringResource(R.string.garden_zuri_tended_all),
+        evening = stringResource(R.string.garden_zuri_evening), night = stringResource(R.string.garden_zuri_night),
+        bloomed = withTitle(stringResource(R.string.garden_zuri_bloomed, TitleSlot)),
+        noticing = withTitle(stringResource(R.string.garden_zuri_noticing, TitleSlot))
+    )
+    val hour = remember { java.time.LocalTime.now().hour }
+    val moment = GardenZuriMood.moment(
+        state.phase, hour, state.plants.map { GardenZuriMood.PlantFacts(it.title, it.bloomed, it.resting, it.tendedToday) }, lines
+    )
+    val joyLine = if (joyPlant != null) pluralStringResource(R.plurals.garden_zuri_rooted, joy.keptThisWeek, joy.keptThisWeek) else null
+    Box(Modifier.fillMaxWidth().height(HeroHeight).testTag("personal_garden_card")) {
+        GardenScene(palette, fireflies = state.lights, animate = animate, life = life, time = time, modifier = Modifier.fillMaxSize())
+        Header(state, palette, menuButton)
+        GardenZuri(
+            moment = moment, joy = joyLine, life = life, animate = animate,
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 150.dp, end = 10.dp)
+        )
+        GardenBed(
+            plants = state.plants, palette = palette, life = life, animate = animate, time = time, joy = joy,
+            onOpenPlant = onOpenPlant, onPlantNew = onPlantNew,
+            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = SheetOverlap + 8.dp)
+        )
+    }
+}
+
+/** A line with a plant's title in it, resolved once and filled in later. */
+private const val TitleSlot = "\u0000"
+private fun withTitle(template: String): (String) -> String = { title -> template.replace(TitleSlot, title) }
+
+/** The garden's height, from the top of the screen to where the day's sheet begins. */
+private val HeroHeight = 470.dp
+
+@Composable
+private fun Header(state: PersonalUiState, p: GardenPalette, menuButton: @Composable (Color) -> Unit) {
+    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 22.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(state.whenLine, color = colors.inkSecondary, fontFamily = InterFamily, fontSize = 13.sp)
+            Text(state.whenLine, color = p.inkSoft, fontFamily = InterFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp)
             Text(
-                stringResource(R.string.garden_title), color = colors.ink, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold,
-                fontSize = 28.sp, lineHeight = 34.sp, modifier = Modifier.semantics { heading() }
+                stringResource(R.string.garden_title), color = p.ink, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold,
+                fontSize = 30.sp, lineHeight = 36.sp, modifier = Modifier.semantics { heading() }
             )
         }
         Box(
-            Modifier.size(48.dp).clip(CircleShape).background(colors.surface).border(1.dp, colors.line, CircleShape),
+            Modifier.size(48.dp).clip(CircleShape).background(p.glass).border(1.dp, p.glassLine, CircleShape),
             contentAlignment = Alignment.Center
-        ) { menuButton(colors.ink) }
-    }
-}
-
-/** The garden at this hour, in a rounded card like the homes' hero: sky, hills and the plants. */
-@Composable
-private fun GardenCard(state: PersonalUiState, palette: GardenPalette, animate: Boolean, onOpenPlant: (String) -> Unit, onPlantNew: () -> Unit) {
-    Box(
-        Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).fillMaxWidth().height(316.dp)
-            .clip(RoundedCornerShape(32.dp)).testTag("personal_garden_card")
-    ) {
-        GardenScene(palette, fireflies = state.lights, animate = animate, modifier = Modifier.fillMaxSize())
-        GardenBed(
-            plants = state.plants, palette = palette, animate = animate, onOpenPlant = onOpenPlant, onPlantNew = onPlantNew,
-            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = 10.dp)
-        )
+        ) { menuButton(p.ink) }
     }
 }
 
@@ -355,7 +466,10 @@ internal fun Recent(recent: List<RecentUi>, onOpenNote: (String) -> Unit) {
 private fun GardenBed(
     plants: List<GardenPlantUi>,
     palette: GardenPalette,
+    life: GardenLife,
     animate: Boolean,
+    time: State<Float>,
+    joy: TendJoy,
     onOpenPlant: (String) -> Unit,
     onPlantNew: () -> Unit,
     modifier: Modifier
@@ -365,27 +479,126 @@ private fun GardenBed(
         horizontalArrangement = Arrangement.spacedBy(if (plants.size <= 2) 24.dp else 10.dp),
         verticalAlignment = Alignment.Bottom
     ) {
-        plants.forEachIndexed { i, plant -> PlantSpot(plant, palette, animate, i, onOpenPlant) }
+        plants.forEachIndexed { i, plant ->
+            // Where the plant stands across the garden, so the gust reaches it in turn.
+            val windX = if (plants.size <= 1) 0.3f else (0.1f + 0.8f * i / (plants.size - 1))
+            PlantSpot(plant, palette, life, animate, time, windX, i, joy, onOpenPlant)
+        }
         SeedSpot(first = plants.isEmpty(), palette = palette, onClick = onPlantNew)
     }
 }
 
 @Composable
-private fun PlantSpot(plant: GardenPlantUi, p: GardenPalette, animate: Boolean, index: Int, onOpen: (String) -> Unit) {
+private fun PlantSpot(
+    plant: GardenPlantUi,
+    p: GardenPalette,
+    life: GardenLife,
+    animate: Boolean,
+    time: State<Float>,
+    windX: Float,
+    index: Int,
+    joy: TendJoy,
+    onOpen: (String) -> Unit
+) {
     // The box hugs the drawing, so the label sits just above the plant whatever its stage.
     val height: Dp = (PLANT_WIDTH.value * plant.look.boardHeight / 96f).dp
     val openLabel = stringResource(R.string.garden_plant_open_label, plant.title)
     val description = stringResource(R.string.garden_plant_description, plant.title, plant.tag)
-    Column(
-        Modifier.width(112.dp).clip(RoundedCornerShape(18.dp))
-            .clickable(role = Role.Button, onClickLabel = openLabel) { onOpen(plant.id) }
-            .semantics(mergeDescendants = true) { contentDescription = description }
-            .testTag("personal_plant_${plant.id}"),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        PlantLabel(plant, p)
-        Spacer(Modifier.height(4.dp))
-        Plant(plant.look, animate = animate, swayOffset = index, modifier = Modifier.width(PLANT_WIDTH).height(height))
+    val reaction = rememberTendReaction(plant, joy, animate)
+    Box(contentAlignment = Alignment.BottomCenter) {
+        Column(
+            Modifier.width(112.dp).clip(RoundedCornerShape(18.dp))
+                .clickable(role = Role.Button, onClickLabel = openLabel) { onOpen(plant.id) }
+                .semantics(mergeDescendants = true) { contentDescription = description }
+                .testTag("personal_plant_${plant.id}"),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            PlantLabel(plant, p)
+            Spacer(Modifier.height(4.dp))
+            Plant(
+                plant.look, animate = animate, swayOffset = index, time = time, windX = windX,
+                petals = life.petals, dew = life.dew,
+                bounce = { reaction.seconds() }, grow = { reaction.grow() },
+                modifier = Modifier.width(PLANT_WIDTH).height(height)
+            )
+        }
+        TendBurst(reaction, plant.look.leaves > reaction.leavesBefore, Modifier.width(112.dp).height(height + 60.dp))
+    }
+}
+
+/**
+ * The reaction to a tend, on the plant that was tended: a happy bounce, water drops, a gold ring
+ * at the root and a few words rising. If the plant grew a stage, the new leaf unfurls with a spring.
+ */
+@Stable
+private class TendReaction {
+    val clock = Animatable(-1f)
+    val unfurl = Animatable(1f)
+    var leavesBefore by mutableIntStateOf(0)
+    fun seconds(): Float = clock.value
+    fun grow(): Float = unfurl.value
+}
+
+@Composable
+private fun rememberTendReaction(plant: GardenPlantUi, joy: TendJoy, animate: Boolean): TendReaction {
+    val r = remember { TendReaction().also { it.leavesBefore = plant.look.leaves } }
+    LaunchedEffect(joy.serial) {
+        if (joy.plantId != plant.id) return@LaunchedEffect
+        r.leavesBefore = plant.look.leaves
+        if (!animate) { r.clock.snapTo(1.2f); return@LaunchedEffect }
+        r.clock.snapTo(0f)
+        r.clock.animateTo(ReactionSeconds, tween((ReactionSeconds * 1000).toInt(), easing = LinearEasing))
+        r.clock.snapTo(-1f)
+    }
+    // A new stage: the newest leaf unfurls from nothing, overshooting a little like a spring.
+    LaunchedEffect(plant.look.leaves) {
+        if (plant.look.leaves > r.leavesBefore && animate && joy.plantId == plant.id) {
+            r.unfurl.snapTo(0f)
+            delay(400)
+            r.unfurl.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessLow))
+        }
+    }
+    return r
+}
+
+/** The whole reaction, seconds: bounce, drops and ring, then the words rise and fade. */
+private const val ReactionSeconds = 2.6f
+
+@Composable
+private fun TendBurst(r: TendReaction, newLeaf: Boolean, modifier: Modifier) {
+    val active by remember { derivedStateOf { r.clock.value >= 0f } }
+    if (!active) return
+    val label = stringResource(if (newLeaf) R.string.garden_new_leaf else R.string.garden_tended_pop)
+    Box(modifier, contentAlignment = Alignment.BottomCenter) {
+        Canvas(Modifier.matchParentSize()) {
+            val t = r.clock.value
+            val root = Offset(size.width / 2f, size.height - 6.dp.toPx())
+            // Four drops, a little apart, falling onto the plant.
+            for (i in 0 until 4) {
+                val k = ((t - i * 0.12f) / 0.7f)
+                if (k < 0f || k > 1f) continue
+                val x = size.width / 2f + (i - 1.5f) * 9.dp.toPx()
+                val y = size.height * 0.25f + k * size.height * 0.5f
+                drawOval(GardenColors.Drop.copy(alpha = 1f - k * 0.6f), topLeft = Offset(x - 2.dp.toPx(), y - 3.dp.toPx()), size = Size(4.dp.toPx(), 6.dp.toPx()))
+            }
+            // A gold ring opening at the root.
+            val rk = ((t - 0.5f) / 0.8f)
+            if (rk in 0f..1f) {
+                drawCircle(GardenColors.Gold.copy(alpha = 0.9f * (1f - rk)), radius = (6f + 34f * rk) * density, center = root, style = Stroke(2.dp.toPx() * (1f - rk) + 0.5f))
+            }
+        }
+        val rise = ((r.clock.value - 0.3f) / 2.3f).coerceIn(0f, 1f)
+        Text(
+            label, color = MM.colors.ink, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 11.sp,
+            // Starts just above the plant, under its name, and rises a little as it fades.
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 66.dp)
+                .graphicsLayer {
+                    translationY = -rise * 18.dp.toPx()
+                    alpha = if (rise < 0.15f) rise / 0.15f else 1f - ((rise - 0.7f) / 0.3f).coerceIn(0f, 1f)
+                }
+                .clip(RoundedCornerShape(12.dp)).background(GardenColors.Gold.copy(alpha = 0.92f))
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        )
     }
 }
 

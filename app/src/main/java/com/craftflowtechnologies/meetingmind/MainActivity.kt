@@ -481,6 +481,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 }
             },
             onOpenGarden = { navController.navigate(Routes.PERSONAL) { launchSingleTop = true } },
+            onOpenJournal = { question -> navController.navigate(Routes.journalRoute(question)) },
+            onOpenJournalPages = { navController.navigate(Routes.PERSONAL_JOURNAL_PAGES) { launchSingleTop = true } },
             onPlace = { place ->
                 val route = when (place) {
                     com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.GARDEN -> Routes.PERSONAL
@@ -877,6 +879,30 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             }
         }
         composable(
+            route = Routes.PERSONAL_JOURNAL,
+            arguments = listOf(navArgument("q") { type = NavType.StringType; nullable = true; defaultValue = null })
+        ) { entry ->
+            val question = entry.arguments?.getString("q")?.takeIf { it.isNotBlank() }
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalHost(
+                prompt = question,
+                onClose = { navController.popBackStack() },
+                onTalk = { q ->
+                    navController.navigate(Routes.lanternRoute(q)) { popUpTo(Routes.PERSONAL_JOURNAL) { inclusive = true } }
+                },
+                onOpenNote = { id ->
+                    navController.navigate(Routes.noteRoute(id)) { popUpTo(Routes.PERSONAL_JOURNAL) { inclusive = true } }
+                },
+                onOpenPages = { navController.navigate(Routes.PERSONAL_JOURNAL_PAGES) { launchSingleTop = true } }
+            )
+        }
+        composable(Routes.PERSONAL_JOURNAL_PAGES) {
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalPagesHost(
+                onClose = { navController.popBackStack() },
+                onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                onWrite = { navController.navigate(Routes.journalRoute()) { popUpTo(Routes.PERSONAL_JOURNAL_PAGES) { inclusive = true } } }
+            )
+        }
+        composable(
             route = Routes.LANTERN,
             arguments = listOf(navArgument("q") { type = NavType.StringType; nullable = true; defaultValue = null })
         ) { entry ->
@@ -893,10 +919,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                     }
                 },
                 onWriteInstead = {
-                    recoveryScope.launch {
-                        val note = noteRepository.createNote(workflow = RecordingType.JOURNAL, title = question, draft = true)
-                        navController.navigate(Routes.noteRoute(note.id)) { popUpTo(Routes.LANTERN) { inclusive = true } }
-                    }
+                    navController.navigate(Routes.journalRoute(question)) { popUpTo(Routes.LANTERN) { inclusive = true } }
                 }
             )
         }
