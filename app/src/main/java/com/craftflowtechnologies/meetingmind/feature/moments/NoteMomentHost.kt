@@ -233,7 +233,8 @@ fun NoteFirstKeep(
         // The opening reveal dissolves into the note on its own, after a beat on the finished card.
         onEnd = {
             if (state.openReveal) closer.launch {
-                kotlinx.coroutines.delay(OpenRevealHoldMs)
+                // With doors to choose from, the finished card stays long enough to pick one.
+                kotlinx.coroutines.delay(if (onTranscript != null || onListen != null) OpenRevealDoorsHoldMs else OpenRevealHoldMs)
                 state.closeOverlay()
             }
         }
@@ -263,6 +264,7 @@ private fun NoteArrivalMilestone(state: NoteMomentState) {
 
 /** How long the opening reveal rests on its finished card before showing the note. */
 private const val OpenRevealHoldMs = 900L
+private const val OpenRevealDoorsHoldMs = 2_800L
 
 /** The opening reveal's lines, by the note's type ([OpenReveal.kindOf]). */
 @Composable
