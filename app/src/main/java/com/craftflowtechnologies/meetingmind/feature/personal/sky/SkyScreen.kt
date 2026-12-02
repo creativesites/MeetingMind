@@ -170,7 +170,7 @@ private fun SkyBackdrop(p: GardenPalette, animate: Boolean, modifier: Modifier) 
         BACKDROP_STARS.forEach { u ->
             val twinkle = 0.35f + 0.65f * (0.5f + 0.5f * sin(2f * PI.toFloat() * (t + u[2])))
             drawCircle(
-                GardenColors.Star.copy(alpha = p.stars * twinkle),
+                p.star.copy(alpha = p.stars * twinkle),
                 radius = (0.6f + 1.1f * u[2]).dp.toPx(),
                 center = Offset(u[0] * size.width, u[1] * size.height)
             )
@@ -227,7 +227,7 @@ private fun SkySky(state: SkyUiState, p: GardenPalette, animate: Boolean, onSele
         Canvas(
             Modifier.fillMaxSize().semantics { contentDescription = starsDescription }
         ) {
-            drawSky(state, spots, pulse)
+            drawSky(state, spots, pulse, light = !p.darkScene)
         }
         state.constellations.forEachIndexed { i, c ->
             val pts = c.entryIds.mapNotNull { spots[it] }
@@ -259,15 +259,15 @@ private fun SkySky(state: SkyUiState, p: GardenPalette, animate: Boolean, onSele
 private val TAP_SIZE = 56.dp
 private const val TAP_HALF = 28f
 
-private fun DrawScope.drawSky(state: SkyUiState, spots: Map<String, StarLayout.Point>, pulse: Float) {
+private fun DrawScope.drawSky(state: SkyUiState, spots: Map<String, StarLayout.Point>, pulse: Float, light: Boolean = false) {
     fun at(point: StarLayout.Point) = Offset(point.x.dp.toPx(), point.y.dp.toPx())
 
     val selected = state.selected
     if (selected != null) {
-        val tint = tintAt(state.constellations.indexOf(selected))
+        val tint = if (light) GardenColors.GoldInk else tintAt(state.constellations.indexOf(selected))
         val pts = StarLayout.chain(selected.entryIds.mapNotNull { spots[it] }).map { at(it) }
         for (i in 1 until pts.size) {
-            drawLine(tint.copy(alpha = 0.55f), pts[i - 1], pts[i], strokeWidth = 1.dp.toPx())
+            drawLine(tint.copy(alpha = if (light) 0.7f else 0.55f), pts[i - 1], pts[i], strokeWidth = (if (light) 1.5f else 1f).dp.toPx())
         }
     }
     val newest = state.entries.lastOrNull()?.id
@@ -276,10 +276,15 @@ private fun DrawScope.drawSky(state: SkyUiState, spots: Map<String, StarLayout.P
         val point = spots[entry.id] ?: return@forEachIndexed
         val rank = if (count <= 1) 1f else index.toFloat() / (count - 1)
         val group = state.constellations.indexOfFirst { entry.id in it.entryIds }
-        val color = if (group >= 0) tintAt(group) else GardenColors.Star
         val inSelected = selected != null && group >= 0 && state.constellations[group].name == selected.name
+        val color = when {
+            light && inSelected -> GardenColors.GoldInk
+            light -> GardenColors.ChartInk
+            group >= 0 -> tintAt(group)
+            else -> GardenColors.Star
+        }
         val dim = if (selected == null || inSelected) 1f else 0.35f
-        val radius = (1.6f + 1.0f * rank).dp.toPx()
+        val radius = ((1.6f + 1.0f * rank) * (if (light) 1.25f else 1f)).dp.toPx()
         val center = at(point)
         if (entry.id == newest) {
             drawCircle(color.copy(alpha = 0.18f + 0.18f * pulse), radius = radius * (2.6f + 1.2f * pulse), center = center)

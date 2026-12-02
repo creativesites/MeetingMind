@@ -77,11 +77,6 @@ object GardenColors {
     val GoldSoft = Color(0xFFF7D488)
     val GoldDeep = Color(0xFFF2BC55)
     val OnGold = Color(0xFF2A1F0E)
-    // The soil panel under the garden is dark at every hour, so it has its own light ink and glass.
-    val SoilInk = Color(0xFFFBF6EE)
-    val SoilInkSoft = Color(0xFFD9D1E2)
-    val SoilGlass = Color(0x17FFFFFF)
-    val SoilLine = Color(0x2EFFFFFF)
     // Seed packets: paper packets with a printed band, the same in both themes (they are objects).
     val Packet = Color(0xFFFBF6EC)
     val PacketBand = Color(0xFFF1DDBA)
@@ -107,6 +102,8 @@ object GardenColors {
     val Seed = Color(0xFFB47A3C)
     val Mound = Color(0x33FFFFFF)
     val Star = Color(0xFFFFFFFF)
+    /** Stars on the light sky, a star chart on paper: ink blue, with the chosen constellation in deep gold. */
+    val ChartInk = Color(0xFF2B3A67)
 
     // Your sky: one tint per constellation, cycled in order (gold, blue, rose, mint). Fixed like the rest of the garden.
     val SkyBlue = Color(0xFF9FC7FF)

@@ -97,7 +97,7 @@ fun SeedJarScreen(
     modifier: Modifier = Modifier
 ) {
     val p = GardenColors.palette(state.phase, MM.colors.isDark)
-    Box(modifier.fillMaxSize().background(p.soil).testTag("seeds_screen")) {
+    Box(modifier.fillMaxSize().background(MM.colors.background).testTag("seeds_screen")) {
         if (state.tab == SeedTab.IDEAS) {
             IdeasLayout(state, p, onBack, onOpenNote, onCaptureIdea, onTab, onSelectIdea)
         } else {
@@ -120,7 +120,7 @@ private fun IdeasLayout(
         SkyHeader(p, onBack, onCaptureIdea) {
             JarBlock(state, p, onSelectIdea, onOpenNote)
         }
-        Column(Modifier.fillMaxWidth().heightIn(min = 240.dp).background(p.soil).padding(horizontal = 20.dp, vertical = 16.dp)) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 240.dp).background(MM.colors.background).padding(horizontal = 20.dp, vertical = 16.dp)) {
             SeedTabs(state, onTab)
             // Every idea in the jar, newest first: tap to hold it up in the jar's card, or open it.
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -134,7 +134,7 @@ private fun IdeasLayout(
 private fun IdeaRow(idea: SeedIdeaUi, onSelect: (String) -> Unit, onOpen: (String) -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(18.dp))
-            .background(GardenColors.SoilGlass).border(1.dp, GardenColors.SoilLine, RoundedCornerShape(18.dp))
+            .background(MM.colors.surface).border(1.dp, MM.colors.line, RoundedCornerShape(18.dp))
             .clickable(role = Role.Button, onClickLabel = stringResource(R.string.seeds_open)) { onSelect(idea.id); onOpen(idea.id) }
             .padding(horizontal = 16.dp, vertical = 10.dp).testTag("seeds_idea_${idea.id}"),
         verticalAlignment = Alignment.CenterVertically,
@@ -142,8 +142,8 @@ private fun IdeaRow(idea: SeedIdeaUi, onSelect: (String) -> Unit, onOpen: (Strin
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(GardenColors.Gold))
         Column(Modifier.weight(1f)) {
-            Text(idea.title, color = GardenColors.SoilInk, fontFamily = InterFamily, fontWeight = FontWeight.Medium, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(dateLabel(idea.createdAt), color = GardenColors.SoilInkSoft, fontFamily = InterFamily, fontSize = 12.sp)
+            Text(idea.title, color = MM.colors.ink, fontFamily = InterFamily, fontWeight = FontWeight.Medium, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(dateLabel(idea.createdAt), color = MM.colors.inkSecondary, fontFamily = InterFamily, fontSize = 12.sp)
         }
     }
 }
@@ -162,19 +162,19 @@ private fun SortLayout(
     Column(Modifier.fillMaxSize()) {
         SkyHeader(p, onBack, onCaptureIdea) {}
         Column(
-            Modifier.fillMaxWidth().weight(1f).background(p.soil).padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.fillMaxWidth().weight(1f).background(MM.colors.background).padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SeedTabs(state, onTab)
             Text(
                 stringResource(R.string.seeds_sort_explainer),
-                color = GardenColors.SoilInkSoft, fontFamily = InterFamily, fontSize = 13.sp, lineHeight = 18.sp
+                color = MM.colors.inkSecondary, fontFamily = InterFamily, fontSize = 13.sp, lineHeight = 18.sp
             )
             if (state.toSort.isEmpty()) {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     Text(
                         stringResource(R.string.seeds_sort_empty),
-                        color = GardenColors.SoilInk, fontFamily = GardenSerif, fontSize = 18.sp, textAlign = TextAlign.Center
+                        color = MM.colors.ink, fontFamily = GardenSerif, fontSize = 18.sp, textAlign = TextAlign.Center
                     )
                 }
             } else {
@@ -360,8 +360,8 @@ private fun IdeaCard(idea: SeedIdeaUi, p: GardenPalette, onOpen: (String) -> Uni
 @Composable
 private fun SeedTabs(state: SeedJarUiState, onTab: (SeedTab) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(GardenColors.SoilGlass)
-            .border(1.dp, GardenColors.SoilLine, RoundedCornerShape(28.dp)).padding(4.dp)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MM.colors.surface)
+            .border(1.dp, MM.colors.line, RoundedCornerShape(28.dp)).padding(4.dp)
     ) {
         TabSegment(
             label = stringResource(R.string.seeds_tab_ideas, state.ideas.size),
@@ -387,7 +387,7 @@ private fun TabSegment(label: String, selected: Boolean, tag: String, modifier: 
     ) {
         Text(
             label,
-            color = if (selected) GardenColors.OnGold else GardenColors.SoilInkSoft,
+            color = if (selected) GardenColors.OnGold else MM.colors.inkSecondary,
             fontFamily = InterFamily,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             fontSize = 14.sp
@@ -407,15 +407,15 @@ private fun SortCard(
     val meta = stringResource(R.string.seeds_meta_line, item.kind, dayAndTime(item.createdAt))
     Column(
         Modifier.fillMaxWidth().testTag("seeds_card_${item.id}")
-            .clip(RoundedCornerShape(22.dp)).background(GardenColors.SoilGlass)
-            .border(1.dp, GardenColors.SoilLine, RoundedCornerShape(22.dp)).padding(16.dp),
+            .clip(RoundedCornerShape(22.dp)).background(MM.colors.surface)
+            .border(1.dp, MM.colors.line, RoundedCornerShape(22.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {
-            Text(meta, color = GardenColors.SoilInkSoft, fontFamily = InterFamily, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(meta, color = MM.colors.inkSecondary, fontFamily = InterFamily, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
             Text(
-                item.title, color = GardenColors.SoilInk, fontFamily = GardenSerif, fontSize = 18.sp, lineHeight = 24.sp,
+                item.title, color = MM.colors.ink, fontFamily = GardenSerif, fontSize = 18.sp, lineHeight = 24.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis
             )
         }
@@ -454,14 +454,14 @@ private fun PrimaryButton(label: String, tag: String, onClick: () -> Unit) {
 @Composable
 private fun SpaceChip(label: String, tag: String, onClick: () -> Unit) {
     Box(
-        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(GardenColors.SoilGlass)
-            .border(1.dp, GardenColors.SoilLine, RoundedCornerShape(22.dp))
+        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(MM.colors.surface)
+            .border(1.dp, MM.colors.line, RoundedCornerShape(22.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = GardenColors.SoilInk, fontFamily = InterFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+        Text(label, color = MM.colors.ink, fontFamily = InterFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp)
     }
 }
 
