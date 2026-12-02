@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.ui.res.stringResource
+import com.craftflowtechnologies.meetingmind.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -52,6 +55,7 @@ import com.craftflowtechnologies.meetingmind.core.companion.CompanionTier
 import com.craftflowtechnologies.meetingmind.core.companion.moment.MomentPlan
 import com.craftflowtechnologies.meetingmind.core.ui.mm.MMCard
 import com.craftflowtechnologies.meetingmind.core.ui.mm.PrimaryButton
+import com.craftflowtechnologies.meetingmind.core.ui.mm.SecondaryButton
 import com.craftflowtechnologies.meetingmind.core.ui.mm.TextAction
 import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.CompanionLook
 import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.CompanionParallaxGate
@@ -69,7 +73,13 @@ import kotlin.math.sin
  * The note as the First Keep's card shows it: **verbatim** text only (§2.3 beat 4). The overlay never
  * writes or changes text; at most the first three key points are shown.
  */
-data class FirstKeepNote(val title: String, val meta: String, val keyPoints: List<String>)
+data class FirstKeepNote(
+    val title: String,
+    val meta: String,
+    val keyPoints: List<String>,
+    /** The opening reveal's labelled cards (label, text). Empty for the First Keep, which shows [keyPoints]. */
+    val cards: List<Pair<String, String>> = emptyList()
+)
 
 /**
  * The First Keep (§2): a full-screen overlay composed **over the already-rendered note screen**. The note is
@@ -118,8 +128,12 @@ fun FirstKeepOverlay(
     sounds: Boolean = true,
     key: String = "firstkeep",
     onBack: () -> Unit = onOpen,
-    onEnd: () -> Unit = {}
+    onEnd: () -> Unit = {},
+    /** The opening reveal's doors: when either is set, "Notes", "Transcript" and "Listen" replace "Open note". */
+    onTranscript: (() -> Unit)? = null,
+    onListen: (() -> Unit)? = null
 ) {
+    val doors = onTranscript != null || onListen != null
     val moment = remember(plan, form) { ResolvedMoment.firstKeep(form ?: CompanionForm.ZURI, plan.space, plan.quiet, plan.chime) }
     val showCharacter = form != null && plan.companion
     val reduced = when (LocalCompanionReducedMotion.current) { true -> true; false -> false; null -> MM.motion.reduced }
@@ -202,7 +216,20 @@ fun FirstKeepOverlay(
                         with(scope) { Modifier.momentLayer(StageTarget.WORDS).momentLayer(StageTarget.ACTIONS) }.padding(horizontal = MM.space.xl),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        PrimaryButton(openLabel, onClick = onOpen, modifier = Modifier.fillMaxWidth().semantics { traversalIndex = 3f })
+                        if (doors) Row(
+                            Modifier.fillMaxWidth().semantics { traversalIndex = 3f },
+                            horizontalArrangement = Arrangement.spacedBy(MM.space.s)
+                        ) {
+                            PrimaryButton(stringResource(R.string.moment_reveal_door_notes), onClick = onOpen, modifier = Modifier.weight(1f))
+                            SecondaryButton(
+                                stringResource(R.string.moment_reveal_door_transcript), onClick = onTranscript ?: {},
+                                modifier = Modifier.weight(1f), enabled = onTranscript != null
+                            )
+                            SecondaryButton(
+                                stringResource(R.string.moment_reveal_door_listen), onClick = onListen ?: {},
+                                modifier = Modifier.weight(1f), enabled = onListen != null
+                            )
+                        } else PrimaryButton(openLabel, onClick = onOpen, modifier = Modifier.fillMaxWidth().semantics { traversalIndex = 3f })
                         TextAction(shareLabel, onClick = onShare, modifier = Modifier.fillMaxWidth().semantics { traversalIndex = 4f })
                     }
                 }
@@ -254,7 +281,7 @@ private class FkGeometry {
     var cardBottom = 0f
 }
 
-/** The card: meta, the title writing in, and the key points resolving from skeleton bars. */
+/** The card: meta, the title writing in, and the key points resolving from skeleton bars (or, in the reveal, labelled cards). */
 @Composable
 private fun FirstKeepCard(note: FirstKeepNote, scope: MomentScope, modifier: Modifier) {
     val c = MM.colors
@@ -263,6 +290,22 @@ private fun FirstKeepCard(note: FirstKeepNote, scope: MomentScope, modifier: Mod
         Spacer(Modifier.size(MM.space.xs))
         scope.MomentTitle(note.title, MM.type.heading, color = c.ink)
         Spacer(Modifier.size(MM.space.s))
+        if (note.cards.isNotEmpty()) {
+            // Each card comes in a beat after the one before it; reduced motion ends at progress 1, all shown.
+            val progress = scope.value(StageTarget.KEY_POINTS, StageProp.PROGRESS, 1f)
+            note.cards.take(3).forEachIndexed { i, (label, text) ->
+                val fade = ((progress - CardStagger * i) / (1f - CardStagger * 2)).coerceIn(0f, 1f)
+                Column(
+                    Modifier.padding(bottom = MM.space.s).fillMaxWidth().graphicsLayer { this.alpha = fade }
+                        .clip(MM.radius.small).background(c.surfaceSunk).padding(horizontal = MM.space.m, vertical = MM.space.s)
+                ) {
+                    Text(label, style = MM.type.caption, color = c.accent)
+                    Spacer(Modifier.size(MM.space.xs))
+                    Text(text, style = MM.type.secondary, color = c.inkSecondary)
+                }
+            }
+            return@MMCard
+        }
         val skeleton = listOf(150, 120, 96)
         note.keyPoints.take(3).forEachIndexed { i, point ->
             Row(Modifier.padding(bottom = MM.space.xs), verticalAlignment = Alignment.Top) {
@@ -282,6 +325,9 @@ private fun FirstKeepCard(note: FirstKeepNote, scope: MomentScope, modifier: Mod
         }
     }
 }
+
+/** The share of the reveal's timeline between one labelled card and the next. */
+private const val CardStagger = 0.15f
 
 /** Behind everything: the bloom, the closing ring and the halo pulse. */
 @Composable
