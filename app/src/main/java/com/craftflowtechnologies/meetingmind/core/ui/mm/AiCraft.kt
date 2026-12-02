@@ -60,7 +60,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
 import com.craftflowtechnologies.meetingmind.ui.icons.AiMark
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
@@ -93,7 +93,8 @@ fun citedAnnotatedString(text: String, accent: Color): AnnotatedString = buildAn
         pushStyle(
             SpanStyle(
                 color = accent,
-                fontSize = 11.sp,
+                // Relative to the answer's own text, so citations scale with it.
+                fontSize = 0.75.em,
                 fontWeight = FontWeight.Bold,
                 baselineShift = BaselineShift.Superscript
             )
@@ -157,8 +158,7 @@ fun AiCopyButton(
             if (copied) {
                 Text(
                     "Copied",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
+                    style = MM.type.caption,
                     color = c.success,
                     modifier = Modifier.padding(end = 6.dp)
                 )
@@ -167,7 +167,7 @@ fun AiCopyButton(
     } else {
         OutlinedButton(
             onClick = copyAction,
-            shape = RoundedCornerShape(12.dp),
+            shape = MM.radius.card,
             border = BorderStroke(1.dp, if (copied) c.success else c.line),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = if (copied) c.success else c.ink),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
@@ -181,8 +181,7 @@ fun AiCopyButton(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = if (copied) "Copied" else label,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
+                style = MM.type.bodyStrong.copy(fontWeight = FontWeight.SemiBold)
             )
         }
     }
@@ -211,7 +210,7 @@ fun AiThinkingSkeleton(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(MM.radius.card)
             .background(c.accentWash)
             .padding(16.dp)
             .semantics { liveRegion = LiveRegionMode.Polite }
@@ -223,8 +222,7 @@ fun AiThinkingSkeleton(
             Icon(AiMark, contentDescription = null, tint = c.accent.copy(alpha = pulse), modifier = Modifier.size(18.dp))
             Text(
                 text = label,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
+                style = MM.type.bodyStrong,
                 color = c.ink,
                 modifier = Modifier.padding(start = 10.dp).weight(1f)
             )
@@ -236,15 +234,14 @@ fun AiThinkingSkeleton(
                 ) {
                     Icon(Icons.Filled.Stop, contentDescription = null, tint = c.accent, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Stop", color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Stop", color = c.accent, style = MM.type.secondary.copy(fontWeight = FontWeight.SemiBold))
                 }
             }
         }
         if (!sublabel.isNullOrBlank()) {
             Text(
                 text = sublabel,
-                fontSize = 12.5.sp,
-                lineHeight = 18.sp,
+                style = MM.type.secondary,
                 color = c.inkMuted,
                 modifier = Modifier.padding(top = 6.dp)
             )
@@ -255,7 +252,7 @@ fun AiThinkingSkeleton(
                     .padding(top = 10.dp)
                     .fillMaxWidth(w)
                     .height(10.dp)
-                    .clip(RoundedCornerShape(5.dp))
+                    .clip(MM.radius.pill)
                     .background(c.accent.copy(alpha = 0.14f * pulse))
             )
         }
@@ -280,15 +277,15 @@ fun AiRecoveryBanner(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(MM.radius.card)
             .background(c.surfaceSunk)
-            .border(1.dp, c.danger.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
+            .border(1.dp, c.danger.copy(alpha = 0.25f), MM.radius.card)
             .padding(14.dp)
             .semantics { liveRegion = LiveRegionMode.Polite }
     ) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = c.danger, modifier = Modifier.size(18.dp).padding(top = 1.dp))
-            Text(message, fontSize = 13.5.sp, lineHeight = 20.sp, color = c.inkSecondary, modifier = Modifier.weight(1f))
+            Text(message, style = MM.type.secondary, color = c.inkSecondary, modifier = Modifier.weight(1f))
         }
         if (onRetry != null || showSettings || onDismiss != null) {
             Row(
@@ -312,7 +309,7 @@ fun AiRecoveryBanner(
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         modifier = Modifier.heightIn(min = 36.dp)
                     ) {
-                        Text("Try again", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Try again", style = MM.type.secondary.copy(fontWeight = FontWeight.SemiBold))
                     }
                 }
             }
