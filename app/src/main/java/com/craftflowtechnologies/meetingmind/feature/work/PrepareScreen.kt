@@ -111,12 +111,53 @@ fun PrepareScreen(
         is PrepTarget.Event -> projectId
     }
 
+    PrepareContent(
+        target = target, headline = headline, clock = clock, pack = pack, material = material,
+        onNavigateBack = onNavigateBack, onOpenMeeting = onOpenMeeting, onOpenNote = onOpenNote,
+        onSource = { source = it }, onRecord = { recordPicker = true }
+    )
+
+    source?.let { s ->
+        SourceSheet(
+            source = s,
+            onOpenInTranscript = { meetingId, at -> source = null; onOpenMeeting(meetingId, at) },
+            onDismiss = { source = null }
+        )
+    }
+    if (recordPicker) RecordTypeSheet(
+        startsFor(settings.profile).filter { Workflows.isRecordable(it.type) },
+        onPick = { type ->
+            recordPicker = false
+            viewModel.newNote(type, notebookId) { id -> onRecordInto(id, type, "${type.displayName} · $headline") }
+        },
+        onDismiss = { recordPicker = false }
+    )
+}
+
+/**
+ * The Prepare page without its data: the headline, the pack and the material. Stateless, so it can be
+ * shot in tests; [PrepareScreen] reads the data and owns the source sheet and the record picker.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PrepareContent(
+    target: PrepTarget,
+    headline: String,
+    clock: String?,
+    pack: PrepPack?,
+    material: List<Note>,
+    onNavigateBack: () -> Unit,
+    onOpenMeeting: (String, Long?) -> Unit,
+    onOpenNote: (String) -> Unit,
+    onSource: (SourceRef) -> Unit,
+    onRecord: () -> Unit
+) {
     Scaffold(
         containerColor = SurfaceBase,
         bottomBar = {
             Row(Modifier.navigationBarsPadding().fillMaxWidth().padding(horizontal = MM.space.l, vertical = MM.space.s)) {
                 Button(
-                    onClick = { recordPicker = true },
+                    onClick = { onRecord() },
                     modifier = Modifier.fillMaxWidth().heightIn(min = MMSize.minTouch).testTag("prepare_record"),
                     colors = ButtonDefaults.buttonColors(containerColor = MM.colors.recording, contentColor = MM.colors.onAccent)
                 ) {
@@ -171,7 +212,7 @@ fun PrepareScreen(
                                     SourceChip(
                                         label = last.startMs?.let { formatTime(it) } ?: "Open",
                                         onClick = {
-                                            source = SourceRef(itemId = last.itemId, meetingId = last.meetingId, startMs = last.startMs, title = last.title, quote = last.quote)
+                                            onSource(SourceRef(itemId = last.itemId, meetingId = last.meetingId, startMs = last.startMs, title = last.title, quote = last.quote))
                                         }
                                     )
                                 }
@@ -179,10 +220,10 @@ fun PrepareScreen(
                         }
                     }
                 }
-                itemSection("You owe", "prep-owe", p.youOwe) { source = SourceRef(itemId = it.id, meetingId = it.meetingId) }
-                itemSection("They owe", "prep-they", p.theyOwe) { source = SourceRef(itemId = it.id, meetingId = it.meetingId) }
-                itemSection("Decided", "prep-decided", p.decisions) { source = SourceRef(itemId = it.id, meetingId = it.meetingId) }
-                itemSection("Still open", "prep-open", p.questions) { source = SourceRef(itemId = it.id, meetingId = it.meetingId) }
+                itemSection("You owe", "prep-owe", p.youOwe) { onSource(SourceRef(itemId = it.id, meetingId = it.meetingId)) }
+                itemSection("They owe", "prep-they", p.theyOwe) { onSource(SourceRef(itemId = it.id, meetingId = it.meetingId)) }
+                itemSection("Decided", "prep-decided", p.decisions) { onSource(SourceRef(itemId = it.id, meetingId = it.meetingId)) }
+                itemSection("Still open", "prep-open", p.questions) { onSource(SourceRef(itemId = it.id, meetingId = it.meetingId)) }
 
                 if (p.agenda.isNotEmpty()) {
                     item(key = "prep-agenda") {
@@ -192,7 +233,7 @@ fun PrepareScreen(
                     items(p.agenda.size, key = { "prep-ag-" + p.agenda[it].itemId }) { i ->
                         val line = p.agenda[i]
                         PrepRow(text = "${i + 1}. ${line.text}", detail = line.kind.label) {
-                            source = SourceRef(itemId = line.itemId)
+                            onSource(SourceRef(itemId = line.itemId))
                         }
                     }
                 }
@@ -209,21 +250,6 @@ fun PrepareScreen(
         }
     }
 
-    source?.let { s ->
-        SourceSheet(
-            source = s,
-            onOpenInTranscript = { meetingId, at -> source = null; onOpenMeeting(meetingId, at) },
-            onDismiss = { source = null }
-        )
-    }
-    if (recordPicker) RecordTypeSheet(
-        startsFor(settings.profile).filter { Workflows.isRecordable(it.type) },
-        onPick = { type ->
-            recordPicker = false
-            viewModel.newNote(type, notebookId) { id -> onRecordInto(id, type, "${type.displayName} · $headline") }
-        },
-        onDismiss = { recordPicker = false }
-    )
 }
 
 /** A first meeting: who is coming from the invite, what is already filed, and a plain structure to cover. */

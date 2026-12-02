@@ -126,6 +126,69 @@ fun BriefScreen(
     fun fileName(b: Brief, f: ExportFormat) = "${b.title.ifBlank { "Brief" }} - ${b.target.kind.label}.${f.extension}".replace('/', '-')
     fun toggle(key: String) { open = if (key in open) open - key else open + key }
 
+    BriefContent(
+        target = target, options = options, brief = brief, writing = writing, open = open,
+        exportMenu = exportMenu, onExportMenu = { exportMenu = it }, onToggle = ::toggle,
+        onCopy = { brief?.let { copy(context, it, options) } },
+        onShare = {
+            brief?.let { b ->
+                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, b.title)
+                    putExtra(Intent.EXTRA_TEXT, BriefCopy.plain(b, options))
+                }, "Share brief"))
+            }
+        },
+        onExport = { f -> brief?.let { b -> when (f) { ExportFormat.PDF -> pdf.launch(fileName(b, f)); ExportFormat.DOCX -> docx.launch(fileName(b, f)); ExportFormat.MARKDOWN -> markdown.launch(fileName(b, f)); else -> Unit } } },
+        onShape = { shaping = true }, onRefresh = { refresh++ },
+        onNavigateBack = onNavigateBack, onOpenMeeting = onOpenMeeting, onOpenTarget = onOpenTarget,
+        aiReport = { b ->
+            com.craftflowtechnologies.meetingmind.core.aireport.ReportAiAction(source = {
+                com.craftflowtechnologies.meetingmind.core.aireport.AiReportSource(
+                    com.craftflowtechnologies.meetingmind.core.aireport.AiFeature.WORK_BRIEF,
+                    BriefCopy.plain(b, options),
+                    mustStayOnDevice = b.confidential,
+                    moreMeetingIds = b.evidence.mapNotNull { it.meetingId }.distinct()
+                )
+            })
+        }
+    )
+
+    if (shaping) {
+        ShapeSheet(
+            options = options,
+            onChange = { options = it },
+            onDismiss = { shaping = false }
+        )
+    }
+}
+
+/**
+ * The brief page without its data: the header, the summary, and the sections. Stateless, so it can be
+ * shot in tests; [BriefScreen] owns the state, the exports and the AI report.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun BriefContent(
+    target: BriefTarget,
+    options: BriefOptions,
+    brief: Brief?,
+    writing: Boolean,
+    open: Set<String>,
+    exportMenu: Boolean,
+    onExportMenu: (Boolean) -> Unit,
+    onToggle: (String) -> Unit,
+    onCopy: () -> Unit,
+    onShare: () -> Unit,
+    onExport: (ExportFormat) -> Unit,
+    onShape: () -> Unit,
+    onRefresh: () -> Unit,
+    onNavigateBack: () -> Unit,
+    onOpenMeeting: (String, Long?) -> Unit,
+    onOpenTarget: ((BriefTarget) -> Unit)?,
+    aiReport: @Composable (Brief) -> Unit
+) {
+    val c = MM.colors
     Scaffold(containerColor = c.background) { padding ->
         val b = brief
         LazyColumn(Modifier.fillMaxSize().padding(padding).testTag("brief_screen"), contentPadding = PaddingValues(bottom = 40.dp)) {
@@ -133,7 +196,7 @@ fun BriefScreen(
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 6.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = c.ink) }
                     Text(target.kind.label.uppercase(), style = MM.type.overline, color = c.inkMuted, modifier = Modifier.weight(1f))
-                    Pill("Shape") { shaping = true }
+                    Pill("Shape") { onShape() }
                 }
                 if (b == null) {
                     Text("Reading your record…", style = MM.type.secondary, color = c.inkMuted, modifier = Modifier.padding(20.dp))
@@ -164,20 +227,14 @@ fun BriefScreen(
                             )
                         }
                         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Pill("Copy", filled = true) { copy(context, b, options) }
-                            Pill("Share") {
-                                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, b.title)
-                                    putExtra(Intent.EXTRA_TEXT, BriefCopy.plain(b, options))
-                                }, "Share brief"))
-                            }
+                            Pill("Copy", filled = true) { onCopy() }
+                            Pill("Share") { onShare() }
                             Box {
-                                Pill("Export") { exportMenu = true }
-                                DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }) {
-                                    DropdownMenuItem(text = { Text("PDF") }, onClick = { exportMenu = false; pdf.launch(fileName(b, ExportFormat.PDF)) })
-                                    DropdownMenuItem(text = { Text("Word") }, onClick = { exportMenu = false; docx.launch(fileName(b, ExportFormat.DOCX)) })
-                                    DropdownMenuItem(text = { Text("Markdown") }, onClick = { exportMenu = false; markdown.launch(fileName(b, ExportFormat.MARKDOWN)) })
+                                Pill("Export") { onExportMenu(true) }
+                                DropdownMenu(expanded = exportMenu, onDismissRequest = { onExportMenu(false) }) {
+                                    DropdownMenuItem(text = { Text("PDF") }, onClick = { onExportMenu(false); onExport(ExportFormat.PDF) })
+                                    DropdownMenuItem(text = { Text("Word") }, onClick = { onExportMenu(false); onExport(ExportFormat.DOCX) })
+                                    DropdownMenuItem(text = { Text("Markdown") }, onClick = { onExportMenu(false); onExport(ExportFormat.MARKDOWN) })
                                 }
                             }
                         }
@@ -186,16 +243,9 @@ fun BriefScreen(
                                 if (writing) "Writing the summary…" else "For ${options.audience.label.lowercase()} · ${options.tone.label.lowercase()} · ${options.language}",
                                 style = MM.type.caption, color = c.inkMuted, modifier = Modifier.weight(1f)
                             )
-                            Pill(if (writing) "Writing…" else "Refresh") { if (!writing) refresh++ }
+                            Pill(if (writing) "Writing…" else "Refresh") { if (!writing) onRefresh() }
                             // Play's AI-content policy: the brief can be reported. Confidential briefs stay on the phone.
-                            if (!writing) com.craftflowtechnologies.meetingmind.core.aireport.ReportAiAction(source = {
-                                com.craftflowtechnologies.meetingmind.core.aireport.AiReportSource(
-                                    com.craftflowtechnologies.meetingmind.core.aireport.AiFeature.WORK_BRIEF,
-                                    BriefCopy.plain(b, options),
-                                    mustStayOnDevice = b.confidential,
-                                    moreMeetingIds = b.evidence.mapNotNull { it.meetingId }.distinct()
-                                )
-                            })
+                            if (!writing) aiReport(b)
                         }
                     }
                 }
@@ -204,22 +254,22 @@ fun BriefScreen(
                 // The document: serif paragraphs, the way a brief reads when it is sent.
                 if (b.hasProse) {
                     item { DocHeading("Executive picture") }
-                    prose(b, b.executive, open, ::toggle, onOpenMeeting)
+                    prose(b, b.executive, open, onToggle, onOpenMeeting)
                 } else if (writing && BriefSection.EXECUTIVE in options.sections) {
                     item { DocHeading("Executive picture") }
                     item { ProseSkeleton() }
                 }
-                section("What changed", b.changes, b, open, ::toggle, onOpenMeeting)
-                section("Decisions to make", b.decisionsRequired, b, open, ::toggle, onOpenMeeting)
-                section("Decisions", b.decisions, b, open, ::toggle, onOpenMeeting)
-                section("You owe", b.youOwe, b, open, ::toggle, onOpenMeeting)
-                section("They owe", b.theyOwe, b, open, ::toggle, onOpenMeeting)
-                section("Risks", b.risks, b, open, ::toggle, onOpenMeeting)
-                section("Open questions", b.questions, b, open, ::toggle, onOpenMeeting)
-                section("Next 7 days", b.next7, b, open, ::toggle, onOpenMeeting)
+                section("What changed", b.changes, b, open, onToggle, onOpenMeeting)
+                section("Decisions to make", b.decisionsRequired, b, open, onToggle, onOpenMeeting)
+                section("Decisions", b.decisions, b, open, onToggle, onOpenMeeting)
+                section("You owe", b.youOwe, b, open, onToggle, onOpenMeeting)
+                section("They owe", b.theyOwe, b, open, onToggle, onOpenMeeting)
+                section("Risks", b.risks, b, open, onToggle, onOpenMeeting)
+                section("Open questions", b.questions, b, open, onToggle, onOpenMeeting)
+                section("Next 7 days", b.next7, b, open, onToggle, onOpenMeeting)
                 if (b.recommended.isNotEmpty()) {
                     item { DocHeading("Recommended next conversation") }
-                    prose(b, b.recommended, open, ::toggle, onOpenMeeting)
+                    prose(b, b.recommended, open, onToggle, onOpenMeeting)
                 }
                 // No model, or the prose failed: the sections are complete, the summary is a note with a retry.
                 if (!writing && !b.hasProse && b.citedItemIds.isNotEmpty()) item {
@@ -228,7 +278,7 @@ fun BriefScreen(
                             "No written summary. It needs a model, and everything above comes straight from your record.",
                             style = MM.type.secondary, color = c.inkSecondary
                         )
-                        Pill("Try again") { refresh++ }
+                        Pill("Try again") { onRefresh() }
                     }
                 }
                 if (b.citedItemIds.isEmpty()) item {
@@ -245,13 +295,6 @@ fun BriefScreen(
         }
     }
 
-    if (shaping) {
-        ShapeSheet(
-            options = options,
-            onChange = { options = it },
-            onDismiss = { shaping = false }
-        )
-    }
 }
 
 /** The brief's kind, and the other kinds it can open. Only kinds that need no new id are offered. */

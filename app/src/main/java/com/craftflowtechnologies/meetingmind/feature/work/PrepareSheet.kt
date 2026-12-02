@@ -30,6 +30,7 @@ import com.craftflowtechnologies.meetingmind.core.work.Prepare
 import com.craftflowtechnologies.meetingmind.core.work.PrepPack
 import com.craftflowtechnologies.meetingmind.core.work.PulseEvent
 import com.craftflowtechnologies.meetingmind.core.work.SavedAnswer
+import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.Ink
 import com.craftflowtechnologies.meetingmind.ui.theme.InkMuted
 import com.craftflowtechnologies.meetingmind.ui.theme.InkSecondary
@@ -80,8 +81,25 @@ fun PrepareSheet(
     val scope = rememberCoroutineScope()
     fun open(itemId: String?) { if (itemId != null) scope.launch { viewModel.evidenceOf(itemId)?.let { (m, at) -> onDismiss(); onOpenMeeting(m, at) } } }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceBase) {
-        val p = pack
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MM.colors.surface) {
+        PrepareSheetContent(pack, prose, onOpenFull, onDismiss, onOpenMeeting, ::open)
+    }
+}
+
+/**
+ * The Prepare peek without its data: last time, the agenda and the open items. Stateless, so it can be
+ * shot in tests; [PrepareSheet] loads the pack and the prose, and owns the sheet.
+ */
+@Composable
+internal fun PrepareSheetContent(
+    pack: PrepPack?,
+    prose: com.craftflowtechnologies.meetingmind.core.work.PrepProse?,
+    onOpenFull: (() -> Unit)?,
+    onDismiss: () -> Unit,
+    onOpenMeeting: (String, Long?) -> Unit,
+    open: (String?) -> Unit
+) {
+    val p = pack
         Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp).testTag("prepare_sheet")) {
             Text("PREPARE", fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold, color = InkMuted, modifier = Modifier.padding(horizontal = 20.dp))
             onOpenFull?.let { open ->
@@ -129,14 +147,13 @@ fun PrepareSheet(
                             }
                         }
                     }
-                    itemSection("You owe", p.youOwe, ::open)
-                    itemSection("They owe", p.theyOwe, ::open)
-                    itemSection("Decided", p.decisions, ::open)
-                    itemSection("Questions to settle", p.questions, ::open)
+                    itemSection("You owe", p.youOwe, open)
+                    itemSection("They owe", p.theyOwe, open)
+                    itemSection("Decided", p.decisions, open)
+                    itemSection("Questions to settle", p.questions, open)
                 }
             }
         }
-    }
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.itemSection(title: String, list: List<ItemEntity>, open: (String?) -> Unit) {
