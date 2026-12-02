@@ -61,10 +61,7 @@ class SherpaWhisperSpeechRecognizer(
                 return AiResult.Success(emptyList())
             }
 
-            val whisperLanguage = when (val lang = options.language.lowercase().trim()) {
-                "", "auto" -> ""
-                else -> lang
-            }
+            val whisperLanguage = WhisperLanguage.toWhisperCode(options.language)
             val config = OfflineRecognizerConfig(
                 featConfig = FeatureConfig(sampleRate = AudioFormatConverter.TARGET_SAMPLE_RATE, featureDim = FEATURE_DIM),
                 modelConfig = OfflineModelConfig(
@@ -143,7 +140,9 @@ class SherpaWhisperSpeechRecognizer(
             recognizer.decode(stream)
             val result = recognizer.getResult(stream)
             if (result.text.isBlank()) emptyList()
-            else buildWords(result.text, result.tokens, result.timestamps, window.startMs, window.endMs)
+            else WhisperHallucinationFilter.clean(
+                buildWords(result.text, result.tokens, result.timestamps, window.startMs, window.endMs)
+            )
         } finally {
             stream.release()
         }
@@ -154,8 +153,10 @@ class SherpaWhisperSpeechRecognizer(
      *
      * Whisper tokens use byte-level BPE with leading space indicators (' ', 'Ġ', or ' ').
      * If token-level decomposition is present, it constructs words and aligns their start times
-     * to the earliest token's timestamp. If token timestamps are unavailable, it falls back to
-     * linearly interpolating word boundaries across the window duration.
+     * to the earliest token's timestamp. If there are fewer timestamps than tokens (sherpa-onnx
+     * sometimes returns none for Whisper), the token timings are ignored: the words are spread
+     * across the window in proportion to their length, ending exactly at [windowEndMs]. With no
+     * tokens at all, it falls back to splitting the text on whitespace and interpolating evenly.
      */
     internal fun buildWords(
         text: String,
@@ -186,6 +187,13 @@ class SherpaWhisperSpeechRecognizer(
             }
         }
 
+        // Token timings are only trusted when there is one per token. Otherwise every word would
+        // share the window start, so keep the words and spread them across the window by length.
+        if (tokens.isNotEmpty() && timestamps.size < tokens.size) {
+            val textOnly = pending.map { it.text.toString().trim() }.filter { it.isNotEmpty() }
+            if (textOnly.isNotEmpty()) return spreadByLength(textOnly, windowStartMs, windowEndMs)
+        }
+
         val wordsFromTokens = pending.mapIndexedNotNull { index, word ->
             val wordText = word.text.toString().trim()
             if (wordText.isEmpty()) return@mapIndexedNotNull null
@@ -214,6 +222,30 @@ class SherpaWhisperSpeechRecognizer(
             val end = if (idx == rawWords.lastIndex) windowEndMs else windowStartMs + (idx + 1) * stepMs
             CanonicalWord(
                 id = "w${windowStartMs}_$idx",
+                text = wordText,
+                startMs = start,
+                endMs = maxOf(end, start),
+                confidence = null,
+                source = TranscriptSource.LOCAL_ASR
+            )
+        }
+    }
+
+    /**
+     * Gives each word a share of the window in proportion to its character length, in order, so
+     * longer words get more time. The last word ends exactly at [windowEndMs].
+     */
+    private fun spreadByLength(words: List<String>, windowStartMs: Long, windowEndMs: Long): List<CanonicalWord> {
+        val durationMs = (windowEndMs - windowStartMs).coerceAtLeast(0L)
+        val totalChars = words.sumOf { it.length.toLong() }.coerceAtLeast(1L)
+        var consumedChars = 0L
+        return words.mapIndexed { index, wordText ->
+            val startChars = consumedChars
+            consumedChars += wordText.length
+            val start = windowStartMs + durationMs * startChars / totalChars
+            val end = if (index == words.lastIndex) windowEndMs else windowStartMs + durationMs * consumedChars / totalChars
+            CanonicalWord(
+                id = "w${windowStartMs}_$index",
                 text = wordText,
                 startMs = start,
                 endMs = maxOf(end, start),
