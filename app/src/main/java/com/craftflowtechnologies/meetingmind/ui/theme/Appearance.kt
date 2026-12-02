@@ -33,7 +33,7 @@ enum class HomeStyle(val label: String, val description: String) {
     FOCUS("Focus", "One page only: what's next, what's due, and Record"),
     PROFESSIONAL("Work", "A briefing for the working day: next meeting and prep, what needs you, your schedule, tasks, projects and people — with everything else still here"),
     LEARNING("Learn", "Your study studio: daily active recall, courses, lecture capture, and exam readiness"),
-    PERSONAL("Personal", "Your garden first: the day's question, what you're practising, your ideas and reflections, with your other spaces a tap away");
+    PERSONAL("Personal", "Your garden first: the day's question, your practices, ideas and reflections");
 
     companion object {
         /** The homes a person can choose in Settings. Everyday and Focus are retired and no longer offered. */
