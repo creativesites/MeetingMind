@@ -149,7 +149,7 @@ fun FirstDaySetup(
                 modifier = Modifier.fillMaxWidth().heightIn(min = MMSize.minTouch).semantics { contentDescription = "Video link" }
             )
             SecondaryButton("Make lesson", { callbacks.onMakeLesson(link.trim()) }, Modifier.fillMaxWidth(), enabled = link.isNotBlank())
-            RecordButton("Record a lecture", callbacks.onRecord, Modifier.fillMaxWidth())
+            RecordButton(com.craftflowtechnologies.meetingmind.core.ui.EntryPoints.learnRecordLecture.label, callbacks.onRecord, Modifier.fillMaxWidth())
         }
     }
 }

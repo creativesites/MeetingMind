@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.learn.ui.home
 
+import com.craftflowtechnologies.meetingmind.core.ui.EntryPoints
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -890,7 +891,7 @@ private fun LazyListScope.emptySections(state: LearningHomeUiState, cb: Learning
     if (state.notesLikeLectures > 0) item(key = "notes") { NotesCard(state.notesLikeLectures, cb.onChooseNotes) }
     item(key = "ways") {
         Column(verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
-            WayRow(Icons.Rounded.Mic, "Record a lecture", "In class, or play one out loud", "learning_tile_record", cb.onRecord)
+            WayRow(Icons.Rounded.Mic, EntryPoints.learnRecordLecture.label, "In class, or play one out loud", "learning_tile_record", cb.onRecord)
             WayRow(Icons.Rounded.SmartDisplay, "A lecture video", "Paste a YouTube link", "learning_tile_video", cb.onVideo)
             WayRow(Icons.Rounded.FileUpload, "Slides or a PDF", "From your course page or email", "learning_tile_import", cb.onImport)
         }

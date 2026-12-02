@@ -831,7 +831,8 @@ class LearningRepository(
             val estimatedWorkMinutes = dueItems.size * 2 + weakHighYield.size * 3 + unresolvedConfusions * 2
             val maxCap = countdowns.firstOrNull()?.goal?.dailyMinutesTarget?.coerceIn(10, 60) ?: 45
             val recommendedMinutes = when {
-                estimatedWorkMinutes > 0 -> estimatedWorkMinutes.coerceIn(5, maxCap)
+                // With an exam coming, never suggest less than the 10 minutes an exam alone earns.
+                estimatedWorkMinutes > 0 -> estimatedWorkMinutes.coerceIn(if (countdowns.isNotEmpty()) 10 else 5, maxCap)
                 countdowns.isNotEmpty() -> 10.coerceAtMost(maxCap)
                 else -> 0
             }

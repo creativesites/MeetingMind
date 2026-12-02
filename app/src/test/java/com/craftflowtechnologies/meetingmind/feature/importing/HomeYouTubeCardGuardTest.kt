@@ -39,13 +39,18 @@ class HomeYouTubeCardGuardTest {
     }
 
     /**
-     * The Learning home (Study design) offers the video as a "From a video link" tile beside its
-     * other ways in, not the shared card, so the tile is the one way in and it is tagged.
+     * The Learn home style (feature/learn/mainhome, 2026-12-02) offers the video as a "Video link" tile in
+     * "Add to your learning", not the shared card; the tile starts the video way, which opens YouTube.
      */
     @Test fun `the Learning home offers the video link as its tile`() {
-        val learn = source("feature/learn/ui/home/LearningHomeScreen.kt")
-        assertTrue("Learning home should draw the video tile", "learning_tile_video" in learn)
-        assertTrue("Learning home should open YouTube from its tile", "onClick = onOpenYouTube" in learn)
+        val components = source("feature/learn/mainhome/MainHomeComponents.kt")
+        val screen = source("feature/learn/mainhome/MainHomeScreen.kt")
+        val routes = source("feature/learn/mainhome/MainHomeRoutes.kt")
+        assertTrue("Learn home should draw the video tile", "learning_tile_video" in components)
+        assertTrue("the tile row should get the video action", "cb.onVideoLink" in screen)
+        assertTrue("the tile should start the video way", "onVideoLink = { start(StartWay.VIDEO" in routes && "startNewSession(" in routes)
+        val start = source("feature/learn/home/LearningHomeRoutes.kt").substringAfter("StartWay.VIDEO ->").substringBefore("\n    }")
+        assertTrue("the video way should open YouTube", "actions.onOpenYouTube()" in start)
     }
 
     @Test fun `no home keeps an old YouTube row of its own`() {

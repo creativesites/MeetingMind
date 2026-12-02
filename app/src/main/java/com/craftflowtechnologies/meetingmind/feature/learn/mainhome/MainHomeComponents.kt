@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.learn.mainhome
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -299,7 +300,7 @@ internal fun AddToLearningRow(
         AddTile("Record", Modifier.weight(1f), recording = true, onClick = onRecord) { tint ->
             Box(Modifier.size(16.dp).clip(CircleShape).background(tint))
         }
-        AddTile("Video link", Modifier.weight(1f), onClick = onVideo) { tint ->
+        AddTile("Video link", Modifier.weight(1f).testTag("learning_tile_video"), onClick = onVideo) { tint ->
             Icon(Icons.Rounded.Videocam, contentDescription = null, tint = tint, modifier = Modifier.size(MMSize.iconSmall))
         }
         AddTile("Slides", Modifier.weight(1f), onClick = onSlides) { tint ->

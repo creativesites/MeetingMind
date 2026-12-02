@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.today.companion
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -31,13 +32,17 @@ class HomeCompanionLineGuardTest {
     }
 
     /**
-     * The Learning home (Study design) has no HomeCompanionLine: its companion line is Zuri in the
-     * round card (or the first-use card), so a second line would double it. One Zuri, never two.
+     * The Learn home style (design/learning-homes, 2026-12-02: feature/learn/mainhome) has no HomeCompanionLine:
+     * its companion line is Zuri at the foot of the page, so a second line would double it. One Zuri, never two.
+     * The Learning tab's own home draws no companion line either.
      */
     @Test fun `the Learning home keeps one Zuri line and no HomeCompanionLine`() {
-        val learn = File(root, "feature/learn/ui/home/LearningHomeScreen.kt").readText()
-        assertTrue("the Learning home should not draw HomeCompanionLine", "HomeCompanionLine(" !in learn)
-        assertTrue("the Learning home should draw Zuri", "ZuriSlot(" in learn)
+        val main = listOf("MainHomeScreen.kt", "MainHomeComponents.kt", "FirstDaySetup.kt")
+            .joinToString("\n") { File(root, "feature/learn/mainhome/$it").readText() }
+        assertTrue("the Learn home should not draw HomeCompanionLine", "HomeCompanionLine(" !in main)
+        assertEquals("the Learn home should draw Zuri once", 1, Regex("""ZuriSlot\(""").findAll(main).count())
+        val space = File(root, "feature/learn/ui/home/LearningHomeScreen.kt").readText()
+        assertTrue("the Learning tab home should not draw HomeCompanionLine", "HomeCompanionLine(" !in space)
     }
 
     @Test fun `the Faith home shows its private milestones`() {
