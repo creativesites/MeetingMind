@@ -118,7 +118,7 @@ class PostTranscriptionNoteFormattingTest {
 
         val lecturePrompt = engine.buildPrompt(RecordingType.LECTURE, lectureSegments, null)
         assertFalse(lecturePrompt.contains(FaithPrompts.FAITH_CONTRACT.trim()))
-        assertTrue(lecturePrompt.contains("high-yield study notes"))
+        assertTrue(lecturePrompt.contains("## Definitions"))
     }
 
     @Test
@@ -186,7 +186,7 @@ class PostTranscriptionNoteFormattingTest {
             summary = sampleSummary,
             speakers = listOf(Speaker("spk_0", "m1", 0, "Speaker 1", "Alex", "#000000"))
         )
-        assertTrue(generated.blocks.any { it.type == NoteBlockType.HEADING_2 && it.content.text == "Summary" })
+        assertTrue(generated.blocks.any { it.type == NoteBlockType.HEADING_2 && it.content.text == "The gist" })
         assertTrue(generated.blocks.any { it.type == NoteBlockType.CALLOUT && it.payload[NoteBlock.PAYLOAD_CALLOUT_KIND] == "KEY_TAKEAWAY" })
         assertTrue(generated.blocks.any { it.type == NoteBlockType.BULLET && it.content.text == "Adopt the weekly review cadence" })
         assertTrue(generated.blocks.any { it.type == NoteBlockType.CHECKLIST && it.content.text.contains("Send follow-up notes") })
