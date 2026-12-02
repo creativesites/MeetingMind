@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.core.ui.mm.glow
 
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawWithContent
 import android.provider.Settings
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -67,12 +69,6 @@ fun GlowOrb(
     val phase = rememberGlowPhase(moving = moving, working = working && liquid, pulsing = pulsing)
     val tint = liquidFor(mood)
     val frac = if (liquid) time.fractionLeft.coerceIn(0f, 1f) else 0f
-    val filled = mood == GlowMood.TESTING || mood == GlowMood.PRO || frac > 0.45f
-    val ink = when {
-        filled -> GlowColors.inkOnLiquid
-        !liquid -> if (dark) GlowColors.inkEmptyDark else GlowColors.inkEmptyLight
-        else -> if (dark) GlowColors.inkDark else GlowColors.inkLight
-    }
     val glass = if (dark) GlowColors.glassDark else GlowColors.glassLight
     val rim = if (dark) GlowColors.rimDark else GlowColors.rimLight
     val ring = if (dark) GlowColors.ringDark else GlowColors.ringLight
@@ -159,19 +155,42 @@ fun GlowOrb(
 
         if (showLabel && (label.isNotEmpty() || (big && unit.isNotEmpty()))) {
             val fs = (size.value * (if (big) 0.27f else 0.4f)).sp
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (label.isNotEmpty()) {
-                    Text(
-                        text = label,
-                        style = MM.type.display.copy(fontSize = fs, lineHeight = fs, color = ink, textAlign = TextAlign.Center)
-                    )
+            val labelBlock: @Composable (Color) -> Unit = { color ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (label.isNotEmpty()) {
+                        Text(
+                            text = label,
+                            style = MM.type.display.copy(fontSize = fs, lineHeight = fs, color = color, textAlign = TextAlign.Center)
+                        )
+                    }
+                    if (big && unit.isNotEmpty()) {
+                        Text(
+                            text = unit,
+                            style = MM.type.caption.copy(fontSize = (size.value * 0.085f).sp, color = color.copy(alpha = 0.85f), textAlign = TextAlign.Center)
+                        )
+                    }
                 }
-                if (big && unit.isNotEmpty()) {
-                    Text(
-                        text = unit,
-                        style = MM.type.caption.copy(fontSize = (size.value * 0.085f).sp, color = ink.copy(alpha = 0.85f), textAlign = TextAlign.Center)
-                    )
-                }
+            }
+            // The label is written twice and split at the water line: dry ink above it, light ink in the liquid,
+            // so the number reads at every level, like text seen through water.
+            val dryInk = when {
+                !liquid -> if (dark) GlowColors.inkEmptyDark else GlowColors.inkEmptyLight
+                else -> if (dark) GlowColors.inkDark else GlowColors.inkLight
+            }
+            val fullyWet = mood == GlowMood.TESTING || mood == GlowMood.PRO && frac > 0.95f
+            if (!liquid) {
+                labelBlock(dryInk)
+            } else if (fullyWet) {
+                labelBlock(GlowColors.inkOnLiquid)
+            } else {
+                Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) { labelBlock(dryInk) }
+                Box(
+                    Modifier.matchParentSize().drawWithContent {
+                        val level = this.size.minDimension * (1f - frac)
+                        clipRect(top = level) { this@drawWithContent.drawContent() }
+                    },
+                    contentAlignment = Alignment.Center
+                ) { labelBlock(GlowColors.inkOnLiquid) }
             }
         }
     }
