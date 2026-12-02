@@ -31,20 +31,17 @@ import com.craftflowtechnologies.meetingmind.core.ui.rememberBarSlots
 import com.craftflowtechnologies.meetingmind.core.navigation.BarSlot
 import com.craftflowtechnologies.meetingmind.feature.importing.LocalYouTubeSheet
 import com.craftflowtechnologies.meetingmind.feature.importing.YouTubeSheetController
+import com.craftflowtechnologies.meetingmind.feature.learn.PracticeStyle
 import com.craftflowtechnologies.meetingmind.feature.learn.StudyHomeViewModel
 import com.craftflowtechnologies.meetingmind.feature.learn.ui.course.CourseScreen
+import com.craftflowtechnologies.meetingmind.feature.learn.ui.home.LearningHomeCallbacks
 import com.craftflowtechnologies.meetingmind.feature.learn.ui.home.LearningHomeScreen
 import com.craftflowtechnologies.meetingmind.feature.learn.ui.home.NewSessionSheet
 import com.craftflowtechnologies.meetingmind.feature.learn.ui.home.StartWay
-import com.craftflowtechnologies.meetingmind.feature.learn.ui.home.dayLine
 import com.craftflowtechnologies.meetingmind.feature.learning.LearnViewModel
 import com.craftflowtechnologies.meetingmind.feature.learning.CourseChoice
 import com.craftflowtechnologies.meetingmind.feature.learn.ui.ask.HomeAskSheet
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
 /**
  * Where the Learning home and course page send the learner. The host (MainActivity) owns the
@@ -84,6 +81,12 @@ data class LearningHomeActions(
     val onOpenYouTube: () -> Unit = {},
     val onOpenAllIdeas: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
+    /** Listen to a lecture's replay with read-along. */
+    val onListen: (noteId: String) -> Unit = {},
+    /** Practise in one style (worked problems, explain why, past-paper, quick recall), for a course or all of them. */
+    val onPractise: (style: PracticeStyle, courseId: String?) -> Unit = { _, _ -> },
+    /** "Choose notes": the notes that look like lectures, to turn into lessons. */
+    val onChooseNotes: () -> Unit = {},
     /** Opens Plans from an allowance panel (the trigger says why). The default does nothing. */
     val onOpenPlans: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger) -> Unit = {}
 )
@@ -126,9 +129,6 @@ fun LearningHomeHost(
     var asking by rememberSaveable { mutableStateOf(false) }
     var newSession by rememberSaveable { mutableStateOf(false) }
     val start = remember(learn, actions, youTube) { startNewSession(learn, actions, youTube) }
-    val dayText = remember {
-        dayLine(SimpleDateFormat("EEEE", Locale.getDefault()).format(Date()), Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
-    }
     val current = when {
         asHome -> BottomNavDestination.HOME
         BarSlot.LEARN in slots -> BottomNavDestination.LEARN
@@ -147,20 +147,27 @@ fun LearningHomeHost(
     ) { padding ->
         LearningHomeScreen(
             state = state,
-            dayLine = dayText,
-            onAsk = { learn.openAsk(null); asking = true },
-            onStartRound = actions.onStartRound,
-            onPractiseAnyway = actions.onStartRound,
-            onOpenLesson = actions.onOpenLesson,
-            onOpenNote = actions.onOpenNote,
-            onOpenCourse = actions.onOpenCourse,
-            onAddCourse = { newSession = true },
-            onRecordLecture = { start(StartWay.RECORD, CourseChoice.None) },
-            onOpenYouTube = { start(StartWay.VIDEO, CourseChoice.None) },
-            onImportFile = { start(StartWay.IMPORT, CourseChoice.None) },
-            onWriteStudyNote = { start(StartWay.WRITE, CourseChoice.None) },
-            onOpenAllIdeas = actions.onOpenAllIdeas,
-            onOpenSettings = actions.onOpenSettings,
+            cb = LearningHomeCallbacks(
+                onSky = actions.onOpenAllIdeas,
+                onAsk = { learn.openAsk(null); asking = true },
+                onResume = actions.onOpenLesson,
+                onListen = actions.onListen,
+                onOpenCourse = actions.onOpenCourse,
+                onAddCourse = { newSession = true },
+                onNew = { newSession = true },
+                onBringBack = actions.onStartRound,
+                onPractise = actions.onPractise,
+                onOpenLecture = { lecture ->
+                    if (lecture.isLesson) actions.onOpenLesson(lecture.noteId) else actions.onOpenNote(lecture.noteId)
+                },
+                onChooseNotes = actions.onChooseNotes,
+                onRecord = { start(StartWay.RECORD, CourseChoice.None) },
+                onVideo = { start(StartWay.VIDEO, CourseChoice.None) },
+                onImport = { start(StartWay.IMPORT, CourseChoice.None) },
+                onExamPlan = actions.onOpenExamPlan,
+                onStartCourse = actions.onPractiseCourse,
+                onReviewOthers = actions.onStartRound
+            ),
             modifier = Modifier.fillMaxSize().padding(padding).statusBarsPadding()
         )
     }

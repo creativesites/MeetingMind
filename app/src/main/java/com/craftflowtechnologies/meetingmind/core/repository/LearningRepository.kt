@@ -92,6 +92,8 @@ class LearningRepository(
         val workflow: String,
         val durationSeconds: Long,
         val hasRecording: Boolean,
+        /** Where the recording came from (a microphone, an import, a video link); null for a note with no recording. */
+        val source: com.craftflowtechnologies.meetingmind.core.model.MeetingSource? = null,
         val conceptCount: Int,
         val activityCount: Int,
         val strongCount: Int,
@@ -250,6 +252,9 @@ class LearningRepository(
                 workflow = note.workflow,
                 durationSeconds = (meeting?.durationMs ?: 0L) / 1000L,
                 hasRecording = meeting != null || session?.meetingId != null,
+                source = meeting?.source?.let { name ->
+                    runCatching { com.craftflowtechnologies.meetingmind.core.model.MeetingSource.valueOf(name) }.getOrNull()
+                },
                 conceptCount = sessionConcepts.size,
                 activityCount = sessionActivities.size,
                 strongCount = sessionConcepts.count { it.state == LearningMasteryState.STRONG.name },

@@ -63,7 +63,9 @@ sealed interface PracticeScope {
 class PracticeViewModel(
     application: Application,
     private val scope: PracticeScope = PracticeScope.AllDue,
-    private val services: StudyServices = StudyServices.forApp(application)
+    private val services: StudyServices = StudyServices.forApp(application),
+    /** The Learning home's practice style, a filter on activity type. Null: the round as it always was. */
+    private val style: PracticeStyle? = null
 ) : AndroidViewModel(application) {
 
     private val _state = MutableStateFlow(PracticeState(loading = true))
@@ -411,7 +413,7 @@ class PracticeViewModel(
                 .filter { it.conceptId == s.conceptId && !it.isStale }
                 .mapNotNull { a -> snap.schedules[a.id]?.let { a to it } }
             else -> snap.dueCards(now)
-        }
+        }.filter { (activity, _) -> style?.accepts(activity.type) ?: true }
         return pairs.map { (activity, schedule) ->
             val concept: LearningConcept? = snap.concepts.firstOrNull { it.id == activity.conceptId }
             DueCard(

@@ -32,12 +32,14 @@ object Routes {
     const val LEARNING_SESSION = "learning_session/{noteId}"
     fun learningSessionRoute(noteId: String) = "learning_session/$noteId"
     /** A practice round: every due card, one lesson, one course (notebook id) or one concept ("Quiz me on this"). */
-    const val LEARN_PRACTICE = "learn_practice?sessionId={sessionId}&activityId={activityId}&course={course}&concept={concept}"
-    fun learnPracticeRoute(sessionId: String? = null, activityId: String? = null, courseId: String? = null, conceptId: String? = null) =
-        "learn_practice" + listOfNotNull(
-            sessionId?.let { "sessionId=$it" }, activityId?.let { "activityId=$it" },
-            courseId?.let { "course=$it" }, conceptId?.let { "concept=$it" }
-        ).joinToString("&", prefix = "?").takeIf { it.length > 1 }.orEmpty()
+    const val LEARN_PRACTICE = "learn_practice?sessionId={sessionId}&activityId={activityId}&course={course}&concept={concept}&style={style}"
+    /** [style] is a practice style's param (worked, explain, past, recall): a filter on the round's activity type. */
+    fun learnPracticeRoute(
+        sessionId: String? = null, activityId: String? = null, courseId: String? = null, conceptId: String? = null, style: String? = null
+    ) = "learn_practice" + listOfNotNull(
+        sessionId?.let { "sessionId=$it" }, activityId?.let { "activityId=$it" },
+        courseId?.let { "course=$it" }, conceptId?.let { "concept=$it" }, style?.let { "style=$it" }
+    ).joinToString("&", prefix = "?").takeIf { it.length > 1 }.orEmpty()
     /** One course (a Learning notebook): how well it is known, practise it, its lectures. */
     const val LEARN_COURSE = "learn_course/{courseId}"
     fun learnCourseRoute(courseId: String) = "learn_course/$courseId"
