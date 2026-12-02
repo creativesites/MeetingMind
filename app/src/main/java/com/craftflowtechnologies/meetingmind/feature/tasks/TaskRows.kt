@@ -29,6 +29,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextDecoration
@@ -140,7 +142,7 @@ fun TaskRow(
                     onLongClick = onToggleSelect
                 )
                 .heightIn(min = MMSize.minTouch)
-                .padding(horizontal = MM.space.m, vertical = MM.space.s),
+                .padding(horizontal = MM.space.m, vertical = MM.space.m),
             verticalAlignment = Alignment.Top
         ) {
             if (selecting) {
@@ -279,11 +281,10 @@ internal fun PageHeader(
 /** A quiet section label with a count, for groups inside a page. */
 @Composable
 internal fun GroupLabel(title: String, count: Int?) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = MM.space.l, bottom = MM.space.xs, start = MM.space.m, end = MM.space.m),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(title, style = MM.type.overline, color = MM.colors.inkMuted, modifier = Modifier.weight(1f))
-        if (count != null) Text(count.toString(), style = MM.type.caption, color = MM.colors.inkMuted)
-    }
+    // The same "Title · count" heading as the Work home's section headers.
+    Text(
+        if (count != null) "$title · $count" else title,
+        style = MM.type.heading, color = MM.colors.ink,
+        modifier = Modifier.fillMaxWidth().padding(top = MM.space.l, bottom = MM.space.xs).semantics { heading() }
+    )
 }

@@ -78,6 +78,57 @@ internal fun WorkProjectsPane(
     val orgs by viewModel.organisations.collectAsState()
     val duplicates by viewModel.duplicates.collectAsState()
     val countsById = counts.associateBy { it.projectId }
+    WorkProjectsContent(
+        tab = tab,
+        onTab = { tab = it },
+        projectWord = projectWord,
+        projects = projects,
+        statusOf = { p ->
+            val c = countsById[p.notebook.id]
+            projectStatus(ProjectCounts(c?.pastDuePromises ?: 0, c?.openRisks ?: 0, c?.pendingDecisions ?: 0), p.lastActivity, now)
+        },
+        now = now,
+        everyone = everyone,
+        orgs = orgs,
+        uncertain = { p -> duplicates.any { (a, b) -> a.id == p.id || b.id == p.id } },
+        onConfirm = { p ->
+            duplicates.firstOrNull { (a, b) -> a.id == p.id || b.id == p.id }?.let { (a, b) ->
+                val (from, into) = if (a.name.length >= b.name.length) b to a else a to b
+                viewModel.merge(from, into)
+            }
+        },
+        onDifferent = { p ->
+            duplicates.firstOrNull { (a, b) -> a.id == p.id || b.id == p.id }?.let { (a, b) -> viewModel.markDifferent(a, b) }
+        },
+        onOpenProject = onOpenProject,
+        onOpenPerson = onOpenPerson,
+        onNewProject = onNewProject,
+        modifier = modifier
+    )
+}
+
+/**
+ * The stateless Projects pane: the tab row, then the list the tab shows. Data and actions come in as
+ * parameters, so a test can render it without a ViewModel.
+ */
+@Composable
+internal fun WorkProjectsContent(
+    tab: ProjectsTab,
+    onTab: (ProjectsTab) -> Unit,
+    projectWord: String,
+    projects: List<ProjectCard>,
+    statusOf: (ProjectCard) -> ProjectStatus,
+    now: Long,
+    everyone: List<WorkPerson>,
+    orgs: List<WorkPerson>,
+    uncertain: (WorkPerson) -> Boolean,
+    onConfirm: (WorkPerson) -> Unit,
+    onDifferent: (WorkPerson) -> Unit,
+    onOpenProject: (String) -> Unit,
+    onOpenPerson: (String) -> Unit,
+    onNewProject: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val projectWordLower = projectWord.lowercase()
 
     LazyColumn(
@@ -89,7 +140,7 @@ internal fun WorkProjectsPane(
             FilterChipRow(
                 options = ProjectsTab.entries.map { it.name },
                 selected = setOf(tab.name),
-                onToggle = { tab = ProjectsTab.valueOf(it) },
+                onToggle = { onTab(ProjectsTab.valueOf(it)) },
                 label = { ProjectsTab.valueOf(it).label }
             )
         }
@@ -104,12 +155,7 @@ internal fun WorkProjectsPane(
                     )
                 } else {
                     items(projects, key = { it.notebook.id }) { p ->
-                        val c = countsById[p.notebook.id]
-                        val status = projectStatus(
-                            ProjectCounts(c?.pastDuePromises ?: 0, c?.openRisks ?: 0, c?.pendingDecisions ?: 0),
-                            p.lastActivity, now
-                        )
-                        ProjectCardRow(p, status, now) { onOpenProject(p.notebook.id) }
+                        ProjectCardRow(p, statusOf(p), now) { onOpenProject(p.notebook.id) }
                     }
                     item(key = "new") { SecondaryButton("New $projectWordLower", onNewProject, Modifier.fillMaxWidth(), leadingIcon = Icons.Rounded.Add) }
                 }
@@ -123,17 +169,13 @@ internal fun WorkProjectsPane(
                 }
                 items(everyone, key = { "p-" + it.id }) { p ->
                     val org = orgs.firstOrNull { it.id == p.orgId }?.name
-                    val uncertain = duplicates.any { (a, b) -> a.id == p.id || b.id == p.id }
                     PersonLine(
                         person = p,
                         subtitle = org,
-                        uncertain = uncertain,
+                        uncertain = uncertain(p),
                         onOpen = { onOpenPerson(p.id) },
-                        onConfirm = { duplicates.firstOrNull { (a, b) -> a.id == p.id || b.id == p.id }?.let { (a, b) ->
-                            val (from, into) = if (a.name.length >= b.name.length) b to a else a to b
-                            viewModel.merge(from, into)
-                        } },
-                        onDifferent = { duplicates.firstOrNull { (a, b) -> a.id == p.id || b.id == p.id }?.let { (a, b) -> viewModel.markDifferent(a, b) } }
+                        onConfirm = { onConfirm(p) },
+                        onDifferent = { onDifferent(p) }
                     )
                 }
             }

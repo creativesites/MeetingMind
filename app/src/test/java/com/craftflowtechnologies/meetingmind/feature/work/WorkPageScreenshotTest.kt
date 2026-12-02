@@ -146,15 +146,15 @@ class WorkPageScreenshotTest {
     @Composable private fun NotesCase(q: NotesQuery, s: PagedState<WorkNoteItem>) =
         NotesContent(q, s, now, emptyList(), emptySet(), rememberLazyListState(), NotesActions())
 
-    @Test fun home_populated_light() = shoot("home_populated", false) { HomeCase(homeModel(next, needs, listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
-    @Test fun home_populated_dark() = shoot("home_populated", true) { HomeCase(homeModel(next, needs, listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
+    @Test fun home_populated_light() = shoot("today_populated", false) { HomeCase(homeModel(next, needs, listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
+    @Test fun home_populated_dark() = shoot("today_populated", true) { HomeCase(homeModel(next, needs, listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
     // 1.3x font: the Today home must not clip at the largest common setting.
-    @Test fun home_populated_font13_light() = shoot("home_populated", false, 1.3f) { HomeCase(homeModel(next, needs, listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
-    @Test fun home_populated_font13_dark() = shoot("home_populated", true, 1.3f) { HomeCase(homeModel(next, needs, listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
-    @Test fun home_free_day_light() = shoot("home_free_day", false) { HomeCase(homeModel(WorkNow.Free("2 meetings earlier today", {}, {}), emptyList(), listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
-    @Test fun home_free_day_dark() = shoot("home_free_day", true) { HomeCase(homeModel(WorkNow.Free("2 meetings earlier today", {}, {}), emptyList(), listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
-    @Test fun home_first_day_light() = shoot("home_first_day", false) { HomeCase(homeModel(WorkNow.Free(null, {}, {}), full = false), recent = false) }
-    @Test fun home_first_day_dark() = shoot("home_first_day", true) { HomeCase(homeModel(WorkNow.Free(null, {}, {}), full = false), recent = false) }
+    @Test fun home_populated_font13_light() = shoot("today_populated", false, 1.3f) { HomeCase(homeModel(next, needs, listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
+    @Test fun home_populated_font13_dark() = shoot("today_populated", true, 1.3f) { HomeCase(homeModel(next, needs, listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
+    @Test fun home_free_day_light() = shoot("today_free", false) { HomeCase(homeModel(WorkNow.Free("2 meetings earlier today", {}, {}), emptyList(), listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
+    @Test fun home_free_day_dark() = shoot("today_free", true) { HomeCase(homeModel(WorkNow.Free("2 meetings earlier today", {}, {}), emptyList(), listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
+    @Test fun home_first_day_light() = shoot("today_empty", false) { HomeCase(homeModel(WorkNow.Free(null, {}, {}), full = false), recent = false) }
+    @Test fun home_first_day_dark() = shoot("today_empty", true) { HomeCase(homeModel(WorkNow.Free(null, {}, {}), full = false), recent = false) }
 
     @Test fun notes_populated_light() = shoot("notes_populated", false) { NotesCase(NotesQuery(), PagedState(notes, endReached = true)) }
     @Test fun notes_populated_dark() = shoot("notes_populated", true) { NotesCase(NotesQuery(), PagedState(notes, endReached = true)) }
