@@ -522,6 +522,20 @@ fun NoteEditorScreen(
     val titleFocus = remember { FocusRequester() }
     var titleFocused by remember { mutableStateOf(false) }
     // A brand-new, empty note opens with the caret in the title.
+    // Take it with you (Notes redesign N6): one sheet for copying, documents, subtitles, audio and a picture.
+    var takeIt by remember { mutableStateOf<TakeWhat?>(null) }
+    val saveTakeIt = rememberLauncherForActivityResult(object : androidx.activity.result.contract.ActivityResultContract<Pair<String, String>, Uri?>() {
+        override fun createIntent(context: android.content.Context, input: Pair<String, String>) =
+            android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT).addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                .setType(input.second).putExtra(android.content.Intent.EXTRA_TITLE, input.first)
+        override fun parseResult(resultCode: Int, intent: android.content.Intent?): Uri? = intent?.data.takeIf { resultCode == android.app.Activity.RESULT_OK }
+    }) { uri: Uri? ->
+        val file = viewModel.pendingTakeFile
+        viewModel.pendingTakeFile = null
+        takeIt = null
+        if (uri != null && file != null) viewModel.saveFileTo(uri, file)
+    }
+
     LaunchedEffect(loaded) {
         if (loaded && note?.title.isNullOrBlank() && blocks.all { it.type == NoteBlockType.PARAGRAPH && it.content.isEmpty } && !startWithMediaPicker) {
             runCatching { titleFocus.requestFocus() }
@@ -577,7 +591,7 @@ fun NoteEditorScreen(
                     IconButton(onClick = { viewModel.setPinned(!(note?.pinned ?: false)) }) {
                         Icon(if (note?.pinned == true) Icons.Filled.PushPin else Icons.Outlined.PushPin, contentDescription = if (note?.pinned == true) "Unpin" else "Pin", tint = if (note?.pinned == true) Accent else Ink)
                     }
-                    IconButton(onClick = { showExport = true }) { Icon(Icons.Filled.IosShare, contentDescription = "Export and share", tint = Ink) }
+                    IconButton(onClick = { takeIt = if (currentView == NoteOpenView.TRANSCRIPT) TakeWhat.TRANSCRIPT else TakeWhat.NOTE }) { Icon(Icons.Filled.IosShare, contentDescription = "Take it with you", tint = Ink) }
                 }
                 Box {
                     IconButton(onClick = { showMenu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Note options", tint = Ink) }
@@ -597,7 +611,7 @@ fun NoteEditorScreen(
                         })
                         DropdownMenuItem(text = { Text("Tidy into fewer blocks") }, leadingIcon = { Icon(Icons.Filled.ViewAgenda, null) }, onClick = { showMenu = false; viewModel.combineTextIntoMarkdown() })
                         DropdownMenuItem(text = { Text("Copy as…") }, leadingIcon = { Icon(Icons.Filled.ContentCopy, null) }, onClick = { showMenu = false; showCopyAs = true })
-                        DropdownMenuItem(text = { Text("Export & share") }, leadingIcon = { Icon(Icons.Filled.IosShare, null) }, onClick = { showMenu = false; showExport = true })
+                        DropdownMenuItem(text = { Text("Take it with you") }, leadingIcon = { Icon(Icons.Filled.IosShare, null) }, onClick = { showMenu = false; takeIt = TakeWhat.NOTE })
                         val canShareToFaithCircle = note?.let { n ->
                             !n.isPrivate && !noteStayOnDevice &&
                                 com.craftflowtechnologies.meetingmind.core.model.Workflows.space(n.workflow) != com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK
@@ -1154,6 +1168,55 @@ fun NoteEditorScreen(
         },
         onDismiss = { showCopyAs = false }
     )
+    takeIt?.let { initial ->
+        TakeItSheet(
+            title = note?.title?.ifBlank { null } ?: "Untitled note",
+            hasRecording = dockCard != null,
+            hasAudioFile = dockCard?.audioPath?.let { File(it).isFile } == true,
+            isPrivate = note?.isPrivate == true || noteStayOnDevice,
+            busy = exporting,
+            initialWhat = initial,
+            onCopy = { what ->
+                scope.launch {
+                    val text = viewModel.takeItText(what)
+                    if (text.isBlank()) { snackbar.showSnackbar("Nothing to copy yet"); return@launch }
+                    val clip = android.content.ClipData.newPlainText(note?.title ?: "Note", text)
+                    if (note?.isPrivate == true && android.os.Build.VERSION.SDK_INT >= 24) {
+                        clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+                    }
+                    context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(clip)
+                    takeIt = null
+                    snackbar.showSnackbar("Copied · ${com.craftflowtechnologies.meetingmind.core.notes.TranscriptText.wordCount(text)} words")
+                }
+            },
+            onSave = { what, how ->
+                if (how == TakeHow.PICTURE) { takeIt = null; sharePicture() } else scope.launch {
+                    exporting = true
+                    val file = viewModel.takeItFile(what, how)
+                    exporting = false
+                    if (file == null) { snackbar.showSnackbar("Couldn't make that file"); return@launch }
+                    viewModel.pendingTakeFile = file
+                    saveTakeIt.launch(file.name to takeItMime(file, viewModel.mimeFor(how)))
+                }
+            },
+            onShare = { what, how ->
+                if (how == TakeHow.PICTURE) { takeIt = null; sharePicture() } else scope.launch {
+                    exporting = true
+                    val file = viewModel.takeItFile(what, how)
+                    exporting = false
+                    if (file == null) { snackbar.showSnackbar("Couldn't make that file"); return@launch }
+                    takeIt = null
+                    val send = Intent(Intent.ACTION_SEND)
+                        .setType(takeItMime(file, viewModel.mimeFor(how)))
+                        .putExtra(Intent.EXTRA_STREAM, viewModel.shareableUri(file))
+                        .putExtra(Intent.EXTRA_SUBJECT, note?.title?.ifBlank { null } ?: "Note")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    context.startActivity(Intent.createChooser(send, "Send to an app"))
+                }
+            },
+            onDismiss = { takeIt = null }
+        )
+    }
     if (showExport) ExportSheet(
         isPrivate = note?.isPrivate == true,
         busy = exporting,
@@ -1816,6 +1879,17 @@ private fun NoteEditorSkeleton(modifier: Modifier = Modifier) {
 
 /** How many separate lines of your own text before the editor offers to make them one block. */
 private const val TIDY_SUGGEST_AT = 25
+
+/** The type to send [file] as: what its extension says, else [fallback]. */
+private fun takeItMime(file: File, fallback: String): String = when (file.extension.lowercase()) {
+    "txt" -> "text/plain"
+    "md" -> "text/markdown"
+    "pdf" -> "application/pdf"
+    "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    "srt" -> "application/x-subrip"
+    "vtt" -> "text/vtt"
+    else -> android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: fallback
+}
 
 /** A switch of view this soon after opening counts toward the person's own default for the type. */
 private const val OPEN_VIEW_SETTLE_MS = 15_000L

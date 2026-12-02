@@ -1489,6 +1489,18 @@ class NoteEditorViewModel(application: Application, val noteId: String) : Androi
 
     /** What the person chose in the export sheet before the system file picker opened; lives here so it survives the picker. */
     var pendingExport: Pair<ExportFormat, Boolean>? = null
+    /** A "Take it with you" file waiting for the person to pick where it's saved. */
+    var pendingTakeFile: File? = null
+
+    /** Copies [file] to where the person chose to save it. */
+    fun saveFileTo(uri: Uri, file: File) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { getApplication<Application>().contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } } != null }.getOrDefault(false)
+            }
+            _message.value = if (ok) "Saved ${file.name}" else "Couldn't save that file"
+        }
+    }
     private var lastExportError: String? = null
 
     /**
@@ -1541,12 +1553,9 @@ class NoteEditorViewModel(application: Application, val noteId: String) : Androi
         _blocks.value.firstOrNull { it.type == NoteBlockType.RECORDING }?.payload?.get(NoteBlock.PAYLOAD_MEETING_ID)
 
     /** A recording's transcript as plain text, with speakers' current names. */
-    private suspend fun transcriptText(meetingId: String): String = withContext(Dispatchers.IO) {
-        val segments = transcriptOf(meetingId)
-        val speakers = database.speakerDao().getSpeakersForMeetingDirect(meetingId).map {
-            Speaker(it.id, it.meetingId, it.speakerIndex, it.originalLabel, it.customName, it.colorHex, it.confidence)
-        }
-        TranscriptText.format(segments, speakers, TranscriptCopyOptions(speakers = true))
+    private suspend fun transcriptText(meetingId: String): String {
+        val (segments, speakers) = transcriptWithSpeakers(meetingId)
+        return TranscriptText.format(segments, speakers, TranscriptCopyOptions(speakers = true))
     }
 
     /** The text of what [what] names, as plain words. A note with a transcript puts a rule and a heading between them. */
