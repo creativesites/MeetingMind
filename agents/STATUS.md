@@ -1,6 +1,16 @@
 # Status
 
-Updated: 2026-11-27. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 52 (`1.0-v52`), Room schema 34.
+Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 53 (`1.0-v53`), Room schema 35.
+
+## Learning homes, study studio, titles and questions (2026-12-02)
+- **Approved design:** `design/learning-homes/` (canvas "MeetingMind: Learning homes redesign"). Every Learning screen works in light and dark.
+- **Learn home style (main home):** `feature/learn/mainhome`: morning (today's classes, Record this class, warm-up), evening (night sky, Tonight's path, from class today, exams), first day (courses, class times, first lecture). Class times: `ClassTimetableStore` (by hand) plus calendar events matched to course names/codes when calendar access is granted.
+- **Learning space home:** resume card, the shelf (course spines, gold solid ribbon, exam badge), slipping ideas, practise by type (`PracticeStyle` route param), lectures with filters, exam-week mode (exam within 14 days), empty state.
+- **Study studio (lesson):** Notes · Study · Practice tabs (`LectureTabs`, also on lecture notes), lecture-in-parts map, blocks (chart with explorable slider, formula, table, timeline, cards, views, worked example, code), exam-style checks (worked number, choice, read the graph, explain, argue marked by `LessonAnswerMarker`, order, recall, code trace). Contract: `feature/learn/StudyBlocks.kt`. Kits made before this keep their quick checks.
+- **Subject-aware content:** `SubjectStyle` from the session's `SubjectDomain` picks blocks and the question mix; everything needs a lecture time or quote or is dropped (`ai/learning/StudyStudio.kt`, `core/learning/LectureQuestions.kt`). No template cards; the 34→35 migration dismisses old "Define X and explain its significance" cards and placeholder concepts.
+- **Titles follow the note:** `LearningRepository.onNoteTitleChanged` from every note title write; rename lecture (renames the note) and rename course in Learning.
+- **Data-loss fix:** learning session/concept/activity DAOs used INSERT OR REPLACE, whose delete cascaded to activities, attempts and schedules (pausing or re-courseing a lecture erased progress). Now `@Upsert` (`LearningUpsertKeepsProgressTest`).
+- **Not done:** warm-up answers not saved; Board opens the importer (no camera flow); quick-topic practice has no entry point; exam-week mock-day marker; "Making n%" shows "Making lesson…". Not verified on a device.
 
 ## Learning, Personal and tiering: production pass (2026-11-27)
 - **One branch has everything:** Learning on the Study design, `ccr-4eced482-bn5f1l` (Learning v1, garden Personal), and `release/1.0-paid-launch` (Sanctuary Personal, schema 32 variant) are merged here.
