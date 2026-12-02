@@ -4,6 +4,10 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.craftflowtechnologies.meetingmind.core.learning.DueCard
+import com.craftflowtechnologies.meetingmind.core.learning.LectureQuestions
+import com.craftflowtechnologies.meetingmind.core.model.LearningSession
+import com.craftflowtechnologies.meetingmind.ai.learning.LessonAnswerMarker
+import com.craftflowtechnologies.meetingmind.feature.learn.lesson.LessonAi
 import com.craftflowtechnologies.meetingmind.core.learning.NumberCheck
 import com.craftflowtechnologies.meetingmind.core.learning.RoundAnswer
 import com.craftflowtechnologies.meetingmind.core.learning.RoundComposer
@@ -64,7 +68,9 @@ sealed interface PracticeScope {
 class PracticeViewModel(
     application: Application,
     private val scope: PracticeScope = PracticeScope.AllDue,
-    private val services: StudyServices = StudyServices.forApp(application)
+    private val services: StudyServices = StudyServices.forApp(application),
+    /** Marks typed answers. Offline it falls back to a key-word check, and says so. */
+    private val marker: AnswerMarker = LessonAnswerMarker.forEngine(LessonAi.engine(application))
 ) : AndroidViewModel(application) {
 
     private val _state = MutableStateFlow(PracticeState(loading = true))
@@ -87,6 +93,8 @@ class PracticeViewModel(
     private val persistLock = Mutex()
     /** A short answer as typed, saved with the learner's rating. */
     private var typedResponse = ""
+    /** The lecture's words per session, sent with a marking prompt. */
+    private val lectureTexts = mutableMapOf<String, String>()
 
     init {
         viewModelScope.launch { load() }
@@ -98,6 +106,7 @@ class PracticeViewModel(
         val all = services.snapshots.sessions()
         val relevant = sessionsIn(all)
         sessionIds = relevant.map { it.session.id }.toSet()
+        for (snap in relevant) lectureTexts[snap.session.id] = lectureTextOf(snap.session)
         starsBefore = starsOf(all, now)
 
         val candidates = relevant.flatMap { snap ->
@@ -122,14 +131,60 @@ class PracticeViewModel(
         }
         index = 0
         val first = queue.firstOrNull()
+        val fromGeneralKnowledge = queue.any { cards[it.activityId]?.activity?.extras?.kind == LectureQuestions.GeneralKnowledgeKind }
         _state.value = PracticeState(
             loading = false,
             total = queue.size,
             index = 0,
             current = first,
             recallHints = first?.let { hintsFor(it) }.orEmpty(),
-            emptyMessage = if (queue.isEmpty()) emptyMessageFor() else null
+            emptyMessage = if (queue.isEmpty()) emptyMessageFor() else null,
+            notice = if (fromGeneralKnowledge) LectureQuestions.GeneralKnowledgeLabel else null
         )
+    }
+
+    /** The lecture's words for a session, or empty when it has no transcript. */
+    private suspend fun lectureTextOf(session: LearningSession): String = runCatching {
+        val meetingId = session.meetingId ?: services.learning.meetingIdForNote(session.noteId)
+        meetingId?.let { id -> services.transcripts.getTranscriptDirect(id).segments.joinToString(" ") { it.text } }.orEmpty()
+    }.getOrDefault("")
+
+    /**
+     * A typed written answer is marked against the rubric and the lecture. A mark of at least half is right. When the
+     * marker could not answer at all, nothing is recorded and the learner can try again.
+     */
+    private fun markWritten(item: PracticeWritten, text: String) {
+        val check = StudyCheck(
+            id = item.activityId,
+            kind = CheckKind.ARGUE,
+            prompt = item.prompt,
+            answer = item.modelAnswer,
+            rubric = item.rubric,
+            marks = item.marks,
+            sourceMs = item.sourceMs
+        )
+        val lecture = lectureTexts[cards[item.activityId]?.sessionId].orEmpty()
+        _state.update { it.copy(marking = true) }
+        viewModelScope.launch {
+            val result = marker.mark(check, text, lecture).getOrNull()
+            if (result == null) {
+                _state.update { it.copy(marking = false) }
+                return@launch
+            }
+            _state.update { it.copy(marking = false) }
+            val why = buildString {
+                appendLine(result.headline)
+                if (result.met.isNotEmpty()) {
+                    appendLine("Met:")
+                    result.met.forEach { appendLine("- $it") }
+                }
+                if (result.toImprove.isNotEmpty()) {
+                    appendLine("To earn more:")
+                    result.toImprove.forEach { appendLine("- $it") }
+                }
+            }.trimEnd()
+            grade(item, response = text, correct = result.score * 2 >= result.outOf, rating = null, chosen = null, why = why)
+        }
     }
 
     /**
@@ -198,6 +253,7 @@ class PracticeViewModel(
             is PracticeAnswer.Match -> (item as? PracticeMatch)?.let { gradeMatch(it, answer.termToMeaning) }
             is PracticeAnswer.Order -> (item as? PracticeOrder)?.let { gradeOrder(it, answer.order) }
             is PracticeAnswer.Number -> (item as? PracticeNumber)?.let { gradeNumber(it, answer.value) }
+            is PracticeAnswer.Written -> (item as? PracticeWritten)?.let { markWritten(it, answer.text) }
             is PracticeAnswer.Typed -> if (item is PracticeShortAnswer) {
                 typedResponse = answer.text
                 _state.update { it.copy(revealed = true) }
@@ -463,6 +519,7 @@ class PracticeViewModel(
         is PracticeFillGap -> item.fullLine
         is PracticeMatch -> item.terms.indices.joinToString("\n") { "${item.terms[it]}: ${item.meanings[it]}" }
         is PracticeOrder -> item.steps.joinToString("\n")
+        is PracticeWritten -> item.modelAnswer
         is PracticeNumber -> item.answer.ifBlank { "${numberText(item.numericAnswer)} ${item.unit}".trim() }
         is PracticeWorked -> item.answer
         is PracticeShortAnswer -> item.modelAnswer

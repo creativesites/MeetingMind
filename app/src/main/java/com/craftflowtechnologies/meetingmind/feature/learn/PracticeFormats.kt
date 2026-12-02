@@ -172,6 +172,9 @@ sealed interface PracticeAnswer {
 
     /** Number entry: the number the learner typed, checked within the item's tolerance. */
     data class Number(val value: Double) : PracticeAnswer
+
+    /** Written answer: the text the learner typed, marked by the lecture against the rubric. */
+    data class Written(val text: String) : PracticeAnswer
 }
 
 /**
@@ -199,3 +202,23 @@ data class PracticeNumber(
 /** A number as the learner reads it: 12 not 12.0. */
 fun numberText(n: Double): String =
     if (n % 1.0 == 0.0 && kotlin.math.abs(n) < 1e15) n.toLong().toString() else n.toString()
+
+/**
+ * A written answer (argue, explain why): the learner types it, the lecture marks it against [rubric], and the
+ * headline, the points met and what would earn more marks come back. Offline, a key-word check says so.
+ */
+data class PracticeWritten(
+    override val activityId: String,
+    override val conceptId: String?,
+    override val sourceLabel: String,
+    override val sourceStartMs: Long?,
+    override val sourceEndMs: Long?,
+    override val meetingId: String?,
+    val prompt: String,
+    /** The model answer, shown after marking. */
+    val modelAnswer: String,
+    val rubric: List<String>,
+    val marks: Int,
+    /** Where in the lecture the answer is, for "Hear your lecturer". */
+    val sourceMs: Long?
+) : PracticeItem

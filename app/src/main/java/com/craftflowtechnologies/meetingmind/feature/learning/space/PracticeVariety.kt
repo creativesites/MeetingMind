@@ -49,7 +49,9 @@ enum class PracticeFormat(val stage: PracticeStage) {
     SHORT(PracticeStage.APPLY),
     EXPLAIN(PracticeStage.EXPLAIN),
     /** A calculation answered by typing a number, checked within a tolerance, then the steps. */
-    NUMBER(PracticeStage.APPLY);
+    NUMBER(PracticeStage.APPLY),
+    /** A typed written answer (argue, explain why), marked against the rubric and the lecture. */
+    WRITTEN(PracticeStage.EXPLAIN);
 
     /** Written to [ActivityAttempt.feedback], so the next session can rotate away from it. */
     val tag: String get() = "$TagPrefix$name"
@@ -127,7 +129,9 @@ data class PracticeVariant(
     val conceptDerived: Boolean = false,
     val numericAnswer: Double? = null,
     val unit: String = "",
-    val tolerance: Double? = null
+    val tolerance: Double? = null,
+    /** WRITTEN: the marks the answer is worth (one per rubric point when the lecture gives none). */
+    val marks: Int? = null
 ) {
     val stage: PracticeStage get() = format.stage
 }
@@ -294,11 +298,12 @@ fun nativeVariant(activity: LearningActivity): PracticeVariant {
             body = activity.prompt, steps = activity.options, displayOrder = derangement(activity.options.size, mix(0L, activity.id)),
             answer = activity.options.joinToString("\n")
         )
-        // Argue and explain-why are written answers, marked by the rubric points the lecture supports.
+        // Argue and explain-why are typed answers, marked against the rubric points the lecture supports.
         activity.type == LearningActivityType.ARGUE || activity.type == LearningActivityType.EXPLAIN_WHY -> PracticeVariant(
-            activity.id, PracticeFormat.EXPLAIN, PracticePrompt.AS_WRITTEN,
+            activity.id, PracticeFormat.WRITTEN, PracticePrompt.AS_WRITTEN,
             body = activity.prompt, subject = activity.prompt, answer = activity.expectedAnswer,
-            keyPoints = activity.extras.rubricPoints.ifEmpty { keyPointsOf(activity.expectedAnswer) }
+            keyPoints = activity.extras.rubricPoints.ifEmpty { keyPointsOf(activity.expectedAnswer) },
+            marks = activity.extras.marks
         )
         activity.type == LearningActivityType.WORKED_PROBLEM && activity.extras.numericAnswer != null -> PracticeVariant(
             activity.id, PracticeFormat.NUMBER, PracticePrompt.AS_WRITTEN,

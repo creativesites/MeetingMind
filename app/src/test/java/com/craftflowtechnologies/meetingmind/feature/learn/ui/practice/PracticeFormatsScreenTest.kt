@@ -19,6 +19,7 @@ import com.craftflowtechnologies.meetingmind.feature.learn.PracticeState
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeTrueFalse
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeWhichIdea
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeWorked
+import com.craftflowtechnologies.meetingmind.feature.learn.PracticeWritten
 import com.craftflowtechnologies.meetingmind.feature.learn.RecallButton
 import com.craftflowtechnologies.meetingmind.feature.learn.ui.LearnHarness
 import org.junit.Assert.assertEquals
@@ -113,9 +114,23 @@ internal object FormatSamples {
         keyPoints = listOf("names who gained the vote", "names who stayed excluded", "weighs the change against its limits")
     )
 
-    fun state(item: PracticeItem, feedback: AnswerFeedback? = null, revealed: Boolean = false) = PracticeState(
-        loading = false, total = 8, index = 4, current = item, feedback = feedback, revealed = revealed,
-        recallHints = RecallButton.values().associateWith { "Back tomorrow" }
+    fun written() = PracticeWritten(
+        activityId = "written", conceptId = "c-rev", sourceLabel = SRC, sourceStartMs = 58_000L, sourceEndMs = 66_000L,
+        meetingId = "m1", prompt = "To what extent did the 1832 Reform Act change who could vote? (4 marks)",
+        modelAnswer = "It widened the franchise to male householders in boroughs, but most men and all women stayed out.",
+        rubric = listOf("names who gained the vote", "names who stayed excluded", "weighs the change against its limits"),
+        marks = 4, sourceMs = 58_000L
+    )
+
+    fun state(
+        item: PracticeItem,
+        feedback: AnswerFeedback? = null,
+        revealed: Boolean = false,
+        index: Int = 4,
+        notice: String? = null
+    ) = PracticeState(
+        loading = false, total = 8, index = index, current = item, feedback = feedback, revealed = revealed,
+        recallHints = RecallButton.values().associateWith { "Back tomorrow" }, notice = notice
     )
 }
 

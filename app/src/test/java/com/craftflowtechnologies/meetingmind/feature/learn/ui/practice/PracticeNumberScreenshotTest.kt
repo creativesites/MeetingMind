@@ -57,6 +57,20 @@ class PracticeNumberScreenshotTest {
         )
     )
 
+    @Test fun `written answer, before marking, light`() =
+        shot("written_light", false, FormatSamples.state(FormatSamples.written(), index = 0, notice = "From general knowledge, not one of your lectures"))
+
+    @Test fun `written answer, marked, dark`() = shot(
+        "written_marked_dark", true,
+        FormatSamples.state(
+            FormatSamples.written(),
+            AnswerFeedback(
+                chosenIndex = null, correct = false, nextLine = "This one comes back in 3 questions",
+                why = "2 of 4. A solid start.\nMet:\n- names who gained the vote\nTo earn more:\n- Add: names who stayed excluded (lecture 12:40)"
+            )
+        )
+    )
+
     @Test fun `argue a point, before the answer, light`() =
         shot("argue_light", false, FormatSamples.state(FormatSamples.argue()))
 

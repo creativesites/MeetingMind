@@ -126,6 +126,25 @@ class LearningAiEngine(
         }
     }
 
+    /**
+     * Practice questions about a typed topic with no lecture, from general knowledge. Null when no AI answered, so the
+     * caller can say what to do instead. The questions are labelled as general knowledge wherever they are shown.
+     */
+    suspend fun synthesizeGeneralTopic(sessionId: String, topic: String, domain: SubjectDomain): LectureSynthesis? {
+        val prompt = buildString {
+            appendLine("You are an expert university professor in ${domain.displayName}.")
+            appendLine("Write exam-style practice questions on the topic: $topic.")
+            appendLine("These come from general knowledge, not from a lecture. Do not invent a lecturer's quote or a time.")
+            appendLine("Question mix for this subject: ${questionMixFor(domain.style())}")
+            appendLine("Never write \"Define X and explain its significance\" or any boilerplate. Each answer must be checkable.")
+            appendLine("Respond with JSON: {\"summary\": \"One line on the topic\", \"concepts\": [], \"questions\": [{\"type\": \"EXPLAIN_WHY\", \"prompt\": \"Exam-style question\", \"answer\": \"Model answer\", \"options\": [], \"numericAnswer\": 0, \"unit\": \"\", \"steps\": [], \"marks\": 4, \"rubricPoints\": []}], \"examHints\": [], \"confusionUnpacks\": []}")
+        }
+        val response = generateText(prompt, SYNTHESIS_SCHEMA) ?: return null
+        return runCatching {
+            parseSynthesisJson(sessionId, stripMarkdownCodeFences(response), domain, lectureText = "", generalKnowledge = true)
+        }.getOrNull()
+    }
+
     suspend fun synthesizeLecture(
         noteId: String,
         sessionId: String,
@@ -349,7 +368,8 @@ class LearningAiEngine(
         json: String,
         domain: SubjectDomain,
         lectureText: String = "",
-        lectureEndMs: Long = Long.MAX_VALUE
+        lectureEndMs: Long = Long.MAX_VALUE,
+        generalKnowledge: Boolean = false
     ): LectureSynthesis {
         val cleanedJson = stripMarkdownCodeFences(json)
         val obj = JSONObject(cleanedJson)
@@ -421,7 +441,8 @@ class LearningAiEngine(
         }
 
         // Grounded, non-boilerplate, deduplicated, and definition cards capped (LectureQuestions.validate).
-        val validated = LectureQuestions.validate(drafts, lectureText, domain.style(), lectureEndMs)
+        val validated = LectureQuestions.validate(drafts, lectureText, domain.style(), lectureEndMs, generalKnowledge)
+            .map { if (generalKnowledge) it.copy(kind = LectureQuestions.GeneralKnowledgeKind) else it }
         val activitiesList = mutableListOf<LearningActivity>()
         validated.forEachIndexed { i, d ->
             val conceptKey = d.conceptName.orEmpty()
@@ -1005,7 +1026,7 @@ class LearningAiEngine(
     }
 
     private companion object {
-        const val SYNTHESIS_SCHEMA = """{"type":"object","properties":{"summary":{"type":"string"},"concepts":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"},"importance":{"type":"string"},"formula":{"type":"string"}},"required":["name","description"]}},"questions":{"type":"array","items":{"type":"object","properties":{"type":{"type":"string"},"prompt":{"type":"string"},"answer":{"type":"string"},"quote":{"type":"string"},"timeSec":{"type":"number"},"options":{"type":"array","items":{"type":"string"}},"numericAnswer":{"type":"number"},"unit":{"type":"string"},"tolerance":{"type":"number"},"steps":{"type":"array","items":{"type":"string"}},"marks":{"type":"integer"},"rubricPoints":{"type":"array","items":{"type":"string"}},"concept":{"type":"string"}},"required":["prompt","answer","quote","type"]}},"examHints":{"type":"array","items":{"type":"string"}},"confusionUnpacks":{"type":"array","items":{"type":"string"}}},"required":["summary","concepts","questions"]}"""
+        const val SYNTHESIS_SCHEMA = """{"type":"object","properties":{"summary":{"type":"string"},"concepts":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"},"importance":{"type":"string"},"formula":{"type":"string"}},"required":["name","description"]}},"questions":{"type":"array","items":{"type":"object","properties":{"type":{"type":"string"},"prompt":{"type":"string"},"answer":{"type":"string"},"quote":{"type":"string"},"timeSec":{"type":"number"},"options":{"type":"array","items":{"type":"string"}},"numericAnswer":{"type":"number"},"unit":{"type":"string"},"tolerance":{"type":"number"},"steps":{"type":"array","items":{"type":"string"}},"marks":{"type":"integer"},"rubricPoints":{"type":"array","items":{"type":"string"}},"concept":{"type":"string"}},"required":["prompt","answer","type"]}},"examHints":{"type":"array","items":{"type":"string"}},"confusionUnpacks":{"type":"array","items":{"type":"string"}}},"required":["summary","concepts","questions"]}"""
         const val TEACHBACK_SCHEMA = """{"type":"object","properties":{"overall":{"type":"string"},"score":{"type":"integer"},"summary":{"type":"string"},"missing":{"type":"array","items":{"type":"string"}},"socraticFollowUp":{"type":"string"},"criteria":{"type":"array","items":{"type":"object","properties":{"claim":{"type":"string"},"status":{"type":"string"},"feedback":{"type":"string"}},"required":["claim","status"]}}},"required":["overall","score","summary"]}"""
         const val STUDY_MARK_SCHEMA = """{"type":"object","properties":{"score":{"type":"integer"},"outOf":{"type":"integer"},"headline":{"type":"string"},"met":{"type":"array","items":{"type":"string"}},"toImprove":{"type":"array","items":{"type":"string"}}},"required":["score","headline"]}"""
         const val MISTAKE_SCHEMA = """{"type":"object","properties":{"rootMisconception":{"type":"string"},"correctMentalModel":{"type":"string"},"stepByStepCorrection":{"type":"string"}},"required":["rootMisconception","correctMentalModel","stepByStepCorrection"]}"""

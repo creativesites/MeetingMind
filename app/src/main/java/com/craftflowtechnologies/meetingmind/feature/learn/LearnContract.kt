@@ -363,7 +363,11 @@ data class PracticeState(
     /** Non-null when the round is over. */
     val result: RoundResult? = null,
     /** Non-null when there is nothing to practise or generation failed. */
-    val emptyMessage: String? = null
+    val emptyMessage: String? = null,
+    /** A written answer is being marked. */
+    val marking: Boolean = false,
+    /** Shown once at the top of the round, e.g. the general-knowledge label. */
+    val notice: String? = null
 )
 
 // ---------------------------------------------------------------------------------------------

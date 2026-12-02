@@ -59,6 +59,17 @@ object LectureQuestions {
     /** A set holds at most this share of definition-style questions. */
     const val MaxDefinitionShare = 0.2
 
+    /** [LearningActivity.extras] kind of a question made from general knowledge (a topic, not a lecture). */
+    const val GeneralKnowledgeKind = "GENERAL"
+
+    /** Shown once at the top of practice made from general knowledge. */
+    const val GeneralKnowledgeLabel = "From general knowledge, not one of your lectures"
+
+    /** Shown for a topic typed with no lecture and no AI: what to do next, never an empty screen. */
+    fun noAiTopicMessage(topic: String): String =
+        "There is nothing to practise yet on \"$topic\". Record or import a lecture on it, or turn on online AI " +
+            "to make questions from general knowledge."
+
     private val boilerplate = listOf(
         "explain the significance", "in this context", "key concept introduced", "unrelated constant",
         "inverse boundary condition", "secondary side-effect", "invariant regardless", "regarding ",
@@ -83,12 +94,14 @@ object LectureQuestions {
         drafts: List<DraftQuestion>,
         lectureText: String,
         style: SubjectStyle,
-        lectureEndMs: Long = Long.MAX_VALUE
+        lectureEndMs: Long = Long.MAX_VALUE,
+        /** A topic with no lecture: questions come from general knowledge, so no evidence is required. */
+        generalKnowledge: Boolean = false
     ): List<DraftQuestion> {
         val lecture = normalized(lectureText)
         val kept = mutableListOf<DraftQuestion>()
         for (raw in drafts) {
-            val d = repaired(raw, lecture, lectureEndMs) ?: continue
+            val d = repaired(raw, lecture, lectureEndMs, generalKnowledge) ?: continue
             if (kept.any { similar(it.prompt, d.prompt) }) continue
             kept += d
         }
@@ -103,11 +116,11 @@ object LectureQuestions {
     }
 
     /** One question checked and repaired, or null when it must be dropped. */
-    private fun repaired(d: DraftQuestion, lecture: String, lectureEndMs: Long): DraftQuestion? {
+    private fun repaired(d: DraftQuestion, lecture: String, lectureEndMs: Long, generalKnowledge: Boolean): DraftQuestion? {
         val prompt = d.prompt.trim()
         if (prompt.length < 12) return null
         if (boilerplate.any { prompt.lowercase().contains(it) }) return null
-        if (!grounded(d, lecture, lectureEndMs)) return null
+        if (!generalKnowledge && !grounded(d, lecture, lectureEndMs)) return null
 
         return when (d.type) {
             LearningActivityType.WORKED_PROBLEM -> when {
@@ -123,7 +136,7 @@ object LectureQuestions {
                 if (options.size < 3) return null
                 // Plausible: the wrong options are the lecture's own words, not made-up foils.
                 val distractors = options.filter { it != correct }
-                if (distractors.count { normalized(it).length >= 3 && lecture.contains(normalized(it)) } < 2) return null
+                if (!generalKnowledge && distractors.count { normalized(it).length >= 3 && lecture.contains(normalized(it)) } < 2) return null
                 if (distractors.any { o -> boilerplate.any { o.lowercase().contains(it) } }) return null
                 d.copy(prompt = prompt, options = options, answer = correct)
             }
