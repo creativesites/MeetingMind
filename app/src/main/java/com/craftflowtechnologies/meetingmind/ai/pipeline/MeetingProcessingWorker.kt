@@ -1,5 +1,12 @@
 package com.craftflowtechnologies.meetingmind.ai.pipeline
 
+import com.craftflowtechnologies.meetingmind.core.usage.ActiveAiJob
+import com.craftflowtechnologies.meetingmind.core.usage.AiActivity
+import com.craftflowtechnologies.meetingmind.core.usage.AiRoutingPrefsStore
+import com.craftflowtechnologies.meetingmind.core.usage.MeetingProcessingChoices
+import com.craftflowtechnologies.meetingmind.core.usage.PreflightRule
+import com.craftflowtechnologies.meetingmind.core.usage.route
+
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -65,6 +72,21 @@ class MeetingProcessingWorker(
             com.craftflowtechnologies.meetingmind.core.model.ProcessingProfile.fromNameOrDefault(inputData.getString(KEY_PROCESSING_PROFILE))
         )
 
+        // Where this recording is processed: the person's pre-flight choice, or the default for it. Cloud is only
+        // used when managed AI is configured (a key or the managed route), so the activity below says the truth.
+        val cloudConfigured = processingProfile == com.craftflowtechnologies.meetingmind.core.model.ProcessingProfile.INTERNET &&
+            com.craftflowtechnologies.meetingmind.ai.cloud.CloudAi.transport(applicationContext).refreshConfigured()
+        val processingChoice = MeetingProcessingChoices.get(applicationContext, meetingId) ?: run {
+            val facts = PreflightRule.facts(
+                usage = com.craftflowtechnologies.meetingmind.ai.cloud.UsageMeter.state.value,
+                closedTesting = com.craftflowtechnologies.meetingmind.core.billing.ClosedTesting.allAccess,
+                cloudWouldBeUsed = cloudConfigured,
+                durationMs = durationMs
+            )
+            PreflightRule.defaultChoice(facts, AiRoutingPrefsStore.load(applicationContext))
+        }
+        val route = processingChoice.route(cloudAllowed = processingProfile == com.craftflowtechnologies.meetingmind.core.model.ProcessingProfile.INTERNET)
+
         val database = MeetMindDatabase.getInstance(applicationContext)
         var lastForegroundUpdate = 0L
         var wakeLock: PowerManager.WakeLock? = null
@@ -86,7 +108,19 @@ class MeetingProcessingWorker(
                 .apply { setReferenceCounted(false); acquire(WAKE_LOCK_TIMEOUT_MS) }
 
             val pipeline = MeetingProcessingPipeline(applicationContext, database)
-            val resultMeeting = pipeline.processMeeting(
+            // Shown by Glow ("Writing notes for …") while cloud AI works on this recording; cleared however it ends.
+            val cloudJob = route.usesCloud && cloudConfigured
+            if (cloudJob) {
+                AiActivity.start(
+                    ActiveAiJob(
+                        title = "Writing notes for $recordingTitle",
+                        estimatedMinutes = if (route.transcription == com.craftflowtechnologies.meetingmind.core.model.ProcessingProfile.INTERNET)
+                            PreflightRule.minutesOf(durationMs).toInt() else null,
+                        noteId = database.meetingDao().getMeetingById(meetingId)?.noteId
+                    )
+                )
+            }
+            val resultMeeting = try { pipeline.processMeeting(
                 meetingId = meetingId,
                 audioFile = File(audioPath),
                 totalDurationMs = durationMs,
@@ -97,6 +131,7 @@ class MeetingProcessingWorker(
                 cleanupMode = cleanupMode,
                 diarizationStrategy = diarizationStrategy,
                 processingProfile = processingProfile,
+                processingChoice = processingChoice,
                 onProgress = { step, percent, stage ->
                     // onProgress is a plain (non-suspend) callback invoked from the pipeline's
                     // coroutine; runBlocking is safe here because doWork is already off the main
@@ -120,7 +155,7 @@ class MeetingProcessingWorker(
                         }
                     }
                 }
-            )
+            ) } finally { if (cloudJob) AiActivity.finish() }
             val outcome = when (resultMeeting.status) {
                 // Ready without a summary and with no language model on the phone: the transcript is
                 // complete, so say that and point at the model download instead of a plain "ready".
