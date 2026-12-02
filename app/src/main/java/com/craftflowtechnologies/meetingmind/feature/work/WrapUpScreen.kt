@@ -6,6 +6,8 @@ import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,6 +85,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -469,9 +472,10 @@ internal fun WrapUpContent(
                 }
                 statusSlot()
                 if (pills.isNotEmpty()) {
-                    FlowRow(
-                        Modifier.fillMaxWidth().padding(start = MM.space.l, end = MM.space.l, top = MM.space.m),
-                        horizontalArrangement = Arrangement.spacedBy(MM.space.s), verticalArrangement = Arrangement.spacedBy(MM.space.xs)
+                    // One row that scrolls sideways, so the pills never wrap onto a second line.
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = MM.space.m).horizontalScroll(rememberScrollState()).padding(horizontal = MM.space.l),
+                        horizontalArrangement = Arrangement.spacedBy(MM.space.s), verticalAlignment = Alignment.CenterVertically
                     ) {
                         pills.forEach { p -> CountPill(p.label) { scope.launch { listState.animateScrollToItem(p.at) } } }
                     }
@@ -744,7 +748,7 @@ private fun KindGlyph(f: Finding) {
     }
 }
 
-/** Text that shows up to three lines, then "More" to open the rest. Never cut with an ellipsis. */
+/** Text that shows up to three lines with an ellipsis, then a compact "More" under it when it overflows. */
 @Composable
 private fun ExpandableText(text: String) {
     val c = MM.colors
@@ -754,11 +758,16 @@ private fun ExpandableText(text: String) {
         Text(
             text, style = MM.type.body, color = c.ink,
             maxLines = if (expanded) Int.MAX_VALUE else 3,
-            overflow = TextOverflow.Clip,
+            overflow = if (expanded) TextOverflow.Clip else TextOverflow.Ellipsis,
             onTextLayout = { if (!expanded && it.hasVisualOverflow) overflowing = true }
         )
         if (overflowing || expanded) {
-            TextAction(if (expanded) "Less" else "More", onClick = { expanded = !expanded })
+            // A compact link under the text, at its start. The whole row is the touch target for opening the item.
+            Text(
+                if (expanded) "Less" else "More",
+                style = MM.type.secondary.copy(fontWeight = FontWeight.SemiBold), color = c.accent,
+                modifier = Modifier.clickable(role = Role.Button) { expanded = !expanded }.padding(vertical = MM.space.xs)
+            )
         }
     }
 }
