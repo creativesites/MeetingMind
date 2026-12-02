@@ -116,7 +116,7 @@ object NoteRecipes {
             ),
             RecipeSection("next", "Next steps and dates", "`- [ ]` for each step and date that was given.")
         ),
-        gistTitle = "Reason for the visit",
+        gistTitle = "The visit in brief",
         todoTitle = "Next steps and dates",
         decidedTitle = null,
         openTitle = null,
@@ -151,7 +151,7 @@ object NoteRecipes {
             RecipeSection("worked", "Worked examples", "Each example with its steps, as given."),
             RecipeSection("check", "Check yourself", "2–3 questions the reader can answer from these notes.")
         ),
-        gistTitle = "The lecture in parts",
+        gistTitle = "In brief",
         todoTitle = null,
         decidedTitle = null,
         openTitle = null,
@@ -170,7 +170,7 @@ object NoteRecipes {
             RecipeSection("live", "Live it this week", "Only what the speaker asked people to do."),
             RecipeSection("group", "For your small group", "Questions to discuss, drawn from the message.")
         ),
-        gistTitle = "The message in one line",
+        gistTitle = "The message",
         todoTitle = null,
         decidedTitle = null,
         openTitle = null,
@@ -189,7 +189,7 @@ object NoteRecipes {
             RecipeSection("scripture", "Scripture you mentioned", "Verses you named or read, with references. Never interpret Scripture."),
             RecipeSection("grateful", "Grateful for", "Only in a gratitude note: what you named, as a short list.")
         ),
-        gistTitle = "Your words, tidied",
+        gistTitle = "In short",
         todoTitle = null,
         decidedTitle = null,
         openTitle = null,
@@ -205,7 +205,7 @@ object NoteRecipes {
             RecipeSection("reminders", "Reminders you gave yourself", "Only in a memo: things you asked yourself to remember or do."),
             RecipeSection("come_back", "Something to come back to", "One thing worth returning to, in your words.")
         ),
-        gistTitle = "Your words, tidied",
+        gistTitle = "In short",
         todoTitle = null,
         decidedTitle = null,
         openTitle = null,
@@ -222,7 +222,7 @@ object NoteRecipes {
             RecipeSection("questions", "Questions it raises", "Open questions the idea or brainstorm leaves."),
             RecipeSection("next", "The next tiny step", "One small, concrete action to take next.")
         ),
-        gistTitle = "The idea in one line",
+        gistTitle = "The idea",
         todoTitle = null,
         decidedTitle = null,
         openTitle = null,
