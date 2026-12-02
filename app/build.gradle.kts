@@ -45,8 +45,8 @@ android {
     applicationId = "com.craftflowtechnologies.meetingmind"
     minSdk = 24
     targetSdk = 36
-    versionCode = 53
-    versionName = "1.0-v53"
+    versionCode = 54
+    versionName = "1.0-v54"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

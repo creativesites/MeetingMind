@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.work
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -511,15 +512,18 @@ internal fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
         shape = MM.radius.pill,
         color = if (selected) MM.colors.ink else MM.colors.surface,
         border = if (selected) null else BorderStroke(MMSize.hairline, MM.colors.line),
-        modifier = Modifier.heightIn(min = MMSize.minTouch)
+        // A clickable Surface already reserves a 48 dp touch target; the chip itself stays compact.
+        modifier = Modifier.minimumInteractiveComponentSize()
     ) {
-        Text(
-            label,
-            style = MM.type.secondary,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) MM.colors.onInk else MM.colors.inkSecondary,
-            modifier = Modifier.padding(horizontal = MM.space.m, vertical = MM.space.s)
-        )
+        Box(Modifier.heightIn(min = MMSize.minTouch - MM.space.s), contentAlignment = Alignment.Center) {
+            Text(
+                label,
+                style = MM.type.secondary,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (selected) MM.colors.onInk else MM.colors.inkSecondary,
+                modifier = Modifier.padding(horizontal = MM.space.m)
+            )
+        }
     }
 }
 
