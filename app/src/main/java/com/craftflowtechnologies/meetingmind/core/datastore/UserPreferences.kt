@@ -263,6 +263,8 @@ class UserPreferencesManager(private val context: Context) {
     }
 
     val preferencesFlow: Flow<AppPreferencesState> = context.dataStore.data.map { prefs ->
+        // Every on-device AI stage follows the person's chosen model, not only the summary.
+        com.craftflowtechnologies.meetingmind.ai.modelmanagement.LlmModelResolver.userSelectedModelId = prefs[SELECTED_LLM_MODEL]
         AppPreferencesState(
             onboardingCompleted = prefs[ONBOARDING_COMPLETED] ?: false,
             selectedAsrModelId = prefs[SELECTED_ASR_MODEL] ?: ModelCatalog.parakeetTdtV3Int8.id,
@@ -470,6 +472,7 @@ class UserPreferencesManager(private val context: Context) {
     }
 
     suspend fun setSelectedLlmModel(modelId: String) {
+        com.craftflowtechnologies.meetingmind.ai.modelmanagement.LlmModelResolver.userSelectedModelId = modelId
         context.dataStore.edit { it[SELECTED_LLM_MODEL] = modelId }
     }
 

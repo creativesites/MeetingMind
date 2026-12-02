@@ -34,41 +34,67 @@ class SileroVadDetector(
         }
 
         return try {
-            val decoded = AudioFormatConverter.decodeToMono16k(audioFile)
-            if (decoded.samples.isEmpty()) {
+            val audio = com.craftflowtechnologies.meetingmind.core.audio.PreparedAudio.open(audioFile)
+            if (audio.sampleCount == 0L) {
                 return AiResult.Success(emptyList())
             }
-
-            val config = VadModelConfig(
-                sileroVadModelConfig = SileroVadModelConfig(
-                    model = modelFile.absolutePath,
-                    threshold = SPEECH_THRESHOLD,
-                    minSilenceDuration = MIN_SILENCE_DURATION_SEC,
-                    minSpeechDuration = MIN_SPEECH_DURATION_SEC,
-                    windowSize = WINDOW_SIZE_SAMPLES,
-                    maxSpeechDuration = MAX_SPEECH_DURATION_SEC
-                ),
-                sampleRate = AudioFormatConverter.TARGET_SAMPLE_RATE,
-                numThreads = 1,
-                provider = "cpu"
-            )
-            val vad = SherpaEngineManager.getOrCreateVad(modelId, config)
-
-            val intervals = mutableListOf<SpeechInterval>()
-            var offset = 0
-            val samples = decoded.samples
-            while (offset + WINDOW_SIZE_SAMPLES <= samples.size) {
-                vad.acceptWaveform(samples.copyOfRange(offset, offset + WINDOW_SIZE_SAMPLES))
-                drainSegments(vad, intervals)
-                offset += WINDOW_SIZE_SAMPLES
+            val audioMs = audio.durationMs
+            var regions = runVad(modelFile, audio, SPEECH_THRESHOLD)
+            // A quiet or distant recording can sit under the normal threshold for whole minutes.
+            // When the detector heard much less speech than there is clear sound, listen again more
+            // sensitively before deciding what to transcribe.
+            val energetic = com.craftflowtechnologies.meetingmind.core.audio.LevelAnalysis.energeticRegions(audio.frameRms)
+            val energeticMs = energetic.sumOf { it.last + 1 - it.first }
+            if (energeticMs >= MIN_ENERGY_FOR_RETRY_MS && SpeechCoverage.speechMs(regions) < energeticMs * RETRY_BELOW_FRACTION) {
+                regions = SpeechCoverage.union(regions, runVad(modelFile, audio, QUIET_SPEECH_THRESHOLD))
             }
-            vad.flush()
-            drainSegments(vad, intervals)
-
-            AiResult.Success(intervals)
+            // Whatever loud stretch the detector still missed is transcribed anyway: a speech model
+            // hearing a little noise costs far less than a sentence silently missing from the notes.
+            AiResult.Success(SpeechCoverage.withMissedEnergy(regions, energetic, audioMs))
         } catch (e: Exception) {
             AiResult.Failed(e.message ?: "Voice activity detection failed.", e)
         }
+    }
+
+    private suspend fun runVad(
+        modelFile: File,
+        audio: com.craftflowtechnologies.meetingmind.core.audio.PcmAudio,
+        threshold: Float
+    ): List<SpeechInterval> {
+        val config = VadModelConfig(
+            sileroVadModelConfig = SileroVadModelConfig(
+                model = modelFile.absolutePath,
+                threshold = threshold,
+                minSilenceDuration = MIN_SILENCE_DURATION_SEC,
+                minSpeechDuration = MIN_SPEECH_DURATION_SEC,
+                windowSize = WINDOW_SIZE_SAMPLES,
+                maxSpeechDuration = MAX_SPEECH_DURATION_SEC
+            ),
+            sampleRate = AudioFormatConverter.TARGET_SAMPLE_RATE,
+            numThreads = 1,
+            provider = "cpu"
+        )
+        // Keyed by threshold too: the cached detector carries its threshold and its stream state.
+        val vad = SherpaEngineManager.getOrCreateVad("$modelId@$threshold", config)
+        vad.reset()
+        val intervals = mutableListOf<SpeechInterval>()
+        var offset = 0L
+        // Read the recording in blocks, never whole.
+        val block = WINDOW_SIZE_SAMPLES * 320L
+        while (offset < audio.sampleCount) {
+            val samples = audio.read(offset, offset + block)
+            var i = 0
+            while (i + WINDOW_SIZE_SAMPLES <= samples.size) {
+                vad.acceptWaveform(samples.copyOfRange(i, i + WINDOW_SIZE_SAMPLES))
+                drainSegments(vad, intervals)
+                i += WINDOW_SIZE_SAMPLES
+            }
+            offset += samples.size.toLong()
+            if (samples.isEmpty()) break
+        }
+        vad.flush()
+        drainSegments(vad, intervals)
+        return intervals
     }
 
     private fun drainSegments(vad: com.k2fsa.sherpa.onnx.Vad, out: MutableList<SpeechInterval>) {
@@ -105,5 +131,10 @@ class SileroVadDetector(
         // Meeting speech turns run much longer than short voice-command style utterances;
         // the sherpa-onnx example default is 5s, which is far too aggressive for meetings.
         const val MAX_SPEECH_DURATION_SEC = 30.0f
+        /** The sensitive second pass for quiet or distant speech. */
+        const val QUIET_SPEECH_THRESHOLD = 0.3f
+        /** Listen again when speech found is under this share of the clearly loud audio. */
+        const val RETRY_BELOW_FRACTION = 0.6
+        const val MIN_ENERGY_FOR_RETRY_MS = 5_000L
     }
 }

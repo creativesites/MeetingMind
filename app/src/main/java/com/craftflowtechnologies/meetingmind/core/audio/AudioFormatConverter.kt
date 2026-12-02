@@ -29,114 +29,13 @@ object AudioFormatConverter {
     /** Far longer than any healthy decode goes without a buffer moving; a real recording never gets near it. */
     private const val DECODE_STALL_LIMIT_NS = 30_000_000_000L
 
-    fun decodeToMono16k(audioFile: File): DecodedAudio {
-        val extractor = MediaExtractor()
-        try {
-            extractor.setDataSource(audioFile.absolutePath)
-
-            var trackIndex = -1
-            var format: MediaFormat? = null
-            for (i in 0 until extractor.trackCount) {
-                val candidate = extractor.getTrackFormat(i)
-                val mime = candidate.getString(MediaFormat.KEY_MIME) ?: continue
-                if (mime.startsWith("audio/")) {
-                    trackIndex = i
-                    format = candidate
-                    break
-                }
-            }
-            val trackFormat = requireNotNull(format) { "No audio track found in ${audioFile.name}" }
-            extractor.selectTrack(trackIndex)
-
-            val mime = requireNotNull(trackFormat.getString(MediaFormat.KEY_MIME))
-            val sourceSampleRate = trackFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            val sourceChannelCount = trackFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-
-            val interleaved = decodePcm(extractor, trackFormat, mime)
-            val mono = downmixToMono(interleaved, sourceChannelCount)
-            val resampled = if (sourceSampleRate == TARGET_SAMPLE_RATE) {
-                mono
-            } else {
-                linearResample(mono, sourceSampleRate, TARGET_SAMPLE_RATE)
-            }
-
-            val floatSamples = FloatArray(resampled.size) { resampled[it] / 32768f }
-            return DecodedAudio(floatSamples, TARGET_SAMPLE_RATE)
-        } finally {
-            extractor.release()
-        }
-    }
-
-    private fun decodePcm(extractor: MediaExtractor, trackFormat: MediaFormat, mime: String): ShortArray {
-        val codec = MediaCodec.createDecoderByType(mime)
-        val chunks = mutableListOf<ShortArray>()
-        try {
-            codec.configure(trackFormat, null, null, 0)
-            codec.start()
-
-            val bufferInfo = MediaCodec.BufferInfo()
-            var sawInputEos = false
-            var sawOutputEos = false
-            // A damaged file can leave the codec neither taking input nor producing output, and
-            // this loop has no other exit: it must fail rather than spin, or the processing run
-            // that called it never finishes.
-            var lastProgressNs = System.nanoTime()
-
-            while (!sawOutputEos) {
-                if (!sawInputEos) {
-                    val inputIndex = codec.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
-                    if (inputIndex >= 0) {
-                        lastProgressNs = System.nanoTime()
-                        val inputBuffer = requireNotNull(codec.getInputBuffer(inputIndex))
-                        val sampleSize = extractor.readSampleData(inputBuffer, 0)
-                        if (sampleSize < 0) {
-                            codec.queueInputBuffer(inputIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                            sawInputEos = true
-                        } else {
-                            codec.queueInputBuffer(inputIndex, 0, sampleSize, extractor.sampleTime, 0)
-                            extractor.advance()
-                        }
-                    }
-                }
-
-                val outputIndex = codec.dequeueOutputBuffer(bufferInfo, DEQUEUE_TIMEOUT_US)
-                if (outputIndex >= 0) {
-                    lastProgressNs = System.nanoTime()
-                    if (bufferInfo.size > 0) {
-                        val outputBuffer = requireNotNull(codec.getOutputBuffer(outputIndex))
-                        outputBuffer.position(bufferInfo.offset)
-                        outputBuffer.limit(bufferInfo.offset + bufferInfo.size)
-                        val shortBuffer = outputBuffer.order(ByteOrder.nativeOrder()).asShortBuffer()
-                        val chunk = ShortArray(shortBuffer.remaining())
-                        shortBuffer.get(chunk)
-                        chunks.add(chunk)
-                    }
-                    codec.releaseOutputBuffer(outputIndex, false)
-                    if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
-                        sawOutputEos = true
-                    }
-                }
-                if (!sawOutputEos && System.nanoTime() - lastProgressNs > DECODE_STALL_LIMIT_NS) {
-                    throw java.io.IOException("This recording could not be decoded: the audio codec stopped making progress")
-                }
-                // INFO_OUTPUT_FORMAT_CHANGED / INFO_TRY_AGAIN_LATER need no handling here: we
-                // already read channel count/sample rate from the track's input format, which
-                // does not change mid-stream for the container types this app produces/imports.
-            }
-        } finally {
-            codec.stop()
-            codec.release()
-        }
-
-        val total = chunks.sumOf { it.size }
-        val interleaved = ShortArray(total)
-        var offset = 0
-        for (chunk in chunks) {
-            chunk.copyInto(interleaved, offset)
-            offset += chunk.size
-        }
-        return interleaved
-    }
+    /**
+     * The whole recording as 16 kHz mono floats, level-corrected. Decoded through [PreparedAudio],
+     * which reads the decoder's real output format and keeps the decoded copy for later stages.
+     * Prefer [PreparedAudio.open] and windowed reads: this holds the whole recording in memory.
+     */
+    fun decodeToMono16k(audioFile: File): DecodedAudio =
+        PreparedAudio.open(audioFile).use { DecodedAudio(it.readAll(), TARGET_SAMPLE_RATE) }
 
     internal fun downmixToMono(interleaved: ShortArray, channelCount: Int): ShortArray {
         if (channelCount <= 1) return interleaved

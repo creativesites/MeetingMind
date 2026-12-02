@@ -110,6 +110,38 @@ Expected result: summaries return to the quality you remember, and the empty-tra
 
 ---
 
+## Part 3: What was implemented (2026-12-02, branch `ccr-82a8bf7e-2m3b8h`)
+
+Nothing below has been run on a phone yet. Unit tests cover the pure parts.
+
+**Phase 1: done.**
+- Chat templates per model (`ai/llm/LocalPromptFormat.kt`): ChatML for Qwen, Phi-4's own markers, and DeepSeek's template with an empty, closed thinking block so it answers straight away.
+- `MediaPipeLanguageModel` now runs each request in an `LlmInferenceSession` with factual sampling (temperature 0.2, top-k 10, top-p 0.9, fixed seed). It counts prompt tokens with the model's own tokenizer and stops generation at the output budget. A prompt that is too long fails with `PromptTooLongException`, and only then is the chunk split in half (at most twice).
+- `ModelOutputCleaner` removes `<think>` blocks and leftover turn markers before anything is parsed or saved. Reasoning text can no longer become a summary.
+- DeepSeek-R1 is retired (`ModelCatalog.retiredLlmIds`). It is hidden from the list unless already installed, and used only when nothing else is installed.
+- One model per run: every stage uses the person's chosen model (`LlmModelResolver.userSelectedModelId`). `LlmEngineManager.retained` keeps it loaded for the whole recording, then releases it once.
+- Short line ids (`[L1]`…) in prompts, mapped back to real segment ids after parsing.
+- Audio: the decoder's real output format is read (`INFO_OUTPUT_FORMAT_CHANGED`, float PCM). Quiet recordings get gain (only upward, limited by peak headroom, soft limiter). VAD retries at threshold 0.3 when it finds much less speech than the audio's energy suggests. Loud stretches VAD missed are added back (`SpeechCoverage`).
+- Whisper: language codes normalised (`WhisperLanguage`), hallucination filter, word timing spread by word length when timestamps are coarse, 24–27 s windows. Blank or "auto" language never picks Omnilingual over Parakeet/Whisper.
+
+**Phase 2: mostly done.**
+- Decode once: `core/audio/PreparedAudio.kt` writes one 16 kHz mono PCM file per recording (cache dir, deleted when the run ends). VAD and every recognizer read windows from it. Memory no longer grows with recording length, except diarization, which still reads the whole recording (`decodeToMono16k`).
+- Recording source is `VOICE_RECOGNITION`.
+- Threads: 4 on phones with 6+ cores, else 2.
+- **Not done:** beam search for Parakeet. sherpa-onnx's TDT beam-search support could not be confirmed, so greedy decoding stays. Live streaming transcript not started.
+- Quality gate: an empty transcript already skips the model ("no speech"). No gate was added for short transcripts, because a 5-word voice memo ("remind me to call Sam") is a valid note.
+
+**Phase 3: runtime done, model blocked.**
+- LiteRT-LM 0.16.1 is in the app (`LiteRtLmLanguageModel`, sharing `LlmEngineManager` so only one model is ever loaded). `LocalLanguageModels.create` picks the runtime from the file type (`.litertlm` or `.task`). 0.16.1 is the newest release this project's Kotlin 2.2 can read; 0.17+ needs a Kotlin upgrade. It adds about 21 MB of arm64 native code; armeabi-v7a phones can't run it and get "This phone can't run the on-device model".
+- Gemma 4 E2B is defined (`ModelCatalog.gemma4E2bInstruct`) but **not offered**. Its size and sha256 must be pinned from the real file, and Hugging Face is not reachable from the build machine. To enable it, run `tools/pin-model.sh <url>`, fill in the two values, and move the entry from `awaitingChecksum` to `entries`. Also confirm the repository is not gated (the catalog notes say older litert-community Gemma repos were).
+- **Not done:** map-reduce rewrite of the note pipeline; constrained JSON decoding.
+
+**Phase 4: started.**
+- Each recording's `qualityMetricsJson` now also stores `notesModel`, `audioMs` and `vadSpeechMs`.
+- Golden set: Settings → Developer → "Run audio benchmark" also transcribes every recording that has a `name.ref.txt` beside it. It writes `transcript-report.md` with word error rate, speech kept and speed (`ai/benchmark/TranscriptGoldenSet.kt`, `testdata/audio/README.md`). Recordings with reference text still need to be collected.
+
+---
+
 ## Decisions for the founder
 1. **Which Gemma did you use?** If it was Gemma 4 E2B in AI Edge Gallery and its notes were good, that confirms the Phase 3 direction.
 2. **Self-hosting model files:** OK to put Gemma model files on our own storage (needs the Gemma terms notice in `THIRD_PARTY_NOTICES.md`)?

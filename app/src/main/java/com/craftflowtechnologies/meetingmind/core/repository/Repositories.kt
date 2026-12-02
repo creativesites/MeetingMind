@@ -917,11 +917,13 @@ class ModelRepository(
     private val aiModelDao = database.aiModelDao()
 
     val models: Flow<List<AiModelInfo>> = aiModelDao.getAllModels().map { entities ->
-        if (entities.isEmpty()) {
+        val all = if (entities.isEmpty()) {
             ModelCatalog.entries
         } else {
             entities.map { it.toDomain() }
         }
+        // A retired model stays listed only where it is already installed, so it can be removed.
+        all.filter { it.id !in ModelCatalog.retiredLlmIds || it.isInstalled }
     }.flowOn(Dispatchers.IO)
 
     /** Ensures the catalog has been written to Room at least once, reflecting real on-disk install state. */

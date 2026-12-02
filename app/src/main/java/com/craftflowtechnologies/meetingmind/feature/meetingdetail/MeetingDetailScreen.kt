@@ -172,7 +172,7 @@ class MeetingDetailViewModel(
         )
         val contextTokens = ModelCatalog.entries.find { it.id == llmModelId }?.contextLengthTokens ?: 4096
         val localEngine = RealMeetingIntelligenceEngine(
-            languageModel = MediaPipeLanguageModel(getApplication(), modelStorage, modelId = llmModelId),
+            languageModel = com.craftflowtechnologies.meetingmind.ai.llm.LocalLanguageModels.create(getApplication(), modelStorage, llmModelId),
             contextLengthTokens = contextTokens
         )
         // Ask follows the processing profile like every other AI stage: Gemini in Internet mode,

@@ -26,6 +26,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import com.craftflowtechnologies.meetingmind.ai.embeddings.EmbeddingEngine
 import com.craftflowtechnologies.meetingmind.ai.embeddings.LocalEmbeddingEngine
 import com.craftflowtechnologies.meetingmind.ai.llm.MediaPipeLanguageModel
+import com.craftflowtechnologies.meetingmind.ai.llm.LocalLanguageModels
 import com.craftflowtechnologies.meetingmind.ai.llm.MeetingIntelligenceEngine
 import com.craftflowtechnologies.meetingmind.ai.llm.RealMeetingIntelligenceEngine
 import com.craftflowtechnologies.meetingmind.ai.modelmanagement.LlmEngineManager
@@ -175,11 +176,16 @@ class MeetingProcessingPipeline(
         // the device.
         processingProfile: ProcessingProfile = ProcessingProfile.OFFLINE,
         onProgress: (step: String, percent: Int, stage: ProcessingStage) -> Unit
-    ): MeetingEntity = withContext(Dispatchers.Default) {
+    ): MeetingEntity = LlmEngineManager.retained {
+        // One load of the on-device language model for the whole run: every stage below releases
+        // when it is done, and the hold turns those into a single release at the end.
+        withContext(Dispatchers.Default) {
         Breadcrumbs.log("pipeline", "start: ${totalDurationMs / 1000}s of audio, model $modelId")
+        // Every local stage reads the one decoded copy made here; it is deleted when the run ends.
+        com.craftflowtechnologies.meetingmind.core.audio.PreparedAudio.cacheDir = File(context.cacheDir, "pcm16k")
         val localIntelligenceEngine = if (llmModelId != null) {
             RealMeetingIntelligenceEngine(
-                languageModel = MediaPipeLanguageModel(context, modelStorage, modelId = llmModelId),
+                languageModel = LocalLanguageModels.create(context, modelStorage, llmModelId),
                 contextLengthTokens = ModelCatalog.entries.find { it.id == llmModelId }?.contextLengthTokens
                     ?: DEFAULT_LLM_CONTEXT_TOKENS
             )
@@ -997,7 +1003,22 @@ class MeetingProcessingPipeline(
                 transcriptionEngine = canonical.metadata.transcriptionEngine,
                 transcriptionModelId = canonical.metadata.transcriptionModelId,
                 processingVersion = canonical.metadata.processingVersion,
-                qualityMetricsJson = quality.toJson()
+                qualityMetricsJson = quality.toJson(
+                    mapOf(
+                        // Which model wrote the notes, and how much of the audio the voice
+                        // detector heard as speech: the two questions every "why are these notes
+                        // bad?" report starts with.
+                        "notesModel" to when {
+                            noSpeech -> null
+                            processingProfile == ProcessingProfile.INTERNET -> "cloud"
+                            else -> llmModelId ?: "default-local"
+                        },
+                        "audioMs" to totalDurationMs,
+                        "vadSpeechMs" to speechRegions.takeIf { it.isNotEmpty() }?.let {
+                            com.craftflowtechnologies.meetingmind.ai.vad.SpeechCoverage.speechMs(it)
+                        }
+                    )
+                )
             )
             meetingDao.updateMeeting(updatedMeeting)
             // Hand it to the app the person chose, if they turned that on (docs/MEETING_HANDOFF.md).
@@ -1155,6 +1176,9 @@ class MeetingProcessingPipeline(
                 }
             }
             throw e
+        } finally {
+            runCatching { com.craftflowtechnologies.meetingmind.core.audio.PreparedAudio.evict(audioFile) }
+        }
         }
     }
 
