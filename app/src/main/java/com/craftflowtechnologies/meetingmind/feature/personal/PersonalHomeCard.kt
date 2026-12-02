@@ -29,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,7 +57,6 @@ import com.craftflowtechnologies.meetingmind.ui.theme.GardenColors
 import com.craftflowtechnologies.meetingmind.ui.theme.InterFamily
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.OutfitFamily
-import kotlinx.coroutines.launch
 
 /**
  * Where Personal's actions go, provided once by the app's nav graph so any home can show the
@@ -87,7 +85,6 @@ fun PersonalHomeCard(modifier: Modifier = Modifier) {
     if (NotebookSpace.PERSONAL !in LocalAppIdentity.current.spaces) return
     val vm: PersonalViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     PersonalCard(
         state = state,
         actions = PersonalCardActions(
@@ -95,7 +92,7 @@ fun PersonalHomeCard(modifier: Modifier = Modifier) {
             onAnswer = { nav.onAnswerAloud(state.question) },
             onTend = { id, done -> vm.tend(id, done) },
             onIdea = nav.onCaptureIdea,
-            onJournal = { scope.launch { nav.onOpenNote(vm.startJournal()) } },
+            onJournal = { nav.onOpenJournal(null) },
             onSeedJar = nav.onOpenSeedJar
         ),
         modifier = modifier

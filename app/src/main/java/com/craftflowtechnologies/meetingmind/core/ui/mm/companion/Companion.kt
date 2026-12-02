@@ -64,6 +64,12 @@ val LocalCompanionReducedMotion = staticCompositionLocalOf<Boolean?> { null }
 /** True forces the Canvas renderer below (screenshot tests, card export previews). */
 val LocalCompanionForceCanvas = staticCompositionLocalOf { false }
 
+/**
+ * In Personal's garden: the Orb grows three small leaves where its sound sprout is, so Zuri belongs
+ * to the garden. The other forms draw as they are. Canvas renderer only.
+ */
+val LocalCompanionGarden = staticCompositionLocalOf { false }
+
 /** The tier for a drawn size (§4.2). */
 fun CompanionTier.Companion.forSize(size: Dp): CompanionTier = forSizeDp(size.value)
 
@@ -200,6 +206,7 @@ internal fun CanvasCompanion(
         transition.animateTo(1f, tween((ms * durationScale).toInt(), easing = LinearEasing))
     }
     val drawer = FormDrawer.of(form)
+    val garden = LocalCompanionGarden.current
     val lod = size >= CompanionLodCutoff
     val driven = spec.timing is Timing.Driven
     Canvas(modifier) {
@@ -221,6 +228,7 @@ internal fun CanvasCompanion(
         frame.reduced = static
         frame.lod = lod
         frame.volume = volume && lod
+        frame.garden = garden
         if (look != null) {
             // State reads in the draw phase: a finger, a tilt or a scroll redraws without recomposing.
             frame.lookX = look.x; frame.lookY = look.y; frame.lightX = look.lightX; frame.lightY = look.lightY

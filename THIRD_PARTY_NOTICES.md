@@ -71,6 +71,13 @@ MeetingMind incorporates the following open-source runtimes, models, and librari
 Fontsource. Licensed under the SIL Open Font License 1.1: https://openfontlicense.org
 Copies of Inter and Outfit are also in `app/src/main/assets/fonts/`, where the share-card renderer loads them.
 
+## Fraunces and Caveat fonts
+
+`app/src/main/res/font/fraunces_*.ttf` (Fraunces, © The Fraunces Project Authors) and
+`app/src/main/res/font/caveat_500.ttf` (Caveat, © The Caveat Project Authors), static instances
+served by Google Fonts, for Personal's journal. Licensed under the SIL Open Font License 1.1:
+https://openfontlicense.org
+
 ## Lora and Playfair Display fonts
 
 `app/src/main/assets/fonts/lora*.ttf` (Lora, © The Lora Project Authors) and

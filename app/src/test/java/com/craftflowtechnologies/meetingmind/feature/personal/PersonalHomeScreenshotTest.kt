@@ -66,7 +66,7 @@ class PersonalHomeScreenshotTest {
 
     private fun shoot(name: String, dark: Boolean, s: PersonalUiState) {
         rule.setContent {
-            MMPreviewFrame(dark) {
+            StillFrame(dark) {
                 PersonalHomeScreen(s, animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = {}, onPlantNew = {}, onOpenSeedJar = {}, onCaptureIdea = {})
             }
         }
@@ -85,13 +85,13 @@ class PersonalHomeScreenshotTest {
     @Test fun garden_empty_dark() = shoot("garden_empty", true, state(GardenPhase.DUSK, withPlants = false))
 
     @Test fun plant_sheet_light() {
-        rule.setContent { MMPreviewFrame(false) { PlantSheet(initialTitle = "Write tomorrow's three", onDismiss = {}, onPlant = {}) } }
+        rule.setContent { StillFrame(false) { PlantSheet(initialTitle = "Write tomorrow's three", onDismiss = {}, onPlant = {}) } }
         rule.onNodeWithTag("personal_plant_sheet").assertIsDisplayed()
         rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/personal/plant_sheet_light.png")
     }
 
     @Test fun practice_sheet_dark() {
-        rule.setContent { MMPreviewFrame(true) { PracticeSheet(plants[0], {}, {}, {}, {}, {}, {}) } }
+        rule.setContent { StillFrame(true) { PracticeSheet(plants[0], {}, {}, {}, {}, {}, {}) } }
         rule.onNodeWithTag("personal_practice_sheet").assertIsDisplayed()
         rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/personal/practice_sheet_dark.png")
     }
@@ -99,7 +99,7 @@ class PersonalHomeScreenshotTest {
     @Test fun `the prominent button answers out loud and writing is the quiet one`() {
         var aloud = 0; var written = 0
         rule.setContent {
-            MMPreviewFrame(false) {
+            StillFrame(false) {
                 PersonalHomeScreen(state(GardenPhase.DUSK), animate = false, onAnswerAloud = { aloud++ }, onWriteAnswer = { written++ }, onOpenPlant = {}, onPlantNew = {}, onOpenSeedJar = {}, onCaptureIdea = {})
             }
         }
@@ -112,7 +112,7 @@ class PersonalHomeScreenshotTest {
     @Test fun `tapping a plant opens it`() {
         var opened: String? = null
         rule.setContent {
-            MMPreviewFrame(false) {
+            StillFrame(false) {
                 PersonalHomeScreen(state(GardenPhase.DAY), animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = { opened = it }, onPlantNew = {}, onOpenSeedJar = {}, onCaptureIdea = {})
             }
         }
@@ -123,7 +123,7 @@ class PersonalHomeScreenshotTest {
     @Test fun `an empty garden asks for a first seed`() {
         var planted = 0
         rule.setContent {
-            MMPreviewFrame(false) {
+            StillFrame(false) {
                 PersonalHomeScreen(state(GardenPhase.DAY, withPlants = false), animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = {}, onPlantNew = { planted++ }, onOpenSeedJar = {}, onCaptureIdea = {})
             }
         }
@@ -135,7 +135,7 @@ class PersonalHomeScreenshotTest {
     @Test fun `what was added lately shows and opens`() {
         var opened: String? = null
         rule.setContent {
-            MMPreviewFrame(false) {
+            StillFrame(false) {
                 PersonalHomeScreen(state(GardenPhase.DAY), animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = {}, onPlantNew = {}, onOpenSeedJar = {}, onCaptureIdea = {}, onOpenNote = { opened = it })
             }
         }
@@ -148,7 +148,7 @@ class PersonalHomeScreenshotTest {
     @Test fun `tending a practice from the list ticks today, and a tended one can be taken back`() {
         val tended = mutableListOf<Pair<String, Boolean>>()
         rule.setContent {
-            MMPreviewFrame(false) {
+            StillFrame(false) {
                 PersonalHomeScreen(state(GardenPhase.DAY), animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = {}, onPlantNew = {}, onOpenSeedJar = {}, onCaptureIdea = {}, onTend = { id, d -> tended += id to d })
             }
         }
@@ -161,7 +161,7 @@ class PersonalHomeScreenshotTest {
 
     @Test fun `with nothing added, there is no empty Recent section`() {
         rule.setContent {
-            MMPreviewFrame(false) {
+            StillFrame(false) {
                 PersonalHomeScreen(state(GardenPhase.DAY, withPlants = false), animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = {}, onPlantNew = {}, onOpenSeedJar = {}, onCaptureIdea = {})
             }
         }

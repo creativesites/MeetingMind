@@ -34,7 +34,7 @@ class PersonalSpaceTest {
     @Test fun `the bar leaves with Home, moves between places, and opens New`() {
         val places = mutableListOf<PersonalPlace>()
         var home = 0; var new = 0
-        rule.setContent { MMPreviewFrame(false) { PersonalBar(PersonalPlace.GARDEN, onHome = { home++ }, onPlace = { places += it }, onNew = { new++ }) } }
+        rule.setContent { StillFrame(false) { PersonalBar(PersonalPlace.GARDEN, onHome = { home++ }, onPlace = { places += it }, onNew = { new++ }) } }
         rule.onNodeWithTag("vbar_garden").assertIsSelected()
         rule.onNodeWithTag("vbar_garden").performClick() // already here: nothing happens
         rule.onNodeWithTag("vbar_sky").performClick()
@@ -49,14 +49,14 @@ class PersonalSpaceTest {
 
     @Test fun `the New sheet offers every way in`() {
         val chosen = mutableListOf<PersonalNewChoice>()
-        rule.setContent { MMPreviewFrame(false) { PersonalNewChoices("What would make tomorrow lighter?") { chosen += it } } }
+        rule.setContent { StillFrame(false) { PersonalNewChoices("What would make tomorrow lighter?") { chosen += it } } }
         listOf("answer", "plant", "idea", "journal", "talk").forEach { rule.onNodeWithTag("personal_new_$it").performClick() }
         assertEquals(listOf(PersonalNewChoice.ANSWER, PersonalNewChoice.PLANT, PersonalNewChoice.IDEA, PersonalNewChoice.JOURNAL, PersonalNewChoice.TALK), chosen)
     }
 
     private fun bar(dark: Boolean) {
         rule.setContent {
-            MMPreviewFrame(dark) {
+            StillFrame(dark) {
                 Box(Modifier.fillMaxWidth().height(120.dp)) {
                     PersonalBar(PersonalPlace.GARDEN, {}, {}, {}, Modifier.align(Alignment.BottomCenter))
                 }
@@ -70,7 +70,7 @@ class PersonalSpaceTest {
     @Test fun bar_dark() = bar(true)
 
     private fun newSheet(dark: Boolean) {
-        rule.setContent { MMPreviewFrame(dark) { PersonalNewChoices("What would make tomorrow lighter?") {} } }
+        rule.setContent { StillFrame(dark) { PersonalNewChoices("What would make tomorrow lighter?") {} } }
         rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/personal/new_sheet_${if (dark) "dark" else "light"}.png")
     }
 
@@ -105,7 +105,7 @@ class PersonalPageScreenshotTest {
 
     private fun page(dark: Boolean) {
         rule.setContent {
-            MMPreviewFrame(dark) {
+            StillFrame(dark) {
                 PersonalHomeScreen(state, animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = {}, onPlantNew = {}, onOpenSeedJar = {}, onCaptureIdea = {})
             }
         }
