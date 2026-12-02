@@ -204,6 +204,13 @@ class LearningAiEngine(
         return runCatching { parseTeachBackJson(stripMarkdownCodeFences(res), rubric) }.getOrNull()?.copy(status = callStatus)
     }
 
+    /**
+     * A JSON reply for marking a study answer, through the same route as Teach-Back: the cloud first, then the
+     * on-device model. Null when no AI answered; [lastStatus] then says why.
+     */
+    suspend fun generateStudyJson(prompt: String): String? =
+        generateText(prompt, STUDY_MARK_SCHEMA)?.let { stripMarkdownCodeFences(it) }
+
     suspend fun evaluateTeachBack(
         rubric: List<TeachBackCriterion>,
         spokenTranscript: String,
@@ -1000,6 +1007,7 @@ class LearningAiEngine(
     private companion object {
         const val SYNTHESIS_SCHEMA = """{"type":"object","properties":{"summary":{"type":"string"},"concepts":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"},"importance":{"type":"string"},"formula":{"type":"string"}},"required":["name","description"]}},"questions":{"type":"array","items":{"type":"object","properties":{"type":{"type":"string"},"prompt":{"type":"string"},"answer":{"type":"string"},"quote":{"type":"string"},"timeSec":{"type":"number"},"options":{"type":"array","items":{"type":"string"}},"numericAnswer":{"type":"number"},"unit":{"type":"string"},"tolerance":{"type":"number"},"steps":{"type":"array","items":{"type":"string"}},"marks":{"type":"integer"},"rubricPoints":{"type":"array","items":{"type":"string"}},"concept":{"type":"string"}},"required":["prompt","answer","quote","type"]}},"examHints":{"type":"array","items":{"type":"string"}},"confusionUnpacks":{"type":"array","items":{"type":"string"}}},"required":["summary","concepts","questions"]}"""
         const val TEACHBACK_SCHEMA = """{"type":"object","properties":{"overall":{"type":"string"},"score":{"type":"integer"},"summary":{"type":"string"},"missing":{"type":"array","items":{"type":"string"}},"socraticFollowUp":{"type":"string"},"criteria":{"type":"array","items":{"type":"object","properties":{"claim":{"type":"string"},"status":{"type":"string"},"feedback":{"type":"string"}},"required":["claim","status"]}}},"required":["overall","score","summary"]}"""
+        const val STUDY_MARK_SCHEMA = """{"type":"object","properties":{"score":{"type":"integer"},"outOf":{"type":"integer"},"headline":{"type":"string"},"met":{"type":"array","items":{"type":"string"}},"toImprove":{"type":"array","items":{"type":"string"}}},"required":["score","headline"]}"""
         const val MISTAKE_SCHEMA = """{"type":"object","properties":{"rootMisconception":{"type":"string"},"correctMentalModel":{"type":"string"},"stepByStepCorrection":{"type":"string"}},"required":["rootMisconception","correctMentalModel","stepByStepCorrection"]}"""
         const val ENRICH_SCHEMA = """{"type":"object","properties":{"explanation":{"type":"string"},"formula":{"type":"string"},"steps":{"type":"array","items":{"type":"string"}}},"required":["explanation"]}"""
         const val VISUAL_SCHEMA = """{"type":"object","properties":{"kind":{"type":"string"},"title":{"type":"string"},"subtitle":{"type":"string"},"xLabel":{"type":"string"},"yLabel":{"type":"string"},"equations":{"type":"array","items":{"type":"string"}},"xMin":{"type":"number"},"xMax":{"type":"number"},"series":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"points":{"type":"array","items":{"type":"object","properties":{"label":{"type":"string"},"value":{"type":"number"}},"required":["label","value"]}}},"required":["name","points"]}},"timeline":{"type":"array","items":{"type":"object","properties":{"step":{"type":"string"},"title":{"type":"string"},"detail":{"type":"string"}},"required":["step","title","detail"]}},"mermaidCode":{"type":"string"},"caption":{"type":"string"}},"required":["title","kind"]}"""

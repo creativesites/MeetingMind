@@ -3,6 +3,7 @@ package com.craftflowtechnologies.meetingmind.ai.learning
 import com.craftflowtechnologies.meetingmind.ai.common.AiResult
 import com.craftflowtechnologies.meetingmind.ai.llm.LanguageModel
 import com.craftflowtechnologies.meetingmind.core.learning.LearningAiStatus
+import com.craftflowtechnologies.meetingmind.core.learning.SubjectDomain
 import com.craftflowtechnologies.meetingmind.core.model.LearningActivity
 import com.craftflowtechnologies.meetingmind.core.model.LearningActivityType
 import com.craftflowtechnologies.meetingmind.core.model.LearningConcept
@@ -15,8 +16,12 @@ import com.craftflowtechnologies.meetingmind.feature.learn.OptionWhy
 import com.craftflowtechnologies.meetingmind.feature.learn.QuickCheck
 import com.craftflowtechnologies.meetingmind.feature.learn.StressReason
 import com.craftflowtechnologies.meetingmind.feature.learn.StressedMoment
+import com.craftflowtechnologies.meetingmind.feature.learn.StudyBlock
+import com.craftflowtechnologies.meetingmind.feature.learn.StudyCheck
 import com.craftflowtechnologies.meetingmind.feature.learn.StudyKit
+import com.craftflowtechnologies.meetingmind.feature.learn.SubjectStyle
 import com.craftflowtechnologies.meetingmind.feature.learn.TimeRange
+import com.craftflowtechnologies.meetingmind.feature.learn.style
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -63,6 +68,10 @@ sealed interface StudyKitResult {
  *
  * Long lectures are cut into chunks that fit [contextLengthTokens]. The summary is written last,
  * from the merged sections.
+ *
+ * The subject ([domain], through its [SubjectStyle]) shapes what is asked for: a quantitative lecture gets
+ * worked problems and charts, a humanities lecture gets timelines, cards and arguments. Every block and
+ * check must carry a time inside the recording, or it is dropped ([StudyStudioRules]).
  */
 class StudyKitGenerator(
     private val model: LanguageModel,
@@ -70,8 +79,11 @@ class StudyKitGenerator(
     private val contextLengthTokens: Int,
     private val maxOutputTokens: Int = DEFAULT_OUTPUT_TOKENS,
     private val now: () -> Long = System::currentTimeMillis,
-    private val newId: () -> String = { UUID.randomUUID().toString() }
+    private val newId: () -> String = { UUID.randomUUID().toString() },
+    private val domain: SubjectDomain = SubjectDomain.GENERAL
 ) {
+
+    private val style: SubjectStyle = domain.style()
 
     private class Line(val startMs: Long, val endMs: Long, val text: String, val segmentId: String)
 
@@ -96,6 +108,9 @@ class StudyKitGenerator(
     )
 
     private class StressDraft(val evidence: Evidence, val reason: StressReason, val conceptName: String?)
+
+    /** Blocks and checks the study-content stage wrote for one section title, before validation. */
+    private class StudioDraft(val blocks: MutableList<StudyBlock> = mutableListOf(), val checks: MutableList<StudyCheck> = mutableListOf())
 
     private class ActivityDraft(
         val type: LearningActivityType,
@@ -126,8 +141,8 @@ class StudyKitGenerator(
         val lecture = Lecture(lines, lectureEnd, hardToHearRanges(input.segments))
         val chunks = chunk(lines, budgetChars())
 
-        // Call budget per lecture: at most MAX_READING_CALLS reading calls, MAX_ACTIVITY_CALLS check calls and one
-        // summary call, so at most 6 model calls however long the lecture. A longer lecture is read from evenly
+        // Call budget per lecture: at most MAX_READING_CALLS reading calls, MAX_ACTIVITY_CALLS quick-check calls,
+        // MAX_STUDIO_CALLS study-content calls and one summary call, so at most 6 model calls however long the lecture. A longer lecture is read from evenly
         // spaced chunks, not every chunk. Once a call says the allowance is used up or AI is missing, no further
         // calls are made, and what was made before that point is kept.
         var stop: LearningAiStatus? = null
@@ -180,6 +195,28 @@ class StudyKitGenerator(
         }
         val activities = acceptActivities(activityDrafts, concepts, lecture)
 
+        // 3b. Study content: blocks (charts, formulas, timelines...) and exam-style checks for each section, shaped by
+        // the subject's style. The model's sections are matched to the reading's sections by title; anything that
+        // does not match is dropped. Validation happens once the lecture's sections and concepts are known (below).
+        val studio = mutableMapOf<String, StudioDraft>()
+        if (stop == null && sections.isNotEmpty()) {
+            val titles = sections.map { it.title }
+            val studioChunks = sampleChunks(chunk(lines, budgetChars(STUDIO_OUTPUT_TOKENS)), MAX_STUDIO_CALLS)
+            for (chunkLines in studioChunks) {
+                when (val ask = askJson(studioPrompt(chunkLines, titles), STUDIO_OUTPUT_TOKENS)) {
+                    is Ask.Stop -> { stop = ask.status; break }
+                    is Ask.Malformed -> malformed++
+                    is Ask.Json -> {
+                        for (section in StudyStudioParser.sections(ask.obj, { conceptIds[it.lowercase()] }, newId)) {
+                            val draft = studio.getOrPut(section.title.lowercase()) { StudioDraft() }
+                            draft.blocks += section.blocks
+                            draft.checks += section.checks
+                        }
+                    }
+                }
+            }
+        }
+
         // 4. Summary, written last from the merged sections. If the model cannot write it, the summary names the
         // sections (or concepts) instead, so what was made is still kept.
         val modelSummary = if (stop != null) null else when (val ask = askJson(summaryPrompt(sections, concepts))) {
@@ -220,11 +257,19 @@ class StudyKitGenerator(
                 updatedAt = createdAt
             )
         }
+        val stressedConceptIds = stressed.mapNotNullTo(mutableSetOf()) { it.conceptId }
         val kit = StudyKit(
             sessionId = sessionId,
             summary = summary,
             stressed = stressed,
             sections = sections.mapIndexed { i, s ->
+                val content = studio[s.title.lowercase()]
+                val (blocks, checks) = StudyStudioRules.section(
+                    blocks = content?.blocks.orEmpty(),
+                    checks = content?.checks.orEmpty(),
+                    lectureEndMs = lecture.endMs,
+                    stressedConceptIds = stressedConceptIds
+                )
                 LessonSection(
                     index = i,
                     title = s.title,
@@ -233,9 +278,14 @@ class StudyKitGenerator(
                     quickCheck = s.quickCheck?.let { (prompt, answer, conceptId) ->
                         QuickCheck(prompt, answer, conceptId)
                     },
-                    startMs = s.startMs
+                    startMs = s.startMs,
+                    blocks = blocks,
+                    checks = checks,
+                    // A section runs until the next section that has a start time, or to the end of the lecture.
+                    endMs = s.startMs?.let { sections.drop(i + 1).firstNotNullOfOrNull { next -> next.startMs } ?: lecture.endMs }
                 )
             },
+            style = style,
             hardToHear = lecture.hardToHear,
             optionWhys = activities.flatMap { a ->
                 a.wrongWhys.map { (index, why) -> OptionWhy(a.id, index, why) }
@@ -249,8 +299,8 @@ class StudyKitGenerator(
 
     // ---------------------------------------------------------------- model calls
 
-    private suspend fun askJson(prompt: String): Ask {
-        val res = model.generate(prompt, maxOutputTokens)
+    private suspend fun askJson(prompt: String, outputTokens: Int = maxOutputTokens): Ask {
+        val res = model.generate(prompt, outputTokens)
         if (res !is AiResult.Success) return Ask.Stop(LearningAiStatus.of(res))
         val json = extractJsonObject(res.value) ?: return Ask.Malformed
         return Ask.Json(json)
@@ -491,6 +541,7 @@ class StudyKitGenerator(
 
     private fun readingPrompt(chunk: List<Line>): String = buildString {
         appendLine("You are reading part of a lecture transcript to help a student study.")
+        appendLine("The lecture is ${domain.displayName}.")
         appendLine("Use only what the transcript says. Do not add facts it does not contain.")
         appendLine("Each line starts with its time in milliseconds. Copy those times exactly into startMs and endMs.")
         appendLine("Quotes must be the transcript's own words, copied exactly from one or more lines.")
@@ -503,7 +554,7 @@ class StudyKitGenerator(
     }
 
     private fun activityPrompt(chunk: List<Line>, conceptNames: List<String>): String = buildString {
-        appendLine("Write short quick checks for a student, based only on this part of the lecture.")
+        appendLine("Write short quick checks for a student, based only on this part of the lecture (${domain.displayName}).")
         appendLine("Each question must be answerable from the transcript. Never put the answer's words in the question.")
         appendLine("MULTIPLE_CHOICE: exactly four distinct options, one correct. correctIndex is 0-3.")
         appendLine("RECALL: a short question with a one-sentence answer.")
@@ -514,6 +565,43 @@ class StudyKitGenerator(
         appendLine()
         appendLine("TRANSCRIPT:")
         chunk.forEach { appendLine("[${it.startMs}] ${it.text}") }
+    }
+
+    private fun studioPrompt(chunk: List<Line>, sectionTitles: List<String>): String = buildString {
+        appendLine("Make study content for a student from this part of a ${domain.displayName} lecture: charts, formulas,")
+        appendLine("tables, timelines and exam-style checks. Only what the lecturer actually said or drew.")
+        appendLine("Never invent a number, date, name, result or curve the transcript does not contain.")
+        appendLine("Every block and every check needs sourceMs: the time, in milliseconds, of the line it comes from.")
+        appendLine("Leave out anything you cannot point to. An empty list is better than an invented item.")
+        appendLine("Attach each item to the section it belongs to, by its exact title: ${sectionTitles.joinToString("; ")}.")
+        appendLine("At most $MAX_BLOCKS_PER_SECTION blocks and $MAX_CHECKS_PER_SECTION checks per section.")
+        appendLine(styleGuidance(style))
+        appendLine("Block types: CHART, FORMULA, TABLE, TIMELINE, CARDS, VIEWS, WORKED_EXAMPLE, CODE.")
+        appendLine("Check kinds: WORKED, CHOICE, READ_GRAPH, EXPLAIN, ARGUE, ORDER, RECALL, CODE_TRACE.")
+        appendLine("RECALL only for a term the lecturer stressed. Every check answer must be in the transcript's terms.")
+        appendLine("Output one JSON object only, in this exact shape:")
+        appendLine(STUDIO_SCHEMA)
+        appendLine()
+        appendLine("TRANSCRIPT:")
+        chunk.forEach { appendLine("[${it.startMs}] ${it.text}") }
+    }
+
+    private fun styleGuidance(style: SubjectStyle): String = when (style) {
+        SubjectStyle.QUANTITATIVE -> "This subject is worked by calculation. Blocks: CHART only for real points the lecturer described or a " +
+            "standard curve they drew; FORMULA with each symbol explained; WORKED_EXAMPLE as the lecturer worked it; TABLE " +
+            "only if the lecture compares things. Checks: WORKED (numericAnswer, unit, tolerance and steps) and READ_GRAPH " +
+            "about a chart in the lecture."
+        SubjectStyle.SCIENCE -> "This subject is explained by cause and effect. Blocks: CHART only for real points or a curve " +
+            "drawn in the lecture; FORMULA; TABLE of differences; WORKED_EXAMPLE. Checks: EXPLAIN (why, with a rubric of " +
+            "2 to 4 points), READ_GRAPH, and sometimes WORKED."
+        SubjectStyle.HUMANITIES -> "This subject is argued from evidence. Blocks: TIMELINE of dated events in order (at least " +
+            "3); CARDS titled \"Who wanted what\" (each people or group and what it wanted); VIEWS (two opposing positions and " +
+            "who holds them); TABLE. Checks: ARGUE (a claim, with a rubric of 2 to 4 points naming evidence and lecture time), " +
+            "ORDER (3 to 6 events in the right order), EXPLAIN."
+        SubjectStyle.CODE -> "This subject is code. Blocks: CODE, only code the lecturer showed. Checks: CODE_TRACE (what the " +
+            "code prints or returns)."
+        SubjectStyle.GENERAL -> "Blocks: TABLE or FORMULA only if the lecture has them. Checks: EXPLAIN and CHOICE (2 to 5 " +
+            "options with one correct)."
     }
 
     private fun summaryPrompt(sections: List<ResolvedSection>, concepts: List<MergedConcept>): String = buildString {
@@ -528,8 +616,8 @@ class StudyKitGenerator(
 
     // ---------------------------------------------------------------- chunking and budgets
 
-    private fun budgetChars(): Int {
-        val tokens = contextLengthTokens - PROMPT_RESERVE_TOKENS - maxOutputTokens
+    private fun budgetChars(outputTokens: Int = maxOutputTokens): Int {
+        val tokens = contextLengthTokens - PROMPT_RESERVE_TOKENS - outputTokens
         return (tokens * CHARS_PER_TOKEN).coerceAtLeast(MIN_CHUNK_CHARS)
     }
 
@@ -560,6 +648,11 @@ class StudyKitGenerator(
         const val DEFAULT_OUTPUT_TOKENS = 1536
         const val MAX_CONCEPTS = 12
         const val MAX_ACTIVITIES = 16
+        private const val MAX_STUDIO_CALLS = 2
+        /** Output room for the study-content call: blocks and checks are longer than quick checks. */
+        private const val STUDIO_OUTPUT_TOKENS = 2560
+        private const val MAX_BLOCKS_PER_SECTION = StudyStudioRules.MAX_BLOCKS_PER_SECTION
+        private const val MAX_CHECKS_PER_SECTION = StudyStudioRules.MAX_CHECKS_PER_SECTION
 
         /** Captions shown while the kit is made. Plain words, no jargon. */
         const val CAPTION_READING = "Reading your lecture"
@@ -579,9 +672,9 @@ class StudyKitGenerator(
         const val HARD_TO_HEAR_CONFIDENCE = 0.5f
 
         private const val CHOICE_COUNT = 4
-        /** Model calls per lecture: reading 3 + checks 2 + summary 1 = 6 at most. See [generate]. */
-        private const val MAX_READING_CALLS = 3
-        private const val MAX_ACTIVITY_CALLS = 2
+        /** Model calls per lecture: reading 2 + quick checks 1 + study content 2 + summary 1 = 6 at most. See [generate]. */
+        private const val MAX_READING_CALLS = 2
+        private const val MAX_ACTIVITY_CALLS = 1
         private const val SUMMARY_FALLBACK_NAMES = 6
         private const val PROMPT_RESERVE_TOKENS = 900
         private const val CHARS_PER_TOKEN = 3
@@ -595,6 +688,10 @@ class StudyKitGenerator(
   "concepts": [{"name": "", "definition": "", "emphasis": "", "relationships": [""], "startMs": 0, "endMs": 0, "quote": ""}],
   "sections": [{"title": "", "startMs": 0, "body": "", "terms": [{"text": "", "conceptName": ""}], "quickCheck": {"prompt": "", "answer": "", "conceptName": ""}}],
   "stressed": [{"startMs": 0, "endMs": 0, "quote": "", "reason": "REPEATED", "conceptName": ""}]
+}"""
+
+        private const val STUDIO_SCHEMA = """{
+  "sections": [{"title": "", "blocks": [{"type": "CHART", "sourceMs": 0, "title": "", "xLabel": "", "yLabel": "", "series": [{"label": "", "dashed": false, "points": [{"x": 0, "y": 0}]}], "guides": [{"label": "", "x": 0}], "explorable": false}], "checks": [{"kind": "WORKED", "conceptName": "", "sourceMs": 0, "prompt": "", "answer": "", "numericAnswer": 0, "unit": "", "tolerance": 0, "steps": [""], "options": [""], "correctIndex": 0, "rubric": [""], "marks": 0, "items": [""]}]}]
 }"""
 
         private const val ACTIVITY_SCHEMA = """{

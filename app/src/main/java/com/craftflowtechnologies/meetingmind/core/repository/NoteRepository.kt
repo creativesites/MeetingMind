@@ -51,6 +51,9 @@ class NoteRepository(
     private val attachmentDao = database.attachmentDao()
     private val scriptureDao = database.scriptureDao()
 
+    /** Learning follows every note title write (see [LearningRepository.onNoteTitleChanged]). */
+    private val learning by lazy { LearningRepository(database, clock) }
+
     // ---------------------------------------------------------------- reading
 
     fun observeNotes(): Flow<List<Note>> =
@@ -179,14 +182,22 @@ class NoteRepository(
     /** Saves title, pin, privacy, notebook, dates and metadata. Blocks are saved by [saveBlocks]. */
     suspend fun updateNote(note: Note) = withContext(Dispatchers.IO) {
         val existing = noteDao.getById(note.id) ?: return@withContext
-        noteDao.upsert(note.copy(updatedAt = clock(), plainText = existing.plainText).toEntity())
+        val updated = note.copy(updatedAt = clock(), plainText = existing.plainText)
+        database.withTransaction {
+            noteDao.upsert(updated.toEntity())
+            if (updated.title != existing.title) learning.onNoteTitleChanged(note.id, existing.title, updated.title)
+        }
     }
 
     suspend fun renameNote(noteId: String, title: String) = withContext(Dispatchers.IO) {
         val existing = noteDao.getById(noteId)?.toDomain() ?: return@withContext
         // Once the user names a note, recordings stop renaming it.
         val metadata = existing.metadata - META_TITLE_FROM_RECORDING
-        noteDao.upsert(existing.copy(title = title.trim(), metadata = metadata, updatedAt = clock()).toEntity())
+        val renamed = existing.copy(title = title.trim(), metadata = metadata, updatedAt = clock())
+        database.withTransaction {
+            noteDao.upsert(renamed.toEntity())
+            if (renamed.title != existing.title) learning.onNoteTitleChanged(noteId, existing.title, renamed.title)
+        }
     }
 
     /**
@@ -379,7 +390,12 @@ class NoteRepository(
             title = if (titleFollows) meeting.title else note.title,
             plainText = plainTextWithRecordings(noteId, blocks)
         )
-        if (updated != note) noteDao.upsert(updated.toEntity())
+        if (updated != note) {
+            database.withTransaction {
+                noteDao.upsert(updated.toEntity())
+                if (updated.title != note.title) learning.onNoteTitleChanged(noteId, note.title, updated.title)
+            }
+        }
     }
 
     /**

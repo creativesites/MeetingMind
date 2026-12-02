@@ -32,6 +32,7 @@ import com.craftflowtechnologies.meetingmind.core.navigation.BarSlot
 import com.craftflowtechnologies.meetingmind.feature.importing.LocalYouTubeSheet
 import com.craftflowtechnologies.meetingmind.feature.importing.YouTubeSheetController
 import com.craftflowtechnologies.meetingmind.feature.learn.StudyHomeViewModel
+import com.craftflowtechnologies.meetingmind.feature.learn.ui.common.RenameSheet
 import com.craftflowtechnologies.meetingmind.feature.learn.ui.course.CourseScreen
 import com.craftflowtechnologies.meetingmind.feature.learn.ui.home.LearningHomeScreen
 import com.craftflowtechnologies.meetingmind.feature.learn.ui.home.NewSessionSheet
@@ -198,12 +199,20 @@ fun CourseHost(courseId: String, actions: LearningHomeActions) {
     val vm: CourseViewModel = viewModel(
         key = "course-$courseId",
         factory = viewModelFactory {
-            initializer { CourseViewModel(courseId, RepositoryLearningHomeSource(LearningRepository(app))) }
+            initializer {
+                val repo = LearningRepository(app)
+                CourseViewModel(
+                    courseId,
+                    RepositoryLearningHomeSource(repo),
+                    rename = { id, name -> repo.renameCourse(id, name) }
+                )
+            }
         }
     )
     val state by vm.state.collectAsState()
     val courses by learn.courses.collectAsState()
     var newSession by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
     val start = remember(learn, actions, youTube) { startNewSession(learn, actions, youTube) }
 
     CourseScreen(
@@ -215,6 +224,7 @@ fun CourseHost(courseId: String, actions: LearningHomeActions) {
             if (lecture.isLesson) actions.onOpenLesson(lecture.noteId) else actions.onOpenNote(lecture.noteId)
         },
         onAddLecture = { newSession = true },
+        onRename = { renaming = true },
         modifier = Modifier.fillMaxSize().statusBarsPadding()
     )
 
@@ -224,6 +234,15 @@ fun CourseHost(courseId: String, actions: LearningHomeActions) {
             presetCourseId = courseId,
             onDismiss = { newSession = false },
             onStart = { way, choice -> newSession = false; start(way, choice) }
+        )
+    }
+    if (renaming) {
+        RenameSheet(
+            title = "Rename course",
+            label = "Course name",
+            initial = state.name,
+            onSave = { name -> renaming = false; vm.renameCourse(name) },
+            onDismiss = { renaming = false }
         )
     }
 }
