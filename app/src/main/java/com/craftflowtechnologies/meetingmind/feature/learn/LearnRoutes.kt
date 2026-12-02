@@ -101,12 +101,14 @@ fun NavGraphBuilder.learnGraph(
             navArgument("sessionId") { type = NavType.StringType; nullable = true; defaultValue = null },
             navArgument("activityId") { type = NavType.StringType; nullable = true; defaultValue = null },
             navArgument("course") { type = NavType.StringType; nullable = true; defaultValue = null },
-            navArgument("concept") { type = NavType.StringType; nullable = true; defaultValue = null }
+            navArgument("concept") { type = NavType.StringType; nullable = true; defaultValue = null },
+            navArgument("style") { type = NavType.StringType; nullable = true; defaultValue = null }
         )
     ) { entry ->
         val session = entry.arguments?.getString("sessionId")
         val course = entry.arguments?.getString("course")
         val concept = entry.arguments?.getString("concept")
+        val style = PracticeStyle.fromParam(entry.arguments?.getString("style"))
         val context = LocalContext.current
         // A course is a Learning notebook; practice keys courses by name.
         var courseName by remember(course) { mutableStateOf<String?>(null) }
@@ -126,6 +128,7 @@ fun NavGraphBuilder.learnGraph(
         val cs = rememberCoroutineScope()
         PracticeHost(
             scope = scope,
+            style = style,
             actions = PracticeActions(
                 onClose = { navController.popBackStack() },
                 onDone = { navController.popBackStack() },
@@ -169,7 +172,10 @@ fun learningHomeActions(navController: NavController) = LearningHomeActions(
     onImportFile = { navController.navigate(Routes.IMPORT) },
     onOpenAllIdeas = { navController.navigate(Routes.learnPracticeRoute()) },
     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-    onOpenPlans = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) }
+    onOpenPlans = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) },
+    onListen = { noteId -> navController.navigate(Routes.learnListenRoute(noteId)) },
+    onPractise = { style, courseId -> navController.navigate(Routes.learnPracticeRoute(courseId = courseId, style = style.param)) },
+    onChooseNotes = { navController.navigate(Routes.NOTES) }
 )
 
 /** Where the exam plan goes: practice (a course, or one idea), a lesson, a note, and the Circle form. */

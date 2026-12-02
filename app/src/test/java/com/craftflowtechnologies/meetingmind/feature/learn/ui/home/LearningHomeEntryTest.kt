@@ -35,19 +35,10 @@ class LearningHomeEntryTest {
     private val log = mutableListOf<String>()
 
     private fun callbacks() = LearningHomeCallbacks(
-        onAsk = { log += "ask" },
-        onStartRound = { log += "round" },
-        onPractiseAnyway = { log += "practise" },
-        onOpenLesson = { log += "lesson:$it" },
-        onOpenNote = { log += "note:$it" },
-        onOpenCourse = { log += "course:$it" },
-        onAddCourse = { log += "add course" },
-        onRecordLecture = { log += "record" },
-        onOpenYouTube = { log += "video" },
-        onImportFile = { log += "import" },
-        onWriteStudyNote = { log += "write" },
-        onOpenAllIdeas = { log += "ideas" },
-        onOpenSettings = { log += "settings" }
+        onRecord = { log += "record" },
+        onVideo = { log += "video" },
+        onImport = { log += "import" },
+        onAddCourse = { log += "add course" }
     )
 
     private fun show(state: LearningHomeUiState) {
@@ -58,25 +49,25 @@ class LearningHomeEntryTest {
                     LocalCompanionForceCanvas provides true,
                     LocalCompanionSettingsSource provides FakeCompanionSettings()
                 ) {
-                    LearningHomeScreen(state = state, dayLine = "Wednesday evening", cb = callbacks())
+                    LearningHomeScreen(state = state, cb = callbacks())
                 }
             }
         }
         compose.waitForIdle()
     }
 
-    @Test fun `first run explains the home and records the first lecture`() {
-        show(LearningHomeSamples.firstUse)
-        compose.onNodeWithText("Study from your lectures").assertIsDisplayed()
+    @Test fun `first run explains the empty shelf and records the first lecture`() {
+        show(LearningHomeSamples.empty)
+        compose.onNodeWithText("Your shelf is empty").assertIsDisplayed()
         compose.onNodeWithTag("learning_tile_record").performClick()
-        compose.onNodeWithText("Record your first lecture").performClick()
+        compose.onNodeWithText("Record a lecture").performClick()
         assertEquals(listOf("record", "record"), log)
     }
 
     @Test fun `the video link is a tagged tile that opens YouTube`() {
-        show(LearningHomeSamples.due)
+        show(LearningHomeSamples.empty)
         compose.onNodeWithTag("learning_tile_video").assertIsDisplayed().performClick()
-        compose.onNodeWithText("From a video link").performClick()
+        compose.onNodeWithText("A lecture video").performClick()
         assertEquals(listOf("video", "video"), log)
     }
 }

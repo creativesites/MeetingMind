@@ -57,6 +57,8 @@ object MMSize {
 @Immutable
 class MMRadius internal constructor() {
     val small: Shape = RoundedCornerShape(8.dp)
+    /** A book spine on the Learning shelf: rounded on top, a little less at the foot. */
+    val spine: Shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
     val card: Shape = RoundedCornerShape(16.dp)
     val pill: Shape = CircleShape
     /** Bottom sheets and menus: top corners only. */

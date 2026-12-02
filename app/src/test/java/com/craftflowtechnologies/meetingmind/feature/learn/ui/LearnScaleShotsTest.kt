@@ -56,16 +56,28 @@ class LearnScaleShotsTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/scale_${name}_${if (dark) "midnight" else "paper"}.png")
     }
 
-    @Test fun `home due paper`() = shot("home_due", false) {
-        LearningHomeScreen(state = LearningHomeSamples.due, dayLine = "Wednesday evening", cb = homeCallbacks())
+    @Test fun `home everyday paper`() = shot("home_everyday", false) {
+        LearningHomeScreen(state = LearningHomeSamples.everyday, cb = LearningHomeCallbacks())
     }
 
-    @Test fun `home due midnight`() = shot("home_due", true) {
-        LearningHomeScreen(state = LearningHomeSamples.due, dayLine = "Wednesday evening", cb = homeCallbacks())
+    @Test fun `home everyday midnight`() = shot("home_everyday", true) {
+        LearningHomeScreen(state = LearningHomeSamples.everyday, cb = LearningHomeCallbacks())
     }
 
-    @Test fun `home first use paper`() = shot("home_first_use", false) {
-        LearningHomeScreen(state = LearningHomeSamples.firstUse, dayLine = "Wednesday evening", cb = homeCallbacks())
+    @Test fun `home exam week paper`() = shot("home_exam_week", false) {
+        LearningHomeScreen(state = LearningHomeSamples.examWeek, cb = LearningHomeCallbacks())
+    }
+
+    @Test fun `home exam week midnight`() = shot("home_exam_week", true) {
+        LearningHomeScreen(state = LearningHomeSamples.examWeek, cb = LearningHomeCallbacks())
+    }
+
+    @Test fun `home empty paper`() = shot("home_empty", false) {
+        LearningHomeScreen(state = LearningHomeSamples.empty, cb = LearningHomeCallbacks())
+    }
+
+    @Test fun `home empty midnight`() = shot("home_empty", true) {
+        LearningHomeScreen(state = LearningHomeSamples.empty, cb = LearningHomeCallbacks())
     }
 
     @Test fun `practice question paper`() = shot("practice_question", false) { practice(PracticeSamples.question) }
@@ -88,9 +100,4 @@ class LearnScaleShotsTest {
         )
     }
 
-    private fun homeCallbacks() = LearningHomeCallbacks(
-        onAsk = {}, onStartRound = {}, onPractiseAnyway = {}, onOpenLesson = {}, onOpenNote = {},
-        onOpenCourse = {}, onAddCourse = {}, onRecordLecture = {}, onOpenYouTube = {}, onImportFile = {},
-        onWriteStudyNote = {}, onOpenAllIdeas = {}, onOpenSettings = {}
-    )
 }

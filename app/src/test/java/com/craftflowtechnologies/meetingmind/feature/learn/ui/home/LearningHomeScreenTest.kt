@@ -1,8 +1,12 @@
 package com.craftflowtechnologies.meetingmind.feature.learn.ui.home
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -32,20 +36,27 @@ class LearningHomeScreenTest {
     private val log = mutableListOf<String>()
 
     private fun callbacks() = LearningHomeCallbacks(
+        onSky = { log += "sky" },
         onAsk = { log += "ask" },
-        onStartRound = { log += "round" },
-        onPractiseAnyway = { log += "practise" },
-        onOpenLesson = { log += "lesson:$it" },
-        onOpenNote = { log += "note:$it" },
+        onResume = { log += "resume:$it" },
+        onListen = { log += "listen:$it" },
         onOpenCourse = { log += "course:$it" },
         onAddCourse = { log += "add course" },
-        onRecordLecture = { log += "record" },
-        onOpenYouTube = { log += "video" },
-        onImportFile = { log += "import" },
-        onWriteStudyNote = { log += "write" },
-        onOpenAllIdeas = { log += "ideas" },
-        onOpenSettings = { log += "settings" }
+        onNew = { log += "new" },
+        onBringBack = { log += "bring back" },
+        onPractise = { style, course -> log += "practise:${style.param}:${course.orEmpty()}" },
+        onOpenLecture = { log += "lecture:${it.noteId}" },
+        onChooseNotes = { log += "choose notes" },
+        onRecord = { log += "record" },
+        onVideo = { log += "video" },
+        onImport = { log += "import" },
+        onExamPlan = { log += "exam plan:$it" },
+        onStartCourse = { log += "start:$it" },
+        onReviewOthers = { log += "others" }
     )
+
+    /** Asserts that no node shows [text]. */
+    private fun absent(text: String) = compose.onAllNodesWithText(text).assertCountEquals(0)
 
     /** Companion forced still and on-canvas, so the composition can go idle (TESTING gotcha 2). */
     private fun show(state: LearningHomeUiState, dark: Boolean = false) {
@@ -56,85 +67,118 @@ class LearningHomeScreenTest {
                     LocalCompanionForceCanvas provides true,
                     LocalCompanionSettingsSource provides FakeCompanionSettings()
                 ) {
-                    LearningHomeScreen(state = state, dayLine = "Wednesday evening", cb = callbacks())
+                    LearningHomeScreen(state = state, cb = callbacks())
                 }
             }
         }
         compose.waitForIdle()
     }
 
-    @Test fun `a due home shows the round, the courses and recent lectures`() {
-        show(LearningHomeSamples.due)
-        compose.onNodeWithText("Tonight's round").assertExists()
-        compose.onNodeWithText("8 cards · about 5 min").assertExists()
-        compose.onNodeWithText("Done by 9:20 PM if you start now").assertExists()
-        compose.onNodeWithText("Biochemistry").assertExists()
-        compose.onNodeWithText("4 due · exam in 12 days").assertExists()
-        compose.onNodeWithText("All caught up").assertExists()
-        compose.onNodeWithText("Supply shocks").assertExists()
-        compose.onNodeWithText("Making lesson…").assertExists()
-        compose.onNodeWithText("You studied 4 days this week").assertExists()
+    @Test fun `an everyday home shows the resume card, the shelf, the slipping ideas and the lectures`() {
+        show(LearningHomeSamples.everyday)
+        compose.onNodeWithText("Pick up where you stopped").assertIsDisplayed()
+        compose.onNodeWithTag("learning_continue").assertIsDisplayed()
+        compose.onNodeWithText("Section 2 · Competitive inhibition · 60% through").assertIsDisplayed()
+        compose.onNodeWithText("Your shelf").assertIsDisplayed()
+        compose.onNodeWithContentDescription("BIOC 201 Biochemistry, 60 percent solid").assertIsDisplayed()
+        compose.onNodeWithContentDescription("STAT 110 Statistics, 40 percent solid, exam in 16 days").assertIsDisplayed()
+        compose.onNodeWithText("7 ideas are slipping").assertIsDisplayed()
+        compose.onNodeWithText("Competitive inhibition").assertIsDisplayed()
+        compose.onAllNodesWithText("+4").assertCountEquals(1)
+        compose.onNodeWithText("Practise the way exams ask").assertIsDisplayed()
+        compose.onNodeWithText("Worked problems").assertIsDisplayed()
+        compose.onNodeWithText("Quick recall").assertIsDisplayed()
+        compose.onNodeWithText("Supply shocks").assertIsDisplayed()
     }
 
-    @Test fun `the sky says its counts in words`() {
-        show(LearningHomeSamples.due)
-        compose.onNodeWithText("Your sky").assertExists()
-        compose.onNodeWithText("5 shining · 4 growing · 2 worth a look").assertExists()
-        compose.onNodeWithContentDescription("5 shining, 4 growing, 3 new, 2 worth a look").assertExists()
+    @Test fun `the continue card's buttons open the lesson and its listen`() {
+        show(LearningHomeSamples.everyday)
+        compose.onNodeWithText("Resume lesson").performClick()
+        compose.onNodeWithText("Listen").performClick()
+        assertEquals(listOf("resume:note-bio201-l7", "listen:note-bio201-l7"), log)
     }
 
-    @Test fun `Start round fires the round, and Later folds the card away`() {
-        show(LearningHomeSamples.due)
-        compose.onNodeWithText("Start round").performClick()
-        compose.onNodeWithText("Later").performClick()
-        compose.onNodeWithText("Your round is still there when you want it.").assertExists()
-        assertEquals(listOf("round"), log)
+    @Test fun `a spine opens its course, Add a course opens the new-session sheet`() {
+        show(LearningHomeSamples.everyday)
+        compose.onNodeWithTag("learning_course_bio201").performClick()
+        compose.onNodeWithContentDescription("Add a course").performClick()
+        assertEquals(listOf("course:bio201", "add course"), log)
     }
 
-    @Test fun `each start-something-new tile fires its own callback`() {
-        show(LearningHomeSamples.due)
-        compose.onNodeWithText("Record a lecture").performClick()
-        compose.onNodeWithText("From a video link").performClick()
-        compose.onNodeWithText("Import a file").performClick()
-        compose.onNodeWithText("Write a study note").performClick()
-        assertEquals(listOf("record", "video", "import", "write"), log)
+    @Test fun `Bring them back, the sky, the ask field and New fire their callbacks`() {
+        show(LearningHomeSamples.everyday)
+        compose.onNodeWithText("Bring them back").performClick()
+        compose.onNodeWithText("Your sky").performClick()
+        compose.onNodeWithText("Ask or find anything you've studied").performClick()
+        compose.onNodeWithTag("learning_new").performClick()
+        assertEquals(listOf("bring back", "sky", "ask", "new"), log)
     }
 
-    @Test fun `tapping a course, a recent lecture, the ask field and the sky link fire their callbacks`() {
-        show(LearningHomeSamples.due)
-        compose.onNodeWithText("Biochemistry").performClick()
+    @Test fun `each practice tile opens practice in its own style`() {
+        show(LearningHomeSamples.everyday)
+        compose.onNodeWithText("Worked problems").performClick()
+        compose.onNodeWithText("Explain why").performClick()
+        compose.onNodeWithText("Past-paper style").performClick()
+        compose.onNodeWithText("Quick recall").performClick()
+        assertEquals(listOf("practise:worked:", "practise:explain:", "practise:past:", "practise:recall:"), log)
+    }
+
+    @Test fun `a lecture row opens it, and the filter chips narrow the list`() {
+        show(LearningHomeSamples.everyday)
         compose.onNodeWithText("Supply shocks").performClick()
-        compose.onNodeWithText("Ask or find anything in your lectures").performClick()
-        compose.onNodeWithContentDescription("All 31 ideas").performClick()
-        compose.onNodeWithContentDescription("Account and settings").performClick()
-        assertEquals(
-            listOf("course:bio201", "lesson:note-econ-supply", "ask", "ideas", "settings"),
-            log
-        )
+        compose.onNodeWithTag("learning_filter_videos").performClick()
+        absent("Supply shocks")
+        compose.onNodeWithText("Bayes' rule, visually").assertIsDisplayed()
+        assertEquals(listOf("lecture:n-econ-supply"), log)
     }
 
-    @Test fun `a plain study note in recent opens the note, not a lesson`() {
-        show(LearningHomeSamples.due)
+    @Test fun `See all shows every lecture and Show fewer folds them back`() {
+        show(LearningHomeSamples.everyday)
+        absent("Memory models")
+        compose.onNodeWithTag("learning_see_all").performClick()
+        compose.onNodeWithText("Memory models").assertIsDisplayed()
+        compose.onNodeWithText("Show fewer").performClick()
+        absent("Memory models")
+    }
+
+    @Test fun `a note that is not a lesson opens as a note, and its pill says Make lesson`() {
+        show(LearningHomeSamples.everyday)
+        compose.onNodeWithTag("learning_see_all").performClick()
+        compose.onAllNodesWithText("Make lesson").assertCountEquals(2)
         compose.onNodeWithText("Study note: cell signalling").performClick()
-        assertEquals(listOf("note:note-bio-cell"), log)
+        assertEquals(listOf("lecture:n-bio-cell"), log)
     }
 
-    @Test fun `caught up says so and Practise anyway fires`() {
-        show(LearningHomeSamples.caughtUp)
-        compose.onNodeWithText("All caught up. Nice work.").assertExists()
-        compose.onNodeWithText("Start round").assertDoesNotExist()
-        compose.onNodeWithText("Practise anyway").performClick()
-        assertEquals(listOf("practise"), log)
+    @Test fun `the exam week shows the ring, the days and the plan, and its tiles fire`() {
+        show(LearningHomeSamples.examWeek)
+        compose.onNodeWithText("Exam week").assertIsDisplayed()
+        compose.onNodeWithText("9 days").assertIsDisplayed()
+        compose.onNodeWithContentDescription("62 percent ready").assertIsDisplayed()
+        compose.onNodeWithText("Enzymes").assertIsDisplayed()
+        compose.onNodeWithText("The 9 days").assertIsDisplayed()
+        compose.onAllNodesWithText("Light").assertCountEquals(1)
+        compose.onNodeWithText("Today · day 1").assertIsDisplayed()
+        compose.onNodeWithText("Km and Vmax").assertIsDisplayed()
+        compose.onNodeWithText("Your other courses can wait a little").assertIsDisplayed()
+
+        compose.onNodeWithTag("learning_cram").performClick()
+        compose.onNodeWithTag("learning_mock").performClick()
+        compose.onNodeWithText("Start day 1").performClick()
+        compose.onNodeWithText("Review").performClick()
+        assertEquals(listOf("exam plan:bio201", "practise:past:bio201", "start:bio201", "others"), log)
     }
 
-    @Test fun `first use asks for the first lecture and hides the sky, the round and the lists`() {
-        show(LearningHomeSamples.firstUse)
-        compose.onNodeWithText("Study from your lectures").assertExists()
-        compose.onNodeWithText("Record your first lecture").performClick()
-        compose.onNodeWithText("Your sky").assertDoesNotExist()
-        compose.onNodeWithText("Start round").assertDoesNotExist()
-        compose.onNodeWithText("Biochemistry").assertDoesNotExist()
-        assertEquals(listOf("record"), log)
+    @Test fun `the empty home offers the first course, the notes that look like lectures, and the three ways in`() {
+        show(LearningHomeSamples.empty)
+        compose.onNodeWithText("Your shelf is empty").assertIsDisplayed()
+        compose.onNodeWithText("3 notes look like lectures").assertIsDisplayed()
+        compose.onNodeWithText("Choose notes").performClick()
+        compose.onNodeWithText("Add your first course").performClick()
+        compose.onNodeWithTag("learning_tile_record").performClick()
+        compose.onNodeWithTag("learning_tile_video").performClick()
+        compose.onNodeWithTag("learning_tile_import").performClick()
+        assertEquals(listOf("choose notes", "add course", "record", "video", "import"), log)
+        absent("Your shelf")
     }
 
     @Test fun `the day line and the sky caption read plainly`() {
@@ -144,9 +188,12 @@ class LearningHomeScreenTest {
         assertEquals("No ideas in the sky yet", skyCaption(SkyState.Empty))
     }
 
-    @Test fun `paper home`() = shot("paper", LearningHomeSamples.due, dark = false)
-    @Test fun `midnight home`() = shot("midnight", LearningHomeSamples.due, dark = true)
-    @Test fun `first use paper`() = shot("first_use_paper", LearningHomeSamples.firstUse, dark = false)
+    @Test fun `everyday home in paper`() = shot("everyday_paper", LearningHomeSamples.everyday, dark = false)
+    @Test fun `everyday home in midnight`() = shot("everyday_midnight", LearningHomeSamples.everyday, dark = true)
+    @Test fun `exam week in paper`() = shot("exam_paper", LearningHomeSamples.examWeek, dark = false)
+    @Test fun `exam week in midnight`() = shot("exam_midnight", LearningHomeSamples.examWeek, dark = true)
+    @Test fun `empty home in paper`() = shot("empty_paper", LearningHomeSamples.empty, dark = false)
+    @Test fun `empty home in midnight`() = shot("empty_midnight", LearningHomeSamples.empty, dark = true)
 
     private fun shot(name: String, state: LearningHomeUiState, dark: Boolean) {
         show(state, dark = dark)

@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeScope
+import com.craftflowtechnologies.meetingmind.feature.learn.PracticeStyle
 import com.craftflowtechnologies.meetingmind.feature.learn.PracticeViewModel
 import com.craftflowtechnologies.meetingmind.feature.learn.ui.common.SkyView
 import com.craftflowtechnologies.meetingmind.feature.learn.ui.practice.PracticeScreen
@@ -41,12 +42,13 @@ data class PracticeActions(
 fun PracticeHost(
     scope: PracticeScope,
     actions: PracticeActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    style: PracticeStyle? = null
 ) {
     val app = LocalContext.current.applicationContext as Application
     val vm: PracticeViewModel = viewModel(
-        key = "study-practice-$scope",
-        factory = viewModelFactory { initializer { PracticeViewModel(app, scope) } }
+        key = "study-practice-$scope-${style?.param}",
+        factory = viewModelFactory { initializer { PracticeViewModel(app, scope, style = style) } }
     )
     val state by vm.state.collectAsState()
     PracticeScreen(
