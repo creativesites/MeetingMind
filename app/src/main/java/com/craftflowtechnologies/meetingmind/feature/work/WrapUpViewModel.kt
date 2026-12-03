@@ -7,6 +7,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.createSavedStateHandle
+import com.craftflowtechnologies.meetingmind.ai.modelmanagement.LocalModelStorage
+import com.craftflowtechnologies.meetingmind.ai.voiceprint.FileVoicePrintStore
+import com.craftflowtechnologies.meetingmind.ai.voiceprint.SherpaVoiceEmbedder
+import com.craftflowtechnologies.meetingmind.ai.voiceprint.VoiceRecognitionEngine
+import com.craftflowtechnologies.meetingmind.ai.voiceprint.voicePrintFile
 import com.craftflowtechnologies.meetingmind.core.work.Direction
 import com.craftflowtechnologies.meetingmind.core.work.Settlement
 import org.json.JSONObject
@@ -43,6 +48,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
 
 /**
  * The Wrap-up (docs/PLAN_PROFESSIONAL.md §4.3): a recording's findings, pre-checked, to confirm in
@@ -61,6 +67,16 @@ class WrapUpViewModel(
         internal const val KEY_CONFIRMED = "wrapup_confirmed"
         internal const val KEY_ADDED = "wrapup_added"
         internal const val KEY_SETTLED = "wrapup_settled"
+        internal const val KEY_DECIDED = "wrapup_decided"
+
+        internal fun encodeDecided(m: Map<String, Boolean>): String = JSONObject().also { o ->
+            m.forEach { (id, keep) -> o.put(id, keep) }
+        }.toString()
+
+        internal fun decodeDecided(json: String?): Map<String, Boolean> = runCatching {
+            val o = JSONObject(json ?: return emptyMap())
+            o.keys().asSequence().associateWith { o.getBoolean(it) }
+        }.getOrDefault(emptyMap())
 
         /** The route's `meetingId` argument arrives in the [SavedStateHandle]. */
         val Factory: ViewModelProvider.Factory = viewModelFactory {
@@ -88,6 +104,11 @@ class WrapUpViewModel(
     private val database = MeetMindDatabase.getInstance(application)
     private val prefs = UserPreferencesManager(application)
     private val transcripts = TranscriptRepository(database)
+    /** On-device voice recognition (Settings: "Recognise voices I have named"). Nothing leaves the phone. */
+    private val voices = VoiceRecognitionEngine(FileVoicePrintStore(voicePrintFile(application)), SherpaVoiceEmbedder(LocalModelStorage(application)))
+    private val _voiceHints = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** Speaker id → a name whose voice print matches this speaker. Only ever pre-fills the naming field. */
+    val voiceHints: StateFlow<Map<String, String>> = _voiceHints
     private val notesRepo = NoteRepository(application, database)
     private val work = WorkRepository(database)
     private val people = WorkPeople(database)
@@ -129,6 +150,9 @@ class WrapUpViewModel(
     val added: StateFlow<Set<String>> = _added
     private val _settled = MutableStateFlow<Map<String, Settlement>>(decodeSettled(savedState.get<String>(KEY_SETTLED)))
     val settled: StateFlow<Map<String, com.craftflowtechnologies.meetingmind.core.work.Settlement>> = _settled
+    /** The deck's choices, card by card: true kept, false dropped. Kept across a rotation. */
+    private val _decided = MutableStateFlow<Map<String, Boolean>>(decodeDecided(savedState.get<String>(KEY_DECIDED)))
+    val decided: StateFlow<Map<String, Boolean>> = _decided
 
     private fun dismissedIds() = com.craftflowtechnologies.meetingmind.core.work.WrapUpSignals.dismissed(getApplication(), meetingId)
 
@@ -147,7 +171,13 @@ class WrapUpViewModel(
     }
     fun addSignal(id: String) { _added.value = _added.value + id; savedState[KEY_ADDED] = ArrayList(_added.value) }
     fun dismissSignal(id: String) = act { com.craftflowtechnologies.meetingmind.core.work.WrapUpSignals.dismiss(getApplication(), meetingId, id) }
+    /** The deck's Undo after dropping a signal or a change: the id comes back into the Wrap-up, and the extras reload. */
+    fun undoDismissSignal(id: String) = act { com.craftflowtechnologies.meetingmind.core.work.WrapUpSignals.undismiss(getApplication(), meetingId, id) }
     fun settle(id: String, s: com.craftflowtechnologies.meetingmind.core.work.Settlement) { _settled.value = _settled.value + (id to s); savedState[KEY_SETTLED] = encodeSettled(_settled.value) }
+    /** Takes an extra signal back out of the kept set, for the deck's undo. */
+    fun removeSignal(id: String) { _added.value = _added.value - id; savedState[KEY_ADDED] = ArrayList(_added.value) }
+    fun decide(id: String, keep: Boolean) { _decided.value = _decided.value + (id to keep); savedState[KEY_DECIDED] = encodeDecided(_decided.value) }
+    fun undecide(id: String) { _decided.value = _decided.value - id; savedState[KEY_DECIDED] = encodeDecided(_decided.value) }
 
     private fun choices() = com.craftflowtechnologies.meetingmind.core.work.WrapUpChoices(
         changes = _confirmed.value, add = _added.value, dismissed = dismissedIds(), settled = _settled.value
@@ -186,10 +216,37 @@ class WrapUpViewModel(
 
     private var lastDismissed: Finding? = null
     fun dismiss(f: Finding) = act { work.dismiss(f); lastDismissed = f }
-    fun undoDismiss() = act { lastDismissed?.let { work.addFinding(meetingId, it.text, it.kind) }; lastDismissed = null }
+    fun undoDismiss() = act { lastDismissed?.let { work.restoreFinding(it) }; lastDismissed = null }
 
     /** Names a speaker. Their name then shows in every finding, the summary and the note (§5.5). */
-    fun renameSpeaker(speaker: Speaker, name: String) = act { if (name.isNotBlank()) transcripts.renameSpeaker(meetingId, speaker.id, name.trim()) }
+    fun renameSpeaker(speaker: Speaker, name: String) {
+        if (name.isBlank()) return
+        act { transcripts.renameSpeaker(meetingId, speaker.id, name.trim()) }
+        // Filing the voice print is slow (decodes the audio) and must not hold up the rename. A failure must not undo it.
+        viewModelScope.launch { runCatching { enrolVoice(speaker.id, name) } }
+    }
+
+    private suspend fun enrolVoice(speakerId: String, name: String) {
+        if (!settings.value.recogniseVoices) return
+        val audio = meeting.value?.audioFilePath?.let(::File)?.takeIf { it.exists() } ?: return
+        voices.enrol(audio, spansOf(speakerId), name)
+    }
+
+    /** Computes name suggestions for unnamed speakers when the naming sheet opens. */
+    fun loadVoiceHints() = viewModelScope.launch {
+        _voiceHints.value = runCatching { suggestVoices() }.getOrDefault(emptyMap())
+    }
+
+    private suspend fun suggestVoices(): Map<String, String> {
+        if (!settings.value.recogniseVoices) return emptyMap()
+        val audio = meeting.value?.audioFilePath?.let(::File)?.takeIf { it.exists() } ?: return emptyMap()
+        val unnamedSpeakers = unnamed(speakers.value)
+        if (unnamedSpeakers.isEmpty()) return emptyMap()
+        return voices.suggest(audio, unnamedSpeakers.associate { it.id to spansOf(it.id) })
+    }
+
+    private suspend fun spansOf(speakerId: String): List<Pair<Long, Long>> =
+        database.transcriptDao().getSegmentsForMeetingDirect(meetingId).filter { it.speakerId == speakerId }.map { it.startMs to it.endMs }
 
     /** "That's me": the speaker is the app's own user. */
     fun speakerIsMe(speaker: Speaker) = act {

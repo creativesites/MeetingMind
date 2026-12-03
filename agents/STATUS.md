@@ -40,6 +40,35 @@ Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
 - **Tests (2026-12-02, this branch):** full suite 4,966 tests; 11 failures remain, all in classes that failed before (PrivacyNoCloudPath 2, ImportViewModel 2, TranscriptToolEngine, ProcessingScreenshot, ProcessingScheduler, NoteEditorUnveilScreenshot, MomentStage, GeminiTranslationEngine, GeminiHttpTransport). Robolectric jars for SDK 34 and 36 must be in `~/.m2` (cloud sessions: fetch them from Google's Central mirror).
 - **Open:** not checked on a phone; search-result rows have no play button; the continue card ignores chip filters; `MarkdownExporter` and the meeting share text still say "Action Items".
 
+## Work, alive: the Work vertical redesign (2026-12-03, branch `ccr-105552cf-fosvl8`)
+- **Design:** approved 2026-12-03. Boards and a map to code are in `design/work-alive/` (README). Concept: your day as a skyline. Shared parts are in `feature/work/alive/` (AliveParts, Skyline), and colours in `ui/theme/WorkAliveColors.kt`.
+- **Rebuilt:**
+  - Today: a sky hero with meeting towers, a moment card, promises, swipe-away needs, inbox tray, projects, people, recent, Ask.
+  - Tasks: a ledger header (balance beam, You owe / Owed to you, Late / Due today / This week) over the shared TasksPane, additive only.
+  - Notes: audio cards and pinned paper.
+  - Projects: city, People and Organisations tabs.
+  - Decisions: confirm stamp, in-force timeline.
+  - Project, person and org pages (ContextScreen): building hero, pulse strip, balance.
+  - Prepare: one design for the screen and the sheet.
+  - Wrap-up: a swipe deck, then the done screen.
+  - Inbox and item.
+  - Ask: one design for the screen and the sheet, with numbered sources and "no source, no answer".
+  - Also Brief, Weekly review and Work settings.
+- **Data gaps, now built (2026-12-03):** how each works and its limits are in `docs/WORK_ALIVE_DATA.md`. No schema change (still 35).
+  - Prepare from the Work page and the Professional home: Record and materials work in the sheet.
+  - A per-meeting Prepare reminder; quiet hours (off by default); a "Suggest nudges" switch.
+  - Recognise voices I have named: on this phone, off by default, a suggestion only; prints excluded from backup (see `docs/DATA_SAFETY.md`).
+  - Decision "replaced" and "replaced by" links; Wrap-up Undo of a dropped change or signal.
+  - Notes cards: length, key moments, decision and promise counts.
+  - Real week figures: towers per work day in the Weekly review (its figures stay on the last seven days); the Friday card.
+  - Inbox: record a voice note in place.
+- **Verified:**
+  - After the data gaps: full unit suite 4981 tests, only the 12 known failures (Privacy ×2, Gemini ×2, ProcessingScheduler, TranscriptToolEngine, MomentStage, ImportViewModel ×3, NoteEditorUnveilScreenshot, ProcessingScreenshot). A run at 4 workers hit `AppNotIdleException` in 48 unrelated screenshot tests under load; they pass alone and at 2 workers.
+  - New tests: DecisionLinks, WrapUpUndo, WeekTotals, NoteLength, NoteLengthLine, VoicePrints, VoiceNote, QuietHoursAndPrepSwitch.
+  - Work screenshot goldens re-recorded and looked at: today, projects, inbox, prepare, wrap-up; notes again for length and key moments.
+  - New `SkylineMathTest`.
+- **Not checked on a phone.** The old `ProjectScreen.kt` and `WorkPersonScreen.kt` tab bodies are now only used by a screenshot test. ProfessionalHome (an app home style) is unchanged.
+
 ## Horizon: the new default home (2026-12-02, branch `ccr-105552cf-fosvl8`)
 - **Design:** canvas "MeetingMind: Today home, reimagined". Code: `feature/today/horizon/` (Models, Home, Sky, Cards, Capture); colours in `ui/theme/HorizonColors.kt`.
 - **What:** a living sky for the minute (sun or moon, clouds, stars, tilt parallax), today's events as lanterns on a day path, the companion with tap-through lines, captures as night stars. Below: Up next with a countdown ring (Close the day after dark), Needs you, space portals, stories, Faith (only with Faith on), Circles, recent notes, memory and week, then the five-view calendar. A capture orb: tap for Record, Note, Import, Video; hold to record.

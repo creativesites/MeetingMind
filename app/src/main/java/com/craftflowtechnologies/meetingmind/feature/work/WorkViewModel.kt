@@ -43,6 +43,8 @@ import com.craftflowtechnologies.meetingmind.core.work.WorkPerson
 import com.craftflowtechnologies.meetingmind.core.work.OPEN_TASK_LIMIT
 import com.craftflowtechnologies.meetingmind.core.work.WorkRepository
 import com.craftflowtechnologies.meetingmind.core.work.WorkSettings
+import com.craftflowtechnologies.meetingmind.ai.voiceprint.FileVoicePrintStore
+import com.craftflowtechnologies.meetingmind.ai.voiceprint.voicePrintFile
 import com.craftflowtechnologies.meetingmind.core.work.WorkTask
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -257,13 +259,20 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
     private val _review = MutableStateFlow<com.craftflowtechnologies.meetingmind.core.work.WeeklyReviewData?>(null)
     val review: StateFlow<com.craftflowtechnologies.meetingmind.core.work.WeeklyReviewData?> = _review
 
-    fun loadReview() { viewModelScope.launch { _review.value = runCatching { weeklyReviews.build() }.getOrNull() } }
+    fun loadReview() { viewModelScope.launch { _review.value = runCatching { weeklyReviews.build(settings = settings.value) }.getOrNull() } }
+
+    /** This work week in figures (meetings per day, promises kept, decisions made), read again when recordings, items or work days change. */
+    val weekTotals: StateFlow<com.craftflowtechnologies.meetingmind.core.work.WeekTotals?> = combine(
+        database.meetingDao().getAllMeetings(), database.itemDao().observeVersion(), settings
+    ) { _, _, s -> s }
+        .mapLatest<WorkSettings, com.craftflowtechnologies.meetingmind.core.work.WeekTotals?> { s -> weeklyReviews.weekTotals(s) }
+        .state(null)
 
     /** Next week's plan, in one pass; the review is read again afterwards, so what's left is what's still open. */
     fun applyPlan(decisions: List<com.craftflowtechnologies.meetingmind.core.work.PlanDecision>, done: (Int) -> Unit) {
         viewModelScope.launch {
             val n = runCatching { weeklyReviews.applyPlan(decisions) }.getOrDefault(0)
-            _review.value = runCatching { weeklyReviews.build() }.getOrNull()
+            _review.value = runCatching { weeklyReviews.build(settings = settings.value) }.getOrNull()
             done(n)
         }
     }
@@ -319,6 +328,30 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
         val added = runCatching { inbox.add(parts) { com.craftflowtechnologies.meetingmind.core.work.ShareIn.copy(getApplication(), it) } }.getOrDefault(emptyList())
         added.forEach { runCatching { proposeInbox(it) } }
     }
+    /**
+     * Adds a voice note the inbox recorder saved. It takes the same path as an audio file imported from the picker: an
+     * AUDIO item, then one proposal. The clip is already in the inbox folder, so it is not copied again. [onAdded] gets
+     * the new item's id, or null when it could not be added.
+     */
+    fun addVoiceNoteToInbox(clip: com.craftflowtechnologies.meetingmind.core.audio.VoiceClip, onAdded: (String?) -> Unit = {}) = viewModelScope.launch {
+        val part = com.craftflowtechnologies.meetingmind.core.work.SharedPart(
+            kind = com.craftflowtechnologies.meetingmind.core.work.InboxKind.AUDIO,
+            uri = android.net.Uri.fromFile(clip.file).toString(),
+            title = "Voice note",
+            mime = "audio/mp4",
+            source = "Voice note",
+            durationMs = clip.durationMs
+        )
+        val added = runCatching {
+            inbox.add(listOf(part)) {
+                com.craftflowtechnologies.meetingmind.core.work.CopiedFile(clip.file.absolutePath, clip.file.name, durationMs = clip.durationMs)
+            }
+        }.getOrDefault(emptyList())
+        added.forEach { runCatching { proposeInbox(it) } }
+        onAdded(added.firstOrNull()?.id)
+    }
+    /** Undoes [addVoiceNoteToInbox]: removes the item and its file. */
+    fun undoVoiceNote(itemId: String) = viewModelScope.launch { inbox.removeAdded(itemId) }
     /** Imports a single file URI (e.g. a WhatsApp voice note, video, or PDF) directly into the Work Inbox. */
     fun importUriToInbox(uri: android.net.Uri, sourceHint: String? = null, onAdded: (Int) -> Unit = {}) = viewModelScope.launch {
         // A file the picker handed over can become unreadable (permission revoked, provider gone): add nothing, don't crash.
@@ -531,7 +564,7 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
             @Suppress("UNCHECKED_CAST") val events = list[0] as List<PulseEvent>; val s = list[1] as WorkSettings; val since = list[2] as Long?; val inbox = list[3] as Int
             val now = System.currentTimeMillis()
             val from = since ?: (now - 24 * 3_600_000L)
-            val attention = pulseEngine.attention(now, 4, pulseEngine.projectIdsFor(events), s.quietDays)
+            val attention = pulseEngine.attention(now, 4, pulseEngine.projectIdsFor(events), s.quietDays, suggestNudges = s.suggestNudges)
             PulseUi(
                 attention = attention, sinceLabel = sinceLabel(from, now), changes = pulseEngine.changesSince(from), today = pulseEngine.today(events),
                 coldStart = database.itemDao().allLive().none { it.reviewed }, inbox = inbox
@@ -600,7 +633,12 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun pairKey(a: WorkPerson, b: WorkPerson) = listOf(a.id, b.id).sorted().joinToString("|")
 
-    fun updateSettings(change: (WorkSettings) -> WorkSettings) = viewModelScope.launch { prefs.updateWorkSettings(change) }
+    fun updateSettings(change: (WorkSettings) -> WorkSettings) = viewModelScope.launch {
+        var voicesTurnedOff = false
+        prefs.updateWorkSettings { old -> change(old).also { voicesTurnedOff = old.recogniseVoices && !it.recogniseVoices } }
+        // Turning recognition off deletes the voice prints, so nothing stays after the person said no.
+        if (voicesTurnedOff) FileVoicePrintStore(voicePrintFile(getApplication())).clear()
+    }
 
     private companion object {
         const val NOT_SAME = "not_same_people"

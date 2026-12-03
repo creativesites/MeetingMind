@@ -1,7 +1,8 @@
 package com.craftflowtechnologies.meetingmind.feature.work
 
-import androidx.compose.material3.minimumInteractiveComponentSize
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -11,19 +12,16 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,12 +33,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.filled.Notes
@@ -48,11 +43,7 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.DocumentScanner
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -61,12 +52,10 @@ import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -82,7 +71,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -135,10 +123,23 @@ import java.util.Date
 import java.util.Locale
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import com.craftflowtechnologies.meetingmind.core.documents.DocumentReading
+import androidx.compose.ui.semantics.Role
+import com.craftflowtechnologies.meetingmind.core.ui.work.projectColor
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveAvatar
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveChip
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveChipRow
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveChipTone
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveLabel
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveSecondaryButton
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveSnackbarHost
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveTitle
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveTopBar
+import com.craftflowtechnologies.meetingmind.feature.work.alive.MiniTower
+import com.craftflowtechnologies.meetingmind.feature.work.alive.aliveInitials
+import com.craftflowtechnologies.meetingmind.core.audio.VoiceNoteRecorder
 import com.craftflowtechnologies.meetingmind.feature.work.inbox.InboxCaptureTiles
 import com.craftflowtechnologies.meetingmind.feature.work.inbox.InboxEmptyState
 import com.craftflowtechnologies.meetingmind.feature.work.inbox.InboxFiledRow
@@ -147,17 +148,34 @@ import com.craftflowtechnologies.meetingmind.feature.work.inbox.InboxItemScreen
 import com.craftflowtechnologies.meetingmind.feature.work.inbox.InboxRules
 import com.craftflowtechnologies.meetingmind.feature.work.inbox.InboxUndo
 import com.craftflowtechnologies.meetingmind.feature.work.inbox.InboxUndoKind
+import com.craftflowtechnologies.meetingmind.feature.work.inbox.VoiceNoteMachine
+import com.craftflowtechnologies.meetingmind.feature.work.inbox.VoiceNoteRules
+import com.craftflowtechnologies.meetingmind.feature.work.inbox.VoiceNoteState
+import com.craftflowtechnologies.meetingmind.feature.work.inbox.VoiceNoteStrip
 
 /**
- * Filter categories for Work Inbox triage (#8a): All · Needs you · Voice & media · Docs & links · Filed.
+ * Filter categories for the Work Inbox: All · Files · Voice · Links · No match yet · Filed. [NEEDS_ACTION] is kept for
+ * the rules and is not a chip; the item cards show what needs the person.
  */
 enum class InboxFilter(val label: String) {
     ALL("All"),
     NEEDS_ACTION("Needs you"),
-    MEDIA("Voice & media"),
-    DOCS("Docs & links"),
+    MEDIA("Voice"),
+    DOCS("Files"),
+    LINKS("Links"),
+    NO_MATCH("No match yet"),
     FILED("Filed")
 }
+
+/** The chips on the list, in order. */
+internal val InboxChipFilters = listOf(
+    InboxFilter.ALL,
+    InboxFilter.DOCS,
+    InboxFilter.MEDIA,
+    InboxFilter.LINKS,
+    InboxFilter.NO_MATCH,
+    InboxFilter.FILED
+)
 
 /**
  * The Work Inbox (spec "Inbox", #8a–#8g). Capture (Voice note · Scan · Paste note · File), filters, then a card
@@ -192,6 +210,9 @@ fun InboxScreen(
     var showCaptureTextSheet by remember { mutableStateOf(false) }
     var undo by remember { mutableStateOf<InboxUndo?>(null) }
     val companionShown = rememberCompanionVisible(CompanionPage.HOME)
+    val voiceRecorder = remember(context) { VoiceNoteRecorder(context.applicationContext) }
+    var voice by remember { mutableStateOf<VoiceNoteState>(VoiceNoteState.Idle) }
+    val voiceRecording = voice is VoiceNoteState.Recording
 
     // Files picked from the device. Voice notes and video are transcribed; PDFs and images are read on the phone.
     val filePicker = rememberLauncherForActivityResult(
@@ -205,6 +226,82 @@ fun InboxScreen(
                     Toast.LENGTH_SHORT
                 ).show()
             }
+        }
+    }
+
+    // A voice note is kept in the inbox with one Undo. It goes through the same add path as an imported audio file.
+    fun startVoice() {
+        val target = voiceRecorder.newClipFile()
+        if (voiceRecorder.start(target)) {
+            voice = VoiceNoteMachine.start(voice)
+        } else {
+            Toast.makeText(context, "Couldn't start the microphone", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Stops the note and keeps it. [atLimit] only changes the Undo line: the note ended itself at ten minutes.
+    fun stopVoice(atLimit: Boolean) {
+        val clip = voiceRecorder.stop()
+        voice = VoiceNoteMachine.stop(voice, clip?.file?.absolutePath, clip?.durationMs ?: 0L)
+        if (clip == null) {
+            Toast.makeText(context, "Nothing was recorded", Toast.LENGTH_SHORT).show()
+        } else {
+            viewModel.addVoiceNoteToInbox(clip) { id ->
+                if (id != null) {
+                    undo = InboxUndo(id, InboxUndoKind.VOICE, if (atLimit) "Voice note added at 10 minutes" else "Voice note added")
+                } else {
+                    Toast.makeText(context, "Couldn't add the voice note", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        voice = VoiceNoteMachine.reset(voice)
+    }
+
+    fun cancelVoice() {
+        voiceRecorder.cancel()
+        voice = VoiceNoteMachine.reset(VoiceNoteMachine.cancel(voice))
+    }
+
+    // Microphone permission is asked only when the person taps Voice note. Denied, the old import path is offered.
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            startVoice()
+        } else {
+            Toast.makeText(context, "Microphone is off. Pick a voice file instead.", Toast.LENGTH_LONG).show()
+            filePicker.launch(arrayOf("audio/*", "video/*"))
+        }
+    }
+
+    fun onVoiceTap() {
+        if (voiceRecording) return
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            startVoice()
+        } else {
+            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    // The timer moves on while a note records, and stops it on its own at the ten-minute limit.
+    LaunchedEffect(voiceRecording) {
+        while (voiceRecording) {
+            val elapsed = voiceRecorder.elapsedMs()
+            voice = VoiceNoteMachine.tick(voice, elapsed)
+            if (VoiceNoteRules.isAtLimit(elapsed)) {
+                stopVoice(atLimit = true)
+                break
+            }
+            delay(250)
+        }
+    }
+
+    // Leaving the screen while recording keeps what was recorded: it is saved to the inbox, never thrown away.
+    DisposableEffect(Unit) {
+        onDispose {
+            if (voiceRecorder.isRecording) {
+                val clip = voiceRecorder.stop()
+                if (clip != null) viewModel.addVoiceNoteToInbox(clip)
+            }
+            voiceRecorder.release()
         }
     }
 
@@ -263,13 +360,14 @@ fun InboxScreen(
             when (current.kind) {
                 InboxUndoKind.DISMISS -> viewModel.restoreInbox(current.itemId)
                 InboxUndoKind.FILE -> viewModel.unfileInbox(current.itemId)
+                InboxUndoKind.VOICE -> viewModel.undoVoiceNote(current.itemId)
             }
         }
         if (undo == current) undo = null
     }
 
     fun countFor(filter: InboxFilter): Int =
-        if (filter == InboxFilter.FILED) filedItems.size else openItems.count { InboxRules.matches(filter, it) }
+        if (filter == InboxFilter.FILED) filedItems.size else openItems.count { InboxRules.chipMatches(filter, it) }
 
     fun noteIdOf(item: InboxItemEntity): String? =
         linkedMeetings[item.id]?.noteId ?: runCatching {
@@ -350,7 +448,14 @@ fun InboxScreen(
             onFilter = { activeFilter = it },
             companionSlot = if (companionShown) ({ ZuriSlot(CompanionPage.HOME, 36.dp) }) else null,
             onNavigateBack = onNavigateBack,
-            onVoice = { filePicker.launch(arrayOf("audio/*", "video/*")) },
+            onVoice = { onVoiceTap() },
+            voiceSlot = if (voiceRecording) ({
+                VoiceNoteStrip(
+                    elapsedMs = (voice as? VoiceNoteState.Recording)?.elapsedMs ?: 0L,
+                    onStop = { stopVoice(atLimit = false) },
+                    onCancel = { cancelVoice() }
+                )
+            }) else null,
             onScan = { scan() },
             onPaste = { showCaptureTextSheet = true },
             onFile = { filePicker.launch(arrayOf("*/*")) },
@@ -362,7 +467,7 @@ fun InboxScreen(
         )
     }
 
-    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
+    AliveSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
     }
 
     picking?.let { row ->
@@ -501,28 +606,6 @@ internal fun InboxInlineAudioPlayer(
                     color = InkMuted
                 )
             }
-        }
-    }
-}
-
-@Composable
-internal fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = MM.radius.pill,
-        color = if (selected) MM.colors.ink else MM.colors.surface,
-        border = if (selected) null else BorderStroke(MMSize.hairline, MM.colors.line),
-        // A clickable Surface already reserves a 48 dp touch target; the chip itself stays compact.
-        modifier = Modifier.minimumInteractiveComponentSize()
-    ) {
-        Box(Modifier.heightIn(min = MMSize.minTouch - MM.space.s), contentAlignment = Alignment.Center) {
-            Text(
-                label,
-                style = MM.type.secondary,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (selected) MM.colors.onInk else MM.colors.inkSecondary,
-                modifier = Modifier.padding(horizontal = MM.space.m)
-            )
         }
     }
 }
@@ -707,32 +790,70 @@ internal fun formatMediaDuration(ms: Long?): String? {
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
 
-/** The manual picker: a note in a project, or on an organisation's or person's page. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/**
+ * The manual picker ("File it to…"): a project, an organisation's or person's page, or just a note. A project
+ * shows its tower; the choice is one tap, and nothing is filed until it is made.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FileToSheet(item: InboxItemEntity, viewModel: WorkViewModel, onDismiss: () -> Unit, onPick: (Filing) -> Unit) {
     val candidates by produceState<List<FilingCandidate>>(emptyList()) { value = viewModel.inboxCandidates() }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceBase) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MM.colors.surfaceRaised) {
         Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
-            Text("File to…", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
-            if (candidates.isEmpty()) Text("Create a project or add people first, or file it as a plain note.", fontSize = 13.sp, color = InkMuted, modifier = Modifier.padding(vertical = 8.dp))
+            AliveTitle("File it to…", size = 22)
+            if (candidates.isEmpty()) {
+                Text(
+                    "Create a project or add people first, or file it as a plain note.",
+                    style = MM.type.secondary,
+                    color = MM.colors.inkSecondary,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
             listOf(FilingTarget.PROJECT to "Projects", FilingTarget.ORG to "Organisations", FilingTarget.PERSON to "People").forEach { (t, label) ->
                 val list = candidates.filter { it.target == t }
                 if (list.isNotEmpty()) {
-                    Text(label.uppercase(), fontSize = 11.sp, letterSpacing = 1.sp, color = InkMuted, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        list.take(30).forEach { c -> Chip(c.name + if (c.confidential) " 🔒" else "") { onPick(Filing(FilingAction.NOTE, c.target, c.id, c.name, title = item.title)) } }
+                    AliveLabel(label, modifier = Modifier.padding(top = 16.dp, bottom = 2.dp))
+                    list.take(30).forEach { c ->
+                        FileTargetRow(c) { onPick(Filing(FilingAction.NOTE, c.target, c.id, c.name, title = item.title)) }
                     }
                 }
             }
-            Row(Modifier.padding(top = 14.dp)) { Chip("Just a note") { onPick(Filing(FilingAction.NOTE, title = item.title)) } }
+            AliveSecondaryButton(
+                "Just a note",
+                onClick = { onPick(Filing(FilingAction.NOTE, title = item.title)) },
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
+            )
+        }
+    }
+}
+
+/** One choice in the file-to sheet: a project's tower, or a person's or organisation's initials. */
+@Composable
+private fun FileTargetRow(candidate: FilingCandidate, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (candidate.target == FilingTarget.PROJECT) {
+            MiniTower(color = projectColor(candidate.id), width = 26.dp)
+        } else {
+            AliveAvatar(aliveInitials(candidate.name), MM.colors.accent, size = 32.dp)
+        }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(candidate.name, style = MM.type.bodyStrong, color = MM.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (candidate.confidential) Text("Confidential", style = MM.type.caption, color = MM.colors.inkMuted)
         }
     }
 }
 
 /**
- * The Inbox list: the header, capture tiles, filters, then the items for the chosen filter. It holds no
- * state of its own, so the screen can be shot in tests; [InboxScreen] owns the data and the actions.
+ * The Inbox list: the title and count, one line of explanation, the four ways in, the filter chips, then the items for
+ * the chosen filter. It holds no state of its own, so the screen can be shot in tests; [InboxScreen] owns the data and
+ * the actions.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -753,10 +874,11 @@ internal fun InboxListContent(
     onFileItem: (InboxItemEntity, Filing) -> Unit,
     onChange: (InboxItemEntity) -> Unit,
     onDismiss: (InboxItemEntity) -> Unit,
-    transcribeFor: (InboxItemEntity) -> (() -> Unit)?
+    transcribeFor: (InboxItemEntity) -> (() -> Unit)?,
+    voiceSlot: (@Composable () -> Unit)? = null
 ) {
     val visibleOpen = remember(openItems, activeFilter) {
-        if (activeFilter == InboxFilter.FILED) emptyList() else openItems.filter { InboxRules.matches(activeFilter, it) }
+        if (activeFilter == InboxFilter.FILED) emptyList() else openItems.filter { InboxRules.chipMatches(activeFilter, it) }
     }
     Scaffold(containerColor = MM.colors.background) { padding ->
         LazyColumn(
@@ -764,43 +886,38 @@ internal fun InboxListContent(
             contentPadding = PaddingValues(bottom = MM.space.xxl)
         ) {
             item(key = "header") {
+                AliveTopBar(
+                    onBack = onNavigateBack,
+                    modifier = Modifier.statusBarsPadding(),
+                    actions = { companionSlot?.invoke() }
+                )
+            }
+
+            item(key = "title") {
                 Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = MM.space.s, vertical = MM.space.s),
-                    verticalAlignment = Alignment.CenterVertically
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.Bottom
                 ) {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.ink)
-                    }
-                    companionSlot?.let {
-                        it()
-                        Spacer(Modifier.width(MM.space.s))
-                    }
-                    Column(Modifier.weight(1f).padding(horizontal = MM.space.s)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Work Inbox", style = MM.type.title, color = MM.colors.ink)
-                            if (openItems.isNotEmpty()) {
-                                Surface(shape = CircleShape, color = MM.colors.accentWash) {
-                                    Text(
-                                        "${openItems.size}",
-                                        style = MM.type.caption,
-                                        color = MM.colors.accent,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                        }
+                    AliveTitle("Inbox", modifier = Modifier.weight(1f))
+                    if (openItems.isNotEmpty()) {
                         Text(
-                            "Things to file. Nothing is filed without you.",
+                            "${openItems.size} to sort",
                             style = MM.type.secondary,
-                            color = MM.colors.inkSecondary,
-                            modifier = Modifier.padding(top = MM.space.xs)
+                            fontWeight = FontWeight.SemiBold,
+                            color = MM.colors.inkMuted,
+                            modifier = Modifier.padding(bottom = 6.dp)
                         )
                     }
-                    com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK)
                 }
+            }
+
+            item(key = "explain") {
+                Text(
+                    "Anything you add gets read, then MeetingMind suggests where it belongs. Nothing files itself.",
+                    style = MM.type.secondary,
+                    color = MM.colors.inkSecondary,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+                )
             }
 
             item(key = "capture") {
@@ -812,19 +929,20 @@ internal fun InboxListContent(
                 )
             }
 
+            if (voiceSlot != null) {
+                item(key = "voice-recording") {
+                    Box(Modifier.padding(top = 12.dp)) { voiceSlot() }
+                }
+            }
+
             item(key = "filters") {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    InboxFilter.entries.forEach { f ->
-                        FilterChip(
-                            label = "${f.label} (${countFor(f)})",
-                            selected = activeFilter == f,
-                            onClick = { onFilter(f) }
+                AliveChipRow(Modifier.padding(vertical = 12.dp)) {
+                    InboxChipFilters.forEach { f ->
+                        AliveChip(
+                            label = f.label,
+                            onClick = { onFilter(f) },
+                            tone = if (activeFilter == f) AliveChipTone.SELECTED else AliveChipTone.NEUTRAL,
+                            count = countFor(f).toString()
                         )
                     }
                 }

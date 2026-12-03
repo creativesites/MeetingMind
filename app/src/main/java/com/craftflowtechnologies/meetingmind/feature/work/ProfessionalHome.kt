@@ -479,7 +479,7 @@ fun ProfessionalHome(
     }
     nudging?.let { NudgeSheet(it, work) { nudging = null } }
     editing?.let { t -> WorkTaskSheet(t, work, onDismiss = { editing = null }, onOpenSource = t.meetingId?.let { m -> { editing = null; onOpenMeeting(m, t.startMs) } }) }
-    preparing?.let { PrepareSheet(it, work, onOpenMeeting, onDismiss = { preparing = null }) }
+    preparing?.let { PrepareSheet(it, work, onOpenMeeting, onDismiss = { preparing = null }, onRecordInto = { id, type, title -> onRecordEvent(id, type, title, null) }, onOpenNote = onOpenNote) }
     // "Ask about my work": grounded in the record, limited to Work, and never uncited.
     if (askOpen) ScopedAskSheet(com.craftflowtechnologies.meetingmind.ai.assistant.AskScope(), work, onOpenMeeting, onOpenNote, onDismiss = { askOpen = false })
 }

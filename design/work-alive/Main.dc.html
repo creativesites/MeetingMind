@@ -1,0 +1,1047 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work home: your day as a skyline</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.mm-scroll::-webkit-scrollbar,.mm-row::-webkit-scrollbar{display:none}
+.mm-scroll,.mm-row{scrollbar-width:none}
+@keyframes mmFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes mmDrift{from{transform:translateX(-24px)}to{transform:translateX(24px)}}
+@keyframes mmBlink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+@keyframes mmSprout{0%,100%{transform:scaleY(.55)}50%{transform:scaleY(1.12)}}
+@keyframes mmRise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes mmZuriIn{0%{opacity:0;transform:translateY(60px) scale(.4)}55%{opacity:1;transform:translateY(-10px) scale(1.07)}75%{transform:translateY(3px) scale(.98)}100%{transform:none}}
+@keyframes mmHop{0%{transform:none}25%{transform:translateY(-24px) scale(1.05,.95) rotate(-6deg)}55%{transform:translateY(0) scale(.93,1.07)}75%{transform:translateY(-6px)}100%{transform:none}}
+@keyframes mmPulse{0%{transform:scale(1);opacity:.6}100%{transform:scale(2.6);opacity:0}}
+@keyframes mmBuild{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes mmBeacon{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes mmFanIn{from{opacity:0;transform:translateY(16px) scale(.6)}to{opacity:1;transform:none}}
+@keyframes mmWave{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+@keyframes mmShimmer{from{background-position:-220px 0}to{background-position:220px 0}}
+@keyframes mmFly{to{opacity:0;transform:translateX(120%) rotate(14deg)}}
+@keyframes mmCrane{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(5deg)}}
+.a-float{animation:mmFloat 5.2s ease-in-out infinite}
+.a-drift{animation:mmDrift 28s ease-in-out infinite alternate}
+.a-drift2{animation:mmDrift 40s ease-in-out infinite alternate-reverse}
+.a-blink{animation:mmBlink 5.5s infinite;transform-box:fill-box;transform-origin:center}
+.a-sprout{animation:mmSprout 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+.a-sprout-rec{animation:mmSprout .42s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+.a-rise{animation:mmRise .7s cubic-bezier(.2,.8,.2,1) both}
+.a-zuri-in{animation:mmZuriIn 1.1s cubic-bezier(.2,.8,.2,1) .45s both}
+.a-hop{animation:mmHop .7s cubic-bezier(.3,.7,.3,1)}
+.a-pulse{animation:mmPulse 2.2s ease-out infinite}
+.a-pulse-fast{animation:mmPulse 1.1s ease-out infinite}
+.a-build{animation:mmBuild 1s cubic-bezier(.2,.8,.2,1) both;transform-origin:50% 100%}
+.a-beacon{animation:mmBeacon 1.4s ease-in-out infinite}
+.a-fan{animation:mmFanIn .32s cubic-bezier(.2,.9,.3,1.3) both}
+.a-wave{animation:mmWave .9s ease-in-out infinite;transform-origin:50% 50%}
+.a-shimmer{background-size:220px 100%!important;animation:mmShimmer 1.6s linear infinite}
+.a-fly{animation:mmFly .38s cubic-bezier(.5,0,.8,.4) both}
+.a-crane{animation:mmCrane 7s ease-in-out infinite;transform-origin:8px 6px}
+.mm-press{transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}
+.mm-press:hover{transform:translateY(-3px)}
+.mm-press:active{transform:scale(.97)}
+.mm-tower{transition:transform .35s cubic-bezier(.2,.8,.2,1),filter .35s}
+.mm-tower:hover{transform:translateY(-4px)}
+.mm-proj{transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.mm-proj:hover{transform:perspective(700px) rotateY(-9deg) rotateX(4deg) translateY(-6px)}
+.mm-btn{font:600 14px Inter,system-ui,sans-serif;border:0;cursor:pointer;min-height:44px;border-radius:22px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-sizing:border-box}
+.mm-icon{width:44px;height:44px;border-radius:22px;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none;position:relative}
+.mm-chip{font:500 13px Inter,system-ui,sans-serif;min-height:36px;border-radius:18px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.mm-strike{text-decoration:line-through}
+@media (prefers-reduced-motion: reduce){.a-float,.a-drift,.a-drift2,.a-sprout,.a-pulse,.a-beacon,.a-wave,.a-shimmer,.a-crane{animation:none!important}}
+</style>
+</helmet>
+
+<div style="width: 412px; height: {{rootH}}; position: relative; overflow: hidden; background: {{t.bg}}; font-family: Inter, system-ui, sans-serif; color: {{t.ink}}">
+
+  <div class="mm-scroll" onScroll="{{onScroll}}" style="position: absolute; inset: 0; overflow-y: {{scrollMode}}; overflow-x: hidden">
+
+    <!-- ============================ HERO: THE SKYLINE OF YOUR DAY ============================ -->
+    <section aria-label="Your work day" onPointerMove="{{onHeroMove}}" onPointerLeave="{{onHeroLeave}}" style="position: relative; height: 480px; overflow: hidden; background: {{s.gradient}}">
+
+      <!-- the sun -->
+      <div aria-hidden="true" style="position: absolute; left: {{s.sunX}}; top: {{s.sunY}}; width: 58px; height: 58px; border-radius: 50%; background: {{s.sunFill}}; box-shadow: 0 0 60px 18px {{s.halo}}; transform: {{par.sun}}; transition: transform .8s cubic-bezier(.2,.8,.2,1)"></div>
+
+      <!-- clouds -->
+      <div aria-hidden="true" style="position: absolute; inset: 0; transform: {{par.far}}; transition: transform .8s cubic-bezier(.2,.8,.2,1); opacity: {{s.cloudA}}">
+        <svg class="a-drift" width="120" height="44" viewBox="0 0 120 44" style="position: absolute; left: 210px; top: 30px"><g fill="{{s.cloud}}"><circle cx="34" cy="26" r="14"></circle><circle cx="60" cy="18" r="18"></circle><circle cx="88" cy="27" r="12"></circle><rect x="24" y="22" width="76" height="18" rx="9"></rect></g></svg>
+        <svg class="a-drift2" width="150" height="52" viewBox="0 0 120 44" style="position: absolute; left: -24px; top: 168px"><g fill="{{s.cloud}}"><circle cx="34" cy="26" r="14"></circle><circle cx="60" cy="18" r="18"></circle><circle cx="88" cy="27" r="12"></circle><rect x="24" y="22" width="76" height="18" rx="9"></rect></g></svg>
+      </div>
+
+      <!-- far city -->
+      <div aria-hidden="true" style="position: absolute; inset: 0; transform: {{par.back}}; transition: transform .8s cubic-bezier(.2,.8,.2,1)">
+        <sc-for list="{{farB}}" as="b" hint-placeholder-count="14"><div style="{{b}}"></div></sc-for>
+      </div>
+      <!-- near city -->
+      <div aria-hidden="true" style="position: absolute; inset: 0; transform: {{par.mid}}; transition: transform .8s cubic-bezier(.2,.8,.2,1)">
+        <sc-for list="{{midB}}" as="b" hint-placeholder-count="12"><div style="{{b}}"></div></sc-for>
+      </div>
+
+      <!-- the street of your day: one tower per meeting -->
+      <div style="position: absolute; inset: 0; transform: {{par.towers}}; transition: transform .8s cubic-bezier(.2,.8,.2,1)">
+        <sc-if value="{{hasTowers}}" hint-placeholder-val="{{ true }}">
+          <div aria-hidden="true" style="position: absolute; left: {{nowX}}; top: 290px; width: 2px; height: 160px; margin-left: -1px; background: linear-gradient(180deg, transparent, {{s.nowColor}})"></div>
+          <sc-for list="{{towers}}" as="tw" hint-placeholder-count="4">
+            <button class="mm-tower" aria-label="{{tw.aria}}" onClick="{{tw.pick}}" style="{{tw.btn}}">
+              <span class="a-build" style="{{tw.body}}">
+                <span style="{{tw.wins}}"></span>
+              </span>
+              <span style="{{tw.mast}}"></span>
+              <sc-if value="{{tw.beacon}}" hint-placeholder-val="{{ false }}">
+                <span style="{{tw.beaconWrap}}">
+                  <span class="a-pulse" style="{{tw.beaconRing}}"></span>
+                  <span class="a-beacon" style="{{tw.beaconDot}}"></span>
+                </span>
+              </sc-if>
+            </button>
+          </sc-for>
+          <div style="position: absolute; left: {{nowChipX}}; top: 412px; height: 24px; padding: 0 9px; border-radius: 12px; background: {{s.nowColor}}; color: #0B1B3A; font: 700 11px Inter, sans-serif; display: flex; align-items: center; gap: 5px; box-shadow: 0 6px 14px -6px rgba(0,0,0,.4)">
+            <span style="width: 6px; height: 6px; border-radius: 3px; background: #0B1B3A"></span>Now {{s.time}}
+          </div>
+          <div role="status" style="{{tip.style}}">
+            <span style="width: 8px; height: 8px; border-radius: 4px; background: {{tip.color}}; flex: none"></span>
+            <span style="font-weight: 700">{{tip.time}}</span>
+            <span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{tip.title}} · {{tip.state}}</span>
+          </div>
+        </sc-if>
+
+        <!-- first day: an empty lot and a crane, waiting for the first meeting -->
+        <sc-if value="{{isFirst}}" hint-placeholder-val="{{ false }}">
+          <svg aria-hidden="true" width="190" height="190" viewBox="0 0 190 190" style="position: absolute; left: 150px; top: 262px">
+            <g stroke="#E0782F" stroke-width="3" fill="none" stroke-linecap="round">
+              <path d="M40 190V30M52 190V30M40 60h12M40 90h12M40 120h12M40 150h12M40 30l12 0"></path>
+            </g>
+            <g class="a-crane">
+              <path d="M46 30 L172 30 M46 30 L10 30 M46 30 L46 8 L172 30 M46 8 L10 30" stroke="#E0782F" stroke-width="3" fill="none" stroke-linecap="round"></path>
+              <path d="M150 30v62" stroke="#0B1B3A" stroke-width="1.5"></path>
+              <rect x="138" y="92" width="24" height="16" rx="2" fill="#3E6CF0"></rect>
+              <rect x="6" y="30" width="14" height="12" rx="2" fill="#475569"></rect>
+            </g>
+          </svg>
+          <div style="position: absolute; left: 236px; top: 388px; width: 120px; height: 58px; border: 2px dashed rgba(11,27,58,.45); border-bottom: 0; border-radius: 6px 6px 0 0; display: flex; align-items: center; justify-content: center; text-align: center; font: 600 10.5px/1.3 Inter, sans-serif; color: #0B1B3A; background: rgba(255,255,255,.35)">Your first<br>meeting goes here</div>
+        </sc-if>
+      </div>
+
+      <!-- top row -->
+      <div style="position: absolute; left: 12px; right: 12px; top: 10px; display: flex; align-items: center; gap: 2px; color: {{s.ink}}; opacity: {{heroFade}}">
+        <div style="flex: 1; display: flex; align-items: center; gap: 8px; padding-left: 6px; font: 700 11px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase">
+          <span style="width: 22px; height: 22px; border-radius: 7px; background: {{s.chipBg}}; color: {{s.chipInk}}; display: flex; align-items: center; justify-content: center">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V8l6-4v17M10 21V3h10v18M14 7h2M14 11h2M14 15h2"></path></svg>
+          </span>
+          Work · {{s.day}}
+        </div>
+        <button class="mm-icon" aria-label="Search Work" style="background: transparent; color: {{s.ink}}">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        </button>
+        <a href="Inbox.dc.html" class="mm-icon" aria-label="Work Inbox, {{inboxLeft}} waiting" style="background: transparent; color: {{s.ink}}">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l2.5-8h11L20 13v6H4z"></path><path d="M4 13h4.5a3.5 3.5 0 0 0 7 0H20"></path></svg>
+          <sc-if value="{{inboxBadge}}" hint-placeholder-val="{{ true }}">
+            <span style="position: absolute; top: 6px; right: 5px; min-width: 17px; height: 17px; border-radius: 9px; background: #E11D48; color: #FFFFFF; font: 700 10px/17px Inter, sans-serif; text-align: center; padding: 0 4px; box-sizing: border-box">{{inboxLeft}}</span>
+          </sc-if>
+        </a>
+        <span style="width: 34px; height: 34px; margin-left: 4px; border-radius: 17px; background: #F4C7A1; color: #5B3415; font: 700 13px Inter, sans-serif; display: flex; align-items: center; justify-content: center; border: 2px solid {{s.avatarRing}}" aria-label="Amara">A</span>
+      </div>
+
+      <!-- greeting -->
+      <div style="position: absolute; left: 20px; top: 70px; width: 250px; color: {{s.ink}}; transform: {{par.text}}; transition: transform .8s cubic-bezier(.2,.8,.2,1); opacity: {{heroFade}}">
+        <div class="a-rise" style="font: 500 17px Outfit, sans-serif; opacity: .85">{{s.greet}}</div>
+        <h1 class="a-rise" style="margin: 0; font: 700 34px/1.05 Outfit, sans-serif; letter-spacing: -.01em; animation-delay: .08s">Amara</h1>
+        <p class="a-rise" style="margin: 8px 0 0; font: 500 13.5px/1.45 Inter, sans-serif; opacity: .9; animation-delay: .16s">{{s.ctx}}</p>
+      </div>
+
+      <!-- Zuri -->
+      <div style="position: absolute; right: 14px; top: 54px; width: 118px; height: 136px; transform: {{par.zuri}}; transition: transform .7s cubic-bezier(.2,.8,.2,1); opacity: {{heroFade}}">
+        <div class="a-zuri-in">
+          <div class="a-float">
+            <button aria-label="Zuri, your companion. Tap for the next thing Zuri noticed" onClick="{{tapZuri}}" style="display: block; width: 118px; height: 118px; padding: 0; border: 0; background: transparent; cursor: pointer">
+              <div class="{{hopClass}}" key="{{hopKey}}">
+                <svg width="118" height="118" viewBox="0 0 100 100" aria-hidden="true" style="overflow: visible">
+                  <defs>
+                    <radialGradient id="zwBody" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="{{z.hi}}"></stop><stop offset="0.5" stop-color="{{z.mid}}"></stop><stop offset="1" stop-color="{{z.deep}}"></stop></radialGradient>
+                    <radialGradient id="zwHalo"><stop offset="0" stop-color="{{z.mid}}" stop-opacity="0.5"></stop><stop offset="1" stop-color="{{z.mid}}" stop-opacity="0"></stop></radialGradient>
+                  </defs>
+                  <circle cx="50" cy="60" r="48" fill="url(#zwHalo)"></circle>
+                  <g fill="{{z.deep}}">
+                    <rect class="a-sprout" x="41.3" y="15" width="4.4" height="20" rx="2.2"></rect>
+                    <rect class="a-sprout" style="animation-delay: .25s" x="47.8" y="9" width="4.4" height="26" rx="2.2"></rect>
+                    <rect class="a-sprout" style="animation-delay: .5s" x="54.3" y="17" width="4.4" height="18" rx="2.2"></rect>
+                  </g>
+                  <circle cx="50" cy="58" r="30" fill="url(#zwBody)"></circle>
+                  <ellipse cx="39" cy="44" rx="8.5" ry="4.6" fill="#FFFFFF" opacity="0.55" transform="rotate(-35 39 44)"></ellipse>
+                  <ellipse cx="33.5" cy="65" rx="4.2" ry="2.5" fill="#F4728A" opacity="0.5"></ellipse>
+                  <ellipse cx="66.5" cy="65" rx="4.2" ry="2.5" fill="#F4728A" opacity="0.5"></ellipse>
+                  <g transform="translate({{z.eyeX}} {{z.eyeY}})">
+                    <ellipse class="a-blink" cx="41" cy="56" rx="3.2" ry="4" fill="#151827"></ellipse>
+                    <ellipse class="a-blink" cx="59" cy="56" rx="3.2" ry="4" fill="#151827"></ellipse>
+                    <circle cx="42.2" cy="54.4" r="1.1" fill="#FFFFFF"></circle>
+                    <circle cx="60.2" cy="54.4" r="1.1" fill="#FFFFFF"></circle>
+                  </g>
+                  <path d="M45.5 64.5 Q50 68.5 54.5 64.5" fill="none" stroke="#151827" stroke-width="2" stroke-linecap="round" opacity="{{z.smileOp}}"></path>
+                  <path d="M44 63.5 Q50 73 56 63.5 Z" fill="#151827" opacity="{{z.happyOp}}"></path>
+                  <!-- a lanyard badge: Zuri at work -->
+                  <path d="M40 80 L50 90 L60 80" fill="none" stroke="{{z.deep}}" stroke-width="1.6"></path>
+                  <rect x="44" y="88" width="12" height="9" rx="2" fill="#FFFFFF" stroke="{{z.deep}}" stroke-width="1.2"></rect>
+                  <rect x="46.5" y="91" width="7" height="1.6" rx=".8" fill="{{z.deep}}"></rect>
+                </svg>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Zuri speaks -->
+      <div class="a-rise" style="position: absolute; left: 16px; right: 16px; top: 196px; animation-delay: 1.2s; opacity: {{heroFade}}">
+        <div style="position: relative; padding: 13px 16px 12px; border-radius: 22px; background: {{s.bubble}}; color: {{s.ink}}; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid {{s.bubbleEdge}}; box-shadow: 0 12px 30px -16px rgba(10,20,60,.45)">
+          <svg aria-hidden="true" width="22" height="12" viewBox="0 0 22 12" style="position: absolute; right: 58px; top: -11px"><path d="M0 12 L11 0 L22 12 Z" fill="{{s.bubble}}"></path></svg>
+          <div style="display: flex; align-items: center; gap: 6px; font: 600 10.5px Inter, sans-serif; letter-spacing: .09em; text-transform: uppercase; opacity: .75">
+            <span style="width: 6px; height: 6px; border-radius: 3px; background: {{z.mid}}"></span>Zuri noticed
+          </div>
+          <p style="margin: 5px 0 0; font: 500 14px/1.42 Inter, sans-serif">{{line.text}}</p>
+          <div style="display: flex; align-items: center; gap: 8px; margin-top: 8px">
+            <sc-if value="{{line.href}}" hint-placeholder-val="{{ false }}">
+              <a href="{{line.href}}" class="mm-btn" style="min-height: 36px; height: 36px; padding: 0 14px; background: {{s.chipBg}}; color: {{s.chipInk}}; font-size: 13px">{{line.cta}}
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+              </a>
+            </sc-if>
+            <sc-if value="{{line.noHref}}" hint-placeholder-val="{{ true }}">
+              <button class="mm-btn" onClick="{{lineCta}}" style="min-height: 36px; height: 36px; padding: 0 14px; background: {{s.chipBg}}; color: {{s.chipInk}}; font-size: 13px">{{line.cta}}</button>
+            </sc-if>
+            <span style="flex: 1"></span>
+            <sc-for list="{{lineDots}}" as="d" hint-placeholder-count="3"><span style="{{d}}"></span></sc-for>
+          </div>
+        </div>
+      </div>
+
+      <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(180deg, transparent, {{s.street}})"></div>
+    </section>
+
+    <!-- ============================ THE PAGE RISES OUT OF THE STREET ============================ -->
+    <div style="position: relative; margin-top: -34px; padding: 0 16px; display: flex; flex-direction: column; gap: 28px">
+
+      <!-- ---------- the moment card ---------- -->
+      <sc-if value="{{m.before}}" hint-placeholder-val="{{ true }}">
+        <section aria-label="Up next" class="a-rise" style="border-radius: 26px; background: {{t.card}}; border: 1px solid {{t.line}}; box-shadow: 0 24px 40px -26px rgba(15,23,42,.45); padding: 18px; animation-delay: .3s">
+          <div style="display: flex; gap: 14px; align-items: flex-start">
+            <div style="flex: 1; min-width: 0">
+              <div style="font: 700 11px Inter, sans-serif; letter-spacing: .09em; text-transform: uppercase; color: {{accentText}}">Up next · Atlas redesign</div>
+              <h2 style="margin: 5px 0 0; font: 700 23px/1.15 Outfit, sans-serif">Design sync</h2>
+              <div style="margin-top: 5px; font: 500 13px/1.4 Inter, sans-serif; color: {{t.muted}}">9:30–10:15 · Meet · Thandi, Joel +2</div>
+            </div>
+            <div style="position: relative; width: 76px; height: 76px; flex: none" role="img" aria-label="In 78 minutes">
+              <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true" style="transform: rotate(-90deg)">
+                <circle cx="38" cy="38" r="32" fill="none" stroke="{{t.track}}" stroke-width="7"></circle>
+                <circle cx="38" cy="38" r="32" fill="none" stroke="{{accent}}" stroke-width="7" stroke-linecap="round" stroke-dasharray="115 201"></circle>
+              </svg>
+              <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center">
+                <span style="font: 700 21px/1 Outfit, sans-serif">78</span><span style="font: 600 10.5px Inter, sans-serif; color: {{t.muted}}">min</span>
+              </div>
+            </div>
+          </div>
+          <a href="Prepare.dc.html" style="margin-top: 14px; display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border-radius: 16px; background: {{t.soft}}; color: {{t.ink}}; text-decoration: none">
+            <span style="width: 28px; height: 28px; flex: none; border-radius: 14px; background: {{accentWash}}; color: {{accentText}}; display: flex; align-items: center; justify-content: center">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>
+            </span>
+            <span style="font: 500 13px/1.45 Inter, sans-serif"><b style="font-weight: 600">Last time</b>, pricing was left open. You owe Thandi the Q1 numbers, due today.</span>
+          </a>
+          <div style="display: flex; gap: 10px; margin-top: 14px">
+            <a href="Prepare.dc.html" class="mm-btn" style="flex: 1; background: {{accent}}; color: #FFFFFF">Prepare · 2 min</a>
+            <button class="mm-btn" onClick="{{recordNow}}" style="flex: 1; background: {{t.soft}}; color: {{t.ink}}"><span style="width: 10px; height: 10px; border-radius: 5px; background: #E11D48"></span>Record</button>
+          </div>
+          <div style="margin-top: 12px; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">Then · 1:1 with Joel at 11:00 · Client call at 14:00</div>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{m.live}}" hint-placeholder-val="{{ false }}">
+        <section aria-label="Happening now" class="a-rise" style="border-radius: 26px; background: {{t.card}}; border: 1px solid {{t.line}}; box-shadow: 0 24px 40px -26px rgba(225,29,72,.55); padding: 18px; animation-delay: .3s">
+          <div style="display: flex; align-items: center; gap: 8px; font: 700 11px Inter, sans-serif; letter-spacing: .09em; text-transform: uppercase; color: {{recText}}">
+            <span style="position: relative; width: 10px; height: 10px"><span class="a-pulse-fast" style="position: absolute; inset: 0; border-radius: 5px; background: #E11D48"></span><span style="position: absolute; inset: 0; border-radius: 5px; background: #E11D48"></span></span>
+            Happening now · Atlas redesign
+          </div>
+          <h2 style="margin: 6px 0 0; font: 700 23px/1.15 Outfit, sans-serif">Design sync</h2>
+          <div style="margin-top: 5px; font: 500 13px/1.4 Inter, sans-serif; color: {{t.muted}}">Started 4 min ago · Thandi, Joel, Sarah, Tom</div>
+          <button class="mm-btn" onClick="{{recordNow}}" style="width: 100%; margin-top: 16px; min-height: 56px; border-radius: 28px; background: #E11D48; color: #FFFFFF; font-size: 16px; box-shadow: 0 14px 26px -14px #E11D48">
+            <span style="display: flex; gap: 3px; align-items: center; height: 18px">
+              <span class="a-wave" style="width: 3px; height: 18px; border-radius: 2px; background: #FFFFFF"></span>
+              <span class="a-wave" style="width: 3px; height: 18px; border-radius: 2px; background: #FFFFFF; animation-delay: .15s"></span>
+              <span class="a-wave" style="width: 3px; height: 18px; border-radius: 2px; background: #FFFFFF; animation-delay: .3s"></span>
+            </span>
+            Record this meeting
+          </button>
+          <div style="display: flex; gap: 10px; margin-top: 10px">
+            <a href="Prepare.dc.html" class="mm-btn" style="flex: 1; background: {{t.soft}}; color: {{t.ink}}">See what's open</a>
+            <button class="mm-btn" onClick="{{notThis}}" style="flex: 1; background: transparent; color: {{t.muted}}">Not this one</button>
+          </div>
+          <p style="margin: 12px 0 0; font: 500 12.5px/1.45 Inter, sans-serif; color: {{t.muted}}">Tell people you're recording. Zuri marks decisions and promises as they're said.</p>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{m.after}}" hint-placeholder-val="{{ false }}">
+        <section aria-label="Wrap up today" class="a-rise" style="border-radius: 26px; background: {{t.card}}; border: 1px solid {{t.line}}; box-shadow: 0 24px 40px -26px rgba(15,23,42,.6); padding: 18px; animation-delay: .3s">
+          <div style="font: 700 11px Inter, sans-serif; letter-spacing: .09em; text-transform: uppercase; color: {{accentText}}">Wrap up · today</div>
+          <h2 style="margin: 5px 0 0; font: 700 23px/1.15 Outfit, sans-serif">Two recordings to check</h2>
+          <div style="margin-top: 5px; font: 500 13px/1.4 Inter, sans-serif; color: {{t.muted}}">Four meetings · 2 h 50 m recorded · about 3 minutes</div>
+          <div style="margin-top: 14px; display: flex; flex-direction: column; gap: 8px">
+            <a href="WrapUp.dc.html" style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: {{t.soft}}; color: {{t.ink}}; text-decoration: none">
+              <span style="width: 10px; height: 34px; border-radius: 3px; background: #E0782F"></span>
+              <span style="flex: 1; min-width: 0"><span style="display: block; font: 600 14px Inter, sans-serif">Client call · Kestrel Foods</span><span style="display: block; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">2 decisions · 3 promises · 1 change</span></span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+            </a>
+            <a href="WrapUp.dc.html" style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: {{t.soft}}; color: {{t.ink}}; text-decoration: none">
+              <span style="width: 10px; height: 34px; border-radius: 3px; background: #7C5CE0"></span>
+              <span style="flex: 1; min-width: 0"><span style="display: block; font: 600 14px Inter, sans-serif">Budget review</span><span style="display: block; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">1 decision · 2 promises</span></span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+            </a>
+          </div>
+          <div style="display: flex; gap: 10px; margin-top: 14px">
+            <a href="WrapUp.dc.html" class="mm-btn" style="flex: 1.4; background: {{accent}}; color: #FFFFFF">Wrap up the client call</a>
+            <button class="mm-btn" onClick="{{later}}" style="flex: 1; background: {{t.soft}}; color: {{t.ink}}">Tomorrow</button>
+          </div>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{m.friday}}" hint-placeholder-val="{{ false }}">
+        <section aria-label="Your week" class="a-rise" style="border-radius: 26px; background: {{t.card}}; border: 1px solid {{t.line}}; box-shadow: 0 24px 40px -26px rgba(15,23,42,.45); padding: 18px; animation-delay: .3s">
+          <div style="font: 700 11px Inter, sans-serif; letter-spacing: .09em; text-transform: uppercase; color: {{accentText}}">This week · 1–5 Dec</div>
+          <h2 style="margin: 5px 0 0; font: 700 23px/1.15 Outfit, sans-serif">Your week, before the weekend</h2>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px">
+            <div style="padding: 12px 10px; border-radius: 16px; background: {{t.soft}}"><div style="font: 700 24px/1 Outfit, sans-serif">11</div><div style="margin-top: 4px; font: 500 12px Inter, sans-serif; color: {{t.muted}}">meetings</div></div>
+            <div style="padding: 12px 10px; border-radius: 16px; background: {{t.soft}}"><div style="font: 700 24px/1 Outfit, sans-serif">7</div><div style="margin-top: 4px; font: 500 12px Inter, sans-serif; color: {{t.muted}}">decisions</div></div>
+            <div style="padding: 12px 10px; border-radius: 16px; background: {{t.soft}}"><div style="font: 700 24px/1 Outfit, sans-serif">9<span style="font-size: 15px; color: {{t.muted}}">/14</span></div><div style="margin-top: 4px; font: 500 12px Inter, sans-serif; color: {{t.muted}}">promises kept</div></div>
+          </div>
+          <div style="margin-top: 12px; height: 8px; border-radius: 4px; background: {{t.track}}; overflow: hidden; display: flex"><span style="width: 64%; background: {{accent}}"></span><span style="width: 14%; background: #F59E0B"></span></div>
+          <div style="margin-top: 7px; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">2 slipped · 3 to carry into next week</div>
+          <div style="display: flex; gap: 10px; margin-top: 14px">
+            <a href="WeeklyReview.dc.html" class="mm-btn" style="flex: 1.3; background: {{accent}}; color: #FFFFFF">Review my week · 5 min</a>
+            <a href="Brief.dc.html" class="mm-btn" style="flex: 1; background: {{t.soft}}; color: {{t.ink}}">Make a brief</a>
+          </div>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{m.first}}" hint-placeholder-val="{{ false }}">
+        <section aria-label="Start here" class="a-rise" style="border-radius: 26px; background: {{t.card}}; border: 1px solid {{t.line}}; box-shadow: 0 24px 40px -26px rgba(15,23,42,.45); padding: 18px; animation-delay: .3s">
+          <div style="font: 700 11px Inter, sans-serif; letter-spacing: .09em; text-transform: uppercase; color: {{accentText}}">Start here</div>
+          <h2 style="margin: 5px 0 0; font: 700 23px/1.15 Outfit, sans-serif">Record your first conversation</h2>
+          <p style="margin: 6px 0 0; font: 500 13.5px/1.5 Inter, sans-serif; color: {{t.muted}}">When it ends, Zuri finds the decisions, the promises and who owes what. Each one becomes part of this city.</p>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px">
+            <div style="padding: 10px; border-radius: 14px; background: {{t.soft}}; font: 600 12.5px/1.35 Inter, sans-serif"><span style="color: {{accentText}}">1</span><br>Record</div>
+            <div style="padding: 10px; border-radius: 14px; background: {{t.soft}}; font: 600 12.5px/1.35 Inter, sans-serif"><span style="color: {{accentText}}">2</span><br>Check what was found</div>
+            <div style="padding: 10px; border-radius: 14px; background: {{t.soft}}; font: 600 12.5px/1.35 Inter, sans-serif"><span style="color: {{accentText}}">3</span><br>Send the follow-up</div>
+          </div>
+          <div style="display: flex; gap: 10px; margin-top: 14px">
+            <button class="mm-btn" onClick="{{recordNow}}" style="flex: 1.2; background: #E11D48; color: #FFFFFF"><span style="width: 10px; height: 10px; border-radius: 5px; background: #FFFFFF"></span>Record a conversation</button>
+            <a href="Inbox.dc.html" class="mm-btn" style="flex: 1; background: {{t.soft}}; color: {{t.ink}}">Import one</a>
+          </div>
+        </section>
+      </sc-if>
+
+      <!-- ---------- Promises: the two-sided ledger ---------- -->
+      <section aria-labelledby="h-promises">
+        <div style="display: flex; align-items: baseline; gap: 8px; margin: 0 4px 12px">
+          <h2 id="h-promises" style="margin: 0; flex: 1; font: 700 20px Outfit, sans-serif">Promises</h2>
+          <a href="Tasks.dc.html" style="font: 600 13px Inter, sans-serif; color: {{accentText}}; text-decoration: none; min-height: 32px; display: flex; align-items: center">All tasks</a>
+        </div>
+        <div style="border-radius: 24px; background: {{t.card}}; border: 1px solid {{t.line}}; padding: 6px">
+          <div role="tablist" aria-label="Promises" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 18px; background: {{t.soft}}">
+            <button role="tab" aria-selected="{{ledger.oweOn}}" onClick="{{ledger.showOwe}}" style="{{ledger.oweTab}}">You owe <span style="{{ledger.oweBadge}}">{{ledger.oweCount}}</span></button>
+            <button role="tab" aria-selected="{{ledger.owedOn}}" onClick="{{ledger.showOwed}}" style="{{ledger.owedTab}}">Owed to you <span style="{{ledger.owedBadge}}">{{ledger.owedCount}}</span></button>
+          </div>
+          <sc-if value="{{ledger.empty}}" hint-placeholder-val="{{ false }}">
+            <p style="margin: 0; padding: 18px 14px 16px; font: 500 13.5px/1.5 Inter, sans-serif; color: {{t.muted}}">Nothing promised yet. When someone says “I'll send it Friday”, it lands here with its date and the moment it was said.</p>
+          </sc-if>
+          <sc-for list="{{ledger.rows}}" as="r" hint-placeholder-count="3">
+            <div style="display: flex; align-items: center; gap: 12px; padding: 10px 10px; border-top: {{r.divider}}">
+              <sc-if value="{{r.mine}}" hint-placeholder-val="{{ true }}">
+                <button aria-label="{{r.checkLabel}}" aria-pressed="{{r.done}}" onClick="{{r.toggle}}" style="width: 44px; height: 44px; margin: -4px; border: 0; padding: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; flex: none">
+                  <span style="{{r.box}}">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="opacity: {{r.tickOp}}"><path d="M5 12l5 5 9-10"></path></svg>
+                  </span>
+                </button>
+              </sc-if>
+              <sc-if value="{{r.theirs}}" hint-placeholder-val="{{ false }}">
+                <span aria-hidden="true" style="width: 36px; height: 36px; flex: none; border-radius: 18px; background: {{r.avBg}}; color: {{r.avInk}}; font: 700 12.5px Inter, sans-serif; display: flex; align-items: center; justify-content: center">{{r.initials}}</span>
+              </sc-if>
+              <div style="flex: 1; min-width: 0">
+                <div class="{{r.titleClass}}" style="font: 600 14px/1.35 Inter, sans-serif; color: {{r.titleColor}}">{{r.title}}</div>
+                <div style="margin-top: 2px; font: 500 12.5px Inter, sans-serif; color: {{r.metaColor}}">{{r.meta}}</div>
+              </div>
+              <sc-if value="{{r.theirs}}" hint-placeholder-val="{{ false }}">
+                <button class="mm-chip" onClick="{{r.nudge}}" style="border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}; font-weight: 600">Nudge</button>
+              </sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+
+      <!-- ---------- Needs you: one card at a time ---------- -->
+      <section aria-labelledby="h-needs">
+        <div style="display: flex; align-items: center; gap: 8px; margin: 0 4px 12px">
+          <h2 id="h-needs" style="margin: 0; font: 700 20px Outfit, sans-serif">Needs you</h2>
+          <sc-if value="{{needsShown}}" hint-placeholder-val="{{ true }}">
+            <span style="min-width: 24px; height: 24px; padding: 0 7px; box-sizing: border-box; border-radius: 12px; background: {{accentWash}}; color: {{accentText}}; font: 700 12px/24px Inter, sans-serif; text-align: center">{{needsLeft}}</span>
+          </sc-if>
+          <span style="flex: 1"></span>
+          <span style="font: 500 12px Inter, sans-serif; color: {{t.muted}}">Most urgent first</span>
+        </div>
+        <div style="position: relative; height: 196px">
+          <sc-if value="{{allClear}}" hint-placeholder-val="{{ false }}">
+            <div style="position: absolute; inset: 0; border-radius: 24px; border: 1.5px dashed {{t.line}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 20px">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#15803D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12l3 3 5-6"></path></svg>
+              <div style="font: 600 15px Inter, sans-serif">All clear. Nothing needs you.</div>
+              <sc-if value="{{canReset}}" hint-placeholder-val="{{ true }}">
+                <button class="mm-chip" onClick="{{resetDeck}}" style="border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}">Show them again</button>
+              </sc-if>
+            </div>
+          </sc-if>
+          <sc-for list="{{deck}}" as="d" hint-placeholder-count="3">
+            <article class="{{d.cls}}" style="{{d.style}}">
+              <div style="display: flex; align-items: center; gap: 8px">
+                <span style="width: 30px; height: 30px; border-radius: 10px; background: {{d.wash}}; color: {{d.ink}}; display: flex; align-items: center; justify-content: center">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{d.icon}}"></path></svg>
+                </span>
+                <span style="font: 700 11px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{d.ink}}">{{d.eyebrow}}</span>
+              </div>
+              <h3 style="margin: 10px 0 0; font: 700 18px/1.25 Outfit, sans-serif">{{d.title}}</h3>
+              <p style="margin: 4px 0 0; font: 500 13px/1.45 Inter, sans-serif; color: {{t.muted}}">{{d.sub}}</p>
+              <div style="display: flex; gap: 8px; margin-top: 12px">
+                <button class="mm-btn" onClick="{{done}}" style="min-height: 40px; height: 40px; background: {{d.btnBg}}; color: #FFFFFF">{{d.action}}</button>
+                <sc-if value="{{d.hasAlt}}" hint-placeholder-val="{{ false }}">
+                  <button class="mm-btn" onClick="{{done}}" style="min-height: 40px; height: 40px; background: {{t.soft}}; color: {{t.ink}}">{{d.alt}}</button>
+                </sc-if>
+                <span style="flex: 1"></span>
+                <button class="mm-btn" onClick="{{done}}" aria-label="Later" style="min-height: 40px; height: 40px; padding: 0 12px; background: transparent; color: {{t.muted}}">Later</button>
+              </div>
+            </article>
+          </sc-for>
+        </div>
+      </section>
+
+      <!-- ---------- Inbox tray ---------- -->
+      <section aria-labelledby="h-inbox">
+        <div style="display: flex; align-items: baseline; gap: 8px; margin: 0 4px 12px">
+          <h2 id="h-inbox" style="margin: 0; font: 700 20px Outfit, sans-serif">Inbox</h2>
+          <span style="flex: 1; font: 500 13px Inter, sans-serif; color: {{t.muted}}">{{inboxLine}}</span>
+          <a href="Inbox.dc.html" style="font: 600 13px Inter, sans-serif; color: {{accentText}}; text-decoration: none; min-height: 32px; display: flex; align-items: center">Open</a>
+        </div>
+        <sc-if value="{{isFirst}}" hint-placeholder-val="{{ false }}">
+          <div style="border-radius: 22px; border: 1.5px dashed {{t.line}}; padding: 16px; font: 500 13.5px/1.5 Inter, sans-serif; color: {{t.muted}}">Share a voice note, a PDF or a link to MeetingMind and it waits here. Zuri suggests where it belongs; nothing is filed without you.</div>
+        </sc-if>
+        <div class="mm-row" style="display: flex; gap: 12px; overflow-x: auto; margin: 0 -16px; padding: 4px 16px 10px">
+          <sc-for list="{{inbox}}" as="ib" hint-placeholder-count="3">
+            <article style="{{ib.card}}">
+              <div style="display: flex; gap: 10px; align-items: center">
+                <span style="width: 38px; height: 38px; flex: none; border-radius: 12px; background: {{ib.wash}}; color: {{ib.ink}}; display: flex; align-items: center; justify-content: center">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ib.icon}}"></path></svg>
+                </span>
+                <div style="flex: 1; min-width: 0">
+                  <div style="font: 600 14px Inter, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ib.title}}</div>
+                  <div style="font: 500 12px Inter, sans-serif; color: {{t.muted}}">{{ib.state}}</div>
+                </div>
+              </div>
+              <sc-if value="{{ib.open}}" hint-placeholder-val="{{ true }}">
+                <div style="margin-top: 12px; display: flex; align-items: center; gap: 6px; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">
+                  <span style="width: 8px; height: 8px; border-radius: 4px; background: {{ib.dest}}"></span>Suggested · {{ib.to}}
+                </div>
+                <div style="display: flex; gap: 8px; margin-top: 10px">
+                  <button class="mm-btn" onClick="{{ib.file}}" style="flex: 1; min-height: 40px; height: 40px; padding: 0 12px; background: {{t.ink}}; color: {{t.bg}}; font-size: 13px">File to {{ib.toShort}}</button>
+                  <a href="InboxItem.dc.html" class="mm-btn" style="min-height: 40px; height: 40px; padding: 0 12px; background: {{t.soft}}; color: {{t.ink}}; font-size: 13px">Change</a>
+                </div>
+              </sc-if>
+              <sc-if value="{{ib.filed}}" hint-placeholder-val="{{ false }}">
+                <div style="margin-top: 14px; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; background: {{okWash}}; color: {{okInk}}; font: 600 13px Inter, sans-serif">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+                  <span style="flex: 1">Filed to {{ib.toShort}}</span>
+                  <button onClick="{{ib.undo}}" style="border: 0; background: transparent; color: inherit; font: 700 13px Inter, sans-serif; cursor: pointer; min-height: 32px; padding: 0 4px; text-decoration: underline">Undo</button>
+                </div>
+              </sc-if>
+            </article>
+          </sc-for>
+        </div>
+      </section>
+
+      <!-- ---------- Projects: a small city ---------- -->
+      <section aria-labelledby="h-projects">
+        <div style="display: flex; align-items: baseline; gap: 8px; margin: 0 4px 12px">
+          <h2 id="h-projects" style="margin: 0; flex: 1; font: 700 20px Outfit, sans-serif">Projects</h2>
+          <a href="Projects.dc.html" style="font: 600 13px Inter, sans-serif; color: {{accentText}}; text-decoration: none; min-height: 32px; display: flex; align-items: center">All</a>
+        </div>
+        <div class="mm-row" style="display: flex; gap: 12px; overflow-x: auto; margin: 0 -16px; padding: 8px 16px 14px">
+          <sc-for list="{{projects}}" as="p" hint-placeholder-count="3">
+            <a href="Project.dc.html" class="mm-proj" style="flex: none; width: 196px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}; overflow: hidden; color: {{t.ink}}; text-decoration: none; box-shadow: 0 14px 26px -22px rgba(15,23,42,.5)">
+              <div aria-hidden="true" style="{{p.scene}}">
+                <span style="{{p.back}}"></span>
+                <span style="{{p.tower}}"><span style="{{p.wins}}"></span></span>
+                <span style="{{p.side}}"></span>
+              </div>
+              <div style="padding: 12px 14px 14px">
+                <div style="display: flex; align-items: center; gap: 6px">
+                  <span style="{{p.pill}}">{{p.status}}</span>
+                </div>
+                <div style="margin-top: 8px; font: 700 16px/1.2 Outfit, sans-serif">{{p.name}}</div>
+                <div style="margin-top: 3px; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">{{p.line}}</div>
+              </div>
+            </a>
+          </sc-for>
+          <sc-if value="{{isFirst}}" hint-placeholder-val="{{ false }}">
+            <button class="mm-proj" onClick="{{newProject}}" style="flex: none; width: 196px; min-height: 196px; border-radius: 22px; border: 1.5px dashed {{t.line}}; background: transparent; color: {{t.ink}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font: 600 14px Inter, sans-serif">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+              Start a project
+              <span style="font: 500 12px/1.4 Inter, sans-serif; color: {{t.muted}}; padding: 0 18px; text-align: center">Its meetings, notes, people and decisions in one place.</span>
+            </button>
+          </sc-if>
+        </div>
+      </section>
+
+      <!-- ---------- People ---------- -->
+      <sc-if value="{{hasPeople}}" hint-placeholder-val="{{ true }}">
+        <section aria-labelledby="h-people">
+          <div style="display: flex; align-items: baseline; gap: 8px; margin: 0 4px 12px">
+            <h2 id="h-people" style="margin: 0; flex: 1; font: 700 20px Outfit, sans-serif">People</h2>
+            <a href="Projects.dc.html" style="font: 600 13px Inter, sans-serif; color: {{accentText}}; text-decoration: none; min-height: 32px; display: flex; align-items: center">All</a>
+          </div>
+          <div class="mm-row" style="display: flex; gap: 14px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 6px">
+            <sc-for list="{{people}}" as="pp" hint-placeholder-count="5">
+              <a href="Person.dc.html" style="flex: none; width: 70px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: {{t.ink}}">
+                <span style="{{pp.av}}">{{pp.initials}}</span>
+                <span style="font: 600 12.5px Inter, sans-serif">{{pp.first}}</span>
+                <span style="{{pp.badge}}">{{pp.balance}}</span>
+              </a>
+            </sc-for>
+          </div>
+        </section>
+      </sc-if>
+
+      <!-- ---------- Recent recordings ---------- -->
+      <sc-if value="{{hasRecent}}" hint-placeholder-val="{{ true }}">
+        <section aria-labelledby="h-recent">
+          <div style="display: flex; align-items: baseline; gap: 8px; margin: 0 4px 12px">
+            <h2 id="h-recent" style="margin: 0; flex: 1; font: 700 20px Outfit, sans-serif">Recent recordings</h2>
+            <a href="Notes.dc.html" style="font: 600 13px Inter, sans-serif; color: {{accentText}}; text-decoration: none; min-height: 32px; display: flex; align-items: center">Notes</a>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <sc-for list="{{recent}}" as="rc" hint-placeholder-count="3">
+              <a href="{{rc.href}}" style="display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 20px; background: {{t.card}}; border: 1px solid {{t.line}}; color: {{t.ink}}; text-decoration: none">
+                <span aria-hidden="true" style="width: 52px; height: 40px; flex: none; border-radius: 12px; background: {{rc.wash}}; display: flex; align-items: center; justify-content: center; gap: 2px">
+                  <sc-for list="{{rc.bars}}" as="bar" hint-placeholder-count="7"><span style="{{bar}}"></span></sc-for>
+                </span>
+                <span style="flex: 1; min-width: 0">
+                  <span style="display: block; font: 600 14px Inter, sans-serif">{{rc.title}}</span>
+                  <span style="display: block; margin-top: 2px; font: 500 12.5px Inter, sans-serif; color: {{rc.stateColor}}">{{rc.state}}</span>
+                  <sc-if value="{{rc.progress}}" hint-placeholder-val="{{ false }}">
+                    <span style="display: block; margin-top: 6px; height: 5px; border-radius: 3px; background: {{t.track}}; overflow: hidden"><span class="a-shimmer" style="display: block; height: 100%; width: 42%; border-radius: 3px; background: linear-gradient(90deg, {{accent}}, {{z.hi}}, {{accent}})"></span></span>
+                  </sc-if>
+                </span>
+                <span style="font: 500 12px Inter, sans-serif; color: {{t.muted}}">{{rc.when}}</span>
+              </a>
+            </sc-for>
+          </div>
+        </section>
+      </sc-if>
+
+      <!-- ---------- Ask ---------- -->
+      <section aria-labelledby="h-ask" style="border-radius: 26px; padding: 18px; background: {{askBg}}; color: #FFFFFF; position: relative; overflow: hidden">
+        <div aria-hidden="true" style="position: absolute; right: -30px; top: -40px; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.18), transparent 70%)"></div>
+        <h2 id="h-ask" style="margin: 0; font: 700 20px Outfit, sans-serif">Ask about your work</h2>
+        <p style="margin: 4px 0 0; font: 500 13px/1.45 Inter, sans-serif; opacity: .85">Answers come from your meetings, notes and files. Every line opens its source.</p>
+        <a href="Ask.dc.html" style="margin-top: 14px; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px; border-radius: 24px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.28); color: #FFFFFF; text-decoration: none; font: 500 14px Inter, sans-serif">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+          <span style="opacity: .85">What did we decide about pricing?</span>
+        </a>
+        <div class="mm-row" style="display: flex; gap: 8px; overflow-x: auto; margin: 12px -18px 0; padding: 0 18px">
+          <sc-for list="{{askChips}}" as="q" hint-placeholder-count="3">
+            <button class="mm-chip" aria-pressed="{{q.on}}" onClick="{{q.pick}}" style="{{q.style}}">{{q.label}}</button>
+          </sc-for>
+        </div>
+        <sc-if value="{{askShown}}" hint-placeholder-val="{{ false }}">
+          <div class="a-rise" style="margin-top: 14px; border-radius: 18px; background: rgba(255,255,255,.96); color: #0F172A; padding: 6px 14px 10px">
+            <div style="padding: 8px 0 4px; font: 700 10.5px Inter, sans-serif; letter-spacing: .09em; text-transform: uppercase; color: #475569">From your record · no AI needed</div>
+            <sc-for list="{{askLines}}" as="al" hint-placeholder-count="3">
+              <div style="display: flex; gap: 10px; padding: 9px 0; border-top: 1px solid #E2E8F0">
+                <span style="width: 6px; height: 6px; margin-top: 7px; border-radius: 3px; background: {{al.color}}; flex: none"></span>
+                <div style="flex: 1; min-width: 0">
+                  <div style="font: 600 13.5px/1.4 Inter, sans-serif">{{al.text}}</div>
+                  <div style="margin-top: 2px; display: flex; align-items: center; gap: 5px; font: 500 12px Inter, sans-serif; color: #2F5BE0">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>{{al.src}}
+                  </div>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+      </section>
+
+      <div style="height: 132px"></div>
+    </div>
+  </div>
+
+  <!-- ============================ COMPACT HEADER ============================ -->
+  <header style="position: absolute; left: 0; right: 0; top: 0; height: 60px; padding: 0 8px 0 16px; display: flex; align-items: center; gap: 10px; background: {{t.glassBar}}; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-bottom: 1px solid {{t.line}}; opacity: {{headerOp}}; pointer-events: {{headerPE}}; transition: opacity .2s">
+    <span style="width: 30px; height: 30px; border-radius: 10px; background: {{accent}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V8l6-4v17M10 21V3h10v18M14 7h2M14 11h2M14 15h2"></path></svg>
+    </span>
+    <div style="flex: 1; min-width: 0">
+      <div style="font: 600 16px Outfit, sans-serif">Work</div>
+      <div style="font: 500 11.5px Inter, sans-serif; color: {{t.muted}}">{{s.day}} · {{s.time}} · {{compactLine}}</div>
+    </div>
+    <button class="mm-icon" aria-label="Search Work" style="background: transparent; color: {{t.ink}}">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+    </button>
+  </header>
+
+  <!-- ============================ CAPTURE FAN ============================ -->
+  <sc-if value="{{fan}}" hint-placeholder-val="{{ false }}">
+    <button aria-label="Close capture options" onClick="{{closeFan}}" style="position: absolute; inset: 0; border: 0; padding: 0; cursor: default; background: {{t.scrim}}"></button>
+    <sc-for list="{{fanItems}}" as="f" hint-placeholder-count="4">
+      <button class="a-fan" aria-label="{{f.label}}" onClick="{{f.pick}}" style="{{f.style}}">
+        <span style="font: 600 12.5px Inter, sans-serif; color: {{t.ink}}; background: {{t.card}}; padding: 5px 10px; border-radius: 12px; box-shadow: 0 6px 16px -8px rgba(0,0,0,.4); white-space: nowrap">{{f.label}}</span>
+        <span style="width: 52px; height: 52px; flex: none; border-radius: 26px; background: {{f.bg}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 22px -10px {{f.bg}}">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{f.icon}}"></path></svg>
+        </span>
+      </button>
+    </sc-for>
+  </sc-if>
+
+  <!-- ============================ TOAST ============================ -->
+  <sc-if value="{{toastShown}}" hint-placeholder-val="{{ false }}">
+    <div class="a-rise" role="status" style="position: absolute; left: 20px; right: 96px; bottom: 102px; padding: 12px 14px; border-radius: 18px; background: #151827; color: #FFFFFF; font: 500 13.5px/1.4 Inter, sans-serif; display: flex; gap: 10px; align-items: center; box-shadow: 0 16px 30px -12px rgba(0,0,0,.5)">
+      <span style="width: 8px; height: 8px; border-radius: 4px; background: #34D399; flex: none"></span>{{toast}}
+    </div>
+  </sc-if>
+  <sc-if value="{{rec}}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="position: absolute; left: 20px; bottom: 108px; padding: 10px 16px; border-radius: 20px; background: #E11D48; color: #FFFFFF; font: 600 13px Inter, sans-serif; display: flex; align-items: center; gap: 8px; box-shadow: 0 12px 24px -10px #E11D48">
+      <span style="display: flex; gap: 2px; align-items: center; height: 16px">
+        <span class="a-wave" style="width: 3px; height: 16px; border-radius: 2px; background: #FFFFFF"></span>
+        <span class="a-wave" style="width: 3px; height: 16px; border-radius: 2px; background: #FFFFFF; animation-delay: .15s"></span>
+        <span class="a-wave" style="width: 3px; height: 16px; border-radius: 2px; background: #FFFFFF; animation-delay: .3s"></span>
+      </span>
+      Recording · Zuri is listening
+    </div>
+  </sc-if>
+
+  <!-- ============================ THE WORK BAR AND THE ORB ============================ -->
+  <nav aria-label="Work" style="position: absolute; left: 12px; right: 12px; bottom: 12px; height: 68px; border-radius: 34px; background: {{t.glassBar}}; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid {{t.line}}; box-shadow: 0 18px 40px -20px rgba(15,23,42,.5); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; padding: 0 4px">
+    <sc-for list="{{bar}}" as="b" hint-placeholder-count="6">
+      <a href="{{b.href}}" aria-current="{{b.current}}" style="{{b.style}}">
+        <span style="{{b.pill}}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{b.icon}}"></path></svg></span>{{b.label}}
+      </a>
+    </sc-for>
+  </nav>
+  <div style="position: absolute; right: 50px; bottom: 132px; width: 0; height: 0">
+    <div class="{{ringClass}}" aria-hidden="true" style="position: absolute; left: -32px; top: -32px; width: 64px; height: 64px; border-radius: 50%; background: {{orbRing}}"></div>
+    <button aria-label="Capture. Tap for options, press and hold to record" onPointerDown="{{orbDown}}" onPointerUp="{{orbUp}}" onPointerLeave="{{orbLeave}}" style="position: absolute; left: -32px; top: -32px; width: 64px; height: 64px; border-radius: 50%; border: 3px solid {{t.bg}}; padding: 0; cursor: pointer; background: {{orbFill}}; box-shadow: 0 16px 30px -10px {{orbShadow}}, inset 0 -8px 16px rgba(0,0,0,.18), inset 0 8px 14px rgba(255,255,255,.35); transform: scale({{orbScale}}); transition: transform .25s cubic-bezier(.2,.8,.2,1), background .3s; display: flex; align-items: center; justify-content: center; touch-action: none">
+      <svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true">
+        <g fill="#FFFFFF">
+          <rect class="{{sproutClass}}" x="7" y="9" width="5" height="16" rx="2.5"></rect>
+          <rect class="{{sproutClass}}" style="animation-delay: .2s" x="14.5" y="5" width="5" height="24" rx="2.5"></rect>
+          <rect class="{{sproutClass}}" style="animation-delay: .4s" x="22" y="10" width="5" height="14" rx="2.5"></rect>
+        </g>
+      </svg>
+    </button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"moment":{"editor":"enum","options":["before","live","after","friday","first"],"default":"before","section":"Scene"},"theme":{"editor":"enum","options":["light","dark"],"default":"light","section":"Scene"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0","section":"Scene"},"tall":{"editor":"boolean","default":false,"section":"Frame"},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { px: 0, py: 0, sy: 0, line: 0, hop: 0, sel: null, ledger: 'owe', done: {}, needIdx: 0, leaving: false, filed: {}, ask: null, fan: false, rec: false, toast: null };
+  }
+  componentWillUnmount() { clearTimeout(this.holdT); clearTimeout(this.toastT); clearTimeout(this.leaveT); clearTimeout(this.hopT); }
+
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  say(msg) { clearTimeout(this.toastT); this.setState({ toast: msg }); this.toastT = setTimeout(() => this.setState({ toast: null }), 2600); }
+
+  renderVals() {
+    const moment = this.props.moment ?? 'before';
+    const dark = (this.props.theme ?? 'light') === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const tall = this.props.tall ?? false;
+    const st = this.state;
+    const first = moment === 'first';
+
+    const t = dark
+      ? { bg: '#0F1420', card: '#161E2E', line: '#263247', ink: '#F1F5F9', muted: '#A3B1C6', soft: '#1E293B', track: '#263247', glassBar: 'rgba(22,30,46,.86)', scrim: 'rgba(5,8,18,.55)' }
+      : { bg: '#F4F6FB', card: '#FFFFFF', line: '#E2E8F0', ink: '#0F172A', muted: '#475569', soft: '#EEF2F8', track: '#E8ECF4', glassBar: 'rgba(255,255,255,.86)', scrim: 'rgba(15,23,42,.28)' };
+    const accentText = dark ? this.mix(accent, '#FFFFFF', 0.45) : this.mix(accent, '#000000', 0.18);
+    const accentWash = dark ? this.mix(accent, '#0F1420', 0.72) : this.mix(accent, '#FFFFFF', 0.86);
+    const dangerInk = dark ? '#F87171' : '#B91C1C';
+    const warnInk = dark ? '#FBBF24' : '#B45309';
+
+    const MOM = {
+      before: { g: ['#4E9FF0', '#8CC6F6', '#DDEFFC'], sx: 74, sy: 118, now: 8.2, time: '8:12', day: 'Tue 2 Dec', greet: 'Good morning,', ctx: 'Four meetings today. Design sync is first, at 9:30.', dusk: false },
+      live: { g: ['#3F92EE', '#86C2F6', '#D6ECFC'], sx: 112, sy: 88, now: 9.57, time: '9:34', day: 'Tue 2 Dec', greet: 'Good morning,', ctx: 'Design sync started four minutes ago.', dusk: false },
+      after: { g: ['#2E2766', '#B5608D', '#F6A66A'], sx: 322, sy: 226, now: 17.7, time: '17:42', day: 'Tue 2 Dec', greet: 'Good evening,', ctx: 'Four meetings done. Two are ready to wrap up.', dusk: true },
+      friday: { g: ['#2F7FE6', '#6EAEF4', '#C4E2FB'], sx: 246, sy: 64, now: 16.6, time: '16:36', day: 'Fri 5 Dec', greet: 'Happy Friday,', ctx: 'Your week is ready to review. About five minutes.', dusk: false },
+      first: { g: ['#4E9FF0', '#8CC6F6', '#DDEFFC'], sx: 74, sy: 118, now: 9.08, time: '9:05', day: 'Tue 2 Dec', greet: 'Welcome to Work,', ctx: 'Record one conversation and this city starts to build.', dusk: false }
+    };
+    const p = MOM[moment] || MOM.before;
+    const lightSky = !p.dusk;
+
+    const z = {
+      hi: this.mix(accent, '#FFFFFF', 0.62), mid: this.mix(accent, '#FFFFFF', 0.25), deep: this.mix(accent, '#000000', 0.25),
+      eyeX: (st.px * 2.4).toFixed(2), eyeY: (st.py * 1.8).toFixed(2),
+      happyOp: st.hop ? 1 : 0, smileOp: st.hop ? 0 : 1
+    };
+    const s = {
+      gradient: 'linear-gradient(180deg, ' + p.g[0] + ' 0%, ' + p.g[1] + ' 58%, ' + p.g[2] + ' 100%)',
+      sunX: p.sx + 'px', sunY: p.sy + 'px',
+      sunFill: p.dusk ? 'radial-gradient(circle at 40% 40%, #FFE3C2, #FF9A5C)' : 'radial-gradient(circle at 40% 40%, #FFFBE6, #FFD86B)',
+      halo: p.dusk ? 'rgba(255,150,100,.6)' : 'rgba(255,230,140,.6)',
+      cloud: p.dusk ? '#F4A99B' : '#FFFFFF', cloudA: p.dusk ? 0.7 : 0.92,
+      ink: lightSky ? '#0B1B3A' : '#FFFFFF', day: p.day, time: p.time, greet: p.greet, ctx: p.ctx,
+      bubble: lightSky ? 'rgba(255,255,255,.64)' : 'rgba(20,22,60,.42)',
+      bubbleEdge: lightSky ? 'rgba(255,255,255,.8)' : 'rgba(255,255,255,.16)',
+      chipBg: lightSky ? '#0B1B3A' : '#FFFFFF', chipInk: lightSky ? '#FFFFFF' : '#151827',
+      avatarRing: lightSky ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.35)',
+      nowColor: p.dusk ? '#FFD98A' : '#FFB547', street: t.bg
+    };
+
+    // Parallax: pointer tilt plus scroll.
+    const sy = tall ? 0 : st.sy;
+    const L = (k, ks, rot) => 'translate3d(' + (st.px * k).toFixed(1) + 'px,' + (st.py * k * 0.6 + sy * ks).toFixed(1) + 'px,0)' + (rot ? ' rotate(' + (st.px * rot).toFixed(1) + 'deg)' : '');
+    const par = { sun: L(-8, 0.5), far: L(-12, 0.42), back: L(-5, 0.3), mid: L(-9, 0.2), towers: L(-13, 0.12), text: L(5, 0.1), zuri: L(15, 0.22, 4) };
+    const heroFade = Math.max(0, 1 - sy / 300).toFixed(2);
+    const headerOp = Math.min(1, Math.max(0, (sy - 300) / 90));
+
+    // The city behind the day.
+    const rnd = (i, n) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+    const farC = p.dusk ? '#7A4475' : (moment === 'friday' ? '#9CC4EC' : '#A9CDEB');
+    const midC = p.dusk ? '#4E2B5C' : (moment === 'friday' ? '#7AA6D8' : '#86B2DE');
+    const winLit = '#FFD98A';
+    const farB = [], midB = [];
+    let x = -10;
+    for (let i = 0; x < 420; i++) {
+      const w = 22 + rnd(i, 1) * 30, h = 50 + rnd(i, 2) * 90;
+      farB.push('position:absolute;left:' + x.toFixed(0) + 'px;bottom:0;width:' + w.toFixed(0) + 'px;height:' + h.toFixed(0) + 'px;background:' + farC + ';border-radius:2px 2px 0 0');
+      x += w + 2;
+    }
+    x = -6;
+    for (let i = 0; x < 420; i++) {
+      const w = 26 + rnd(i, 5) * 34, h = 28 + rnd(i, 6) * 60;
+      const bg = p.dusk ? 'radial-gradient(circle, ' + winLit + ' 1.2px, transparent 1.8px) 3px 5px/8px 10px, ' + midC : midC;
+      midB.push('position:absolute;left:' + x.toFixed(0) + 'px;bottom:0;width:' + w.toFixed(0) + 'px;height:' + h.toFixed(0) + 'px;background:' + bg + ';border-radius:2px 2px 0 0;opacity:.95');
+      x += w + 10 + rnd(i, 7) * 14;
+    }
+
+    // The street of your day: 7:00 at the left, 19:00 at the right.
+    const X = (h) => 24 + (h - 7) / 12 * 364;
+    const MEET = [
+      { id: 'sync', s: 9.5, e: 10.25, title: 'Design sync', proj: 'Atlas redesign', c: '#3E6CF0', time: '9:30', h: 128, rec: true },
+      { id: 'joel', s: 11, e: 11.5, title: '1:1 with Joel', proj: 'Joel Adeyemi', c: '#0E9F8E', time: '11:00', h: 96, rec: false },
+      { id: 'kestrel', s: 14, e: 15, title: 'Client call', proj: 'Kestrel Foods', c: '#E0782F', time: '14:00', h: 150, rec: true },
+      { id: 'budget', s: 15.5, e: 16.25, title: 'Budget review', proj: 'Q1 budget', c: '#7C5CE0', time: '15:30', h: 116, rec: true }
+    ];
+    const meets = first ? [] : MEET;
+    const nextM = meets.find((mm) => mm.e > p.now);
+    const selId = st.sel || (nextM ? nextM.id : (meets[2] || {}).id);
+    const towers = meets.map((mm, i) => {
+      const past = mm.e <= p.now, live = mm.s <= p.now && mm.e > p.now, next = nextM && nextM.id === mm.id;
+      const w = Math.max(30, (mm.e - mm.s) * 44), left = X(mm.s), on = mm.id === selId;
+      const lit = past && mm.rec;
+      const top = p.dusk ? this.mix(mm.c, '#1B1240', past ? 0.3 : 0.1) : this.mix(mm.c, '#FFFFFF', past ? 0.42 : 0.18);
+      const bot = p.dusk ? this.mix(mm.c, '#1B1240', past ? 0.62 : 0.35) : this.mix(mm.c, '#0B1B3A', past ? 0.05 : 0.18);
+      const win = lit ? (p.dusk ? winLit : '#FFF4D6') : (p.dusk ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.5)');
+      const glow = lit && p.dusk ? ',0 0 26px -2px rgba(255,200,120,.55)' : '';
+      const sel = on ? ',0 0 0 2.5px #FFFFFF,0 0 22px 2px ' + mm.c : '';
+      const state = live ? 'Now' : past ? (mm.rec ? 'Recorded' : 'Not recorded') : 'In ' + Math.round((mm.s - p.now) * 60) + ' min';
+      return {
+        aria: mm.time + ', ' + mm.title + ', ' + mm.proj + ', ' + state,
+        pick: () => { if (st.sel === mm.id) this.say('Opens ' + mm.title + (past ? ': its notes and Wrap-up.' : ': Prepare.')); else this.setState({ sel: mm.id }); },
+        btn: 'position:absolute;left:' + left.toFixed(0) + 'px;top:' + (480 - mm.h - 22) + 'px;width:' + w.toFixed(0) + 'px;height:' + (mm.h + 22) + 'px;border:0;padding:0;background:transparent;cursor:pointer;display:block',
+        body: 'position:absolute;left:0;right:0;bottom:0;height:' + mm.h + 'px;border-radius:5px 5px 0 0;background:linear-gradient(180deg,' + top + ',' + bot + ');box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)' + glow + sel + ';animation-delay:' + (0.15 + i * 0.12) + 's;display:block',
+        wins: 'position:absolute;left:5px;right:5px;top:10px;bottom:0;display:block;background:repeating-linear-gradient(90deg,transparent 0 2px,' + win + ' 2px 6px,transparent 6px 9px);-webkit-mask:repeating-linear-gradient(180deg,#000 0 5px,transparent 5px 11px);mask:repeating-linear-gradient(180deg,#000 0 5px,transparent 5px 11px)',
+        mast: 'position:absolute;left:50%;margin-left:-1px;bottom:' + mm.h + 'px;width:2px;height:' + (next || live ? 14 : 6) + 'px;background:' + bot + ';display:block',
+        beacon: !!(next || live),
+        beaconWrap: 'position:absolute;left:50%;bottom:' + (mm.h + 12) + 'px;width:0;height:0;display:block',
+        beaconRing: 'position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:6px;background:' + (live ? '#E11D48' : '#FFB547') + ';display:block',
+        beaconDot: 'position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:4px;background:' + (live ? '#E11D48' : '#FFB547') + ';box-shadow:0 0 10px 2px ' + (live ? '#E11D48' : '#FFB547') + ';display:block'
+      };
+    });
+    const selM = meets.find((mm) => mm.id === selId);
+    let tip = { style: 'display:none', color: '', time: '', title: '', state: '' };
+    if (selM) {
+      const past = selM.e <= p.now, live = selM.s <= p.now && selM.e > p.now;
+      const tw = 220, cx = X(selM.s) + Math.max(30, (selM.e - selM.s) * 44) / 2;
+      const tl = Math.min(412 - tw - 8, Math.max(8, cx - tw / 2));
+      tip = {
+        color: selM.c, time: selM.time, title: selM.title,
+        state: live ? 'now' : past ? (selM.rec ? 'recorded' : 'not recorded') : 'in ' + Math.round((selM.s - p.now) * 60) + ' min',
+        style: 'position:absolute;left:' + tl.toFixed(0) + 'px;top:' + (480 - selM.h - 60) + 'px;width:' + tw + 'px;box-sizing:border-box;display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:15px;background:rgba(11,18,40,.78);color:#FFFFFF;font:500 12px Inter,sans-serif;backdrop-filter:blur(8px);pointer-events:none;transition:left .35s cubic-bezier(.2,.8,.2,1),top .35s'
+      };
+    }
+    const nx = X(Math.min(18.6, Math.max(7.2, p.now)));
+
+    // Zuri's lines for this moment.
+    const LINES = {
+      before: [
+        { text: 'Design sync at 9:30. Last time pricing was left open, and you owe Thandi the Q1 numbers.', cta: 'Prepare with me', href: 'Prepare.dc.html' },
+        { text: 'Kestrel still hasn’t sent the signed SOW. It’s been six days. Want a friendly nudge?', cta: 'Draft the nudge' },
+        { text: 'There’s a clear hour after the client call. A good slot for the Q1 numbers.', cta: 'Block it' }
+      ],
+      live: [
+        { text: 'Design sync has started. Shall I take notes? I’ll mark decisions and promises as they’re said.', cta: 'Record now' },
+        { text: 'Still open from last time: pricing, and who owns the onboarding emails.', cta: 'Show me', href: 'Prepare.dc.html' }
+      ],
+      after: [
+        { text: 'Big day. The Kestrel call has two decisions and three promises waiting for your check.', cta: 'Wrap it up', href: 'WrapUp.dc.html' },
+        { text: 'Thandi’s pricing deck is a day late. A gentle nudge tonight, or first thing tomorrow?', cta: 'Nudge tomorrow' }
+      ],
+      friday: [
+        { text: 'Nine of fourteen promises kept. Two slipped. Let’s carry or drop them before the weekend.', cta: 'Review my week', href: 'WeeklyReview.dc.html' },
+        { text: 'Kestrel onboarding has been quiet for 15 days. Want a status brief you can send?', cta: 'Make a brief', href: 'Brief.dc.html' }
+      ],
+      first: [
+        { text: 'Hi, I’m Zuri. Record your next meeting and I’ll find the decisions, the promises and who owes what.', cta: 'Record a conversation' },
+        { text: 'Got a voice note or a PDF from a client? Put it in the Inbox and I’ll suggest where it belongs.', cta: 'Open the Inbox', href: 'Inbox.dc.html' }
+      ]
+    };
+    const lines = LINES[moment] || LINES.before;
+    const li = st.line % lines.length;
+    const line = Object.assign({ href: '' }, lines[li]);
+    line.noHref = !line.href;
+    const lineDots = lines.map((_, i) => 'width:' + (i === li ? 16 : 6) + 'px;height:6px;border-radius:3px;background:' + s.ink + ';opacity:' + (i === li ? 0.85 : 0.3) + ';transition:width .3s');
+
+    // Promises.
+    const OWE = [
+      { id: 'q1', title: 'Send Q1 numbers to Thandi', meta: 'Due today · from Design sync, Mon', late: false },
+      { id: 'sow', title: 'Share the revised SOW with Kestrel', meta: 'Overdue · was due Mon', late: true },
+      { id: 'room', title: 'Book the design review room', meta: 'Due Fri', late: false }
+    ];
+    const OWED = [
+      { id: 'deck', who: 'TM', name: 'Thandi', bg: '#FDE3D3', ink: '#9A3412', title: 'Final pricing deck', meta: 'Thandi · 1 day late', late: true },
+      { id: 'signed', who: 'KF', name: 'Kestrel', bg: '#FFEDD5', ink: '#9A3412', title: 'Signed SOW', meta: 'Kestrel Foods · waiting 6 days', late: true },
+      { id: 'card', who: 'JA', name: 'Joel', bg: '#CCF0EA', ink: '#115E59', title: 'Hiring scorecard', meta: 'Joel · due Thu', late: false },
+      { id: 'synth', who: 'PN', name: 'Priya', bg: '#E5DEFB', ink: '#5B21B6', title: 'Research synthesis', meta: 'Priya · due next week', late: false }
+    ];
+    const oweOn = st.ledger === 'owe';
+    const tab = (on) => 'min-height:40px;border:0;border-radius:14px;cursor:pointer;font:600 13.5px Inter,sans-serif;display:flex;align-items:center;justify-content:center;gap:6px;background:' + (on ? t.card : 'transparent') + ';color:' + (on ? t.ink : t.muted) + ';box-shadow:' + (on ? '0 4px 12px -8px rgba(15,23,42,.5)' : 'none') + ';transition:all .25s';
+    const badge = (on) => 'min-width:20px;height:20px;border-radius:10px;padding:0 6px;box-sizing:border-box;font:700 11px/20px Inter,sans-serif;background:' + (on ? accent : t.track) + ';color:' + (on ? '#FFFFFF' : t.muted);
+    const oweLeft = OWE.filter((o) => !st.done[o.id]).length;
+    const rowsSrc = first ? [] : (oweOn ? OWE : OWED);
+    const ledger = {
+      oweOn: String(oweOn), owedOn: String(!oweOn), oweTab: tab(oweOn), owedTab: tab(!oweOn), oweBadge: badge(oweOn), owedBadge: badge(!oweOn),
+      oweCount: first ? '0' : String(oweLeft), owedCount: first ? '0' : '4',
+      showOwe: () => this.setState({ ledger: 'owe' }), showOwed: () => this.setState({ ledger: 'owed' }),
+      empty: first,
+      rows: rowsSrc.map((r, i) => {
+        const d = !!st.done[r.id];
+        return {
+          mine: oweOn, theirs: !oweOn, done: String(d), divider: i ? '1px solid ' + t.line : '0',
+          title: r.title, meta: d ? 'Done just now' : r.meta, titleClass: d ? 'mm-strike' : '',
+          titleColor: d ? t.muted : t.ink, metaColor: d ? '#15803D' : (r.late ? dangerInk : t.muted),
+          checkLabel: (d ? 'Mark not done: ' : 'Mark done: ') + r.title, tickOp: d ? 1 : 0,
+          box: 'width:24px;height:24px;border-radius:8px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;transition:all .25s cubic-bezier(.2,.8,.2,1);border:2px solid ' + (d ? '#15803D' : (r.late ? dangerInk : t.muted)) + ';background:' + (d ? '#15803D' : 'transparent') + ';transform:scale(' + (d ? 1.08 : 1) + ')',
+          toggle: () => this.setState({ done: Object.assign({}, st.done, { [r.id]: !d }) }),
+          initials: r.who || '', avBg: r.bg || '', avInk: r.ink || '',
+          nudge: () => this.say('Nudge to ' + r.name + ' is ready. Written from what was agreed.')
+        };
+      })
+    };
+
+    // Needs you.
+    const NEEDS = [
+      { eyebrow: 'To check · 4 min', title: 'Client call · Kestrel Foods', sub: '2 decisions, 3 promises and 1 changed date were found.', action: 'Wrap up', icon: 'M5 12l5 5 9-10', hue: accent },
+      { eyebrow: 'Decision to confirm', title: 'Ship pricing v2 on 1 March', sub: 'Thandi said it in Design sync, Mon 10:02.', action: 'Confirm', alt: 'Not decided', icon: 'M5 21V4h11l-2 4 2 4H5', hue: '#7C5CE0' },
+      { eyebrow: 'Follow-up to send', title: 'Design sync recap', sub: 'To Thandi, Joel +2 · written from what you confirmed.', action: 'Send', icon: 'M4 12l16-8-6 16-3-7z', hue: '#0E9F8E' },
+      { eyebrow: 'Didn’t finish', title: 'Standup · Mon 9:00', sub: 'The audio is safe. Making the notes stopped halfway.', action: 'Try again', icon: 'M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6', hue: '#E11D48' }
+    ];
+    const needList = first ? [] : NEEDS;
+    const vis = needList.slice(st.needIdx, st.needIdx + 3);
+    const deck = vis.map((n, i) => {
+      const top = i === 0;
+      const ink = dark ? this.mix(n.hue, '#FFFFFF', 0.45) : this.mix(n.hue, '#000000', 0.2);
+      return {
+        cls: top && st.leaving ? 'a-fly' : '',
+        eyebrow: n.eyebrow, title: n.title, sub: n.sub, action: n.action, alt: n.alt || '', hasAlt: !!n.alt, icon: n.icon,
+        wash: dark ? this.mix(n.hue, '#161E2E', 0.7) : this.mix(n.hue, '#FFFFFF', 0.86), ink,
+        btnBg: n.hue === '#E11D48' ? '#E11D48' : (dark ? this.mix(n.hue, '#000000', 0.1) : this.mix(n.hue, '#000000', 0.15)),
+        style: 'position:absolute;left:0;right:0;top:0;box-sizing:border-box;padding:16px;border-radius:24px;background:' + t.card + ';border:1px solid ' + t.line + ';box-shadow:0 18px 34px -24px rgba(15,23,42,' + (top ? 0.6 : 0.3) + ');transform:translateY(' + (i * 10) + 'px) scale(' + (1 - i * 0.045) + ');transform-origin:50% 0;z-index:' + (10 - i) + ';opacity:' + (i > 0 ? 0.85 : 1) + ';transition:transform .4s cubic-bezier(.2,.8,.2,1),opacity .3s;pointer-events:' + (top ? 'auto' : 'none')
+      };
+    }).reverse();
+
+    // Inbox.
+    const INBOX = [
+      { id: 'vn', title: 'Voice note · Thandi', state: 'WhatsApp · 0:48 · transcribed', icon: 'M4 12h2M8 8v8M12 5v14M16 8v8M20 12h0', hue: '#0E9F8E', to: 'Atlas redesign', short: 'Atlas', dest: '#3E6CF0' },
+      { id: 'sow', title: 'Kestrel SOW v3.pdf', state: 'Read · 12 pages', icon: 'M7 3h7l5 5v13H7zM14 3v5h5', hue: '#E0782F', to: 'Kestrel onboarding', short: 'Kestrel', dest: '#E0782F' },
+      { id: 'lk', title: 'Competitor pricing page', state: 'Link · filed by name', icon: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1', hue: '#7C5CE0', to: 'Q1 budget', short: 'Q1 budget', dest: '#7C5CE0' }
+    ];
+    const inboxSrc = first ? [] : INBOX;
+    const inbox = inboxSrc.map((ib) => {
+      const filed = !!st.filed[ib.id];
+      return {
+        title: ib.title, state: ib.state, icon: ib.icon, to: ib.to, toShort: ib.short, dest: ib.dest, open: !filed, filed,
+        wash: dark ? this.mix(ib.hue, '#161E2E', 0.7) : this.mix(ib.hue, '#FFFFFF', 0.85), ink: dark ? this.mix(ib.hue, '#FFFFFF', 0.4) : this.mix(ib.hue, '#000000', 0.2),
+        card: 'flex:none;width:250px;box-sizing:border-box;padding:14px;border-radius:22px;background:' + t.card + ';border:1px solid ' + t.line + ';transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .35s;opacity:' + (filed ? 0.85 : 1) + ';transform:' + (filed ? 'scale(.97)' : 'none'),
+        file: () => this.setState({ filed: Object.assign({}, st.filed, { [ib.id]: true }) }),
+        undo: () => this.setState({ filed: Object.assign({}, st.filed, { [ib.id]: false }) })
+      };
+    });
+    const inboxLeft = inboxSrc.filter((ib) => !st.filed[ib.id]).length;
+
+    // Projects.
+    const PROJ = [
+      { name: 'Atlas redesign', org: 'Kestrel Foods', c: '#3E6CF0', status: 'Needs attention', tone: 'danger', line: '1 promise late · 5 open', h: 64 },
+      { name: 'Q1 budget', org: 'Internal', c: '#7C5CE0', status: 'To confirm', tone: 'warn', line: '2 decisions to confirm', h: 50 },
+      { name: 'Hiring: product designer', org: 'Internal', c: '#0E9F8E', status: 'On track', tone: 'ok', line: 'Nothing slipping · 3 open', h: 42 },
+      { name: 'Kestrel onboarding', org: 'Kestrel Foods', c: '#E0782F', status: 'Quiet', tone: 'quiet', line: 'No activity for 15 days', h: 30 }
+    ];
+    const toneC = { danger: [dark ? '#3B1219' : '#FDE2E2', dangerInk], warn: [dark ? '#3A2A0B' : '#FEF0D2', warnInk], ok: [dark ? '#0E2E1F' : '#DCF5E6', dark ? '#4ADE80' : '#166534'], quiet: [t.soft, t.muted] };
+    const projects = (first ? [] : PROJ).map((pr) => ({
+      name: pr.name, status: pr.status, line: pr.org + ' · ' + pr.line,
+      pill: 'display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:11px;font:700 11px Inter,sans-serif;background:' + toneC[pr.tone][0] + ';color:' + toneC[pr.tone][1],
+      scene: 'position:relative;display:block;height:88px;overflow:hidden;background:linear-gradient(180deg,' + (dark ? this.mix(pr.c, '#0F1420', 0.78) : this.mix(pr.c, '#FFFFFF', 0.88)) + ',' + (dark ? this.mix(pr.c, '#0F1420', 0.6) : this.mix(pr.c, '#FFFFFF', 0.72)) + ')',
+      back: 'position:absolute;left:18px;bottom:0;width:34px;height:' + Math.round(pr.h * 0.6) + 'px;border-radius:3px 3px 0 0;background:' + this.mix(pr.c, dark ? '#0F1420' : '#FFFFFF', 0.55) + ';display:block',
+      tower: 'position:absolute;left:62px;bottom:0;width:46px;height:' + pr.h + 'px;border-radius:4px 4px 0 0;background:linear-gradient(180deg,' + this.mix(pr.c, '#FFFFFF', 0.2) + ',' + this.mix(pr.c, '#000000', 0.15) + ');display:block',
+      wins: 'position:absolute;left:6px;right:6px;top:8px;bottom:0;display:block;background:repeating-linear-gradient(90deg,transparent 0 2px,' + (pr.tone === 'quiet' ? 'rgba(255,255,255,.25)' : '#FFF4D6') + ' 2px 6px,transparent 6px 9px);-webkit-mask:repeating-linear-gradient(180deg,#000 0 5px,transparent 5px 11px);mask:repeating-linear-gradient(180deg,#000 0 5px,transparent 5px 11px)',
+      side: 'position:absolute;left:116px;bottom:0;width:28px;height:' + Math.round(pr.h * 0.45) + 'px;border-radius:3px 3px 0 0;background:' + this.mix(pr.c, dark ? '#0F1420' : '#FFFFFF', 0.4) + ';display:block'
+    }));
+
+    // People.
+    const PEOPLE = [
+      { i: 'TM', f: 'Thandi', bg: '#FDE3D3', ink: '#9A3412', bal: 'owes you 1', kind: 'owed' },
+      { i: 'JA', f: 'Joel', bg: '#CCF0EA', ink: '#115E59', bal: 'you owe 1', kind: 'owe' },
+      { i: 'SC', f: 'Sarah', bg: '#DCE6FF', ink: '#1E40AF', bal: 'all square', kind: 'even' },
+      { i: 'TB', f: 'Tom', bg: '#E2E8F0', ink: '#334155', bal: 'all square', kind: 'even' },
+      { i: 'PN', f: 'Priya', bg: '#E5DEFB', ink: '#5B21B6', bal: 'owes you 1', kind: 'owed' }
+    ];
+    const people = (first ? [] : PEOPLE).map((pp) => ({
+      initials: pp.i, first: pp.f, balance: pp.bal,
+      av: 'width:58px;height:58px;border-radius:29px;background:' + pp.bg + ';color:' + pp.ink + ';font:700 17px Inter,sans-serif;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px ' + t.bg + ',0 0 0 5px ' + (pp.kind === 'owed' ? '#F59E0B' : pp.kind === 'owe' ? accent : t.line),
+      badge: 'font:600 11px Inter,sans-serif;white-space:nowrap;color:' + (pp.kind === 'owed' ? warnInk : pp.kind === 'owe' ? accentText : t.muted)
+    }));
+
+    // Recent recordings.
+    const bars = (seed, col) => Array.from({ length: 7 }, (_, i) => 'width:3px;border-radius:2px;background:' + col + ';height:' + (8 + Math.round(rnd(seed + i, 9) * 20)) + 'px');
+    const RECENT = [
+      { title: 'Design sync', state: 'Ready · 2 decisions, 4 promises', when: 'Mon', c: '#3E6CF0', href: 'WrapUpDone.dc.html', progress: false, sc: '#15803D' },
+      { title: 'Client call · Kestrel Foods', state: 'Writing your notes · 42%', when: '14:00', c: '#E0782F', href: 'Notes.dc.html', progress: true, sc: t.muted },
+      { title: 'Standup', state: 'Didn’t finish · tap to try again', when: 'Mon', c: '#64748B', href: 'Notes.dc.html', progress: false, sc: dangerInk }
+    ];
+    const recent = (first ? [] : RECENT).map((r, i) => ({
+      title: r.title, state: r.state, when: r.when, href: r.href, progress: r.progress, stateColor: r.sc === '#15803D' ? (dark ? '#4ADE80' : '#15803D') : r.sc,
+      wash: dark ? this.mix(r.c, '#161E2E', 0.7) : this.mix(r.c, '#FFFFFF', 0.86), bars: bars(i * 7 + 1, r.c)
+    }));
+
+    // Ask.
+    const ASK = {
+      wait: { label: 'What am I waiting for?', lines: [
+        { text: 'Thandi: the final pricing deck, a day late', src: 'Design sync · Mon 10:06', color: '#F59E0B' },
+        { text: 'Kestrel Foods: the signed SOW, six days', src: 'Client call · 26 Nov 14:31', color: '#F59E0B' },
+        { text: 'Joel: the hiring scorecard, due Thursday', src: '1:1 with Joel · 25 Nov 11:12', color: accent }
+      ] },
+      dec: { label: 'What did we decide?', lines: [
+        { text: 'Pricing v2 ships on 1 March (to confirm)', src: 'Design sync · Mon 10:02', color: '#7C5CE0' },
+        { text: 'Kestrel gets weekly check-ins, not fortnightly', src: 'Client call · 26 Nov 14:40', color: '#7C5CE0' },
+        { text: 'Design review moves to Fridays', src: 'Standup · 24 Nov 9:08', color: '#7C5CE0' }
+      ] },
+      owe: { label: 'What have I promised?', lines: [
+        { text: 'Q1 numbers to Thandi, due today', src: 'Design sync · Mon 10:09', color: accent },
+        { text: 'Revised SOW to Kestrel, overdue since Mon', src: 'Client call · 26 Nov 14:44', color: dangerInk },
+        { text: 'Book the design review room, Friday', src: 'Standup · 1 Dec 9:04', color: accent }
+      ] }
+    };
+    const askChips = ['wait', 'dec', 'owe'].map((k) => {
+      const on = st.ask === k;
+      return { label: ASK[k].label, on: String(on), pick: () => this.setState({ ask: on ? null : k }),
+        style: 'border:1px solid ' + (on ? '#FFFFFF' : 'rgba(255,255,255,.35)') + ';background:' + (on ? '#FFFFFF' : 'transparent') + ';color:' + (on ? '#1E3A8A' : '#FFFFFF') + ';font-weight:600' };
+    });
+
+    // The Work bar.
+    const BAR = [
+      { label: 'Home', icon: 'M15 18l-6-6 6-6', href: '#' },
+      { label: 'Today', icon: 'M3 12h4l2-6 4 12 2-6h6', href: 'Main.dc.html', on: true },
+      { label: 'Tasks', icon: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9', href: 'Tasks.dc.html' },
+      { label: 'Notes', icon: 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 8h6M9 12h6M9 16h3', href: 'Notes.dc.html' },
+      { label: 'Projects', icon: 'M4 21V8l6-4v17M10 21V3h10v18M14 7h2M14 11h2M14 15h2', href: 'Projects.dc.html' },
+      { label: 'Decisions', icon: 'M5 21V4h11l-2 4 2 4H5', href: 'Decisions.dc.html' }
+    ];
+    const bar = BAR.map((b) => ({
+      label: b.label, icon: b.icon, href: b.href, current: b.on ? 'page' : 'false',
+      style: 'display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none;min-height:48px;justify-content:center;font:' + (b.on ? 700 : 600) + ' 10.5px Inter,sans-serif;color:' + (b.on ? accentText : t.muted),
+      pill: 'width:44px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:' + (b.on ? accentWash : 'transparent')
+    }));
+
+    // Capture fan, up and to the left of the orb.
+    const FAN = [
+      { label: 'Record a meeting', bg: '#E11D48', icon: 'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3', a: 90 },
+      { label: 'Write a note', bg: accent, icon: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', a: 124 },
+      { label: 'Add a task', bg: '#0E9F8E', icon: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9', a: 158 },
+      { label: 'Add to Inbox', bg: '#E0782F', icon: 'M4 13l2.5-8h11L20 13v6H4zM4 13h4.5a3.5 3.5 0 0 0 7 0H20', a: 192 }
+    ];
+    const fanItems = FAN.map((f, i) => {
+      const r = 116, rad = f.a * Math.PI / 180;
+      const cx = 362 + Math.cos(rad) * r, cy = 132 + Math.sin(rad) * r; // from the bottom
+      return Object.assign({}, f, {
+        pick: () => { this.setState({ fan: false }); this.say(f.label + (f.a === 90 ? ': recording starts.' : ': opens.')); },
+        style: 'position:absolute;right:' + (412 - cx - 26).toFixed(0) + 'px;bottom:' + (cy - 26).toFixed(0) + 'px;display:flex;align-items:center;gap:8px;border:0;padding:0;background:transparent;cursor:pointer;animation-delay:' + (i * 0.04) + 's'
+      });
+    });
+
+    const orbBase = st.rec ? 'radial-gradient(circle at 35% 30%, #FF8BA5, #E11D48 60%, #9F1239)' : 'radial-gradient(circle at 35% 30%, ' + z.hi + ', ' + accent + ' 60%, ' + z.deep + ')';
+    const startRec = () => { this.setState({ rec: true, fan: false }); clearTimeout(this.holdT); this.holdT = setTimeout(() => { this.setState({ rec: false }); this.say('Saved. Zuri is writing the notes.'); }, 3200); };
+
+    return {
+      rootH: tall ? '3000px' : '892px', scrollMode: tall ? 'hidden' : 'auto',
+      t, s, z, par, accent, accentText, accentWash, heroFade,
+      headerOp: headerOp.toFixed(2), headerPE: headerOp > 0.5 ? 'auto' : 'none',
+      okWash: dark ? '#0E2E1F' : '#DCF5E6', okInk: dark ? '#4ADE80' : '#166534', recText: dark ? '#FB7185' : '#BE123C',
+      farB, midB, towers, tip, hasTowers: !first, isFirst: first,
+      nowX: nx.toFixed(0) + 'px', nowChipX: Math.min(318, Math.max(8, nx - 38)).toFixed(0) + 'px',
+      m: { before: moment === 'before', live: moment === 'live', after: moment === 'after', friday: moment === 'friday', first },
+      line, lineDots,
+      lineCta: () => { if (moment === 'live' || first) startRec(); else this.say(line.cta + ': done.'); },
+      hopClass: st.hop ? 'a-hop' : '', hopKey: String(st.hop),
+      tapZuri: () => { clearTimeout(this.hopT); this.setState({ hop: (st.hop || 0) + 1, line: st.line + 1 }); this.hopT = setTimeout(() => this.setState({ hop: 0 }), 900); },
+      recordNow: startRec,
+      notThis: () => this.say('Okay. Zuri won’t ask again for this one.'),
+      later: () => this.say('They’ll wait for you in Needs you tomorrow.'),
+      newProject: () => this.say('New project: name it, and pick who’s in it.'),
+      ledger,
+      deck, allClear: vis.length === 0, canReset: !first, needsShown: vis.length > 0, needsLeft: String(needList.length - st.needIdx),
+      done: () => { if (st.leaving) return; this.setState({ leaving: true }); this.leaveT = setTimeout(() => this.setState({ leaving: false, needIdx: this.state.needIdx + 1 }), 380); },
+      resetDeck: () => this.setState({ needIdx: 0 }),
+      inbox, inboxLeft: String(inboxLeft), inboxBadge: inboxLeft > 0, inboxLine: first ? 'Nothing waiting' : (inboxLeft ? inboxLeft + ' to file' : 'All filed'),
+      projects, people, hasPeople: !first, recent, hasRecent: !first,
+      askBg: 'linear-gradient(140deg, ' + this.mix(accent, '#000000', 0.12) + ', ' + this.mix(accent, '#1E1B4B', 0.45) + ')',
+      askChips, askShown: !!st.ask, askLines: st.ask ? ASK[st.ask].lines : [],
+      compactLine: first ? 'nothing yet' : (oweLeft + ' promises · ' + (needList.length - st.needIdx) + ' need you'),
+      bar,
+      fan: st.fan, fanItems, closeFan: () => this.setState({ fan: false }),
+      toastShown: !!st.toast, toast: st.toast || '', rec: st.rec,
+      orbFill: orbBase, orbShadow: st.rec ? '#E11D48' : accent, orbScale: st.rec ? '1.12' : (st.fan ? '0.92' : '1'),
+      orbRing: st.rec ? 'rgba(225,29,72,.45)' : this.mix(accent, '#FFFFFF', 0.5),
+      ringClass: st.rec ? 'a-pulse-fast' : 'a-pulse', sproutClass: st.rec ? 'a-sprout-rec' : 'a-sprout',
+      onScroll: (e) => this.setState({ sy: e.currentTarget.scrollTop }),
+      onHeroMove: (e) => { const r = e.currentTarget.getBoundingClientRect(); this.setState({ px: Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2)), py: Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - 0.5) * 2)) }); },
+      onHeroLeave: () => this.setState({ px: 0, py: 0 }),
+      orbDown: () => { this.downAt = Date.now(); clearTimeout(this.holdT); this.holdT = setTimeout(() => this.setState({ rec: true, fan: false }), 380); },
+      orbUp: () => {
+        clearTimeout(this.holdT);
+        if (this.state.rec) {
+          const secs = Math.max(1, Math.round((Date.now() - this.downAt) / 1000));
+          this.setState({ rec: false }); this.say('Saved ' + secs + ' s. Zuri is writing the notes.');
+        } else if (this.downAt) { this.setState({ fan: !this.state.fan }); }
+        this.downAt = 0;
+      },
+      orbLeave: () => { clearTimeout(this.holdT); if (this.state.rec && this.downAt) { this.setState({ rec: false }); this.say('Saved. Zuri is writing the notes.'); } this.downAt = 0; }
+    };
+  }
+}
+</script>
+</body>
+</html>

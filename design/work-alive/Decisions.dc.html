@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work: Decisions, the record</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.mm-scroll::-webkit-scrollbar,.mm-row::-webkit-scrollbar{display:none}
+.mm-scroll,.mm-row{scrollbar-width:none}
+@keyframes mmRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes mmStamp{0%{opacity:0;transform:scale(1.8) rotate(-14deg)}60%{opacity:1;transform:scale(.92) rotate(-8deg)}100%{opacity:1;transform:scale(1) rotate(-8deg)}}
+@keyframes mmFly{to{opacity:0;transform:translateY(60px) scale(.9)}}
+.a-rise{animation:mmRise .5s cubic-bezier(.2,.8,.2,1) both}
+.a-stamp{animation:mmStamp .5s cubic-bezier(.2,.8,.2,1) both}
+.a-fly{animation:mmFly .45s cubic-bezier(.5,0,.8,.4) .35s both}
+.mm-btn{font:600 14px Inter,system-ui,sans-serif;border:0;cursor:pointer;min-height:44px;border-radius:22px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-sizing:border-box}
+.mm-chip{font:600 13px Inter,system-ui,sans-serif;min-height:36px;border-radius:18px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <div class="mm-scroll" style="position: absolute; inset: 0; overflow-y: auto">
+    <header style="padding: 18px 20px 0">
+      <div style="font: 700 11px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: {{accentText}}">Work</div>
+      <h1 style="margin: 2px 0 0; font: 700 30px Outfit, sans-serif">Decisions</h1>
+      <p style="margin: 4px 0 0; font: 500 13.5px/1.45 Inter, sans-serif; color: {{t.muted}}">What was decided, by whom, and the moment it was said. Nothing counts until you confirm it.</p>
+    </header>
+    <div class="mm-row" style="display: flex; gap: 8px; overflow-x: auto; padding: 14px 16px 2px">
+      <sc-for list="{{chips}}" as="c" hint-placeholder-count="4">
+        <button class="mm-chip" aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}<span style="{{c.countStyle}}">{{c.count}}</span></button>
+      </sc-for>
+    </div>
+
+    <sc-if value="{{isDecisions}}" hint-placeholder-val="{{ true }}">
+      <!-- to confirm -->
+      <sc-if value="{{hasPending}}" hint-placeholder-val="{{ true }}">
+        <section aria-labelledby="h-confirm" style="padding: 16px 16px 0">
+          <h2 id="h-confirm" style="margin: 0 4px 10px; font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{warnInk}}">To confirm · {{pendingCount}}</h2>
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <sc-for list="{{pending}}" as="d" hint-placeholder-count="2">
+              <article class="{{d.cls}}" style="position: relative; padding: 16px; border-radius: 22px; background: {{t.card}}; border: 1.5px dashed {{warnLine}}; overflow: hidden">
+                <div style="font: 700 17px/1.3 Outfit, sans-serif; padding-right: 30px">{{d.title}}</div>
+                <blockquote style="margin: 10px 0 0; padding: 10px 12px; border-radius: 14px; background: {{t.soft}}; font: 500 13px/1.45 Inter, sans-serif; color: {{t.ink}}">“{{d.quote}}”</blockquote>
+                <button onClick="{{d.play}}" style="margin-top: 6px; border: 0; padding: 0; min-height: 30px; background: transparent; color: {{accentText}}; font: 600 12.5px Inter, sans-serif; cursor: pointer; display: inline-flex; align-items: center; gap: 6px">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>{{d.who}} · {{d.src}}
+                </button>
+                <div style="display: flex; gap: 8px; margin-top: 8px">
+                  <button class="mm-btn" onClick="{{d.confirm}}" style="flex: 1; min-height: 42px; background: {{decInk}}; color: #FFFFFF">Confirm</button>
+                  <button class="mm-btn" onClick="{{d.reject}}" style="flex: 1; min-height: 42px; background: {{t.soft}}; color: {{t.ink}}">Not decided</button>
+                </div>
+                <sc-if value="{{d.stamped}}" hint-placeholder-val="{{ false }}">
+                  <span class="a-stamp" aria-hidden="true" style="position: absolute; right: 14px; top: 18px; padding: 6px 12px; border: 3px solid {{okInk}}; border-radius: 10px; color: {{okInk}}; font: 800 14px Inter, sans-serif; letter-spacing: .1em; background: {{t.card}}">DECIDED</span>
+                </sc-if>
+              </article>
+            </sc-for>
+          </div>
+        </section>
+      </sc-if>
+
+      <!-- in force: a timeline -->
+      <section aria-labelledby="h-force" style="padding: 20px 16px 0">
+        <h2 id="h-force" style="margin: 0 4px 12px; font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{t.muted}}">In force</h2>
+        <div style="position: relative; padding-left: 26px">
+          <span aria-hidden="true" style="position: absolute; left: 8px; top: 6px; bottom: 6px; width: 2px; border-radius: 1px; background: {{t.line}}"></span>
+          <sc-for list="{{inForce}}" as="d" hint-placeholder-count="4">
+            <article class="a-rise" style="position: relative; margin-bottom: 14px">
+              <span aria-hidden="true" style="{{d.node}}"></span>
+              <div style="font: 600 11.5px Inter, sans-serif; color: {{t.muted}}">{{d.date}} · <span style="color: {{d.projInk}}">{{d.proj}}</span></div>
+              <div style="margin-top: 6px; padding: 14px; border-radius: 20px; background: {{t.card}}; border: 1px solid {{t.line}}">
+                <div style="font: 700 16px/1.3 Outfit, sans-serif">{{d.title}}</div>
+                <button onClick="{{d.toggle}}" aria-expanded="{{d.openStr}}" style="margin-top: 6px; border: 0; padding: 0; min-height: 30px; background: transparent; color: {{accentText}}; font: 600 12.5px Inter, sans-serif; cursor: pointer; display: inline-flex; align-items: center; gap: 6px">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>{{d.who}} · {{d.src}}
+                </button>
+                <sc-if value="{{d.open}}" hint-placeholder-val="{{ false }}">
+                  <blockquote class="a-rise" style="margin: 6px 0 0; padding: 10px 12px; border-radius: 14px; background: {{t.soft}}; font: 500 13px/1.45 Inter, sans-serif">“{{d.quote}}”</blockquote>
+                </sc-if>
+                <sc-if value="{{d.replaced}}" hint-placeholder-val="{{ false }}">
+                  <div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed {{t.line}}; display: flex; gap: 8px; align-items: flex-start">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{t.muted}}" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none; margin-top: 1px"><path d="M4 7h11a4 4 0 0 1 0 8H8M8 11l-4 4 4 4"></path></svg>
+                    <div style="font: 500 12.5px/1.45 Inter, sans-serif; color: {{t.muted}}">Replaced <span style="text-decoration: line-through">{{d.oldTitle}}</span> · {{d.oldDate}}</div>
+                  </div>
+                </sc-if>
+              </div>
+            </article>
+          </sc-for>
+        </div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{isOther}}" hint-placeholder-val="{{ false }}">
+      <div style="padding: 16px 16px 0; display: flex; flex-direction: column; gap: 10px">
+        <sc-for list="{{others}}" as="o" hint-placeholder-count="3">
+          <article class="a-rise" style="padding: 14px; border-radius: 20px; background: {{t.card}}; border: 1px solid {{t.line}}; opacity: {{o.op}}">
+            <div style="display: flex; gap: 10px; align-items: flex-start">
+              <span style="{{o.tag}}">{{o.tagLabel}}</span>
+              <div style="flex: 1; min-width: 0">
+                <div class="{{o.cls}}" style="font: 600 14.5px/1.4 Inter, sans-serif">{{o.title}}</div>
+                <div style="margin-top: 3px; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">{{o.meta}}</div>
+              </div>
+            </div>
+            <sc-if value="{{o.canAnswer}}" hint-placeholder-val="{{ false }}">
+              <button class="mm-chip" onClick="{{o.answer}}" style="margin-top: 10px; border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}">{{o.answerLabel}}</button>
+            </sc-if>
+          </article>
+        </sc-for>
+      </div>
+    </sc-if>
+    <div style="height: 140px"></div>
+  </div>
+
+  <sc-if value="{{toastShown}}" hint-placeholder-val="{{ false }}">
+    <div class="a-rise" role="status" style="position: absolute; left: 20px; right: 20px; bottom: 104px; padding: 12px 14px; border-radius: 18px; background: #151827; color: #FFFFFF; font: 500 13.5px/1.4 Inter, sans-serif">{{toast}}</div>
+  </sc-if>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0">
+    <dc-import name="WorkBar" active="Decisions" theme="{{themeName}}" accent="{{accent}}" transparent="{{ true }}" hint-size="412px,110px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0"},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { chip: 'dec', resolved: {}, stamping: null, gone: {}, open: null, answered: {}, toast: null }; }
+  componentWillUnmount() { clearTimeout(this.toastT); clearTimeout(this.stampT); }
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  say(msg) { clearTimeout(this.toastT); this.setState({ toast: msg }); this.toastT = setTimeout(() => this.setState({ toast: null }), 2600); }
+  renderVals() {
+    const themeName = this.props.theme ?? 'light';
+    const dark = themeName === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const st = this.state;
+    const t = dark
+      ? { bg: '#0F1420', card: '#161E2E', line: '#263247', ink: '#F1F5F9', muted: '#A3B1C6', soft: '#1E293B' }
+      : { bg: '#F4F6FB', card: '#FFFFFF', line: '#E2E8F0', ink: '#0F172A', muted: '#475569', soft: '#EEF2F8' };
+    const accentText = dark ? this.mix(accent, '#FFFFFF', 0.45) : this.mix(accent, '#000000', 0.18);
+    const warnInk = dark ? '#FBBF24' : '#B45309', okInk = dark ? '#4ADE80' : '#15803D';
+    const decInk = dark ? '#7C5CE0' : '#5B3FC4';
+    const P = { atlas: ['Atlas redesign', '#3E6CF0'], budget: ['Q1 budget', '#7C5CE0'], kestrel: ['Kestrel onboarding', '#E0782F'], hiring: ['Hiring: product designer', '#0E9F8E'] };
+    const PENDING = [
+      { id: 'p1', title: 'Ship pricing v2 on 1 March', quote: 'Let’s just commit to the first of March and work back from it.', who: 'Thandi', src: 'Design sync · Mon 10:02', p: 'atlas', old: ['Ship pricing v2 on 15 Feb', '12 Nov'] },
+      { id: 'p2', title: 'Cap contractor spend at 40k for Q1', quote: 'Forty is the ceiling. If we need more we come back to this group.', who: 'Tom', src: 'Budget review · Thu 15:48', p: 'budget' }
+    ];
+    const FORCE = [
+      { id: 'f1', title: 'Kestrel gets weekly check-ins, not fortnightly', date: '26 Nov', p: 'kestrel', who: 'Marcus (Kestrel)', src: 'Client call · 14:40', quote: 'Weekly works better for us, even if it’s short.', old: ['Fortnightly check-ins with Kestrel', '3 Oct'] },
+      { id: 'f2', title: 'Design review moves to Fridays', date: '24 Nov', p: 'atlas', who: 'You', src: 'Standup · 9:08', quote: 'Let’s move review to Friday mornings so Thursday stays heads-down.' },
+      { id: 'f3', title: 'Portfolio task instead of a whiteboard round', date: '25 Nov', p: 'hiring', who: 'Joel', src: '1:1 with Joel · 11:20', quote: 'I’d rather see how they think on something real.' }
+    ];
+    const pendingLeft = PENDING.filter((d) => !st.gone[d.id]);
+    const confirmed = PENDING.filter((d) => st.resolved[d.id] === 'yes' && st.gone[d.id]).map((d) => ({ id: d.id, title: d.title, date: 'Just now', p: d.p, who: d.who, src: d.src, quote: d.quote, old: d.old, fresh: true }));
+    const resolve = (d, how) => {
+      this.setState({ resolved: Object.assign({}, st.resolved, { [d.id]: how }), stamping: how === 'yes' ? d.id : null });
+      clearTimeout(this.stampT);
+      this.stampT = setTimeout(() => this.setState({ gone: Object.assign({}, this.state.gone, { [d.id]: true }), stamping: null }), 850);
+      if (how === 'yes' && d.old) this.say('Confirmed. It replaces “' + d.old[0] + '”, which stays in the record.');
+      else if (how === 'no') this.say('Kept as an open question instead.');
+    };
+    const pending = pendingLeft.map((d) => ({
+      title: d.title, quote: d.quote, who: d.who, src: d.src,
+      cls: st.resolved[d.id] ? 'a-fly' : 'a-rise', stamped: st.resolved[d.id] === 'yes',
+      confirm: () => resolve(d, 'yes'), reject: () => resolve(d, 'no'),
+      play: () => this.say('Plays ' + d.src + '.')
+    }));
+    const inForce = confirmed.concat(FORCE).map((d) => {
+      const open = st.open === d.id;
+      return {
+        title: d.title, date: d.date, proj: P[d.p][0], projInk: dark ? this.mix(P[d.p][1], '#FFFFFF', 0.4) : this.mix(P[d.p][1], '#000000', 0.2),
+        who: d.who, src: d.src, quote: d.quote, open, openStr: String(open),
+        toggle: () => this.setState({ open: open ? null : d.id }),
+        replaced: !!d.old, oldTitle: d.old ? d.old[0] : '', oldDate: d.old ? d.old[1] : '',
+        node: 'position:absolute;left:-24px;top:2px;width:14px;height:14px;border-radius:7px;box-sizing:border-box;border:3px solid ' + t.bg + ';background:' + (d.fresh ? okInk : P[d.p][1]) + ';box-shadow:0 0 0 2px ' + (d.fresh ? okInk : P[d.p][1])
+      };
+    });
+    const tag = (label, c) => ({ tagLabel: label, tag: 'flex:none;padding:4px 8px;border-radius:8px;font:700 10.5px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;background:' + (dark ? this.mix(c, '#161E2E', 0.7) : this.mix(c, '#FFFFFF', 0.85)) + ';color:' + (dark ? this.mix(c, '#FFFFFF', 0.4) : this.mix(c, '#000000', 0.25)) });
+    const OTHER = {
+      q: [
+        { id: 'q1', title: 'Who owns the onboarding emails?', meta: 'Design sync · Mon · asked by Sarah', c: '#2F5BE0', label: 'Question' },
+        { id: 'q2', title: 'Does Kestrel need SSO at launch?', meta: 'Client call · 26 Nov · asked by you', c: '#2F5BE0', label: 'Question' }
+      ],
+      r: [
+        { id: 'r1', title: 'The signed SOW could slip the March date', meta: 'High · Kestrel onboarding · raised by you', c: '#DC2626', label: 'High' },
+        { id: 'r2', title: 'One designer short through January', meta: 'Medium · Hiring · raised by Joel', c: '#D97706', label: 'Medium' }
+      ],
+      req: [
+        { id: 'x1', title: 'Prices show in rand and dollars', meta: 'Atlas redesign · Thandi · 24 Nov', c: '#0E9F8E', label: 'Needs' },
+        { id: 'x2', title: 'Weekly status goes out by Friday noon', meta: 'Kestrel onboarding · Marcus · 26 Nov', c: '#0E9F8E', label: 'Needs' }
+      ]
+    };
+    const others = (OTHER[st.chip] || []).map((o) => {
+      const done = !!st.answered[o.id];
+      return Object.assign(tag(o.label, o.c), {
+        title: o.title, meta: done ? 'Answered just now · moved to the record' : o.meta, cls: done ? '' : '', op: done ? 0.6 : 1,
+        canAnswer: st.chip === 'q' && !done, answerLabel: 'Answered',
+        answer: () => this.setState({ answered: Object.assign({}, st.answered, { [o.id]: true }) })
+      });
+    });
+    const chips = [['dec', 'Decisions', String(pendingLeft.length + inForce.length)], ['q', 'Open questions', '2'], ['r', 'Risks', '2'], ['req', 'Requirements', '2']].map(([k, label, count]) => {
+      const on = st.chip === k;
+      return { label, count, on: String(on), pick: () => this.setState({ chip: k }),
+        style: 'border:1px solid ' + (on ? t.ink : t.line) + ';background:' + (on ? t.ink : t.card) + ';color:' + (on ? t.bg : t.ink),
+        countStyle: 'font:700 11.5px Inter,sans-serif;opacity:.7' };
+    });
+    return {
+      t, accent, accentText, warnInk, okInk, decInk, themeName, warnLine: dark ? '#7C5A12' : '#F2C46D',
+      chips, isDecisions: st.chip === 'dec', isOther: st.chip !== 'dec',
+      pending, hasPending: pendingLeft.length > 0, pendingCount: String(pendingLeft.length), inForce, others,
+      toastShown: !!st.toast, toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

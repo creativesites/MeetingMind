@@ -169,6 +169,18 @@ class InboxRepository(
     suspend fun dismiss(id: String) = withContext(Dispatchers.IO) { dao.get(id)?.let { dao.update(it.copy(status = InboxStatus.DISMISSED.name, processedAt = clock())) } }
 
     /**
+     * Removes an item that was just added, the Undo after a voice note: its row, and the file it was given in the inbox
+     * folder. Nothing it could have filed is touched; an item already filed is left alone. Returns false when removed nothing.
+     */
+    suspend fun removeAdded(id: String): Boolean = withContext(Dispatchers.IO) {
+        val item = dao.get(id) ?: return@withContext false
+        if (item.status == InboxStatus.FILED.name) return@withContext false
+        dao.delete(id)
+        item.uri?.let { runCatching { java.io.File(it).delete() } }
+        true
+    }
+
+    /**
      * Puts a dismissed item back (the Undo after Dismiss). It returns to the state it had before:
      * PROPOSED when it still has a suggestion, otherwise NEW. Returns false when there was nothing to restore.
      */

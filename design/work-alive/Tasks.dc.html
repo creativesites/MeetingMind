@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work: Tasks, the ledger</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.mm-scroll::-webkit-scrollbar,.mm-row::-webkit-scrollbar{display:none}
+.mm-scroll,.mm-row{scrollbar-width:none}
+@keyframes mmRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes mmSway{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(1deg)}}
+.a-rise{animation:mmRise .6s cubic-bezier(.2,.8,.2,1) both}
+.a-sway{animation:mmSway 4s ease-in-out infinite}
+.mm-btn{font:600 14px Inter,system-ui,sans-serif;border:0;cursor:pointer;min-height:44px;border-radius:22px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-sizing:border-box}
+.mm-icon{width:44px;height:44px;border-radius:22px;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none}
+.mm-chip{font:600 13px Inter,system-ui,sans-serif;min-height:36px;border-radius:18px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.mm-strike{text-decoration:line-through}
+@media (prefers-reduced-motion: reduce){.a-sway{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <div class="mm-scroll" style="position: absolute; inset: 0; overflow-y: auto">
+
+    <header style="padding: 18px 12px 0 20px; display: flex; align-items: center; gap: 4px">
+      <div style="flex: 1">
+        <div style="font: 700 11px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: {{accentText}}">Work</div>
+        <h1 style="margin: 2px 0 0; font: 700 30px Outfit, sans-serif">Tasks</h1>
+      </div>
+      <button class="mm-icon" aria-label="Search tasks" style="background: transparent; color: {{t.ink}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg></button>
+      <button class="mm-icon" aria-label="{{viewLabel}}" onClick="{{toggleView}}" style="background: {{t.soft}}; color: {{t.ink}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="{{viewIcon}}"></path></svg></button>
+    </header>
+    <p style="margin: 4px 20px 0; font: 500 13.5px/1.45 Inter, sans-serif; color: {{t.muted}}">Promises you made, and promises made to you. Each one keeps the moment it was said.</p>
+
+    <!-- the balance: tips toward whoever owes more -->
+    <section aria-label="{{beamLabel}}" class="a-rise" style="margin: 16px 16px 0; padding: 16px 16px 14px; border-radius: 26px; background: {{t.card}}; border: 1px solid {{t.line}}; position: relative">
+      <div style="display: flex; justify-content: space-between; align-items: flex-end">
+        <div><div style="font: 700 30px/1 Outfit, sans-serif; color: {{accentText}}">{{oweLeft}}</div><div style="margin-top: 4px; font: 600 12.5px Inter, sans-serif; color: {{t.muted}}">you owe</div></div>
+        <div style="text-align: right"><div style="font: 700 30px/1 Outfit, sans-serif; color: {{warnInk}}">{{owedLeft}}</div><div style="margin-top: 4px; font: 600 12.5px Inter, sans-serif; color: {{t.muted}}">owed to you</div></div>
+      </div>
+      <div aria-hidden="true" style="position: relative; height: 84px; margin-top: 4px">
+        <div style="position: absolute; left: 50%; bottom: 0; margin-left: -18px; width: 0; height: 0; border-left: 18px solid transparent; border-right: 18px solid transparent; border-bottom: 40px solid {{t.track}}"></div>
+        <div class="a-sway" style="position: absolute; left: 30px; right: 30px; top: 22px">
+          <div style="height: 6px; border-radius: 3px; background: {{t.ink}}; transform: rotate({{tilt}}); transition: transform .9s cubic-bezier(.3,1.6,.4,1); position: relative">
+            <div style="position: absolute; left: -4px; top: 6px; display: flex; gap: 3px; flex-wrap: wrap-reverse; width: 72px; transform: translateY(-100%) translateY(-12px)">
+              <sc-for list="{{oweBlocks}}" as="b" hint-placeholder-count="3"><span style="{{b}}"></span></sc-for>
+            </div>
+            <div style="position: absolute; right: -4px; top: 6px; display: flex; gap: 3px; flex-wrap: wrap-reverse; justify-content: flex-end; width: 72px; transform: translateY(-100%) translateY(-12px)">
+              <sc-for list="{{owedBlocks}}" as="b" hint-placeholder-count="4"><span style="{{b}}"></span></sc-for>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p style="margin: 6px 0 0; text-align: center; font: 500 13px Inter, sans-serif; color: {{t.muted}}">{{beamLine}}</p>
+    </section>
+
+    <!-- filters -->
+    <div role="tablist" aria-label="Whose promises" style="margin: 16px 16px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 18px; background: {{t.soft}}">
+      <sc-for list="{{tabs}}" as="tb" hint-placeholder-count="3">
+        <button role="tab" aria-selected="{{tb.on}}" onClick="{{tb.pick}}" style="{{tb.style}}">{{tb.label}}</button>
+      </sc-for>
+    </div>
+    <div class="mm-row" style="display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px 2px">
+      <sc-for list="{{chips}}" as="c" hint-placeholder-count="5">
+        <button class="mm-chip" aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button>
+      </sc-for>
+    </div>
+
+    <!-- the list, grouped by when -->
+    <sc-if value="{{isList}}" hint-placeholder-val="{{ true }}">
+      <div style="padding: 6px 16px 0">
+        <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+          <section style="margin-top: 14px">
+            <h2 style="margin: 0 4px 8px; display: flex; align-items: center; gap: 8px; font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{g.color}}">{{g.label}}<span style="font-weight: 600; color: {{t.muted}}">{{g.count}}</span></h2>
+            <div style="border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}; overflow: hidden">
+              <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="2">
+                <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: {{r.divider}}">
+                  <sc-if value="{{r.mine}}" hint-placeholder-val="{{ true }}">
+                    <button aria-label="{{r.checkLabel}}" aria-pressed="{{r.done}}" onClick="{{r.toggle}}" style="width: 44px; height: 44px; margin: -4px; border: 0; padding: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; flex: none">
+                      <span style="{{r.box}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="opacity: {{r.tickOp}}"><path d="M5 12l5 5 9-10"></path></svg></span>
+                    </button>
+                  </sc-if>
+                  <sc-if value="{{r.theirs}}" hint-placeholder-val="{{ false }}">
+                    <span aria-hidden="true" style="width: 36px; height: 36px; flex: none; border-radius: 18px; background: {{r.avBg}}; color: {{r.avInk}}; font: 700 12.5px Inter, sans-serif; display: flex; align-items: center; justify-content: center">{{r.initials}}</span>
+                  </sc-if>
+                  <div style="flex: 1; min-width: 0">
+                    <div class="{{r.titleClass}}" style="font: 600 14.5px/1.35 Inter, sans-serif; color: {{r.titleColor}}">{{r.title}}</div>
+                    <div style="margin-top: 3px; display: flex; align-items: center; gap: 6px; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}; flex-wrap: wrap">
+                      <span style="width: 7px; height: 7px; border-radius: 4px; background: {{r.dot}}"></span>
+                      <span style="color: {{r.whenColor}}; font-weight: 600">{{r.when}}</span>
+                      <span>· {{r.project}}</span>
+                    </div>
+                    <button onClick="{{r.play}}" style="margin-top: 4px; border: 0; padding: 0; min-height: 28px; background: transparent; color: {{accentText}}; font: 500 12px Inter, sans-serif; cursor: pointer; display: inline-flex; align-items: center; gap: 5px">
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>{{r.source}}
+                    </button>
+                  </div>
+                  <sc-if value="{{r.theirs}}" hint-placeholder-val="{{ false }}">
+                    <button class="mm-chip" onClick="{{r.nudge}}" style="border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}">Nudge</button>
+                  </sc-if>
+                </div>
+              </sc-for>
+            </div>
+          </section>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <!-- the board -->
+    <sc-if value="{{isBoard}}" hint-placeholder-val="{{ false }}">
+      <div class="mm-row" style="display: flex; gap: 12px; overflow-x: auto; padding: 16px 16px 0">
+        <sc-for list="{{columns}}" as="col" hint-placeholder-count="4">
+          <section style="flex: none; width: 236px; padding: 12px; border-radius: 22px; background: {{t.soft}}">
+            <h2 style="margin: 0 4px 10px; display: flex; gap: 8px; font: 700 13px Inter, sans-serif; color: {{col.color}}">{{col.label}}<span style="color: {{t.muted}}; font-weight: 600">{{col.count}}</span></h2>
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <sc-for list="{{col.cards}}" as="cd" hint-placeholder-count="2">
+                <article style="padding: 12px; border-radius: 16px; background: {{t.card}}; border: 1px solid {{t.line}}; box-shadow: 0 8px 18px -16px rgba(15,23,42,.6)">
+                  <div style="font: 600 13.5px/1.35 Inter, sans-serif">{{cd.title}}</div>
+                  <div style="margin-top: 6px; display: flex; align-items: center; gap: 6px; font: 500 12px Inter, sans-serif; color: {{t.muted}}"><span style="width: 7px; height: 7px; border-radius: 4px; background: {{cd.dot}}"></span>{{cd.meta}}</div>
+                </article>
+              </sc-for>
+            </div>
+          </section>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <div style="height: 200px"></div>
+  </div>
+
+  <!-- quick add: plain words in, a dated promise out -->
+  <div style="position: absolute; left: 12px; right: 12px; bottom: 92px">
+    <sc-if value="{{parsed}}" hint-placeholder-val="{{ false }}">
+      <div class="a-rise" style="margin: 0 6px 8px; display: flex; gap: 6px; flex-wrap: wrap">
+        <span style="padding: 5px 10px; border-radius: 12px; background: {{accentWash}}; color: {{accentText}}; font: 600 12px Inter, sans-serif">You owe</span>
+        <span style="padding: 5px 10px; border-radius: 12px; background: {{t.card}}; border: 1px solid {{t.line}}; font: 600 12px Inter, sans-serif">Joel</span>
+        <span style="padding: 5px 10px; border-radius: 12px; background: {{t.card}}; border: 1px solid {{t.line}}; font: 600 12px Inter, sans-serif">Due Fri 5 Dec</span>
+        <span style="padding: 5px 10px; border-radius: 12px; background: {{t.card}}; border: 1px solid {{t.line}}; font: 600 12px Inter, sans-serif">Hiring: product designer</span>
+      </div>
+    </sc-if>
+    <div style="display: flex; gap: 8px; align-items: center; padding: 6px 6px 6px 16px; border-radius: 28px; background: {{t.card}}; border: 1px solid {{t.line}}; box-shadow: 0 14px 30px -18px rgba(15,23,42,.5)">
+      <label for="qa" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Add a promise</label>
+      <input id="qa" value="{{draft}}" onInput="{{onDraft}}" placeholder="Send Joel the scorecard by Friday…" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: {{t.ink}}; font: 500 14.5px Inter, sans-serif; min-height: 44px">
+      <button class="mm-btn" onClick="{{add}}" style="min-height: 44px; padding: 0 16px; background: {{accent}}; color: #FFFFFF">Add</button>
+    </div>
+  </div>
+
+  <sc-if value="{{toastShown}}" hint-placeholder-val="{{ false }}">
+    <div class="a-rise" role="status" style="position: absolute; left: 20px; right: 20px; bottom: 170px; padding: 12px 14px; border-radius: 18px; background: #151827; color: #FFFFFF; font: 500 13.5px/1.4 Inter, sans-serif; display: flex; gap: 10px; align-items: center">
+      <span style="width: 8px; height: 8px; border-radius: 4px; background: #34D399; flex: none"></span>{{toast}}
+    </div>
+  </sc-if>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0">
+    <dc-import name="WorkBar" active="Tasks" theme="{{themeName}}" accent="{{accent}}" transparent="{{ true }}" hint-size="412px,110px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0"},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { who: 'all', chip: 'all', done: {}, board: false, draft: '', toast: null, extra: [] }; }
+  componentWillUnmount() { clearTimeout(this.toastT); }
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  say(msg) { clearTimeout(this.toastT); this.setState({ toast: msg }); this.toastT = setTimeout(() => this.setState({ toast: null }), 2600); }
+  renderVals() {
+    const themeName = this.props.theme ?? 'light';
+    const dark = themeName === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const st = this.state;
+    const t = dark
+      ? { bg: '#0F1420', card: '#161E2E', line: '#263247', ink: '#F1F5F9', muted: '#A3B1C6', soft: '#1E293B', track: '#334155' }
+      : { bg: '#F4F6FB', card: '#FFFFFF', line: '#E2E8F0', ink: '#0F172A', muted: '#475569', soft: '#EEF2F8', track: '#CBD5E1' };
+    const accentText = dark ? this.mix(accent, '#FFFFFF', 0.45) : this.mix(accent, '#000000', 0.18);
+    const accentWash = dark ? this.mix(accent, '#0F1420', 0.72) : this.mix(accent, '#FFFFFF', 0.86);
+    const danger = dark ? '#F87171' : '#B91C1C';
+    const warnInk = dark ? '#FBBF24' : '#B45309';
+    const P = { atlas: ['Atlas redesign', '#3E6CF0'], kestrel: ['Kestrel onboarding', '#E0782F'], budget: ['Q1 budget', '#7C5CE0'], hiring: ['Hiring: product designer', '#0E9F8E'] };
+    const ITEMS = [
+      { id: 'sow', mine: true, title: 'Share the revised SOW with Kestrel', when: 'Was due Mon', g: 'late', p: 'kestrel', src: 'Client call · 26 Nov · 14:44' },
+      { id: 'q1', mine: true, title: 'Send Q1 numbers to Thandi', when: 'Today', g: 'today', p: 'budget', src: 'Design sync · Mon · 10:09' },
+      { id: 'room', mine: true, title: 'Book the design review room', when: 'Fri', g: 'week', p: 'atlas', src: 'Standup · Mon · 9:04' },
+      { id: 'deck', mine: false, who: 'TM', bg: '#FDE3D3', ink: '#9A3412', name: 'Thandi', title: 'Thandi: final pricing deck', when: '1 day late', g: 'late', p: 'atlas', src: 'Design sync · Mon · 10:06' },
+      { id: 'signed', mine: false, who: 'KF', bg: '#FFEDD5', ink: '#9A3412', name: 'Kestrel Foods', title: 'Kestrel: the signed SOW', when: 'Waiting 6 days', g: 'late', p: 'kestrel', src: 'Client call · 26 Nov · 14:31' },
+      { id: 'card', mine: false, who: 'JA', bg: '#CCF0EA', ink: '#115E59', name: 'Joel', title: 'Joel: hiring scorecard', when: 'Thu', g: 'week', p: 'hiring', src: '1:1 with Joel · 25 Nov · 11:12' },
+      { id: 'synth', mine: false, who: 'PN', bg: '#E5DEFB', ink: '#5B21B6', name: 'Priya', title: 'Priya: research synthesis', when: 'Next week', g: 'later', p: 'atlas', src: 'Design sync · Mon · 10:14' }
+    ].concat(st.extra);
+    const open = (i) => !st.done[i.id];
+    const oweLeft = ITEMS.filter((i) => i.mine && open(i)).length;
+    const owedLeft = ITEMS.filter((i) => !i.mine && open(i)).length;
+    const diff = Math.max(-4, Math.min(4, owedLeft - oweLeft));
+    const block = (c) => 'width:18px;height:18px;border-radius:5px;background:' + c + ';box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)';
+    const visible = ITEMS.filter((i) => (st.who === 'all' || (st.who === 'mine') === i.mine) && (st.chip === 'all' || (st.chip === 'late' && i.g === 'late') || (st.chip === 'today' && (i.g === 'today' || i.g === 'late')) || (st.chip === 'week' && i.g !== 'later') || (st.chip === 'atlas' && i.p === 'atlas')));
+    const G = [['late', 'Late', danger], ['today', 'Today', t.ink], ['week', 'This week', t.ink], ['later', 'Later', t.muted]];
+    const groups = G.map(([k, label, color]) => {
+      const rows = visible.filter((i) => i.g === k);
+      return { label, color, count: String(rows.length), rows: rows.map((r, n) => {
+        const d = !!st.done[r.id];
+        return {
+          mine: r.mine, theirs: !r.mine, done: String(d), divider: n ? '1px solid ' + t.line : '0',
+          title: r.title, titleClass: d ? 'mm-strike' : '', titleColor: d ? t.muted : t.ink,
+          when: d ? 'Done just now' : r.when, whenColor: d ? (dark ? '#4ADE80' : '#15803D') : (k === 'late' ? danger : t.ink),
+          project: P[r.p][0], dot: P[r.p][1], source: r.src,
+          checkLabel: (d ? 'Mark not done: ' : 'Mark done: ') + r.title, tickOp: d ? 1 : 0,
+          box: 'width:24px;height:24px;border-radius:8px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;transition:all .25s cubic-bezier(.2,.8,.2,1);border:2px solid ' + (d ? '#15803D' : (k === 'late' ? danger : t.muted)) + ';background:' + (d ? '#15803D' : 'transparent'),
+          toggle: () => this.setState({ done: Object.assign({}, st.done, { [r.id]: !d }) }),
+          initials: r.who || '', avBg: r.bg || '', avInk: r.ink || '',
+          nudge: () => this.say('Nudge to ' + r.name + ' is ready: polite, and quoting what was agreed.'),
+          play: () => this.say('Plays ' + r.src + ', the moment it was said.')
+        };
+      }) };
+    }).filter((g) => g.rows.length);
+    const tabStyle = (on) => 'min-height:40px;border:0;border-radius:14px;cursor:pointer;font:600 13px Inter,sans-serif;background:' + (on ? t.card : 'transparent') + ';color:' + (on ? t.ink : t.muted) + ';box-shadow:' + (on ? '0 4px 12px -8px rgba(15,23,42,.5)' : 'none') + ';transition:all .25s';
+    const tabs = [['all', 'Everything'], ['mine', 'You owe'], ['theirs', 'Owed to you']].map(([k, label]) => ({ label, on: String(st.who === k), style: tabStyle(st.who === k), pick: () => this.setState({ who: k }) }));
+    const chips = [['all', 'All'], ['late', 'Late'], ['today', 'Due today'], ['week', 'This week'], ['atlas', 'Atlas redesign']].map(([k, label]) => {
+      const on = st.chip === k;
+      return { label, on: String(on), pick: () => this.setState({ chip: k }), style: 'border:1px solid ' + (on ? t.ink : t.line) + ';background:' + (on ? t.ink : t.card) + ';color:' + (on ? t.bg : t.ink) };
+    });
+    const columns = [['No date', t.muted, []], ['Today', t.ink, ITEMS.filter((i) => (i.g === 'today' || i.g === 'late') && open(i))], ['This week', t.ink, ITEMS.filter((i) => i.g === 'week' && open(i))], ['Waiting on', warnInk, ITEMS.filter((i) => !i.mine && open(i))], ['Done', dark ? '#4ADE80' : '#15803D', ITEMS.filter((i) => !open(i))]].map(([label, color, list]) => ({
+      label, color, count: String(list.length), cards: list.map((i) => ({ title: i.title, meta: i.when + ' · ' + P[i.p][0], dot: P[i.p][1] }))
+    }));
+    const parsed = /friday|fri/i.test(st.draft) && /joel/i.test(st.draft);
+    return {
+      t, accent, accentText, accentWash, warnInk, themeName,
+      oweLeft: String(oweLeft), owedLeft: String(owedLeft),
+      tilt: (diff * 3.2) + 'deg',
+      oweBlocks: Array.from({ length: oweLeft }, () => block(accent)),
+      owedBlocks: Array.from({ length: owedLeft }, () => block('#F59E0B')),
+      beamLine: diff > 0 ? 'People owe you more than you owe. A good day for nudges.' : diff < 0 ? 'You owe more than you’re owed. Start with the late one.' : 'All square. Nicely balanced.',
+      beamLabel: 'You owe ' + oweLeft + ', owed to you ' + owedLeft,
+      tabs, chips, groups,
+      isList: !st.board, isBoard: st.board, columns,
+      toggleView: () => this.setState({ board: !st.board }),
+      viewLabel: st.board ? 'Show as a list' : 'Show as a board',
+      viewIcon: st.board ? 'M8 6h12M8 12h12M8 18h12M4 6h0M4 12h0M4 18h0' : 'M4 4h6v16H4zM14 4h6v10h-6z',
+      draft: st.draft, parsed,
+      onDraft: (e) => this.setState({ draft: e.target.value }),
+      add: () => {
+        if (!st.draft.trim()) { this.setState({ draft: 'Send Joel the scorecard by Friday' }); return; }
+        const id = 'x' + Date.now();
+        this.setState({ draft: '', who: 'all', chip: 'all', extra: st.extra.concat([{ id, mine: true, title: st.draft.trim(), when: parsed ? 'Fri' : 'No date', g: parsed ? 'week' : 'later', p: parsed ? 'hiring' : 'atlas', src: 'Added by you · now' }]) });
+        this.say('Added. Zuri read the person and the date from your words.');
+      },
+      toastShown: !!st.toast, toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

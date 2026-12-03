@@ -128,7 +128,7 @@ internal fun WorkPageHeader(
 }
 
 @Composable
-private fun MenuButton(icon: ImageVector, description: String, actions: List<WorkMenuAction>, tint: Color) {
+internal fun MenuButton(icon: ImageVector, description: String, actions: List<WorkMenuAction>, tint: Color) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(icon, description, tint = tint) }

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Work bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+</style>
+</helmet>
+<div style="width: 412px; height: 110px; position: relative; background: {{rootBg}}; font-family: Inter, system-ui, sans-serif">
+  <nav aria-label="Work" style="position: absolute; left: 12px; right: 12px; bottom: 12px; height: 68px; border-radius: 34px; background: {{glass}}; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid {{line}}; box-shadow: 0 18px 40px -20px rgba(15,23,42,.5); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; padding: 0 4px; box-sizing: border-box">
+    <sc-for list="{{items}}" as="b" hint-placeholder-count="6">
+      <a href="{{b.href}}" aria-current="{{b.current}}" style="{{b.style}}">
+        <span style="{{b.pill}}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{b.icon}}"></path></svg></span>{{b.label}}
+      </a>
+    </sc-for>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["Today","Tasks","Notes","Projects","Decisions","none"],"default":"Today"},"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0"},"transparent":{"editor":"boolean","default":false},"$preview":{"width":412,"height":110}}'>
+class Component extends DCLogic {
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const active = this.props.active ?? 'Today';
+    const dark = (this.props.theme ?? 'light') === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const clear = this.props.transparent ?? false;
+    const ink = dark ? this.mix(accent, '#FFFFFF', 0.45) : this.mix(accent, '#000000', 0.18);
+    const wash = dark ? this.mix(accent, '#0F1420', 0.72) : this.mix(accent, '#FFFFFF', 0.86);
+    const muted = dark ? '#A3B1C6' : '#475569';
+    const BAR = [
+      { label: 'Home', icon: 'M15 18l-6-6 6-6', href: '#' },
+      { label: 'Today', icon: 'M3 12h4l2-6 4 12 2-6h6', href: 'Main.dc.html' },
+      { label: 'Tasks', icon: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9', href: 'Tasks.dc.html' },
+      { label: 'Notes', icon: 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 8h6M9 12h6M9 16h3', href: 'Notes.dc.html' },
+      { label: 'Projects', icon: 'M4 21V8l6-4v17M10 21V3h10v18M14 7h2M14 11h2M14 15h2', href: 'Projects.dc.html' },
+      { label: 'Decisions', icon: 'M5 21V4h11l-2 4 2 4H5', href: 'Decisions.dc.html' }
+    ];
+    return {
+      rootBg: clear ? 'transparent' : (dark ? '#0F1420' : '#F4F6FB'),
+      glass: dark ? 'rgba(22,30,46,.86)' : 'rgba(255,255,255,.86)', line: dark ? '#263247' : '#E2E8F0',
+      items: BAR.map((b) => {
+        const on = b.label === active;
+        return {
+          label: b.label, icon: b.icon, href: b.href, current: on ? 'page' : 'false',
+          style: 'display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none;min-height:48px;justify-content:center;font:' + (on ? 700 : 600) + ' 10.5px Inter,sans-serif;color:' + (on ? ink : muted),
+          pill: 'width:44px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;transition:background .25s;background:' + (on ? wash : 'transparent')
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

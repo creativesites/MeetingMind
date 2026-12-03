@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work: settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.mm-scroll::-webkit-scrollbar,.mm-row::-webkit-scrollbar{display:none}
+.mm-scroll,.mm-row{scrollbar-width:none}
+@keyframes mmRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.a-rise{animation:mmRise .45s cubic-bezier(.2,.8,.2,1) both}
+.mm-icon{width:44px;height:44px;border-radius:22px;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none}
+.mm-chip{font:600 13px Inter,system-ui,sans-serif;min-height:40px;border-radius:20px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.mm-sw{flex:none;width:52px;height:32px;border-radius:16px;border:0;cursor:pointer;position:relative;padding:0;transition:background .2s}
+.mm-sw > span{position:absolute;top:4px;width:24px;height:24px;border-radius:12px;background:#FFFFFF;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s cubic-bezier(.3,1.3,.5,1)}
+.mm-h{margin:22px 4px 8px;font:700 12px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.mm-handle{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;cursor:pointer;padding:0}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <div class="mm-scroll" style="position: absolute; inset: 0; overflow-y: auto; padding: 0 16px">
+    <div style="padding: 8px 0 0; margin-left: -8px; display: flex; align-items: center">
+      <a href="Main.dc.html" class="mm-icon" aria-label="Back" style="color: {{t.ink}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a>
+      <h1 style="margin: 0 0 0 4px; font: 700 26px Outfit, sans-serif">Work settings</h1>
+    </div>
+
+    <!-- live preview: what Today will look like -->
+    <section class="a-rise" aria-label="Preview of Today" style="margin-top: 10px; padding: 14px; border-radius: 22px; background: {{previewSky}}; color: #FFFFFF">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <dc-import name="Zuri" size="{{ 40 }}" accent="{{accent}}" mood="idle" badge="{{ true }}" hint-size="40px,40px"></dc-import>
+        <div style="flex: 1; font: 600 14px/1.4 Inter, sans-serif">{{previewLine}}</div>
+      </div>
+      <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 4px">
+        <sc-for list="{{previewBars}}" as="b" hint-placeholder-count="5"><span style="{{b.style}}">{{b.label}}</span></sc-for>
+      </div>
+    </section>
+
+    <h2 class="mm-h" style="color: {{t.muted}}">What kind of work</h2>
+    <div class="mm-row" role="radiogroup" aria-label="Work kind" style="display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px">
+      <sc-for list="{{kinds}}" as="k" hint-placeholder-count="5"><button role="radio" aria-checked="{{k.on}}" class="mm-chip" onClick="{{k.pick}}" style="{{k.style}}">{{k.label}}</button></sc-for>
+    </div>
+
+    <h2 class="mm-h" style="color: {{t.muted}}">Your words</h2>
+    <section style="padding: 4px 16px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+      <sc-for list="{{words}}" as="w" hint-placeholder-count="3">
+        <div style="display: flex; align-items: center; gap: 10px; min-height: 54px; border-top: {{w.divider}}">
+          <span style="flex: 1; font: 500 14px Inter, sans-serif; color: {{t.muted}}">{{w.k}}</span>
+          <div role="radiogroup" aria-label="{{w.k}}" style="display: flex; gap: 4px">
+            <sc-for list="{{w.opts}}" as="o" hint-placeholder-count="2"><button role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button></sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </section>
+
+    <h2 class="mm-h" style="color: {{t.muted}}">Today, top to bottom</h2>
+    <section style="padding: 4px 4px 4px 16px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+      <sc-for list="{{sections}}" as="s" hint-placeholder-count="6">
+        <div style="display: flex; align-items: center; gap: 6px; min-height: 54px; border-top: {{s.divider}}">
+          <span style="flex: 1; font: 600 14.5px Inter, sans-serif; opacity: {{s.fade}}">{{s.label}}</span>
+          <button class="mm-handle" aria-label="{{s.upAria}}" onClick="{{s.up}}" style="color: {{s.upInk}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg></button>
+          <button class="mm-sw" role="switch" aria-checked="{{s.onStr}}" aria-label="{{s.swAria}}" onClick="{{s.toggle}}" style="background: {{s.swBg}}; margin-right: 10px"><span style="left: {{s.knob}}"></span></button>
+        </div>
+      </sc-for>
+    </section>
+
+    <h2 class="mm-h" style="color: {{t.muted}}">Rhythm</h2>
+    <section style="padding: 4px 16px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+      <sc-for list="{{rhythm}}" as="r" hint-placeholder-count="3">
+        <div style="display: flex; align-items: center; gap: 10px; min-height: 60px; border-top: {{r.divider}}">
+          <span style="flex: 1"><span style="display: block; font: 600 14.5px Inter, sans-serif">{{r.label}}</span><span style="display: block; margin-top: 2px; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">{{r.sub}}</span></span>
+          <button class="mm-chip" onClick="{{r.cycle}}" style="border: 1px solid {{t.line}}; background: {{t.soft}}; color: {{t.ink}}">{{r.value}}</button>
+        </div>
+      </sc-for>
+    </section>
+
+    <h2 class="mm-h" style="color: {{t.muted}}">Follow-ups and privacy</h2>
+    <section style="padding: 4px 16px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+      <sc-for list="{{toggles}}" as="g" hint-placeholder-count="5">
+        <div style="display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 0; border-top: {{g.divider}}">
+          <span style="flex: 1"><span style="display: block; font: 600 14.5px Inter, sans-serif">{{g.label}}</span><span style="display: block; margin-top: 2px; font: 500 12.5px/1.4 Inter, sans-serif; color: {{t.muted}}">{{g.sub}}</span></span>
+          <button class="mm-sw" role="switch" aria-checked="{{g.onStr}}" aria-label="{{g.label}}" onClick="{{g.toggle}}" style="background: {{g.swBg}}"><span style="left: {{g.knob}}"></span></button>
+        </div>
+      </sc-for>
+    </section>
+    <p style="margin: 14px 4px 0; font: 500 12.5px/1.5 Inter, sans-serif; color: {{t.muted}}">Recordings are processed for you only. Zuri never writes to anyone without you pressing send.</p>
+    <div style="height: 40px"></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0"},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      kind: 'consult', proj: 'Projects', client: 'Clients',
+      order: ['moment', 'promises', 'needs', 'inbox', 'projects', 'people', 'recent', 'ask'],
+      off: { recent: true },
+      prep: 0, review: 0, quiet: 0,
+      tg: { nudge: true, followup: true, speakers: true, local: false, share: false }
+    };
+  }
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const dark = (this.props.theme ?? 'light') === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const st = this.state;
+    const t = dark
+      ? { bg: '#0F1420', card: '#161E2E', line: '#263247', ink: '#F1F5F9', muted: '#A3B1C6', soft: '#1E293B' }
+      : { bg: '#F4F6FB', card: '#FFFFFF', line: '#E2E8F0', ink: '#0F172A', muted: '#475569', soft: '#EEF2F8' };
+    const offSw = dark ? '#334155' : '#CBD5E1';
+    const KINDS = [['consult', 'Client work', 'Projects', 'Clients'], ['team', 'Team lead', 'Projects', 'Teams'], ['sales', 'Sales', 'Deals', 'Accounts'], ['legal', 'Legal', 'Matters', 'Clients'], ['solo', 'On my own', 'Projects', 'Organisations']];
+    const pill = (on) => 'min-height:36px;padding:0 12px;border-radius:12px;border:0;cursor:pointer;font:600 13px Inter,sans-serif;background:' + (on ? t.ink : t.soft) + ';color:' + (on ? t.bg : t.muted);
+    const LABEL = { moment: 'Right now', promises: 'Promises', needs: 'Needs you', inbox: 'Inbox', projects: st.proj, people: 'People', recent: 'Recent recordings', ask: 'Ask' };
+    const swap = (i) => { if (i === 0) return; const o = st.order.slice(); [o[i - 1], o[i]] = [o[i], o[i - 1]]; this.setState({ order: o }); };
+    const sections = st.order.map((k, i) => {
+      const on = !st.off[k], locked = k === 'moment';
+      return { label: LABEL[k] + (locked ? ' · always first' : ''), fade: on ? '1' : '0.5', divider: i ? '1px solid ' + t.line : '0',
+        up: () => { if (!locked && i > 1) swap(i); }, upAria: 'Move ' + LABEL[k] + ' up', upInk: locked || i <= 1 ? 'transparent' : t.muted,
+        onStr: String(on), swAria: 'Show ' + LABEL[k], swBg: on ? accent : offSw, knob: on ? '24px' : '4px',
+        toggle: () => { if (locked) return; this.setState({ off: Object.assign({}, st.off, { [k]: on }) }); } };
+    });
+    const R = [
+      ['prep', 'Prepare reminder', 'Before each recorded meeting', ['10 min before', '30 min before', 'Off']],
+      ['review', 'Weekly review', 'Your week, built', ['Friday 15:00', 'Friday 16:30', 'Monday 08:30', 'Off']],
+      ['quiet', 'Quiet hours', 'No nudges or reminders', ['18:00 to 08:00', '20:00 to 07:00', 'Off']]
+    ];
+    const TG = [
+      ['nudge', 'Suggest nudges', 'When someone is late on a promise to you'],
+      ['followup', 'Offer a follow-up after wrap-up', 'Written only from what you confirmed'],
+      ['speakers', 'Recognise voices I have named', 'Stays on this phone'],
+      ['local', 'Keep recordings on this phone only', 'Ask and briefs will only see this phone'],
+      ['share', 'Let team circles see my projects', 'Off means only you see them']
+    ];
+    const visible = st.order.filter((k) => !st.off[k]);
+    const kindLabel = KINDS.find((k) => k[0] === st.kind)[1];
+    return {
+      t, accent,
+      previewSky: dark ? 'linear-gradient(160deg,#1B2552,#3B2A5C)' : 'linear-gradient(160deg,#3E6CF0,#7C5CE0)',
+      previewLine: 'Morning, Amara. Your ' + st.proj.toLowerCase() + ' and ' + st.client.toLowerCase() + ' are set up for ' + kindLabel.toLowerCase() + '.',
+      previewBars: visible.slice(0, 5).map((k, i) => ({ label: LABEL[k], style: 'display:flex;align-items:center;height:22px;padding:0 10px;border-radius:7px;font:600 11.5px Inter,sans-serif;background:rgba(255,255,255,' + (0.3 - i * 0.04).toFixed(2) + ');width:' + (100 - i * 9) + '%' })),
+      kinds: KINDS.map(([k, label, proj, client]) => {
+        const on = st.kind === k;
+        return { label, on: String(on), pick: () => this.setState({ kind: k, proj, client }), style: on ? 'border:0;background:' + t.ink + ';color:' + t.bg : 'border:1px solid ' + t.line + ';background:' + t.card + ';color:' + t.ink };
+      }),
+      words: [['Call a project', 'proj', ['Projects', 'Deals', 'Matters']], ['Call a client', 'client', ['Clients', 'Accounts', 'Teams']]].map(([k, key, opts], i) => ({ k, divider: i ? '1px solid ' + t.line : '0',
+        opts: opts.map((o) => ({ label: o, on: String(st[key] === o), style: pill(st[key] === o), pick: () => this.setState({ [key]: o }) })) })),
+      sections,
+      rhythm: R.map(([k, label, sub, opts], i) => ({ label, sub, value: opts[st[k] % opts.length], divider: i ? '1px solid ' + t.line : '0', cycle: () => this.setState({ [k]: (st[k] + 1) % opts.length }) })),
+      toggles: TG.map(([k, label, sub], i) => {
+        const on = !!st.tg[k];
+        return { label, sub, onStr: String(on), swBg: on ? accent : offSw, knob: on ? '24px' : '4px', divider: i ? '1px solid ' + t.line : '0', toggle: () => this.setState({ tg: Object.assign({}, st.tg, { [k]: !on }) }) };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

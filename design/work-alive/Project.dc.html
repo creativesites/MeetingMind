@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work: a project, Kestrel onboarding</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.mm-scroll::-webkit-scrollbar,.mm-row::-webkit-scrollbar{display:none}
+.mm-scroll,.mm-row{scrollbar-width:none}
+@keyframes mmRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes mmFloor{from{opacity:0;transform:translateY(-30px)}to{opacity:1;transform:none}}
+@keyframes mmDash{to{background-position:24px 0}}
+.a-rise{animation:mmRise .5s cubic-bezier(.2,.8,.2,1) both}
+.a-floor{animation:mmFloor .5s cubic-bezier(.2,.9,.3,1.2) both}
+.a-dash{animation:mmDash 1.2s linear infinite}
+.mm-btn{font:600 14px Inter,system-ui,sans-serif;border:0;cursor:pointer;min-height:44px;border-radius:22px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-sizing:border-box}
+.mm-icon{width:44px;height:44px;border-radius:22px;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none}
+.mm-chip{font:600 13px Inter,system-ui,sans-serif;min-height:40px;border-radius:20px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;text-decoration:none}
+.mm-floor{transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.mm-floor:hover{transform:translateX(-4px)}
+@media (prefers-reduced-motion: reduce){.a-dash{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <div class="mm-scroll" style="position: absolute; inset: 0; overflow-y: auto">
+    <!-- hero: the project is a building; each floor is a meeting -->
+    <section style="position: relative; height: 330px; overflow: hidden; background: {{sky}}; color: {{heroInk}}">
+      <sc-for list="{{city}}" as="b" hint-placeholder-count="8"><span aria-hidden="true" style="{{b}}"></span></sc-for>
+      <div style="position: absolute; right: 26px; bottom: 0; width: 128px; display: flex; flex-direction: column-reverse; gap: 3px">
+        <sc-for list="{{floors}}" as="f" hint-placeholder-count="6">
+          <button class="mm-floor a-floor" aria-label="{{f.aria}}" onClick="{{f.pick}}" style="{{f.style}}">
+            <span style="{{f.wins}}"></span>
+          </button>
+        </sc-for>
+        <span aria-hidden="true" class="a-dash" style="display: block; height: 22px; border: 2px dashed {{scaffold}}; border-bottom: 0; border-radius: 4px 4px 0 0; background: repeating-linear-gradient(90deg, transparent 0 8px, {{scaffoldFill}} 8px 12px)"></span>
+      </div>
+      <div style="position: absolute; left: 8px; right: 8px; top: 8px; display: flex">
+        <a href="Projects.dc.html" class="mm-icon" aria-label="Back to projects" style="color: {{heroInk}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a>
+        <span style="flex: 1"></span>
+        <button class="mm-icon" aria-label="More for this project" style="background: transparent; color: {{heroInk}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
+      </div>
+      <div style="position: absolute; left: 20px; top: 66px; width: 220px">
+        <div style="font: 700 11px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; opacity: .8">Project · Kestrel Foods</div>
+        <h1 style="margin: 4px 0 0; font: 700 30px/1.08 Outfit, sans-serif">Kestrel onboarding</h1>
+        <span style="margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: rgba(255,255,255,.82); color: #9A3412; font: 700 12px Inter, sans-serif"><span style="width: 7px; height: 7px; border-radius: 4px; background: #E0782F"></span>Quiet for 15 days</span>
+        <p style="margin: 10px 0 0; font: 500 13px/1.45 Inter, sans-serif; opacity: .9">Six meetings since September. The top floor is the next one, Thursday.</p>
+      </div>
+      <div role="status" style="{{floorTip}}">{{floorTipText}}</div>
+    </section>
+
+    <div style="position: relative; margin-top: -22px; padding: 0 16px">
+      <!-- the pulse of the project -->
+      <section aria-label="Where it stands" class="a-rise mm-row" style="display: flex; gap: 8px; overflow-x: auto; padding: 4px 16px 6px; margin: 0 -16px">
+        <sc-for list="{{pulse}}" as="p" hint-placeholder-count="5">
+          <div style="flex: none; min-width: 92px; padding: 12px; border-radius: 18px; background: {{t.card}}; border: 1px solid {{t.line}}; box-shadow: 0 14px 24px -20px rgba(15,23,42,.6)">
+            <div style="font: 700 22px/1 Outfit, sans-serif; color: {{p.ink}}">{{p.v}}</div>
+            <div style="margin-top: 5px; font: 600 12px Inter, sans-serif; color: {{t.muted}}">{{p.k}}</div>
+          </div>
+        </sc-for>
+      </section>
+      <div class="mm-row" style="display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px 2px; margin: 0 -16px">
+        <a href="Ask.dc.html" class="mm-chip" style="border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}">Ask</a>
+        <a href="Brief.dc.html" class="mm-chip" style="border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}">Brief</a>
+        <a href="Prepare.dc.html" class="mm-chip" style="border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}">Prepare Thursday</a>
+        <button class="mm-chip" style="border: 0; background: #E11D48; color: #FFFFFF"><span style="width: 8px; height: 8px; border-radius: 4px; background: #FFFFFF"></span>Record</button>
+      </div>
+
+      <div role="tablist" aria-label="Project view" style="margin-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 18px; background: {{t.soft}}">
+        <sc-for list="{{tabs}}" as="tb" hint-placeholder-count="3"><button role="tab" aria-selected="{{tb.on}}" onClick="{{tb.pick}}" style="{{tb.style}}">{{tb.label}}</button></sc-for>
+      </div>
+
+      <sc-if value="{{isOverview}}" hint-placeholder-val="{{ true }}">
+        <section class="a-rise" style="margin-top: 14px; padding: 16px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+          <h2 style="margin: 0; font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{t.muted}}">Where it stands</h2>
+          <p style="margin: 8px 0 0; font: 500 14.5px/1.55 Inter, sans-serif">Launch moved to <b>1 March</b><sup style="color: {{accentText}}; font-weight: 700"> 1</sup>. The plan waits on Kestrel's <b>signed SOW</b>, six days late<sup style="color: {{accentText}}; font-weight: 700"> 2</sup>. Check-ins are now weekly<sup style="color: {{accentText}}; font-weight: 700"> 3</sup>.</p>
+          <div style="margin-top: 8px; font: 500 12px Inter, sans-serif; color: {{t.muted}}">Every sentence opens the moment it came from.</div>
+        </section>
+        <sc-for list="{{blocks}}" as="bk" hint-placeholder-count="4">
+          <section class="a-rise" style="margin-top: 12px; padding: 14px 16px 6px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+            <h2 style="margin: 0 0 4px; display: flex; gap: 8px; font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{bk.color}}">{{bk.label}}<span style="color: {{t.muted}}">{{bk.count}}</span></h2>
+            <sc-for list="{{bk.rows}}" as="r" hint-placeholder-count="2">
+              <div style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: {{r.divider}}">
+                <div style="flex: 1; min-width: 0">
+                  <div style="font: 600 14px/1.4 Inter, sans-serif">{{r.title}}</div>
+                  <div style="margin-top: 2px; font: 500 12.5px Inter, sans-serif; color: {{r.metaInk}}">{{r.meta}}</div>
+                </div>
+                <sc-if value="{{r.hasAction}}" hint-placeholder-val="{{ false }}">
+                  <button class="mm-chip" onClick="{{r.act}}" style="border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}; min-height: 36px">{{r.action}}</button>
+                </sc-if>
+              </div>
+            </sc-for>
+          </section>
+        </sc-for>
+        <section class="a-rise" style="margin-top: 12px; padding: 14px 16px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+          <h2 style="margin: 0 0 10px; font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{t.muted}}">People</h2>
+          <div style="display: flex; gap: 14px; align-items: flex-start">
+            <sc-for list="{{people}}" as="pp" hint-placeholder-count="3">
+              <a href="Person.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; width: 60px; text-decoration: none; color: {{t.ink}}"><span style="{{pp.av}}">{{pp.i}}</span><span style="font: 600 12px Inter, sans-serif">{{pp.f}}</span></a>
+            </sc-for>
+            <button aria-label="Add a person" style="width: 48px; height: 48px; border-radius: 24px; border: 1.5px dashed {{t.line}}; background: transparent; color: {{t.muted}}; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+          </div>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{isTimeline}}" hint-placeholder-val="{{ false }}">
+        <div style="margin-top: 14px; position: relative; padding-left: 26px">
+          <span aria-hidden="true" style="position: absolute; left: 8px; top: 4px; bottom: 4px; width: 2px; background: {{t.line}}"></span>
+          <sc-for list="{{timeline}}" as="e" hint-placeholder-count="5">
+            <div class="a-rise" style="position: relative; margin-bottom: 12px">
+              <span aria-hidden="true" style="{{e.node}}"></span>
+              <sc-if value="{{e.month}}" hint-placeholder-val="{{ false }}"><div style="margin: 0 0 8px -26px; font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{t.muted}}; background: {{t.bg}}; position: relative">{{e.monthLabel}}</div></sc-if>
+              <div style="padding: 12px 14px; border-radius: 18px; background: {{t.card}}; border: 1px solid {{t.line}}">
+                <div style="font: 600 11.5px Inter, sans-serif; color: {{e.kindInk}}">{{e.kind}} · {{e.date}}</div>
+                <div style="margin-top: 3px; font: 600 14px/1.4 Inter, sans-serif">{{e.title}}</div>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isFiles}}" hint-placeholder-val="{{ false }}">
+        <div style="margin-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+          <sc-for list="{{files}}" as="fl" hint-placeholder-count="4">
+            <a href="{{fl.href}}" class="a-rise" style="display: block; padding: 12px; border-radius: 18px; background: {{t.card}}; border: 1px solid {{t.line}}; color: {{t.ink}}; text-decoration: none">
+              <span style="{{fl.thumb}}">{{fl.badge}}</span>
+              <span style="display: block; margin-top: 10px; font: 600 13.5px/1.35 Inter, sans-serif">{{fl.title}}</span>
+              <span style="display: block; margin-top: 3px; font: 500 12px Inter, sans-serif; color: {{t.muted}}">{{fl.meta}}</span>
+            </a>
+          </sc-for>
+        </div>
+      </sc-if>
+      <div style="height: 60px"></div>
+    </div>
+  </div>
+  <sc-if value="{{toastShown}}" hint-placeholder-val="{{ false }}">
+    <div class="a-rise" role="status" style="position: absolute; left: 20px; right: 20px; bottom: 24px; padding: 12px 14px; border-radius: 18px; background: #151827; color: #FFFFFF; font: 500 13.5px/1.4 Inter, sans-serif">{{toast}}</div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0"},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'overview', floor: null, nudged: {}, toast: null }; }
+  componentWillUnmount() { clearTimeout(this.toastT); }
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  say(msg) { clearTimeout(this.toastT); this.setState({ toast: msg }); this.toastT = setTimeout(() => this.setState({ toast: null }), 2600); }
+  renderVals() {
+    const dark = (this.props.theme ?? 'light') === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const st = this.state;
+    const t = dark
+      ? { bg: '#0F1420', card: '#161E2E', line: '#263247', ink: '#F1F5F9', muted: '#A3B1C6', soft: '#1E293B' }
+      : { bg: '#F4F6FB', card: '#FFFFFF', line: '#E2E8F0', ink: '#0F172A', muted: '#475569', soft: '#EEF2F8' };
+    const accentText = dark ? this.mix(accent, '#FFFFFF', 0.45) : this.mix(accent, '#000000', 0.18);
+    const danger = dark ? '#F87171' : '#B91C1C', warn = dark ? '#FBBF24' : '#B45309', ok = dark ? '#4ADE80' : '#15803D';
+    const C = '#E0782F';
+    const rnd = (i, n) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+    const city = [];
+    for (let i = 0, x = -6; x < 280; i++) {
+      const w = 22 + rnd(i, 1) * 26, h = 30 + rnd(i, 2) * 70;
+      city.push('position:absolute;left:' + x.toFixed(0) + 'px;bottom:0;width:' + w.toFixed(0) + 'px;height:' + h.toFixed(0) + 'px;border-radius:2px 2px 0 0;background:' + (dark ? '#2A3657' : '#F3C9A6'));
+      x += w + 4;
+    }
+    const FLOORS = [
+      { id: 'k1', title: 'Kick-off', date: '12 Sep', open: 0 },
+      { id: 'k2', title: 'Scope review', date: '3 Oct', open: 0 },
+      { id: 'k3', title: 'SOW walkthrough', date: '17 Oct', open: 1 },
+      { id: 'k4', title: 'Pricing call', date: '5 Nov', open: 0 },
+      { id: 'k5', title: 'Check-in', date: '17 Nov', open: 1 },
+      { id: 'k6', title: 'Client call', date: 'Today', open: 3, fresh: true }
+    ];
+    const floors = FLOORS.map((f, i) => {
+      const on = st.floor === f.id;
+      const lit = f.open ? '#FFD98A' : 'rgba(255,255,255,.35)';
+      return {
+        aria: f.title + ', ' + f.date + ', ' + f.open + ' open',
+        pick: () => this.setState({ floor: on ? null : f.id }),
+        style: 'position:relative;display:block;width:100%;height:30px;border:0;padding:0;cursor:pointer;border-radius:' + (i === FLOORS.length - 1 ? '5px 5px 0 0' : '2px') + ';background:linear-gradient(180deg,' + this.mix(C, '#FFFFFF', f.fresh ? 0.1 : 0.25) + ',' + this.mix(C, '#000000', f.fresh ? 0.1 : 0.2) + ');box-shadow:' + (on ? '0 0 0 2.5px #FFFFFF,0 0 18px 2px ' + C : 'none') + ';animation-delay:' + (0.15 + i * 0.12) + 's',
+        wins: 'position:absolute;left:8px;right:8px;top:8px;height:12px;display:block;background:repeating-linear-gradient(90deg,transparent 0 3px,' + lit + ' 3px 9px,transparent 9px 13px);box-shadow:' + (f.open ? '0 0 10px rgba(255,200,120,.5)' : 'none')
+      };
+    });
+    const sel = FLOORS.find((f) => f.id === st.floor);
+    const pulse = [['1', 'you owe', accentText], ['2', 'they owe', warn], ['2', 'still open', t.ink], ['6', 'decided', dark ? '#C4B5FD' : '#5B21B6'], ['Thu', 'next · 10:00', t.ink]].map(([v, k, ink]) => ({ v, k, ink }));
+    const row = (title, meta, metaInk, action, act) => ({ title, meta, metaInk, action: action || '', hasAction: !!action, act: act || (() => {}) });
+    const nudge = (who) => () => { this.setState({ nudged: Object.assign({}, st.nudged, { [who]: true }) }); this.say('Nudge to ' + who + ' is ready. It quotes what was agreed.'); };
+    const blocks = [
+      { label: 'Waiting on', color: warn, rows: [
+        row('Signed SOW', st.nudged.Marcus ? 'Marcus · nudged just now' : 'Marcus · 6 days late', st.nudged.Marcus ? ok : danger, st.nudged.Marcus ? '' : 'Nudge', nudge('Marcus')),
+        row('Brand assets', 'Priya · due Fri', t.muted, 'Nudge', nudge('Priya'))
+      ] },
+      { label: 'You owe', color: accentText, rows: [row('Send the revised SOW', 'Due Fri 5 Dec · from today’s call', t.muted)] },
+      { label: 'Decided', color: dark ? '#C4B5FD' : '#5B21B6', rows: [
+        row('Launch on 1 March', 'Today · replaced 1 Feb (12 Nov)', t.muted),
+        row('Weekly check-ins', 'Today · replaced fortnightly (3 Oct)', t.muted),
+        row('Status by Friday noon', 'Today', t.muted)
+      ] },
+      { label: 'Still open', color: t.ink, rows: [row('Does Kestrel need SSO at launch?', 'Asked today by you', t.muted), row('Who signs off the data migration?', 'Since 17 Nov', t.muted)] }
+    ].map((b) => Object.assign(b, { count: String(b.rows.length), rows: b.rows.map((r, i) => Object.assign(r, { divider: i ? '1px solid ' + t.line : '0' })) }));
+    const FACE = [['MK', 'Marcus', '#FFEDD5', '#9A3412'], ['PR', 'Priya', '#E5DEFB', '#5B21B6'], ['TM', 'Thandi', '#FDE3D3', '#9A3412']];
+    const people = FACE.map(([i, f, bg, ink]) => ({ i, f, av: 'width:48px;height:48px;border-radius:24px;background:' + bg + ';color:' + ink + ';font:700 15px Inter,sans-serif;display:flex;align-items:center;justify-content:center' }));
+    const K = { m: ['Meeting', accent], d: ['Decision', '#7C5CE0'], c: ['Change', '#0E9F8E'], f: ['File', '#E0782F'] };
+    const TL = [
+      { mo: 'December', k: 'm', date: 'Today', title: 'Client call · 58 min · 7 things found' },
+      { k: 'c', date: 'Today', title: 'Launch moves from 1 Feb to 1 March' },
+      { k: 'd', date: 'Today', title: 'Check-ins become weekly' },
+      { mo: 'November', k: 'm', date: '17 Nov', title: 'Check-in · 22 min' },
+      { k: 'f', date: '12 Nov', title: 'Kestrel SOW v2.pdf filed from the Inbox' },
+      { k: 'd', date: '12 Nov', title: 'Launch on 1 Feb (later replaced)' },
+      { k: 'm', date: '5 Nov', title: 'Pricing call · 41 min' }
+    ];
+    const timeline = TL.map((e) => {
+      const c = K[e.k][1];
+      return { month: !!e.mo, monthLabel: e.mo || '', kind: K[e.k][0], date: e.date, title: e.title,
+        kindInk: dark ? this.mix(c, '#FFFFFF', 0.4) : this.mix(c, '#000000', 0.2),
+        node: 'position:absolute;left:-24px;bottom:18px;width:14px;height:14px;border-radius:7px;box-sizing:border-box;border:3px solid ' + t.bg + ';background:' + c + ';box-shadow:0 0 0 2px ' + c };
+    });
+    const FILES = [
+      { title: 'Client call · today', meta: '58 min · 7 things', badge: 'REC', c: accent, href: 'WrapUpDone.dc.html' },
+      { title: 'Kestrel SOW v3.pdf', meta: '12 pages · today', badge: 'PDF', c: '#DC2626', href: 'InboxItem.dc.html' },
+      { title: 'Check-in · 17 Nov', meta: '22 min · 3 things', badge: 'REC', c: accent, href: 'Notes.dc.html' },
+      { title: 'How Kestrel likes updates', meta: 'Your note · pinned', badge: 'NOTE', c: '#B45309', href: 'Notes.dc.html' }
+    ];
+    const files = FILES.map((f) => ({ title: f.title, meta: f.meta, badge: f.badge, href: f.href,
+      thumb: 'display:flex;align-items:flex-end;justify-content:flex-start;height:72px;border-radius:12px;padding:8px;box-sizing:border-box;font:800 10px Inter,sans-serif;letter-spacing:.08em;color:' + (dark ? this.mix(f.c, '#FFFFFF', 0.4) : this.mix(f.c, '#000000', 0.2)) + ';background:' + (dark ? this.mix(f.c, '#161E2E', 0.75) : this.mix(f.c, '#FFFFFF', 0.88)) }));
+    const tabStyle = (on) => 'min-height:40px;border:0;border-radius:14px;cursor:pointer;font:600 13px Inter,sans-serif;background:' + (on ? t.card : 'transparent') + ';color:' + (on ? t.ink : t.muted) + ';box-shadow:' + (on ? '0 4px 12px -8px rgba(15,23,42,.5)' : 'none');
+    return {
+      t, accent, accentText,
+      sky: dark ? 'linear-gradient(180deg,#1A1640,#3B2650)' : 'linear-gradient(180deg,#FDE7D4,#FFF4EA)', heroInk: dark ? '#FFFFFF' : '#3B1D0B',
+      scaffold: dark ? 'rgba(255,255,255,.5)' : 'rgba(59,29,11,.45)', scaffoldFill: dark ? 'rgba(255,255,255,.12)' : 'rgba(224,120,47,.18)',
+      city, floors,
+      floorTip: sel ? 'position:absolute;right:164px;bottom:' + (FLOORS.indexOf(sel) * 33 + 6) + 'px;padding:6px 10px;border-radius:12px;background:rgba(11,18,40,.8);color:#FFFFFF;font:600 12px Inter,sans-serif;white-space:nowrap' : 'display:none',
+      floorTipText: sel ? sel.date + ' · ' + sel.title + (sel.open ? ' · ' + sel.open + ' open' : '') : '',
+      pulse, blocks, people, timeline, files,
+      tabs: [['overview', 'Overview'], ['timeline', 'Timeline'], ['files', 'Notes and files']].map(([k, label]) => ({ label, on: String(st.tab === k), style: tabStyle(st.tab === k), pick: () => this.setState({ tab: k }) })),
+      isOverview: st.tab === 'overview', isTimeline: st.tab === 'timeline', isFiles: st.tab === 'files',
+      toastShown: !!st.toast, toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>
