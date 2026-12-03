@@ -28,6 +28,7 @@ import com.craftflowtechnologies.meetingmind.core.ui.work.BriefingLabel
 import com.craftflowtechnologies.meetingmind.core.ui.work.DayRibbon
 import com.craftflowtechnologies.meetingmind.core.ui.work.RibbonBlock
 import com.craftflowtechnologies.meetingmind.core.ui.work.RibbonDot
+import com.craftflowtechnologies.meetingmind.core.work.AttentionAction
 import com.craftflowtechnologies.meetingmind.core.work.AttentionKind
 import com.craftflowtechnologies.meetingmind.core.work.AttentionRow
 import com.craftflowtechnologies.meetingmind.core.work.ChangeGroup
@@ -35,6 +36,7 @@ import com.craftflowtechnologies.meetingmind.core.work.ChangeLine
 import com.craftflowtechnologies.meetingmind.core.work.PulseDayLine
 import com.craftflowtechnologies.meetingmind.core.work.PulseEvent
 import com.craftflowtechnologies.meetingmind.feature.work.home.HomeAttentionKind
+import com.craftflowtechnologies.meetingmind.feature.work.home.HomeVerb
 import com.craftflowtechnologies.meetingmind.feature.work.home.WorkHomeAttention
 import com.craftflowtechnologies.meetingmind.ui.theme.Briefing
 import java.text.DateFormat
@@ -108,7 +110,9 @@ private class DayRow(
     val title: String,
     val detail: String,
     val onVerb: () -> Unit,
-    val onOpen: () -> Unit
+    val onOpen: () -> Unit,
+    /** The verb the row shows. Null: the kind's own verb. */
+    val verb: HomeVerb? = null
 )
 
 /**
@@ -212,7 +216,11 @@ private fun dayRows(ui: PulseUi, actions: PulseActions): List<DayRow> {
             AttentionKind.THEY_OWE -> HomeAttentionKind.THEY_OWE
             AttentionKind.QUIET -> HomeAttentionKind.QUIET
         }
-        DayRow(kind, "row:" + (row.itemId ?: row.taskId ?: row.title), row.title, row.detail, { attentionVerb(kind, row, actions) }, { actions.onOpenRow(row) })
+        // A late promise with no Nudge offered (suggestions off) shows Open, and Open does the same as the row.
+        val nudgeOffered = kind != HomeAttentionKind.THEY_OWE || AttentionAction.NUDGE in row.actions
+        DayRow(kind, "row:" + (row.itemId ?: row.taskId ?: row.title), row.title, row.detail,
+            { attentionVerb(kind, row, actions) }, { actions.onOpenRow(row) },
+            verb = if (nudgeOffered) null else HomeVerb.OPEN)
     }
     return failed + reviews + followUps + pulse
 }
@@ -221,7 +229,7 @@ private fun dayRows(ui: PulseUi, actions: PulseActions): List<DayRow> {
 private fun attentionVerb(kind: HomeAttentionKind, row: AttentionRow, actions: PulseActions) {
     when (kind) {
         HomeAttentionKind.YOU_OWE -> actions.onDone(row)
-        HomeAttentionKind.THEY_OWE -> actions.onNudge(row)
+        HomeAttentionKind.THEY_OWE -> if (AttentionAction.NUDGE in row.actions) actions.onNudge(row) else actions.onOpenRow(row)
         HomeAttentionKind.QUIET -> actions.onPrepareRow(row)
         else -> actions.onOpenRow(row)
     }
@@ -240,7 +248,7 @@ private fun DayRowLine(row: DayRow) {
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp)
             )
         }
-        BriefingButton(WorkHomeAttention.verbFor(row.kind).label, onClick = row.onVerb, primary = false)
+        BriefingButton((row.verb ?: WorkHomeAttention.verbFor(row.kind)).label, onClick = row.onVerb, primary = false)
     }
 }
 

@@ -564,7 +564,7 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
             @Suppress("UNCHECKED_CAST") val events = list[0] as List<PulseEvent>; val s = list[1] as WorkSettings; val since = list[2] as Long?; val inbox = list[3] as Int
             val now = System.currentTimeMillis()
             val from = since ?: (now - 24 * 3_600_000L)
-            val attention = pulseEngine.attention(now, 4, pulseEngine.projectIdsFor(events), s.quietDays)
+            val attention = pulseEngine.attention(now, 4, pulseEngine.projectIdsFor(events), s.quietDays, suggestNudges = s.suggestNudges)
             PulseUi(
                 attention = attention, sinceLabel = sinceLabel(from, now), changes = pulseEngine.changesSince(from), today = pulseEngine.today(events),
                 coldStart = database.itemDao().allLive().none { it.reviewed }, inbox = inbox

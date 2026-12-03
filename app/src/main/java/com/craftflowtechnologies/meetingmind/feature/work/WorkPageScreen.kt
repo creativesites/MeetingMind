@@ -358,7 +358,7 @@ fun WorkPageScreen(
                 overdue = overdue,
                 onToggle = { tickTask(t) },
                 onOpen = { openTask(t.id) },
-                onNudge = if (overdue) ({ nudging = t }) else null
+                onNudge = if (overdue && settings.suggestNudges) ({ nudging = t }) else null
             )
         }
     val reviewFirst = toReview.firstOrNull()

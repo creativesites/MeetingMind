@@ -339,6 +339,13 @@ internal fun AlivePrepareContent(
                     }
                 }
             }
+
+            // The per-event reminder, for a meeting that has not begun yet (a calendar event only).
+            if (event != null && event.begin > now) {
+                item(key = "prep-remind") {
+                    PrepReminderRow(event, now, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                }
+            }
         }
 
         AliveSnackbarHost(

@@ -117,7 +117,14 @@ data class WorkSettings(
     val onDeviceOnly: Boolean = false,
     val consentReminder: Boolean = true,
     /** Recognise a voice the person has named, in later meetings. Its voice print stays on this phone. Off by default. */
-    val recogniseVoices: Boolean = false
+    val recogniseVoices: Boolean = false,
+    // Quiet hours and nudges (appended; read as these defaults when absent)
+    /** No nudge or reminder inside quiet hours. The window may cross midnight (18:00 to 08:00). */
+    val quietHoursOn: Boolean = false,
+    val quietStartMinute: Int = 18 * 60,
+    val quietEndMinute: Int = 8 * 60,
+    /** Whether Work suggests nudging someone who is late on a promise to you. The manual Nudge stays either way. */
+    val suggestNudges: Boolean = true
 ) {
     val terms: Terms get() = termsOverride ?: profile.terms
 
@@ -144,6 +151,8 @@ data class WorkSettings(
         put("tone", tone.name); put("signOff", signOff); put("signature", signature)
         defaultChannel?.let { put("channel", it.name) }
         put("footer", footer); put("onDevice", onDeviceOnly); put("consent", consentReminder); put("voices", recogniseVoices)
+        put("quietOn", quietHoursOn); put("quietStart", quietStartMinute); put("quietEnd", quietEndMinute)
+        put("suggestNudges", suggestNudges)
     }.toString()
 
     companion object {
@@ -194,7 +203,11 @@ data class WorkSettings(
                     footer = o.optBoolean("footer", true),
                     onDeviceOnly = o.optBoolean("onDevice", false),
                     consentReminder = o.optBoolean("consent", true),
-                    recogniseVoices = o.optBoolean("voices", false)
+                    recogniseVoices = o.optBoolean("voices", false),
+                    quietHoursOn = o.optBoolean("quietOn", false),
+                    quietStartMinute = o.optInt("quietStart", 18 * 60),
+                    quietEndMinute = o.optInt("quietEnd", 8 * 60),
+                    suggestNudges = o.optBoolean("suggestNudges", true)
                 )
             }.getOrDefault(WorkSettings())
         }

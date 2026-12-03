@@ -122,7 +122,9 @@ internal fun WorkSettingsContent(s: WorkSettings, onNavigateBack: () -> Unit, se
                                 set { old -> WorkSettings.forProfile(p).copy(signOff = old.signOff, signature = old.signature, tabSlot = old.tabSlot, greeting = old.greeting,
                                     workDays = old.workDays, workStartMinute = old.workStartMinute, workEndMinute = old.workEndMinute, prepLeadMinutes = old.prepLeadMinutes,
                                     weeklyReviewDay = old.weeklyReviewDay, notifyMorning = old.notifyMorning, morningMinute = old.morningMinute, notifyPrep = old.notifyPrep,
-                                    notifyStartNow = old.notifyStartNow, notifyWeekly = old.notifyWeekly, weeklyReviewMinute = old.weeklyReviewMinute) }
+                                    notifyStartNow = old.notifyStartNow, notifyWeekly = old.notifyWeekly, weeklyReviewMinute = old.weeklyReviewMinute,
+                                    quietHoursOn = old.quietHoursOn, quietStartMinute = old.quietStartMinute, quietEndMinute = old.quietEndMinute,
+                                    suggestNudges = old.suggestNudges, recogniseVoices = old.recogniseVoices) }
                             },
                             tone = if (s.profile == p) AliveChipTone.SELECTED else AliveChipTone.NEUTRAL
                         )
@@ -221,11 +223,11 @@ internal fun WorkSettingsContent(s: WorkSettings, onNavigateBack: () -> Unit, se
                         set { it.copy(notifyMorning = next != null, morningMinute = next ?: it.morningMinute) }
                     }
                     Hairline()
-                    val prepOptions = listOf<Int?>(10, 15, 30, null)
+                    val prepOptions = listOf<Int?>(10, 30, null)
                     CycleRow(
                         title = "Prepare reminder",
-                        subtitle = if (s.notifyPrep) "${s.prepLeadMinutes} minutes ahead, for meetings with people you know" else "Off",
-                        value = if (s.notifyPrep) "${s.prepLeadMinutes} min" else "Off",
+                        subtitle = if (s.notifyPrep) "${s.prepLeadMinutes} minutes before each recorded meeting, with people you know. Each meeting can override it." else "Off",
+                        value = if (s.notifyPrep) "${s.prepLeadMinutes} min before" else "Off",
                         on = s.notifyPrep
                     ) {
                         val next = nextOption(if (s.notifyPrep) s.prepLeadMinutes else null, prepOptions)
@@ -249,6 +251,19 @@ internal fun WorkSettingsContent(s: WorkSettings, onNavigateBack: () -> Unit, se
                     }
 
                     Hairline()
+                    val quietOptions = listOf(18 * 60 to 8 * 60, 20 * 60 to 7 * 60, null)
+                    val quietNow = if (s.quietHoursOn) (s.quietStartMinute to s.quietEndMinute) else null
+                    CycleRow(
+                        title = "Quiet hours",
+                        subtitle = if (s.quietHoursOn) "No nudges or reminders from ${hours(s.quietStartMinute)} to ${hours(s.quietEndMinute)}, even across midnight" else "No nudges or reminders. Off",
+                        value = if (s.quietHoursOn) "${hours(s.quietStartMinute)} to ${hours(s.quietEndMinute)}" else "Off",
+                        on = s.quietHoursOn
+                    ) {
+                        val i = quietOptions.indexOf(quietNow)
+                        val next = quietOptions[(i + 1) % quietOptions.size]
+                        set { it.copy(quietHoursOn = next != null, quietStartMinute = next?.first ?: it.quietStartMinute, quietEndMinute = next?.second ?: it.quietEndMinute) }
+                    }
+                    Hairline()
                     SettingSwitch(
                         "“Starting now — record?”",
                         "Asks when a meeting begins. Off unless you turn it on.",
@@ -263,7 +278,13 @@ internal fun WorkSettingsContent(s: WorkSettings, onNavigateBack: () -> Unit, se
             item { AliveLabel("Follow-ups", Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp)) }
             item {
                 AliveCard(Modifier.padding(horizontal = 16.dp), contentPadding = PaddingValues(16.dp)) {
-                    Text("Tone", style = MM.type.secondary, color = MM.colors.inkMuted, modifier = Modifier.padding(bottom = 8.dp))
+                    SettingSwitch(
+                        "Suggest nudges",
+                        "When someone is late on a promise to you. Nudge stays available on the person's page either way.",
+                        s.suggestNudges
+                    ) { on -> set { it.copy(suggestNudges = on) } }
+                    Hairline()
+                    Text("Tone", style = MM.type.secondary, color = MM.colors.inkMuted, modifier = Modifier.padding(bottom = 8.dp, top = 8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Tone.entries.forEach { t -> AliveChip(t.label, { set { it.copy(tone = t) } }, tone = tone(s.tone == t)) }
                     }
