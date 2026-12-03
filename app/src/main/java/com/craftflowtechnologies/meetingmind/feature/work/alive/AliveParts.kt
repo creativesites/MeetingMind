@@ -166,7 +166,7 @@ fun AliveEyebrow(text: String, modifier: Modifier = Modifier, color: Color = MM.
 
 enum class AliveChipTone { NEUTRAL, SELECTED, ACCENT, RECORD }
 
-/** A pill chip, at least 40 dp tall. [dot] draws a colour dot first (a project, a kind). */
+/** A pill chip, at least 44 dp tall. [dot] draws a colour dot first (a project, a kind). */
 @Composable
 fun AliveChip(
     label: String,
@@ -186,7 +186,7 @@ fun AliveChip(
     }
     Row(
         modifier
-            .heightIn(min = 40.dp)
+            .heightIn(min = 44.dp)
             .clip(CircleShape)
             .background(bg)
             .border(1.dp, border, CircleShape)
@@ -227,7 +227,7 @@ fun AliveSegmented(labels: List<String>, selected: Int, onSelect: (Int) -> Unit,
             Box(
                 Modifier
                     .weight(1f)
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 44.dp)
                     .then(if (on) Modifier.shadow(4.dp, RoundedCornerShape(14.dp)) else Modifier)
                     .clip(RoundedCornerShape(14.dp))
                     .background(if (on) c.surfaceRaised else Color.Transparent)
