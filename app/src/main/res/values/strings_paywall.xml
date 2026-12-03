@@ -78,7 +78,7 @@
         <item quantity="one">%1$d promise</item>
         <item quantity="other">%1$d promises</item>
     </plurals>
-    <string name="moment_allowance_title">You used this month's cloud allowance</string>
+    <string name="moment_allowance_title">You used this month\'s cloud allowance</string>
     <!-- %1$s: the day and month, e.g. "1 January". -->
     <string name="moment_allowance_resets">Resets %1$s</string>
     <string name="moment_allowance_get_pro_sub">A larger allowance every month</string>
