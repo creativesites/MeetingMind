@@ -1,0 +1,27 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-03T15:00:00Z"},"title":"MeetingMind: a winning paywall","launch":{"view":"canvas","page":"paywall"},
+"pages":[{"id":"paywall","name":"The new paywall"},{"id":"moments","name":"The moments it appears"},{"id":"plan","name":"Audit and timing plan"}],
+"boards":{
+"Paywall.dc.html":{"x":0,"y":0,"w":412,"h":892,"title":"The paywall · your own skyline (play me)","is_interactive":true,"page":"paywall"},
+"Trial.dc.html":{"x":492,"y":0,"w":412,"h":892,"title":"Test arm · 7-day trial on yearly","is_interactive":true,"page":"paywall"},
+"MorePlans.dc.html":{"x":984,"y":0,"w":412,"h":892,"title":"More plans · own key, church, lifetime","is_interactive":true,"page":"paywall"},
+"Exit.dc.html":{"x":1476,"y":0,"w":412,"h":892,"title":"Closing it · one honest second look","is_interactive":true,"page":"paywall"},
+"Welcome.dc.html":{"x":1968,"y":0,"w":412,"h":892,"title":"Bought · welcome to Pro","is_interactive":true,"page":"paywall"},
+"Zuri.dc.html":{"x":2460,"y":0,"w":160,"h":160,"title":"Component · Zuri","page":"paywall"},
+"FirstResult.dc.html":{"x":0,"y":0,"w":412,"h":892,"title":"1 · First notes ready (day 0)","is_interactive":true,"page":"moments"},
+"Feature.dc.html":{"x":492,"y":0,"w":412,"h":892,"title":"2 · Tapping a Pro feature","is_interactive":true,"page":"moments"},
+"Allowance.dc.html":{"x":984,"y":0,"w":412,"h":892,"title":"3 · The month's allowance is used up","is_interactive":true,"page":"moments"},
+"Onboarding.dc.html":{"x":1476,"y":0,"w":412,"h":892,"title":"4 · Test arm · end of onboarding","is_interactive":true,"page":"moments"},
+"Reminder.dc.html":{"x":1968,"y":0,"w":412,"h":892,"title":"5 · Trial reminder, two days before","is_interactive":true,"page":"moments"},
+"Audit.dc.html":{"x":0,"y":0,"w":1180,"h":1640,"title":"Audit · the paywall today","page":"plan"},
+"Timing.dc.html":{"x":1280,"y":0,"w":1400,"h":2300,"title":"Timing plan · when it appears, and why","page":"plan"}
+},
+"order":["Paywall.dc.html","Trial.dc.html","MorePlans.dc.html","Exit.dc.html","Welcome.dc.html","Zuri.dc.html","FirstResult.dc.html","Feature.dc.html","Allowance.dc.html","Onboarding.dc.html","Reminder.dc.html","Audit.dc.html","Timing.dc.html"],
+"notes":{
+"t1":{"x":0,"y":-330,"text":"A paywall that shows people what they already have","kind":"title1","maxW":2380,"page":"paywall"},
+"s1":{"x":0,"y":-210,"w":620,"text":"Above the plans is a skyline built from the person's own recordings: one tower per meeting, lecture or voice note they kept. The headline and three outcomes change with their space. Yearly is chosen by default, monthly sits beside it, and everything else is behind More plans. The whole decision fits on one screen, with price, renewal and how to cancel stated next to the button. Tweaks: space, trial arm, recordings so far.","fill":"blue","page":"paywall"},
+"t2":{"x":0,"y":-330,"text":"It appears at five moments, never in the way","kind":"title1","maxW":2380,"page":"moments"},
+"s2":{"x":0,"y":-210,"w":620,"text":"Each moment follows something the person just got from the app: their first notes, a Pro feature they reached for, a month of recordings that used the allowance. Every sheet keeps a free way forward. Boards 4 and 5 are test arms, to be measured against what we ship.","fill":"blue","page":"moments"},
+"t3":{"x":0,"y":-330,"text":"What's there today, and the plan for when","kind":"title1","maxW":2680,"page":"plan"},
+"s3":{"x":0,"y":-210,"w":620,"text":"Left: the current paywall, with what holds it back. Right: the journey from install to day 30, the caps that stop it nagging, current against proposed, the tests to run, and the sources. Figures from sources are their published benchmarks, not ours.","fill":"blue","page":"plan"}
+},
+"designSystems":[]}

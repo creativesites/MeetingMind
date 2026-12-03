@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trial arm</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+@keyframes trRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes trFill{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.tr-rise{animation:trRise .5s cubic-bezier(.2,.8,.2,1) both}
+.tr-fill{transform-origin:50% 0;animation:trFill .9s .3s cubic-bezier(.2,.8,.2,1) both}
+.tr-icon{width:44px;height:44px;border-radius:22px;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none}
+.tr-link{min-height:44px;display:inline-flex;align-items:center;padding:0 10px;font:600 13px Inter,sans-serif;color:#475569;text-decoration:none;border-radius:10px}
+.tr-link:hover{color:#0F172A;background:#EEF2F8}
+.tr-sw{flex:none;width:52px;height:32px;border-radius:16px;border:0;cursor:pointer;position:relative;padding:0;transition:background .2s}
+.tr-sw > span{position:absolute;top:4px;width:24px;height:24px;border-radius:12px;background:#FFFFFF;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s cubic-bezier(.3,1.3,.5,1)}
+.tr-cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;border:0;border-radius:28px;cursor:pointer;font:700 17px Outfit,sans-serif;color:#FFFFFF;text-decoration:none}
+@media (prefers-reduced-motion: reduce){.tr-rise,.tr-fill{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: linear-gradient(180deg, #121A46 0%, #2B2F78 30%, #F4F6FB 30.1%); color: #0F172A; font-family: Inter, system-ui, sans-serif">
+  <a href="Exit.dc.html" class="tr-icon" aria-label="Close" style="position: absolute; top: 10px; right: 10px; color: #FFFFFF; background: rgba(255,255,255,.14)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></a>
+
+  <div class="tr-rise" style="padding: 30px 22px 0; color: #FFFFFF">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <dc-import name="Zuri" size="{{ 46 }}" accent="#7C5CE0" mood="happy" badge="{{ false }}" hint-size="46px,46px"></dc-import>
+      <span style="font: 700 12px Inter, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #E6E3FF">Try Pro free</span>
+    </div>
+    <h1 style="margin: 14px 0 0; font: 700 30px/1.12 Outfit, sans-serif; max-width: 340px">See a full week of meetings with Pro, free</h1>
+  </div>
+
+  <!-- the trial as a path, so nobody is surprised by the charge -->
+  <section class="tr-rise" aria-label="How the free week works" style="margin: 26px 18px 0; padding: 20px 18px 8px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 14px 34px rgba(18,26,70,.16); animation-delay: 120ms">
+    <div style="position: relative">
+      <span aria-hidden="true" style="position: absolute; left: 17px; top: 20px; bottom: 34px; width: 3px; border-radius: 2px; background: #E2E8F0"></span>
+      <span class="tr-fill" aria-hidden="true" style="position: absolute; left: 17px; top: 20px; height: 38%; width: 3px; border-radius: 2px; background: linear-gradient(#4F46E5, #7C3AED)"></span>
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+        <div style="position: relative; display: flex; gap: 14px; padding-bottom: 16px">
+          <span style="{{s.dotStyle}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{s.icon}}"></path></svg></span>
+          <span style="flex: 1; padding-top: 2px"><span style="display: block; font: 700 12px Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: {{s.whenInk}}">{{s.when}}</span><span style="display: block; margin-top: 2px; font: 700 15.5px Inter, sans-serif">{{s.title}}</span><span style="display: block; margin-top: 2px; font: 500 13px/1.4 Inter, sans-serif; color: #475569">{{s.sub}}</span></span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <div style="margin: 14px 18px 0; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E2E8F0">
+    <span style="flex: 1"><span style="display: block; font: 700 14.5px Inter, sans-serif">Remind me before it ends</span><span style="display: block; margin-top: 2px; font: 500 12.5px Inter, sans-serif; color: #475569">A notification on day 5. Google Play doesn't send one.</span></span>
+    <button class="tr-sw" role="switch" aria-checked="{{remindStr}}" aria-label="Remind me before the trial ends" onClick="{{toggle}}" style="background: {{swBg}}"><span style="left: {{knob}}"></span></button>
+  </div>
+
+  <div style="position: absolute; left: 18px; right: 18px; bottom: 14px">
+    <div style="display: flex; align-items: baseline; justify-content: space-between; margin: 0 4px 10px">
+      <span style="font: 700 15px Inter, sans-serif">Yearly, after the free week</span>
+      <span style="font: 700 15px Inter, sans-serif">$99.99 <span style="font-weight: 500; color: #475569">/ year</span></span>
+    </div>
+    <a href="Welcome.dc.html" class="tr-cta" style="background: linear-gradient(135deg, #4F46E5, #7C3AED); box-shadow: 0 10px 24px rgba(79,70,229,.35)">Start my 7 free days</a>
+    <p style="margin: 8px 6px 0; text-align: center; font: 500 12px/1.45 Inter, sans-serif; color: #475569">Free for 7 days, then $99.99 a year ($8.33 a month). Cancel before day 7 in Google Play and you pay nothing.</p>
+    <nav aria-label="More options" style="display: flex; justify-content: center; flex-wrap: wrap; margin-top: 2px">
+      <a href="Paywall.dc.html" class="tr-link" style="color: #4338CA">Pay monthly instead</a>
+      <a href="Exit.dc.html" class="tr-link">Continue free</a>
+      <a href="Welcome.dc.html" class="tr-link">Restore</a>
+    </nav>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { remind: true }; }
+  renderVals() {
+    const on = this.state.remind;
+    const dot = (bg, ink) => 'position:relative;z-index:1;flex:none;width:37px;height:37px;border-radius:19px;display:flex;align-items:center;justify-content:center;background:' + bg + ';color:' + ink;
+    return {
+      steps: [
+        { when: 'Today', title: 'Everything in Pro, unlocked', sub: 'Ask across meetings, follow-ups, Tasks, Notion and Slack.', icon: 'M5 12l5 5L20 7', dotStyle: dot('linear-gradient(135deg,#4F46E5,#7C3AED)', '#FFFFFF'), whenInk: '#4338CA' },
+        { when: 'Day 5', title: on ? 'We remind you' : 'No reminder', sub: on ? 'A notification with what Pro did for you this week.' : 'You turned the reminder off.', icon: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0', dotStyle: dot(on ? '#EEF0FF' : '#F1F5F9', on ? '#4338CA' : '#94A3B8'), whenInk: '#475569' },
+        { when: 'Day 7', title: 'Your year of Pro begins', sub: '$99.99 charged by Google Play, unless you cancelled.', icon: 'M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6', dotStyle: dot('#F1F5F9', '#334155'), whenInk: '#475569' }
+      ],
+      remindStr: String(on), swBg: on ? '#4F46E5' : '#CBD5E1', knob: on ? '24px' : '4px',
+      toggle: () => this.setState({ remind: !on })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trial reminder</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+@keyframes rmDrop{from{opacity:0;transform:translateY(-24px)}to{opacity:1;transform:none}}
+.rm-drop{animation:rmDrop .5s cubic-bezier(.2,.8,.2,1) both}
+.rm-act{min-height:44px;display:inline-flex;align-items:center;padding:0 12px;border-radius:12px;font:700 13.5px Inter,sans-serif;text-decoration:none;cursor:pointer;border:0}
+.rm-btn{display:flex;align-items:center;justify-content:center;flex:1;min-height:52px;border-radius:26px;cursor:pointer;font:700 15.5px Outfit,sans-serif;text-decoration:none;box-sizing:border-box;border:0}
+.rm-tab{flex:1;min-height:44px;border:0;border-radius:12px;cursor:pointer;font:600 13px Inter,sans-serif}
+@media (prefers-reduced-motion: reduce){.rm-drop{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: {{bg}}; font-family: Inter, system-ui, sans-serif; color: #0F172A">
+  <div role="tablist" aria-label="Where it shows" style="display: flex; gap: 4px; padding: 4px; margin: 16px 18px 0; border-radius: 15px; background: {{tabsBg}}">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><button role="tab" aria-selected="{{t.on}}" class="rm-tab" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+  </div>
+
+  <sc-if value="{{isNote}}" hint-placeholder-val="{{ true }}">
+    <!-- day 5: the notification Google Play will not send for us -->
+    <div class="rm-drop" style="margin: 40px 14px 0; padding: 14px 16px 6px; border-radius: 24px; background: #F8FAFC; box-shadow: 0 16px 36px rgba(0,0,0,.35)">
+      <div style="display: flex; align-items: center; gap: 8px; font: 600 12px Inter, sans-serif; color: #475569">
+        <span style="width: 20px; height: 20px; border-radius: 10px; background: linear-gradient(135deg, #4F46E5, #7C3AED)"></span>MeetingMind · now
+      </div>
+      <div style="margin-top: 8px; font: 700 15px Inter, sans-serif">Your free week of Pro ends in 2 days</div>
+      <div style="margin-top: 4px; font: 500 13.5px/1.45 Inter, sans-serif; color: #334155">This week you asked 9 questions and sent 4 follow-ups. On 10 December, $99.99 for the year begins unless you cancel.</div>
+      <div style="display: flex; gap: 4px; margin-top: 8px">
+        <a href="#" class="rm-act" style="color: #4338CA; background: transparent">Keep Pro</a>
+        <a href="#" class="rm-act" style="color: #4338CA; background: transparent">Manage or cancel</a>
+      </div>
+    </div>
+    <p style="margin: 22px 26px 0; font: 500 13px/1.5 Inter, sans-serif; color: #CBD5E1">Sent once, at the person's usual time of day, never in quiet hours. "Manage or cancel" opens the Google Play subscription page directly.</p>
+  </sc-if>
+
+  <sc-if value="{{isCard}}" hint-placeholder-val="{{ false }}">
+    <!-- the same message inside the app, at the top of Today -->
+    <div style="padding: 22px 18px 0">
+      <div style="font: 700 25px Outfit, sans-serif">Today</div>
+      <section class="rm-drop" style="margin-top: 14px; padding: 16px; border-radius: 22px; background: #FFFFFF; border: 1px solid #E2E8F0">
+        <div style="display: flex; align-items: center; gap: 10px">
+          <dc-import name="Zuri" size="{{ 40 }}" accent="#7C5CE0" mood="idle" badge="{{ false }}" hint-size="40px,40px"></dc-import>
+          <div style="flex: 1; font: 700 15.5px Inter, sans-serif">2 days left of your free week</div>
+        </div>
+        <div style="display: flex; gap: 6px; margin-top: 12px" aria-label="Day 5 of 7">
+          <sc-for list="{{days}}" as="d" hint-placeholder-count="7"><span style="{{d}}"></span></sc-for>
+        </div>
+        <div style="display: flex; gap: 8px; margin-top: 12px">
+          <sc-for list="{{wins}}" as="w" hint-placeholder-count="3"><span style="flex: 1; padding: 10px; border-radius: 14px; background: #F5F3FF; text-align: center"><b style="display: block; font: 700 19px Outfit, sans-serif; color: #4338CA">{{w.n}}</b><span style="font: 600 12px Inter, sans-serif; color: #475569">{{w.label}}</span></span></sc-for>
+        </div>
+        <p style="margin: 12px 0 0; font: 500 13px/1.45 Inter, sans-serif; color: #475569">On 10 December, $99.99 for the year begins. Cancel before then in Google Play and you pay nothing.</p>
+        <div style="display: flex; gap: 8px; margin-top: 12px">
+          <a href="#" class="rm-btn" style="background: #0F172A; color: #FFFFFF">Keep Pro</a>
+          <a href="#" class="rm-btn" style="background: #FFFFFF; color: #0F172A; border: 2px solid #CBD5E1">Manage</a>
+        </div>
+      </section>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { v: 'note' }; }
+  renderVals() {
+    const note = this.state.v === 'note';
+    return {
+      isNote: note, isCard: !note,
+      bg: note ? 'linear-gradient(180deg,#1E293B,#0F172A)' : '#F4F6FB',
+      tabsBg: note ? 'rgba(255,255,255,.12)' : '#E2E8F0',
+      tabs: [['note', 'Notification, day 5'], ['card', 'In the app, day 5']].map(([k, label]) => { const on = this.state.v === k; return { label, on: String(on), pick: () => this.setState({ v: k }),
+        style: 'background:' + (on ? '#FFFFFF' : 'transparent') + ';color:' + (on ? '#0F172A' : (note ? '#E2E8F0' : '#475569')) }; }),
+      days: [0, 1, 2, 3, 4, 5, 6].map((i) => 'flex:1;height:8px;border-radius:4px;background:' + (i < 5 ? '#4F46E5' : '#E2E8F0')),
+      wins: [['9', 'questions'], ['4', 'follow-ups'], ['3', 'tasks sent']].map(([n, label]) => ({ n, label }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>End of onboarding offer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+@keyframes obRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.ob-rise{animation:obRise .5s cubic-bezier(.2,.8,.2,1) both}
+.ob-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;border-radius:27px;cursor:pointer;font:700 16px Outfit,sans-serif;text-decoration:none;box-sizing:border-box;border:0}
+.ob-col{flex:1;border-radius:20px;padding:14px;box-sizing:border-box}
+@media (prefers-reduced-motion: reduce){.ob-rise{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: linear-gradient(180deg, #121A46 0%, #2B2F78 42%, #6A4C9C 70%, #F3B98C 100%); font-family: Inter, system-ui, sans-serif; color: #FFFFFF">
+  <div style="display: flex; gap: 6px; justify-content: center; padding-top: 18px" aria-label="Step 5 of 5">
+    <sc-for list="{{dots}}" as="d" hint-placeholder-count="5"><span style="{{d}}"></span></sc-for>
+  </div>
+  <div class="ob-rise" style="padding: 26px 22px 0; text-align: center">
+    <div style="display: flex; justify-content: center"><dc-import name="Zuri" size="{{ 84 }}" accent="#7C5CE0" mood="happy" badge="{{ false }}" hint-size="84px,84px"></dc-import></div>
+    <h1 style="margin: 14px 0 0; font: 700 28px/1.15 Outfit, sans-serif">You're set up. How do you want to start?</h1>
+    <p style="margin: 10px 0 0; font: 500 14.5px/1.45 Inter, sans-serif; color: #ECE9FF">Both work right away. You can change your mind at any time in Settings.</p>
+  </div>
+
+  <!-- two honest columns, the free one just as big -->
+  <div class="ob-rise" style="display: flex; gap: 10px; margin: 24px 18px 0; animation-delay: 150ms">
+    <div class="ob-col" style="background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25)">
+      <div style="font: 700 17px Outfit, sans-serif">Free</div>
+      <div style="margin-top: 2px; font: 600 13px Inter, sans-serif; color: #E6E3FF">$0, always</div>
+      <ul style="list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font: 500 13px/1.35 Inter, sans-serif">
+        <sc-for list="{{free}}" as="f" hint-placeholder-count="3"><li>{{f}}</li></sc-for>
+      </ul>
+    </div>
+    <div class="ob-col" style="background: #FFFFFF; color: #0F172A; box-shadow: 0 14px 30px rgba(18,26,70,.3)">
+      <div style="font: 700 17px Outfit, sans-serif">Pro</div>
+      <div style="margin-top: 2px; font: 600 13px Inter, sans-serif; color: #4338CA">{{proPrice}}</div>
+      <ul style="list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font: 500 13px/1.35 Inter, sans-serif">
+        <sc-for list="{{pro}}" as="f" hint-placeholder-count="3"><li>{{f}}</li></sc-for>
+      </ul>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 18px; right: 18px; bottom: 18px">
+    <a href="Paywall.dc.html" class="ob-btn" style="background: #FFFFFF; color: #1E1B4B">{{cta}}</a>
+    <a href="#" class="ob-btn" style="margin-top: 10px; background: #1E1B4B; color: #FFFFFF">Start free</a>
+    <p style="margin: 10px 0 0; text-align: center; font: 500 12px/1.45 Inter, sans-serif; color: #1E1B4B">{{fine}}</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"trial":{"editor":"boolean","default":true},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const trial = !!this.props.trial;
+    return {
+      dots: [0, 1, 2, 3, 4].map((i) => 'width:' + (i === 4 ? 22 : 8) + 'px;height:8px;border-radius:4px;background:' + (i === 4 ? '#FFFFFF' : 'rgba(255,255,255,.4)')),
+      free: ['Record and make notes', 'A monthly cloud allowance', 'Notes stay yours'],
+      pro: ['Ask across every meeting', 'Follow-ups written for you', 'Tasks, Notion and Slack'],
+      proPrice: trial ? '7 days free' : '$8.33 a month, yearly',
+      cta: trial ? 'Start 7 free days of Pro' : 'Start with Pro',
+      fine: trial ? 'Then $99.99 a year. Reminder on day 5. Cancel any time in Google Play.' : '$99.99 a year, renews until you cancel in Google Play.'
+    };
+  }
+}
+</script>
+</body>
+</html>
