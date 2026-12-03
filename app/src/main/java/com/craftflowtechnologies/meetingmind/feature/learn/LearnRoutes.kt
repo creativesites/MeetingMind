@@ -28,6 +28,7 @@ import com.craftflowtechnologies.meetingmind.feature.learn.lesson.LessonActions
 import com.craftflowtechnologies.meetingmind.feature.learn.lesson.LessonHost
 import com.craftflowtechnologies.meetingmind.feature.learn.lesson.ListenHost
 import com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger
+import com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature
 import com.craftflowtechnologies.meetingmind.feature.learn.exam.ExamPlanNavigation
 import com.craftflowtechnologies.meetingmind.feature.learn.practice.PracticeActions
 import com.craftflowtechnologies.meetingmind.feature.learn.practice.PracticeHost
@@ -74,7 +75,7 @@ fun NavGraphBuilder.learnGraph(
                 onQuizConcept = { sessionId, conceptId -> navController.navigate(Routes.learnPracticeRoute(sessionId = sessionId, conceptId = conceptId)) },
                 onOpenRecording = { meetingId, at -> navController.navigate(Routes.meetingDetailRoute(meetingId, at)) },
                 onCreateCircle = { navController.navigate(Routes.circleCreateRoute("learning")) },
-                onOpenPlans = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) },
+                onOpenPlans = { trigger, feature -> navController.navigate(Routes.paywallRoute(trigger.name, feature?.name)) },
                 onExplainAloud = { sid, conceptId -> navController.navigate(Routes.learnExplainRoute(sid, conceptId)) }
             )
         )
@@ -186,5 +187,5 @@ fun learnExamNavigation(navController: NavController) = ExamPlanNavigation(
     onOpenLesson = { sessionId -> navController.navigate(Routes.learningSessionRoute(sessionId)) },
     onOpenNote = { noteId -> navController.navigate(Routes.learningSessionRoute(noteId)) },
     onCreateCircle = { navController.navigate(Routes.circleCreateRoute("learning")) },
-    onSeePlans = { navController.navigate(Routes.paywallRoute(PaywallTrigger.PREMIUM_ACTION.name)) }
+    onSeePlans = { navController.navigate(Routes.paywallRoute(PaywallTrigger.PREMIUM_ACTION.name, PaywallFeature.EXAM_PLAN.name)) }
 )

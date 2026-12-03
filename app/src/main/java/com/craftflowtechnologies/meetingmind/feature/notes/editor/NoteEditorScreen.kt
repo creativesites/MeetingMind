@@ -164,7 +164,7 @@ fun NoteEditorScreen(
     onOpenTasks: () -> Unit = {},
     onCreateCircle: () -> Unit = {},
     onOpenStudyStudio: (noteId: String) -> Unit = {},
-    onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger) -> Unit = {},
+    onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger, com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature?) -> Unit = { _, _ -> },
     /** Opens the Study lesson for a Lecture or Research note (docs/mvp/STUDY_AUDIT.md §3.1). */
     onOpenLesson: ((noteId: String) -> Unit)? = null
 ) {
@@ -1057,9 +1057,9 @@ fun NoteEditorScreen(
         com.craftflowtechnologies.meetingmind.feature.automation.AutopilotSheet(
             target = com.craftflowtechnologies.meetingmind.feature.automation.AutopilotTarget.Note(viewModel.noteId),
             onDismiss = { showAutopilot = false },
-            onOpenPaywall = { trigger ->
+            onOpenPaywall = { trigger, feature ->
                 showAutopilot = false
-                onOpenPaywall(trigger)
+                onOpenPaywall(trigger, feature)
             },
             onOpenNote = { nId ->
                 showAutopilot = false
@@ -1071,9 +1071,9 @@ fun NoteEditorScreen(
         com.craftflowtechnologies.meetingmind.feature.synthesis.DeepSynthesisSheet(
             target = com.craftflowtechnologies.meetingmind.feature.synthesis.DeepSynthesisTarget.Note(viewModel.noteId),
             onDismiss = { showDeepSynthesis = false },
-            onOpenPaywall = { trigger ->
+            onOpenPaywall = { trigger, feature ->
                 showDeepSynthesis = false
-                onOpenPaywall(trigger)
+                onOpenPaywall(trigger, feature)
             },
             onOpenNote = { nId ->
                 showDeepSynthesis = false

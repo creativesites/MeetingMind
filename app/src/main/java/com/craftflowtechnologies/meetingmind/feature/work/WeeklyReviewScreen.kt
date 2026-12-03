@@ -29,6 +29,13 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import com.craftflowtechnologies.meetingmind.core.billing.PaywallGate
+import com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger
+import com.craftflowtechnologies.meetingmind.feature.paywall.WeeklyReviewProLine
+import com.craftflowtechnologies.meetingmind.feature.paywall.weeklyProLineWanted
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -96,10 +103,25 @@ fun WeeklyReviewScreen(
     viewModel: WorkViewModel,
     onNavigateBack: () -> Unit,
     onOpenContext: (ContextType, String) -> Unit,
-    onOpenBrief: (BriefTarget) -> Unit
+    onOpenBrief: (BriefTarget) -> Unit,
+    onOpenPro: () -> Unit = {}
 ) {
     val review by viewModel.review.collectAsState()
     LaunchedEffect(Unit) { viewModel.loadReview() }
+
+    // The first weekly review may carry one quiet line about Pro: once, and only if the paywall gate allows it.
+    val proContext = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val proWeek = review?.from
+    var proLine by remember(proWeek) { mutableStateOf(false) }
+    LaunchedEffect(proWeek) {
+        val meetings = review?.week?.work?.meetings ?: 0
+        if (proWeek == null || !weeklyProLineWanted(meetings)) return@LaunchedEffect
+        if (PaywallGate.mayShow(proContext, PaywallTrigger.WEEKLY_REVIEW)) {
+            PaywallGate.markShown(proContext, PaywallTrigger.WEEKLY_REVIEW)
+            proLine = true
+        }
+    }
 
     // One decision per open item. Nothing is pre-chosen, so the plan waits until every item has one.
     val decisions = remember { mutableStateMapOf<String, PlanDecision>() }
@@ -138,6 +160,19 @@ fun WeeklyReviewScreen(
             item(key = "hero") { WeekHero(r.to, days, onNavigateBack) }
             // Overlaps the bottom of the hero, as the board's pulse strip does.
             item(key = "pulse") { AlivePulseStrip(stats, Modifier.offset(y = (-18).dp)) }
+            if (proLine) item(key = "pro_line") {
+                WeeklyReviewProLine(
+                    meetings = w.meetings,
+                    onSeePro = {
+                        proLine = false
+                        onOpenPro()
+                    },
+                    onDismiss = {
+                        proLine = false
+                        scope.launch { PaywallGate.markDismissed(proContext) }
+                    }
+                )
+            }
             item(key = "companion") {
                 AliveZuriLine(
                     weekCompanionLine(w.meetings, busiestDay(days), w.commitmentsDone, plan.size),
