@@ -309,11 +309,18 @@ fun HorizonHome(
                 onClick = { openEvent(e) }
             )
         }
-        is UpNextTile.Item -> HorizonUpNext(
-            eyebrow = "Today", title = u.item.title, meta = u.item.subtitle, memory = null,
-            countNumber = fmt.format(Date(u.item.start)), countUnit = "", progress = 1f, color = Color(u.item.accent),
-            primaryLabel = EntryPoints.everydayOpen.label, onPrimary = { open(u.item) }, onClick = { open(u.item) }
-        )
+        is UpNextTile.Item -> {
+            // As the design: a short count in the ring ("78 / min"), never a clock time squeezed into it.
+            val minutes = ((u.item.start - now) / 60_000).toInt()
+            val (num, unit) = if (minutes > 0) HorizonText.countdown(minutes) else HorizonText.clockParts(fmt.format(Date(u.item.start)))
+            HorizonUpNext(
+                eyebrow = if (minutes > 0) "Up next · " + fmt.format(Date(u.item.start)) else "Today · " + fmt.format(Date(u.item.start)),
+                title = u.item.title, meta = u.item.subtitle, memory = null,
+                countNumber = num, countUnit = unit, progress = if (minutes > 0) HorizonText.ringProgress(minutes) else 1f,
+                color = Color(u.item.accent),
+                primaryLabel = EntryPoints.everydayOpen.label, onPrimary = { open(u.item) }, onClick = { open(u.item) }
+            )
+        }
         UpNextTile.Nothing -> if (showsFaith) devotional?.devotional?.let { d ->
             HorizonUpNext(
                 eyebrow = "Today's devotional", title = d.title, meta = d.scripture.firstOrNull()?.display(), memory = null,
@@ -448,8 +455,11 @@ fun HorizonHome(
                         model = sky,
                         scrollOffset = { if (listState.firstVisibleItemIndex > 0) Int.MAX_VALUE / 4 else listState.firstVisibleItemScrollOffset },
                         onSearch = onSearch,
+                        // The full app menu, not a letter avatar (founder, 2026-12-03).
                         avatar = {
-                            Box(Modifier.padding(4.dp)) { Avatar(identity, 36.dp, onClick = { appMenu.open(null) }) }
+                            com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(
+                                focus = null, tint = com.craftflowtechnologies.meetingmind.ui.theme.HorizonColors.SkyInk
+                            )
                         },
                         glow = { com.craftflowtechnologies.meetingmind.feature.aitime.GlowHeaderButton() }
                     ) }
@@ -481,6 +491,13 @@ fun HorizonHome(
                 }
 
                 item(key = "portals") { HorizonPortals(portals, Modifier.padding(top = 20.dp)) }; index++
+                // Notes from a YouTube video, as on every home (founder, 2026-12-03).
+                item(key = "youtube") {
+                    androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)) {
+                        com.craftflowtechnologies.meetingmind.feature.importing.YouTubeClipboardBanner(Modifier.padding(bottom = 10.dp))
+                        com.craftflowtechnologies.meetingmind.feature.importing.YouTubeHomeCard()
+                    }
+                }; index++
 
                 // Stories: today's rings, and the three cards drawn from the devotional.
                 val dev = devotional?.devotional
@@ -594,6 +611,13 @@ fun HorizonHome(
 /** The Horizon home's words and small sums, kept pure so they are tested. */
 internal object HorizonText {
     /** The ring's number and unit for an event [minutes] away: "Now", "78 min", "3h 6 min". */
+    /** "6:30 am" -> ("6:30", "am"); "18:30" -> ("18:30", ""): the ring's number and its small unit line. */
+    fun clockParts(time: String): Pair<String, String> {
+        val t = time.trim()
+        val i = t.lastIndexOf(' ')
+        return if (i > 0) t.substring(0, i).trim() to t.substring(i + 1).trim().lowercase() else t to ""
+    }
+
     fun countdown(minutes: Int): Pair<String, String> = when {
         minutes <= 0 -> "Now" to ""
         minutes < 60 -> "$minutes" to "min"

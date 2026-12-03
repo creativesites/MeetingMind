@@ -131,9 +131,8 @@ private fun navItems(slots: List<BarSlot>) = listOf(
     NavItem(BottomNavDestination.NOTES, stringResource(R.string.nav_notes), Icons.AutoMirrored.Filled.Notes, Icons.AutoMirrored.Outlined.Notes),
     NavItem(BottomNavDestination.NEW, "New", Icons.Filled.Add, Icons.Filled.Add, isAction = true)
 ) + slots.map(::slotItem) +
-    // Every space comes first (founder, 2026-12-02). Settings keeps its place only while there is room for it;
-    // it is always in the app menu from the avatar.
-    (if (slots.size <= BarConfig.MIN_PLACES) listOf(NavItem(BottomNavDestination.SETTINGS, stringResource(R.string.nav_settings), Icons.Filled.Settings, Icons.Outlined.Settings)) else emptyList())
+    // Settings is always the last place (founder, 2026-12-03), whatever the spaces.
+    NavItem(BottomNavDestination.SETTINGS, stringResource(R.string.nav_settings), Icons.Filled.Settings, Icons.Outlined.Settings)
 
 /** More than this many items and the bar goes dense: tighter icons, and the current one shows its icon only. */
 private const val DENSE_ITEMS = 6
@@ -162,41 +161,41 @@ fun AppBottomNavigationBar(
     onNavigate: (BottomNavDestination) -> Unit,
     showNewAction: Boolean = true
 ) {
-    val items = navItems(rememberBarSlots())
+    val all = navItems(rememberBarSlots())
+    val items = if (showNewAction) all else all.filterNot { it.isAction }
     val dense = items.size > DENSE_ITEMS
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = if (dense) 8.dp else 16.dp)
+            .padding(horizontal = if (dense) 10.dp else 16.dp)
             .padding(top = 4.dp, bottom = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         val compact = dense || maxWidth < COMPACT_BAR_WIDTH
-        // Every space must fit, down to a 320 dp phone: icons tighten as the bar fills.
-        val iconSize = when {
-            dense && maxWidth < COMPACT_BAR_WIDTH -> 36.dp
-            dense -> 40.dp
-            else -> 42.dp
-        }
         Surface(
             shape = RoundedCornerShape(percent = 50),
             color = SurfaceBase,
             border = BorderStroke(1.dp, Line),
             shadowElevation = 8.dp,
-            modifier = Modifier.wrapContentWidth()
+            // A full bar spans the screen and shares it evenly, so every place keeps a good-sized target instead of
+            // the pill shrinking around them.
+            modifier = if (dense) Modifier.fillMaxWidth() else Modifier.wrapContentWidth()
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
+                horizontalArrangement = if (dense) Arrangement.SpaceBetween else Arrangement.spacedBy(2.dp),
+                modifier = (if (dense) Modifier.fillMaxWidth() else Modifier).padding(horizontal = 6.dp, vertical = 6.dp)
             ) {
                 items.forEach { item ->
-                    when {
-                        item.isAction -> if (showNewAction) NewAction(compact) { onNavigate(BottomNavDestination.NEW) }
-                        item.destination == current -> ActiveNavChip(item, showLabel = !dense)
-                        else -> InactiveNavIcon(item, onNavigate, iconSize)
+                    val cell: @Composable () -> Unit = {
+                        when {
+                            item.isAction -> NewAction(compact) { onNavigate(BottomNavDestination.NEW) }
+                            item.destination == current -> ActiveNavChip(item, showLabel = !dense)
+                            else -> InactiveNavIcon(item, onNavigate, if (dense) 44.dp else 42.dp)
+                        }
                     }
+                    if (dense) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { cell() } else cell()
                 }
             }
         }

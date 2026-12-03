@@ -20,7 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The bar follows the person's spaces (core/navigation/BarConfig.kt): Today, Notes, New, then a place for
- * every space the person uses (founder, 2026-12-02), then Settings while there is room (up to two places).
+ * every space the person uses (founder, 2026-12-02), then Settings, always last (founder, 2026-12-03).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -41,8 +41,8 @@ class BottomBarTest {
         show(NotebookSpace.entries.toSet())
         listOf("work", "learn", "faith", "personal").forEach { compose.onNodeWithTag("bottom_nav_$it").assertIsDisplayed().performClick() }
         assertEquals(listOf(BottomNavDestination.WORK, BottomNavDestination.LEARN, BottomNavDestination.FAITH, BottomNavDestination.PERSONAL), tapped)
-        // Four spaces leave no room for Settings in the bar; it is in the app menu.
-        compose.onNodeWithTag("bottom_nav_settings").assertDoesNotExist()
+        // Settings is always the last place, even with every space on.
+        compose.onNodeWithTag("bottom_nav_settings").assertIsDisplayed()
     }
 
     @Test fun threeSpacesStillShowPersonal() {
@@ -84,7 +84,7 @@ class BottomBarTest {
     }
 
     @Test fun onSettingsTheSettingsChipIsActive() {
-        show(setOf(NotebookSpace.WORK, NotebookSpace.LEARNING), current = BottomNavDestination.SETTINGS)
+        show(NotebookSpace.entries.toSet(), current = BottomNavDestination.SETTINGS)
         compose.onNodeWithTag("bottom_nav_settings").assertExists()
         compose.onNodeWithTag("bottom_nav_work").assertContentDescriptionEquals("Work")
     }
@@ -93,11 +93,12 @@ class BottomBarTest {
     @Test @Config(qualifiers = "w320dp-h640dp-xhdpi", sdk = [34])
     fun aNarrowPhoneStillShowsEveryItem() {
         show(NotebookSpace.entries.toSet())
-        listOf("home", "notes", "new", "work", "learn", "faith", "personal").forEach {
+        listOf("home", "notes", "new", "work", "learn", "faith", "personal", "settings").forEach {
             compose.onNodeWithTag("bottom_nav_$it").assertIsDisplayed()
         }
         compose.onNodeWithTag("bottom_nav_personal").performClick()
-        assertEquals(listOf(BottomNavDestination.PERSONAL), tapped)
+        compose.onNodeWithTag("bottom_nav_settings").performClick()
+        assertEquals(listOf(BottomNavDestination.PERSONAL, BottomNavDestination.SETTINGS), tapped)
     }
 
     /** A narrow phone with two spaces keeps Settings as the last place. */

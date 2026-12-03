@@ -476,6 +476,13 @@ fun HorizonCompactHeader(
         modifier
             .testTag("horizon_compact_header")
             .fillMaxWidth()
+            // The fade wraps the background too: before, the glass was drawn outside the layer and stayed fully
+            // white over the sky (and the status bar) while only the header's content faded.
+            .graphicsLayer {
+                val v = visible()
+                alpha = v
+                translationY = (1f - v) * -8.dp.toPx()
+            }
             .drawBehind {
                 drawRect(color = surface.copy(alpha = 0.92f))
                 val stroke = 1.dp.toPx()
@@ -483,11 +490,6 @@ fun HorizonCompactHeader(
             }
             .statusBarsPadding()
             .height(HeaderHeight)
-            .graphicsLayer {
-                val v = visible()
-                alpha = v
-                translationY = (1f - v) * -8.dp.toPx()
-            }
             .then(if (interactive) Modifier else Modifier.clearAndSetSemantics { })
             .padding(start = 16.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -521,6 +523,10 @@ fun HorizonCompactHeader(
         ) {
             Icon(imageVector = Icons.Outlined.Search, contentDescription = "Search", tint = ink)
         }
+        // Every header carries the full app menu (founder, 2026-12-03).
+        com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(
+            focus = null, tint = ink, modifier = Modifier.ignoreTouchesWhen(blocked = !interactive)
+        )
     }
 }
 

@@ -236,8 +236,7 @@ fun HorizonUpNextCard(model: HorizonUpNext, modifier: Modifier = Modifier) {
                         contentColor = MM.colors.ink,
                         container = null,
                         outline = line,
-                        onClick = onSecondary,
-                        modifier = Modifier.weight(1f)
+                        onClick = onSecondary
                     )
                 }
             }
@@ -502,8 +501,12 @@ private fun CountdownRing(sweep: Float, color: Color, number: String, unit: Stri
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(number, fontFamily = OutfitFamily, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = ink)
-            Text(unit, fontSize = 9.5.sp, color = muted)
+            // Short counts only ("78", "3h", "6:30"); longer ones step down so they stay inside the ring.
+            Text(
+                number, fontFamily = OutfitFamily, fontWeight = FontWeight.Bold,
+                fontSize = if (number.length <= 3) 17.sp else 14.sp, color = ink, maxLines = 1, softWrap = false
+            )
+            if (unit.isNotEmpty()) Text(unit, fontSize = 9.5.sp, color = muted, maxLines = 1, softWrap = false)
         }
     }
 }

@@ -60,7 +60,8 @@ data class AiTime(
     /** The orb's short label: minutes on Free ("18"), hours on paid plans ("24h"), "" when unknown or testing. */
     val orbLabel: String
         get() = when (mood) {
-            GlowMood.UNKNOWN, GlowMood.TESTING -> ""
+            GlowMood.UNKNOWN -> "AI"
+            GlowMood.TESTING -> ""
             GlowMood.PRO -> "${listeningLeftSeconds / 3600}h"
             else -> minutesLeft.toString()
         }

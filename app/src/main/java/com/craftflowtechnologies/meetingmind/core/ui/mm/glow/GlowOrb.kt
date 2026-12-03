@@ -62,13 +62,19 @@ fun GlowOrb(
 ) {
     val dark = MM.colors.isDark
     val mood = time.mood
-    val liquid = mood != GlowMood.UNKNOWN && mood != GlowMood.RESTING
-    val still = mood == GlowMood.TESTING
+    // Before the service has said (first launch, offline, own key), Glow is a calm, still, full orb marked "AI",
+    // never a blank white disc.
+    val liquid = mood != GlowMood.RESTING
+    val still = mood == GlowMood.TESTING || mood == GlowMood.UNKNOWN
     val pulsing = animate && mood == GlowMood.NEARLY_OUT
     val moving = animate && liquid && !still
     val phase = rememberGlowPhase(moving = moving, working = working && liquid, pulsing = pulsing)
     val tint = liquidFor(mood)
-    val frac = if (liquid) time.fractionLeft.coerceIn(0f, 1f) else 0f
+    val frac = when {
+        mood == GlowMood.UNKNOWN -> 1f
+        liquid -> time.fractionLeft.coerceIn(0f, 1f)
+        else -> 0f
+    }
     val glass = if (dark) GlowColors.glassDark else GlowColors.glassLight
     val rim = if (dark) GlowColors.rimDark else GlowColors.rimLight
     val ring = if (dark) GlowColors.ringDark else GlowColors.ringLight

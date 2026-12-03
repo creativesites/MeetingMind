@@ -68,11 +68,12 @@ class AiTimeTest {
         assertEquals(GlowMood.RESTING, t.mood)
     }
 
-    @Test fun `before the service answers the orb is unknown, quiet and labelled nothing`() {
+    /** Before the service answers, the orb is a calm full orb labelled "AI" (never a blank disc; founder, 2026-12-03). */
+    @Test fun `before the service answers the orb is unknown, quiet and labelled AI`() {
         val t = from(UsageState())
         assertEquals(GlowMood.UNKNOWN, t.mood)
         assertEquals(0f, t.fractionLeft, 0f)
-        assertEquals("", t.orbLabel)
+        assertEquals("AI", t.orbLabel)
         assertEquals("AI time. Open details", t.spoken)
         assertTrue(!t.known)
     }
