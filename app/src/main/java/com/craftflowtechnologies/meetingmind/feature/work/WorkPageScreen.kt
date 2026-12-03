@@ -24,7 +24,6 @@ import androidx.compose.material.icons.rounded.Notes
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -68,12 +67,17 @@ import com.craftflowtechnologies.meetingmind.feature.today.timeFormat
 import com.craftflowtechnologies.meetingmind.feature.work.hub.NeedCandidate
 import com.craftflowtechnologies.meetingmind.feature.work.hub.NeedRank
 import com.craftflowtechnologies.meetingmind.feature.work.hub.WorkSearchPane
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveSnackbarHost
+import com.craftflowtechnologies.meetingmind.feature.work.alive.SkyTower
 import com.craftflowtechnologies.meetingmind.feature.work.hub.rankNeeds
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
+import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Date
+import java.util.Locale
+import kotlin.math.max
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -242,7 +246,9 @@ fun WorkPageScreen(
             now = localTimeOf(now),
             thenLine = then?.let { "Then: ${it.title.ifBlank { "Untitled" }} · ${fmt.format(Date(it.begin))}" },
             onRecord = { today.noteForEvent(e) { id, type -> onRecordEvent(id, type, e.title, UpNext.speakerCount(e)) } },
-            onPrepare = { preparing = PrepTarget.Event(pulseEventOf(e)) }
+            onPrepare = { preparing = PrepTarget.Event(pulseEventOf(e)) },
+            live = e.begin <= now && e.end > now,
+            minutesToGo = if (e.begin <= now) null else ((e.begin - now) / 60_000L).toInt()
         )
     } ?: WorkNow.Free(
         doneLine = WorkHomeRules.doneLine(calEvents.count { it.end < now }),
@@ -316,6 +322,46 @@ fun WorkPageScreen(
     // ---------------------------------------------------------------- tasks, projects, people
     val endOfToday = startOfToday + 86_400_000L
     val dueTasks = WorkHomeRules.todayTasks(myTasks, now, endOfToday)
+    // A tick flips the task and offers Undo for a few seconds.
+    fun tickTask(t: WorkTask) {
+        viewModel.toggle(t)
+        scope.launch {
+            val r = snackbar.showSnackbar(if (t.done) "Marked open again" else "Marked done", actionLabel = "Undo", duration = SnackbarDuration.Short)
+            if (r == SnackbarResult.ActionPerformed) viewModel.toggle(t)
+        }
+    }
+    // The sky: today's meetings as towers. A meeting is recorded once it has ended and a recent Work recording has its title.
+    val nowMin = localMinuteOf(now)
+    val recordedTitles = recentRows.map { it.title.lowercase() }.toSet()
+    val towers = calEvents.map { e ->
+        val title = e.title.ifBlank { "Untitled" }
+        val start = localMinuteOf(e.begin)
+        SkyTower(
+            key = e.key, startMin = start, endMin = max(localMinuteOf(e.end), start + 15), title = title,
+            recorded = e.end < now && title.lowercase() in recordedTitles,
+            next = nextEvent?.key == e.key && e.begin > now,
+            live = e.begin <= now && e.end > now
+        )
+    }
+    // Owed to you: late ones first, with a Nudge for the late ones.
+    val owedTasks = waitingOn.sortedWith(compareBy<WorkTask>({ !it.isOverdue(now) }, { it.dueAt ?: Long.MAX_VALUE }))
+        .take(WorkHomeRules.TASKS_SHOWN).map { t ->
+            val overdue = t.isOverdue(now)
+            val dueLine = t.dueAt?.let { (if (overdue) "Overdue · " else "Due ") + dayLabel(it, now) }
+            val fromLine = t.ownerName?.takeIf { name -> name.isNotBlank() }?.let { name -> "from $name" }
+            WorkHomeTask(
+                id = t.id, title = t.title.ifBlank { "Untitled" },
+                line = listOfNotNull(dueLine, fromLine).joinToString(" · ").ifBlank { "Waiting on them" },
+                overdue = overdue,
+                onToggle = { tickTask(t) },
+                onOpen = { openTask(t.id) },
+                onNudge = if (overdue) ({ nudging = t }) else null
+            )
+        }
+    val reviewFirst = toReview.firstOrNull()
+    val fridayAfternoon = WorkHomeRules.isFridayAfternoon(now)
+    val firstDay = calEvents.isEmpty() && recentRows.isEmpty() && myTasks.isEmpty() && projects.isEmpty()
+
     val homeModel = WorkHomeModel(
         now = workNow,
         needs = needs,
@@ -332,10 +378,23 @@ fun WorkPageScreen(
                 id = t.id, title = t.title.ifBlank { "Untitled" },
                 line = listOfNotNull(whenLine, t.meetingId?.let { titles[it] }).joinToString(" · "),
                 overdue = overdue,
-                onToggle = { viewModel.toggle(t) },
+                onToggle = { tickTask(t) },
                 onOpen = { openTask(t.id) }
             )
         },
+        owed = owedTasks,
+        owedTotal = waitingOn.size,
+        openTaskCount = myTasks.size,
+        towers = towers,
+        nowMin = nowMin,
+        inboxCount = inboxCount,
+        onInbox = onOpenInbox,
+        toReviewCount = toReview.size,
+        onReview = { reviewFirst?.let { onOpenWrapUp(it.meetingId, false) } },
+        fridayAfternoon = fridayAfternoon,
+        onWeeklyReview = onOpenWeeklyReview,
+        firstDay = firstDay,
+        dateLabel = SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date(now)),
         tasksTotal = dueTasks.size,
         waitingLine = WorkHomeRules.waitingLine(waitingOn),
         onAllTasks = { page.select(WorkSegment.TASKS) },
@@ -424,7 +483,7 @@ fun WorkPageScreen(
 
     Scaffold(
         containerColor = MM.colors.background,
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { AliveSnackbarHost(snackbar) },
         bottomBar = {
             VerticalBar(
                 items = barItems,
@@ -440,7 +499,8 @@ fun WorkPageScreen(
             Column(Modifier.padding(horizontal = MM.space.l)) {
                 if (selecting) {
                     SelectionBar(selectedIds.size, onMove = { moving = selectedNotes }, onDelete = { page.delete(selectedNotes); selectedIds = emptySet() }, onClose = { selectedIds = emptySet() })
-                } else if (!searching) {
+                } else if (!searching && segment != WorkSegment.PULSE) {
+                    // Today draws its own top row on the sky, so the shared header is for the other panes.
                     WorkPageHeader(
                         contextLine = contextLine(now, meetings.size, needs.size), addActions = addActions, moreActions = moreActions,
                         onSearch = { searching = true }, inboxCount = inboxCount, onOpenInbox = onOpenInbox,
@@ -457,7 +517,16 @@ fun WorkPageScreen(
                         onClose = { searching = false }
                     )
                     else -> when (segment) {
-                        WorkSegment.PULSE -> WorkHomePane(homeModel, pulseList, hasRecent = recentRows.isNotEmpty()) {
+                        WorkSegment.PULSE -> WorkHomePane(
+                            homeModel, pulseList, hasRecent = recentRows.isNotEmpty(),
+                            topBar = {
+                                WorkTodayTopRow(
+                                    dateLabel = homeModel.dateLabel, onSearch = { searching = true },
+                                    inboxCount = inboxCount, onOpenInbox = onOpenInbox,
+                                    addActions = addActions, moreActions = moreActions, menuSection = workMenu
+                                )
+                            }
+                        ) {
                             // Every Work recording in every state, so the one just recorded is here straight away.
                             WorkRecentSection(recentRows, onOpen = ::openRecent, onAll = { page.select(WorkSegment.NOTES) })
                         }
@@ -540,6 +609,9 @@ private fun WorkSegment.barIcon(): ImageVector = when (this) {
 }
 
 private fun localTimeOf(ms: Long): LocalTime = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalTime()
+
+/** The minute of the local day a time falls on, 0 to 1439. */
+private fun localMinuteOf(ms: Long): Int = localTimeOf(ms).let { it.hour * 60 + it.minute }
 
 /** A segment another screen asks the Work page to open. Set it, then open Work; the page takes it and clears it. */
 object PendingWorkSegment {
