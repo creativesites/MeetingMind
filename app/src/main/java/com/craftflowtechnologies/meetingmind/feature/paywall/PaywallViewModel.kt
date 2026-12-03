@@ -10,10 +10,13 @@ import com.craftflowtechnologies.meetingmind.core.billing.Billing
 import com.craftflowtechnologies.meetingmind.core.billing.BillingGateway
 import com.craftflowtechnologies.meetingmind.core.billing.Entitlements
 import com.craftflowtechnologies.meetingmind.core.billing.SimulatedBillingGateway
+import com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature
 import com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger
 import com.craftflowtechnologies.meetingmind.core.billing.PlanOffer
 import com.craftflowtechnologies.meetingmind.core.billing.PurchaseResult
+import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
 import com.craftflowtechnologies.meetingmind.core.datastore.UserPreferencesManager
+import com.craftflowtechnologies.meetingmind.core.model.NotebookSpace
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,8 +34,14 @@ data class PaywallUiState(
     val pending: Boolean = false,
     val message: String? = null,
     val outcome: OutcomeCopy = PaywallCopy.outcome(emptySet()),
-    /** Set once the person owns a plan; the screen then thanks them and closes. */
-    val purchased: Boolean = false
+    /** The person's spaces, for the proof line. */
+    val spaces: Set<NotebookSpace> = emptySet(),
+    /** The person's own counts: recordings (one tower each) and promises kept. */
+    val proof: ProofCounts = ProofCounts(),
+    /** Set once the person owns a plan; the screen then shows the Welcome page. */
+    val purchased: Boolean = false,
+    /** The offer that was bought, when the purchase came from one of the plans (the Welcome page names its renewal). */
+    val purchasedOffer: PlanOffer? = null
 ) {
     val selected: PlanOffer? get() = offers.firstOrNull { it.id == selectedId }
     /** Two plans only on the main screen: the individual plan, yearly first. The rest sit behind "View all plans". */
@@ -45,7 +54,12 @@ fun defaultOffer(offers: List<PlanOffer>): PlanOffer? =
     offers.firstOrNull { it.plan == com.craftflowtechnologies.meetingmind.core.billing.Plan.PRO && it.isYearly }
         ?: offers.firstOrNull { it.isYearly } ?: offers.firstOrNull()
 
-class PaywallViewModel @JvmOverloads constructor(application: Application, private val gateway: BillingGateway = Billing.gateway) : AndroidViewModel(application) {
+class PaywallViewModel @JvmOverloads constructor(
+    application: Application,
+    private val gateway: BillingGateway = Billing.gateway,
+    /** The person's counts. The default reads the notes database; tests pass their own. */
+    private val proofSource: suspend () -> ProofCounts = { PaywallProof.load(MeetMindDatabase.getInstance(application)) }
+) : AndroidViewModel(application) {
     private val prefs = UserPreferencesManager(application)
     private val _state = MutableStateFlow(PaywallUiState())
     val state: StateFlow<PaywallUiState> = _state.asStateFlow()
@@ -61,8 +75,9 @@ class PaywallViewModel @JvmOverloads constructor(application: Application, priva
             // never a crash on the way to the plans.
             val spaces = runCatching { prefs.preferencesFlow.first().identity.spaces }.getOrDefault(emptySet())
             val outcome = PaywallCopy.outcome(spaces)
+            val proof = runCatching { proofSource() }.getOrDefault(ProofCounts())
             val offers = runCatching { gateway.offers() }.getOrDefault(emptyList())
-            _state.update { it.copy(loading = false, offers = offers, selectedId = defaultOffer(offers)?.id, outcome = outcome) }
+            _state.update { it.copy(loading = false, offers = offers, selectedId = defaultOffer(offers)?.id, outcome = outcome, spaces = spaces, proof = proof) }
         }
     }
 
@@ -102,7 +117,7 @@ class PaywallViewModel @JvmOverloads constructor(application: Application, priva
         when (result) {
             is PurchaseResult.Success -> {
                 Analytics.track(Events.PURCHASE_SUCCEEDED, "plan" to result.entitlements.plan.name)
-                _state.update { it.copy(busy = false, pending = false, purchased = true) }
+                _state.update { it.copy(busy = false, pending = false, purchased = true, purchasedOffer = it.selected) }
             }
             // Closing the store sheet is a choice, not an error.
             PurchaseResult.Cancelled -> _state.update { it.copy(busy = false) }
@@ -134,7 +149,7 @@ class PaywallViewModel @JvmOverloads constructor(application: Application, priva
         val owned = gateway.entitlements.value.effective(System.currentTimeMillis())
         if (owned.isPaid) {
             Analytics.track(Events.PURCHASE_SUCCEEDED, "plan" to owned.plan.name)
-            _state.update { it.copy(busy = false, pending = false, purchased = true, message = null) }
+            _state.update { it.copy(busy = false, pending = false, purchased = true, message = null, purchasedOffer = it.selected) }
         } else {
             _state.update {
                 it.copy(
@@ -147,8 +162,9 @@ class PaywallViewModel @JvmOverloads constructor(application: Application, priva
     }
 
     /** Records that the paywall was put in front of the person unasked, for the weekly limit. */
-    fun shown(trigger: PaywallTrigger) {
-        Analytics.track(Events.PAYWALL_VIEWED, "placement" to trigger.name.lowercase())
+    fun shown(trigger: PaywallTrigger, feature: PaywallFeature? = null) {
+        val props = listOfNotNull("placement" to trigger.name.lowercase(), feature?.let { "feature" to it.name.lowercase() })
+        Analytics.track(Events.PAYWALL_VIEWED, *props.toTypedArray())
         if (trigger != PaywallTrigger.SETTINGS) viewModelScope.launch { runCatching { prefs.markPaywallShown(System.currentTimeMillis(), trigger == PaywallTrigger.FIRST_RESULT) } }
     }
 
