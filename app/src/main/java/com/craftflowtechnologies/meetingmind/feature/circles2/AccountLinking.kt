@@ -33,20 +33,43 @@ data class AccountUiState(
     val message: String? = null,
     /** That Google account already has circles of its own (from another phone): offer to switch to it. */
     val conflict: Boolean = false,
-    val conflictEmail: String? = null
+    val conflictEmail: String? = null,
+    /**
+     * This phone was signed in to Circles with a Google account that has circles (registerDevice). Signing in again
+     * brings them, and every admin role, straight back. [welcomeBackEmail] is masked ("c•••r@gmail.com") or null.
+     */
+    val welcomeBack: Boolean = false,
+    val welcomeBackEmail: String? = null
 )
 
 class AccountViewModel(private val repo: CirclesRepository) : ViewModel() {
     private val _state = MutableStateFlow(read())
     val state: StateFlow<AccountUiState> = _state
 
-    private fun read() = AccountUiState(linked = !repo.auth.isAnonymous && repo.auth.currentUid != null, email = repo.auth.linkedEmail)
+    init {
+        viewModelScope.launch {
+            repo.welcomeBack.collect { w -> _state.update { it.copy(welcomeBack = w != null && !it.linked, welcomeBackEmail = w?.emailHint) } }
+        }
+    }
+
+    private fun read() = AccountUiState(
+        linked = !repo.auth.isAnonymous && repo.auth.currentUid != null, email = repo.auth.linkedEmail,
+        welcomeBack = repo.welcomeBack.value != null && repo.auth.isAnonymous, welcomeBackEmail = repo.welcomeBack.value?.emailHint
+    )
 
     /** [activityContext] must be an Activity (the Google picker needs one). */
     fun link(activityContext: Context) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, message = null) }
-        viewModelScope.launch { apply(repo.auth.linkGoogle(activityContext)) }
+        viewModelScope.launch {
+            val r = repo.auth.linkGoogle(activityContext)
+            when {
+                // The account this phone belonged to: go straight back to it, bringing anything made here meanwhile.
+                r is LinkResult.AlreadyInUse && repo.welcomeBack.value != null -> apply(repo.switchAccountKeepingCircles(), switched = true)
+                r is LinkResult.Linked -> { repo.registerThisPhone(); apply(r) }
+                else -> apply(r)
+            }
+        }
     }
 
     /** The person agreed to switch to the existing account. This phone's circles are replaced by that account's (found with myCircles). */
@@ -60,12 +83,13 @@ class AccountViewModel(private val repo: CirclesRepository) : ViewModel() {
     }
 
     fun dismissConflict() = _state.update { it.copy(conflict = false) }
+    fun dismissWelcomeBack() = repo.dismissWelcomeBack()
     fun dismissMessage() = _state.update { it.copy(message = null) }
 
     private fun apply(r: LinkResult, switched: Boolean = false) {
         _state.value = when (r) {
             is LinkResult.Linked -> AccountUiState(
-                linked = true, email = r.email,
+                linked = true, email = r.email ?: repo.auth.linkedEmail,
                 message = if (switched) "Switched. Your circles from that account are here." else "Done. Your circles are saved to your Google account."
             )
             is LinkResult.AlreadyInUse -> read().copy(conflict = true, conflictEmail = r.email)
@@ -98,7 +122,8 @@ fun KeepCirclesOffer(state: AccountUiState, onLink: (Context) -> Unit, onSwitch:
     if (!state.linked) {
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
             Text(
-                state.message ?: "Keep your circles on any phone. Sign in with Google so they come with you if you change or lose this one.",
+                state.message ?: if (state.welcomeBack) welcomeBackLine(state.welcomeBackEmail)
+                else "Keep your circles on any phone. Sign in with Google so they come with you if you change or lose this one.",
                 style = MM.type.secondary, color = MM.colors.inkSecondary
             )
             com.craftflowtechnologies.meetingmind.core.ui.GoogleSignInButton(
@@ -145,7 +170,7 @@ internal fun SwitchAccountDialog(state: AccountUiState, onSwitch: () -> Unit, on
         title = { Text("That Google account already has circles", style = MM.type.heading, color = MM.colors.ink) },
         text = {
             Text(
-                "${state.conflictEmail ?: "That account"} is already used by Circles on another phone. You can switch to it and see those circles here. The circles on this phone stay with this phone's guest account, so keep the invite codes if you want to rejoin them.",
+                "${state.conflictEmail ?: "That account"} already has circles, probably from another phone. Switch to it and its circles come here, along with any you started on this phone.",
                 style = MM.type.body, color = MM.colors.inkSecondary
             )
         },
@@ -153,3 +178,7 @@ internal fun SwitchAccountDialog(state: AccountUiState, onSwitch: () -> Unit, on
         dismissButton = { TextAction("Not now", onDismiss) }
     )
 }
+
+/** "Welcome back" wording, shared by every place that offers sign-in. */
+internal fun welcomeBackLine(email: String?): String =
+    "Welcome back. This phone used Circles as ${email ?: "your Google account"}. Continue with it and your circles, and your roles in them, come straight back."

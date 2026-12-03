@@ -45,8 +45,8 @@ android {
     applicationId = "com.craftflowtechnologies.meetingmind"
     minSdk = 24
     targetSdk = 36
-    versionCode = 56
-    versionName = "1.0-v56"
+    versionCode = 57
+    versionName = "1.0-v57"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -273,6 +273,8 @@ dependencies {
   implementation(libs.firebase.messaging)
   implementation(libs.androidx.credentials)
   implementation(libs.androidx.credentials.play.services)
+  // Block Store: the Circles device key that survives reinstall (docs/CIRCLES_ACCOUNT_RECOVERY.md).
+  implementation(libs.play.services.blockstore)
   implementation(libs.googleid)
   implementation(libs.firebase.appcheck.recaptcha)
   implementation(libs.kotlinx.coroutines.android)

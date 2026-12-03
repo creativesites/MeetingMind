@@ -73,7 +73,6 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import com.craftflowtechnologies.meetingmind.core.usage.AiActivity
 import com.craftflowtechnologies.meetingmind.core.usage.AiTime
 import com.craftflowtechnologies.meetingmind.core.ui.mm.glow.GlowButton
@@ -111,7 +110,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.craftflowtechnologies.meetingmind.R
 import com.craftflowtechnologies.meetingmind.core.identity.AppIdentity
-import com.craftflowtechnologies.meetingmind.core.identity.Avatar
 import com.craftflowtechnologies.meetingmind.core.identity.LocalAppLook
 import com.craftflowtechnologies.meetingmind.core.timeline.TimeOfDaySky
 import com.craftflowtechnologies.meetingmind.core.companion.CompanionPage
@@ -296,28 +294,11 @@ internal fun TopRow(
     val dateLabel = remember { SimpleDateFormat("EEEE, d MMM", Locale.getDefault()).format(Date()) }
     val job by AiActivity.job.collectAsState()
     var peekOpen by remember { mutableStateOf(false) }
-    // "Switch home" lives in the menu and on a long-press of the avatar, where the switch button was.
+    // "Switch home" lives in the app menu.
     val switchHome: (() -> Unit)? = if (showSwitch) onSwitch else null
 
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp)) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.size(50.dp)
-                .border(1.dp, Hairline, CircleShape)
-                .padding(3.dp)
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(44.dp)
-                    .clip(CircleShape)
-                    .combinedClickable(onClick = onAvatar, onLongClick = switchHome)
-                    .semantics { contentDescription = "Your profile and menu" + (if (switchHome != null) ". Long-press to switch home" else "") }
-                    .testTag("home_avatar")
-            ) {
-                Avatar(identity, 44.dp)
-            }
-        }
-        Spacer(Modifier.width(12.dp))
+        // No avatar here: it only opened the menu, which is the Apps button in the dock (founder, 2026-12-03).
         Column(Modifier.weight(1f)) {
             Text(dateLabel, color = InkNavy, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

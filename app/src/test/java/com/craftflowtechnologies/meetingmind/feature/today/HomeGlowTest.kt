@@ -69,12 +69,11 @@ class HomeGlowTest {
         }
     }
 
-    @Test fun `a long-press on the avatar switches the home`() {
-        var switched = false
-        header(onSwitch = { switched = true })
-        compose.onNodeWithTag("home_avatar").performTouchInput { longClick() }
-        compose.waitForIdle()
-        assertTrue(switched)
+    /** The avatar only opened the menu; the header keeps the menu button instead (founder, 2026-12-03). */
+    @Test fun `the header has the menu button and no avatar`() {
+        header()
+        compose.onNodeWithTag("home_menu_button").assertExists()
+        compose.onNodeWithTag("home_avatar").assertDoesNotExist()
     }
 
     @Test fun `the Glow button is a 48 dp target that says the time left`() {

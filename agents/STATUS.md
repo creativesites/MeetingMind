@@ -1,6 +1,11 @@
 # Status
 
-Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 56 (`1.0-v56`), Room schema 35.
+Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 57 (`1.0-v57`), Room schema 35.
+
+## v57 (2026-12-03): Circles accounts never lost; headers, bar, Horizon fixes
+- **Circles account recovery (founder, 2026-12-03):** a reinstalled phone comes back as the same Circles account (ANDROID_ID + Block Store key -> Worker `registerDevice` -> custom token for the same uid); a Google account gets "Welcome back… Continue with Google"; an owner/admin away 30 days is succeeded by the most senior active member (old owner stays admin). Spec and **backend checklist (DEVICE_PEPPER secret, deploy, Data safety form)**: `docs/CIRCLES_ACCOUNT_RECOVERY.md`. Worker tests 131 pass; app: DeviceRestoreTest. **Needs the Worker deployed** before it does anything; until then the app quietly skips it.
+- **Headers:** every primary page header has the app menu button (guard: AppMenuHeaderGuardTest); the menu-only avatar is gone from the Today/Calm/Professional hero and Horizon. Horizon: glass header no longer leaves a white bar; up-next card follows the design (ring shows a short count); YouTube notes card added.
+- **Bar:** Settings is always on the bar; a full bar spans the width (icons only past six items). Glow before usage is known: a calm full orb labelled "AI". Study studio respects system bars.
 
 ## v56 (2026-12-02): four branches merged, navigation fixed
 - **Merged:** ccr-4eced482-bn5f1l (Personal alive: living garden, Zuri, planting, journal), ccr-82a8bf7e-2m3b8h (local transcription rebuild, Whisper fixes, Gemma 4 E2B notes model), ccr-1bf922a7-c023v3 (Notes redesign N1-N7), ccr-105552cf-fosvl8 (Horizon home, the default for new installs). Glow is in the Horizon header (shared `feature/aitime/GlowHeaderButton`).
