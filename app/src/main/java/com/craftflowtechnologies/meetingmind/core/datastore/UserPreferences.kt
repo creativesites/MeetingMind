@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -114,7 +115,9 @@ data class AppPreferencesState(
     val paywallDismissals: Int = 0,
     val firstResultOfferShown: Boolean = false,
     /** The last usage warning shown ("<period end>:<level>"), so each level is shown once a period. */
-    val usageWarned: String? = null
+    val usageWarned: String? = null,
+    /** The end (epoch ms) of the free trial whose in-app card the person kept on "Keep Pro"; 0 when none. */
+    val trialCardDismissedFor: Long = 0
 )
 
 enum class HomeHeroDisplayMode {
@@ -194,6 +197,7 @@ class UserPreferencesManager(private val context: Context) {
     private val PAYWALL_DISMISSALS = intPreferencesKey("paywall_dismissals")
     private val FIRST_RESULT_OFFER_SHOWN = booleanPreferencesKey("first_result_offer_shown")
     private val USAGE_WARNED = stringPreferencesKey("usage_warned")
+    private val TRIAL_CARD_DISMISSED_FOR = longPreferencesKey("trial_card_dismissed_for")
     private val WORK_SETTINGS = stringPreferencesKey("work_settings")
     private val PULSE_SEEN_AT = androidx.datastore.preferences.core.longPreferencesKey("pulse_seen_at")
 
@@ -332,7 +336,8 @@ class UserPreferencesManager(private val context: Context) {
             paywallLastShownAt = prefs[PAYWALL_LAST_SHOWN] ?: 0L,
             paywallDismissals = prefs[PAYWALL_DISMISSALS] ?: 0,
             firstResultOfferShown = prefs[FIRST_RESULT_OFFER_SHOWN] ?: false,
-            usageWarned = prefs[USAGE_WARNED]
+            usageWarned = prefs[USAGE_WARNED],
+            trialCardDismissedFor = prefs[TRIAL_CARD_DISMISSED_FOR] ?: 0L
         )
     }
 
@@ -353,6 +358,11 @@ class UserPreferencesManager(private val context: Context) {
             it[PAYWALL_LAST_SHOWN] = nowMs
             if (firstResult) it[FIRST_RESULT_OFFER_SHOWN] = true
         }
+    }
+
+    /** "Keep Pro" on the trial card: that trial's card stays hidden (a later trial shows its own card). */
+    suspend fun dismissTrialCard(trialEndsAtMs: Long) {
+        context.dataStore.edit { it[TRIAL_CARD_DISMISSED_FOR] = trialEndsAtMs }
     }
 
     suspend fun markUsageWarned(tag: String) {

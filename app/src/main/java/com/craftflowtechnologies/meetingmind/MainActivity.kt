@@ -535,7 +535,9 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                         popUpTo(Routes.ONBOARDING) { inclusive = true }
                     }
                     navController.navigate(Routes.SETUP) { launchSingleTop = true }
-                }
+                },
+                // The end-of-onboarding offer's Pro button: the paywall opens over the destination the person chose.
+                onOpenPaywall = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) }
             )
         }
 
