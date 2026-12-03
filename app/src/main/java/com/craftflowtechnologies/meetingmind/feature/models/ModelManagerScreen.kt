@@ -510,7 +510,7 @@ private fun CapabilityGroupSection(
 ) {
     // Always expanded — the old screen's accordion collapse hid whether a group even had a
     // choice worth making; a capability group is small enough (1-3 models) to stay flat.
-    val status = statusFor(models, pausedModelIds, anyIsEnough = speech != null)
+    val status = statusFor(models, pausedModelIds, anyIsEnough = true)
 
     Column(modifier = Modifier.padding(top = 24.dp)) {
         Row(

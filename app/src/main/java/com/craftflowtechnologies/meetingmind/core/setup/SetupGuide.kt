@@ -27,31 +27,46 @@ import kotlinx.coroutines.flow.onStart
  */
 enum class SetupPart(val title: String, val job: String, val without: String) {
     HEAR(
-        "Hearing", "Turns speech into text, on this phone.",
-        "Without it, recordings can't be transcribed offline."
+        "Hearing", "Turns speech into words.",
+        "Without it, recordings stay as audio, with no transcript."
     ),
     SPEAKERS(
-        "Who spoke", "Tells voices apart, so transcripts say who said what.",
-        "Without it, everything is one speaker."
+        "Who spoke", "Tells voices apart, so notes say who said what.",
+        "Without it, everyone in the room is “Speaker 1”."
     ),
     THINK(
-        "Thinking", "Writes summaries, action items and answers, and devotionals offline.",
-        "Without it, there are no summaries unless Internet mode is on."
-    )
+        "Thinking", "Writes summaries and to-dos, and answers your questions about recordings.",
+        "Without it, you get a transcript but no notes, summary or Ask."
+    );
+
+    companion object
 }
 
 data class PartStatus(
     val part: SetupPart,
+    /** What this job needs on the phone: the installed model(s) doing it, or the suggested ones to fetch. */
     val models: List<AiModelInfo>,
     val installed: Boolean,
     val downloading: Boolean = false,
     /** 0–1 over this part's missing models. */
     val progress: Float = 0f,
-    val failed: Boolean = false
+    val failed: Boolean = false,
+    /** The model that does this job now, when the job is done. Any model counts, not only the suggested one. */
+    val inUse: AiModelInfo? = null,
+    /** HEAR only: speech models on the phone that can't hear the recording language. */
+    val notForLanguage: List<AiModelInfo> = emptyList(),
+    /** HEAR only: the recording language, as the app's code ("en", "sna"), when one is set. */
+    val language: String? = null
 ) {
     /** What's still to fetch for this part. */
     val remainingBytes: Long get() = if (installed) 0 else models.sumOf { it.sizeBytes }
     val modelNames: String get() = models.joinToString(" + ") { it.name }
+
+    /** A speech model is on the phone, just not one for this language: it is kept, and one more is suggested. */
+    val languageMismatch: Boolean get() = !installed && notForLanguage.isNotEmpty()
+
+    /** The model to suggest when the job isn't done: the main one of [models] (never the small silence helper). */
+    val suggested: AiModelInfo? get() = if (installed) null else models.lastOrNull()
 }
 
 data class SetupState(
@@ -65,9 +80,9 @@ data class SetupState(
     val internetReady: Boolean get() = profile.requiresNetwork && hasGeminiKey
 
     /**
-     * The app can turn speech into text: any installed speech model (with the voice helper), or Internet
-     * mode. This, and only this, is what Home and the record screen remind about. Who spoke and Thinking
-     * are extras: offered on the setup page, never nagged.
+     * The app can turn speech into text: an installed speech model that hears the recording language
+     * (with the voice helper), or Internet mode. The record screen's banner and the un-snoozable home
+     * reminder follow this; the quieter home guide ([PhoneAiGuide]) asks for all three jobs.
      */
     val canTranscribe: Boolean get() = part(SetupPart.HEAR).installed || internetReady
 
@@ -85,30 +100,36 @@ data class SetupState(
      */
     val thinkingOnly: Boolean get() = part(SetupPart.THINK).installed && !part(SetupPart.HEAR).installed && !internetReady
 
-    /** One line for the card. */
-    val headline: String get() = when {
-        offlineReady -> "You're all set"
-        downloading -> "Setting up… ${(progress * 100).toInt()}%"
-        thinkingOnly -> "One more step: MeetingMind can't hear yet"
-        part(SetupPart.HEAR).installed -> "Ready to transcribe on this phone"
-        internetReady -> "Ready with Internet mode"
-        else -> "Get the speech model to transcribe offline"
+    /** The jobs not done yet on this phone, in order. */
+    val missing: List<PartStatus> get() = parts.filterNot { it.installed }
+
+    /** "Who spoke and Thinking". */
+    val missingTitles: String get() = SetupGuide.joinTitles(missing.map { it.part })
+
+    /** One line for the card. Counts all three jobs: one speech model alone is not "ready". */
+    val headline: String get() {
+        val hear = part(SetupPart.HEAR)
+        return when {
+            offlineReady -> "All set on this phone"
+            downloading -> "Getting your phone ready… ${(progress * 100).toInt()}%"
+            hear.languageMismatch -> "${hear.notForLanguage.first().let { SetupGuide.shortName(it) }} can't hear ${SetupGuide.languageName(hear.language)}"
+            else -> "$doneCount of ${parts.size} ready on this phone"
+        }
     }
 
-    val detail: String get() = when {
-        offlineReady -> "Everything runs privately on this phone."
-        downloading -> "Downloading in the background — you can keep using the app."
-        thinkingOnly -> "You have a language model, but transcription needs a speech model too " +
-            "(${SetupGuide.formatBytes(essentialBytes)})."
-        part(SetupPart.HEAR).installed -> "Who spoke and offline summaries are optional extras on the setup page."
-        internetReady -> "Recordings are processed with Gemini. Add a speech model to work without a connection."
-        else -> "Recording works now. To transcribe privately on this phone, get a speech model (${SetupGuide.formatBytes(essentialBytes)})."
+    val detail: String get() {
+        val hear = part(SetupPart.HEAR)
+        return when {
+            offlineReady -> "Recordings become notes on this phone, even in airplane mode."
+            downloading -> "It keeps going in the background. You can keep using the app."
+            hear.languageMismatch -> "Keep it. Add one that hears ${SetupGuide.languageName(hear.language)} and those recordings become notes too."
+            !hear.installed && internetReady -> "Internet mode does the work now. Get ${missingTitles} as a backup for when you're offline or out of minutes."
+            !hear.installed -> "Get Hearing so recordings become transcripts, then Who spoke and Thinking for real notes. One of each is enough."
+            else -> "Recordings become transcripts. Add $missingTitles for real notes."
+        }
     }
 
-    /**
-     * Whether the reminder should show (snoozing is checked by the caller): only when nothing can
-     * transcribe. A phone with any speech model, or Internet mode, is never nagged for more models.
-     */
+    /** Nothing can transcribe: the record screen says so, and the home guide comes back the next day after Later. */
     val needsAttention: Boolean get() = !canTranscribe
 }
 
@@ -132,14 +153,15 @@ object SetupGuide {
         get() = ModelCatalog.entries.filter { ModelCapability.SUMMARIZATION in it.capability }
 
     /**
-     * HEAR needs the voice-activity helper and *a* speech model — any of them. With one installed,
-     * that one is listed (nothing more to fetch for it); with none, the recommended one is.
+     * HEAR needs the voice-activity helper and *a* speech model that hears the recording language —
+     * any of them. With one installed, that one is listed (nothing more to fetch for it); with none,
+     * or only ones that can't hear this language, the suggested one for the language is. Processing
+     * asks the same resolver, so the page never says Ready for a recording that would stop.
      */
     private fun hearingModels(totalRamGb: Float, language: String?, isInstalled: (String) -> Boolean): List<AiModelInfo> {
         val installed = AsrModelResolver.speechModels.filter { isInstalled(it.id) }.map { it.id }.toSet()
         val ramMb = AsrModelResolver.ramMbOf(totalRamGb)
         val speech = AsrModelResolver.resolve(installed, null, language, ramMb)
-            ?: AsrModelResolver.resolve(installed, null, null, ramMb)
             ?: recommendedHearer(totalRamGb, language)
         return listOf(ModelCatalog.sileroVad, speech)
     }
@@ -155,8 +177,16 @@ object SetupGuide {
         downloads: Map<String, DownloadProgress> = emptyMap(),
         profile: ProcessingProfile = ProcessingProfile.OFFLINE,
         hasGeminiKey: Boolean = false,
-        language: String? = null
+        language: String? = null,
+        selectedAsrId: String? = null,
+        selectedLlmId: String? = null
     ): SetupState {
+        val ramMb = AsrModelResolver.ramMbOf(totalRamGb)
+        val speechInstalled = AsrModelResolver.speechModels.filter { isInstalled(it.id) }
+        val hearer = AsrModelResolver.resolve(speechInstalled.map { it.id }.toSet(), selectedAsrId, language, ramMb)
+        val thinker = thinkers.firstOrNull { it.id == selectedLlmId && isInstalled(it.id) }
+            ?: thinkers.filter { isInstalled(it.id) }.maxByOrNull { it.tier.ordinal }
+        val lang = AsrModelResolver.normalizeLanguage(language).ifBlank { null }
         val parts = SetupPart.entries.map { part ->
             val models = if (part == SetupPart.HEAR) hearingModels(totalRamGb, language, isInstalled) else modelsFor(part, totalRamGb, language)
             val installed = if (part == SetupPart.THINK) thinkers.any { isInstalled(it.id) } else models.all { isInstalled(it.id) }
@@ -171,6 +201,13 @@ object SetupGuide {
             } else null
             PartStatus(
                 part, models, installed,
+                inUse = if (!installed) null else when (part) {
+                    SetupPart.HEAR -> hearer
+                    SetupPart.SPEAKERS -> ModelCatalog.speakerDiarization
+                    SetupPart.THINK -> thinker
+                },
+                notForLanguage = if (part == SetupPart.HEAR && hearer == null) speechInstalled else emptyList(),
+                language = if (part == SetupPart.HEAR) lang else null,
                 downloading = !installed && (active.any { it.running } || otherThinker != null || otherHearer != null),
                 progress = if (installed) 1f else otherThinker?.fraction ?: otherHearer?.fraction ?: (done.toFloat() / total).coerceIn(0f, 1f),
                 failed = !installed && active.any { it.failed } && active.none { it.running }
@@ -193,7 +230,7 @@ object SetupGuide {
         ) { infos, prefs, key ->
             // Internet mode works with the person's key or through MeetingMind's own service (the proxy).
             val cloud = key != null || com.craftflowtechnologies.meetingmind.BuildConfig.GEMINI_PROXY_URL.trim().startsWith("https://")
-            compute(ram, storage::isInstalled, progressOf(infos), prefs.processingProfile, cloud, prefs.selectedLanguage)
+            compute(ram, storage::isInstalled, progressOf(infos), prefs.processingProfile, cloud, prefs.selectedLanguage, prefs.selectedAsrModelId, prefs.selectedLlmModelId)
         }
     }
 
@@ -213,13 +250,40 @@ object SetupGuide {
         }
     }
 
+    /**
+     * The parts one tap fetches. Asking for Hearing also brings Who spoke (31 MB), so nobody ends up
+     * with every voice as one speaker by accident (founder decision, 2026-12-03).
+     */
+    fun partsToFetch(parts: Collection<SetupPart>): Set<SetupPart> =
+        if (SetupPart.HEAR in parts) parts.toSet() + SetupPart.SPEAKERS else parts.toSet()
+
     /** Starts every missing piece in one go ("Set up in one tap"). */
     fun downloadMissing(context: Context, state: SetupState, wifiOnly: Boolean, parts: Collection<SetupPart> = SetupPart.entries) {
         val storage = LocalModelStorage(context)
-        state.parts.filter { it.part in parts && !it.installed && !it.downloading }.forEach { status ->
+        val wanted = partsToFetch(parts)
+        state.parts.filter { it.part in wanted && !it.installed && !it.downloading }.forEach { status ->
             status.models.filterNot { storage.isInstalled(it.id) }.forEach { ModelDownloadWorker.enqueue(context, it.id, wifiOnly) }
         }
     }
+
+    /** "Hearing", "Hearing and Thinking", "Hearing, Who spoke and Thinking". */
+    fun joinTitles(parts: List<SetupPart>): String {
+        val t = parts.map { it.title }
+        return when (t.size) {
+            0 -> ""
+            1 -> t[0]
+            else -> t.dropLast(1).joinToString(", ") + " and " + t.last()
+        }
+    }
+
+    /** "Shona" for "sna", "English" for blank: the language in a sentence, without its own-language name. */
+    fun languageName(code: String?): String {
+        val c = AsrModelResolver.normalizeLanguage(code).ifBlank { com.craftflowtechnologies.meetingmind.ai.asr.SupportedLanguages.ENGLISH }
+        return com.craftflowtechnologies.meetingmind.ai.asr.SupportedLanguages.displayName(c).substringBefore(" (").substringBefore(" /")
+    }
+
+    /** The short name a person sees for a model ("Parakeet", "Qwen 2.5 · 1.5B"). */
+    fun shortName(model: AiModelInfo): String = ModelWords.of(model).name
 
     fun formatBytes(bytes: Long): String = when {
         bytes >= 1_000_000_000L -> String.format(java.util.Locale.US, "%.1f GB", bytes / 1e9)
