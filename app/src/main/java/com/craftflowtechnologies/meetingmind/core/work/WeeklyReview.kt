@@ -54,8 +54,8 @@ class WeeklyReviews(
     private val work = WorkRepository(database)
 
     /**
-     * The review of [now]: the figures for the work week (see [WorkWeeks]), and everything open at [now]. The
-     * "changed" list still reads the last seven days.
+     * The last seven days up to [now], and everything open at it. [WeeklyReviewData.totals] is the work week (see
+     * [WorkWeeks]), for the review's five towers.
      */
     suspend fun build(now: Long = clock(), settings: WorkSettings = WorkSettings()): WeeklyReviewData = withContext(Dispatchers.IO) {
         val from = DueDates.startOfDay(now) - 6 * DAY
@@ -68,17 +68,19 @@ class WeeklyReviews(
         val mine = commitments.filter { it.itemDirection != Direction.THEIRS && it.id !in slippedIds }.sortedWith(compareBy({ it.dueAt == null }, { it.dueAt }))
         val theirs = commitments.filter { it.itemDirection == Direction.THEIRS && it.id !in slippedIds }.sortedWith(compareBy({ it.dueAt == null }, { it.dueAt }))
         val questions = open.filter { it.kind == ItemKind.QUESTION.name && it.id !in slippedIds }
-        val finished = WeekTotals.promisesKeptIn(bounds, live)
-        val meetings = meetingsIn(bounds)
-        val totals = WeekTotals.of(bounds, meetings, live)
+        val finished = live.filter { it.kind == ItemKind.COMMITMENT.name && it.itemStatus == ItemStatus.COMPLETED && (it.closedAt ?: it.updatedAt) in from..now }
+            .sortedByDescending { it.closedAt ?: it.updatedAt }
+        val meetings = database.workDao().readyMeetingsBetween(from, now).filter { (work.isWork(it.recordingType) || it.recordingType == "GENERAL") }
+        // The five towers are the work days of this week; the figures below stay on the last seven days.
+        val totals = WeekTotals.of(bounds, meetingsIn(bounds), live)
         val week = WeekReview(
-            recordings = totals.meetings, notes = 0, faith = 0, answered = live.count { it.kind == ItemKind.QUESTION.name && it.itemStatus == ItemStatus.ANSWERED && (it.answeredAt ?: 0) in bounds },
+            recordings = meetings.size, notes = 0, faith = 0, answered = live.count { it.kind == ItemKind.QUESTION.name && it.itemStatus == ItemStatus.ANSWERED && (it.answeredAt ?: 0) in from..now },
             minutesRecorded = (meetings.sumOf { it.durationMs } / 60_000).toInt(),
             work = WorkWeek(
-                meetings = totals.meetings,
-                decisions = totals.decisions,
-                commitmentsMade = live.count { it.kind == ItemKind.COMMITMENT.name && it.createdAt in bounds },
-                commitmentsDone = totals.promisesKept,
+                meetings = meetings.size,
+                decisions = live.count { it.kind == ItemKind.DECISION.name && it.createdAt in from..now },
+                commitmentsMade = live.count { it.kind == ItemKind.COMMITMENT.name && it.createdAt in from..now },
+                commitmentsDone = finished.size,
                 openQuestions = questions.size + slipped.count { it.kind == ItemKind.QUESTION.name },
                 slipped = slipped.size
             )
