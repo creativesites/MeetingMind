@@ -347,6 +347,8 @@ fun ModelManagerScreen(
                     IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("models_back_btn").size(34.dp)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = InkSecondary)
                     }
+                    Spacer(Modifier.weight(1f))
+                    com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
                 }
                 Column(modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 6.dp)) {
                     Text(text = "AI engine", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.7).sp, color = Ink)

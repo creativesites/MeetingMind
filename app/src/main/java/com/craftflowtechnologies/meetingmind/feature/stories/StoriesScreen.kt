@@ -225,6 +225,7 @@ fun StoryPager(
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(story.eyebrow, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
                     IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White) }
+                    com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null, tint = Color.White)
                 }
             }
             Row(

@@ -257,6 +257,7 @@ fun CirclesListContent(
                     TextAction("Join", onShowJoin)
                     CirclesHeaderAction(Icons.Rounded.Add, "Start a circle", createForActiveSpace)
                 }
+                com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
             }
         )
         AnimatedVisibility(

@@ -197,6 +197,7 @@ internal fun BriefContent(
                     IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = c.ink) }
                     Text(target.kind.label.uppercase(), style = MM.type.overline, color = c.inkMuted, modifier = Modifier.weight(1f))
                     Pill("Shape") { onShape() }
+                    com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK)
                 }
                 if (b == null) {
                     Text("Reading your record…", style = MM.type.secondary, color = c.inkMuted, modifier = Modifier.padding(20.dp))

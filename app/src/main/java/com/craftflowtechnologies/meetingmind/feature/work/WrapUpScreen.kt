@@ -465,6 +465,8 @@ internal fun WrapUpContent(
             item(key = "top") {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = MM.space.xs, top = MM.space.xs), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = actions.onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = c.ink) }
+                    Spacer(Modifier.weight(1f))
+                    com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK)
                 }
                 Column(Modifier.padding(horizontal = MM.space.l).then(headerModifier)) {
                     Text(page.eyebrow, style = MM.type.caption, color = c.inkSecondary)

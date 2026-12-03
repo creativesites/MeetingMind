@@ -86,6 +86,7 @@ fun WeeklyReviewScreen(
                         Text("Weekly review", style = MM.type.title, color = MM.colors.ink)
                         if (r != null) Text("${day(r.from)} – ${day(r.to)}", style = MM.type.secondary, color = MM.colors.inkMuted)
                     }
+                    com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
                 }
             }
             if (r == null) { item { EmptyLine("Reading your week…") }; return@LazyColumn }

@@ -65,7 +65,8 @@ internal fun WorkSettingsContent(s: WorkSettings, onNavigateBack: () -> Unit, se
             item {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = MM.space.xs, top = MM.space.xs), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.ink) }
-                    Text("Work settings", style = MM.type.title, color = MM.colors.ink)
+                    Text("Work settings", style = MM.type.title, color = MM.colors.ink, modifier = Modifier.weight(1f))
+                    com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK)
                 }
             }
 

@@ -140,6 +140,7 @@ fun DevotionalArchive(items: List<ArchiveItem>?, onNavigateBack: () -> Unit, onO
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(if (calendar == c) AccentWash else background).clickable { calendar = c }.padding(horizontal = 12.dp, vertical = 6.dp))
                 }
             }
+            com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.FAITH, tint = Ink)
         }
         // Search: title, passage, series, format or words.
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, LineSoft, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {

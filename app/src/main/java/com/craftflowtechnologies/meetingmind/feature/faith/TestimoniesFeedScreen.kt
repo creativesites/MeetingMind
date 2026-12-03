@@ -245,6 +245,7 @@ fun TestimoniesFeedScreen(
                     IconButton(onClick = onNewTestimony) {
                         Icon(Icons.Filled.Mic, contentDescription = "Speak a testimony", tint = FaithGold)
                     }
+                    com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.FAITH, tint = c.ink)
                 }
 
                 AnimatedVisibility(visible = searchOpen) {

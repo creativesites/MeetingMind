@@ -613,6 +613,7 @@ private fun SettingsHub(env: SettingsEnv, onBack: () -> Unit) {
                     IconButton(onClick = env.actions.onOpenLanguage, modifier = Modifier.testTag("settings_hub_language_btn")) {
                         Icon(Icons.Outlined.Language, contentDescription = stringResource(R.string.settings_language_title), tint = MM.colors.inkSecondary)
                     }
+                    com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
                 }
             )
         }
@@ -731,7 +732,8 @@ private fun SettingsGroupPage(page: SettingsPage.Group, env: SettingsEnv, onBack
         item {
             ScreenHeader(
                 group.title, Modifier.statusBarsPadding(),
-                leading = { IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_btn")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.inkSecondary) } }
+                leading = { IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_btn")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.inkSecondary) } },
+                actions = { com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null) }
             )
         }
         items(primary, key = { it.key }) { entry -> SettingBlock(entry, highlight == entry.id, env) }
@@ -1021,7 +1023,8 @@ private fun SettingsNotificationsPage(page: SettingsPage.Notifications, env: Set
         item {
             ScreenHeader(
                 "Notifications", Modifier.statusBarsPadding(),
-                leading = { IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_btn")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.inkSecondary) } }
+                leading = { IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_btn")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.inkSecondary) } },
+                actions = { com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null) }
             )
         }
         item { Text("Every kind of notification MeetingMind can send, and only the ones you turn on.", style = MM.type.secondary, color = MM.colors.inkSecondary, modifier = Modifier.padding(bottom = MM.space.s)) }
@@ -1090,7 +1093,8 @@ private fun SettingsRemindersPage(env: SettingsEnv, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().testTag("settings_reminders").verticalScroll(rememberScrollState()).padding(horizontal = MM.space.l, vertical = MM.space.s)) {
         ScreenHeader(
             "Prayer reminders", Modifier.statusBarsPadding(),
-            leading = { IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_btn")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.inkSecondary) } }
+            leading = { IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_btn")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.inkSecondary) } },
+            actions = { com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null) }
         )
         Text(
             "Gentle nudges, only the ones you choose. Your daily devotional has its own time under Devotional time & style.",

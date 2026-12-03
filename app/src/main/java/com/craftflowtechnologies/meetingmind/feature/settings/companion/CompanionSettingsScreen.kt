@@ -130,7 +130,8 @@ fun CompanionSettingsContent(
             ScreenHeader(
                 stringResource(R.string.companion_settings_title),
                 Modifier.padding(horizontal = MM.space.s),
-                leading = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.companion_settings_back), tint = MM.colors.ink) } }
+                leading = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.companion_settings_back), tint = MM.colors.ink) } },
+                actions = { com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null) }
             )
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()

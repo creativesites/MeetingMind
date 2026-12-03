@@ -799,6 +799,7 @@ internal fun InboxListContent(
                             modifier = Modifier.padding(top = MM.space.xs)
                         )
                     }
+                    com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK)
                 }
             }
 

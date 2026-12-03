@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.tasks
 
+import com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -302,7 +303,7 @@ private fun HomePage(vm: TasksViewModel, ctx: TaskCtx, a: TasksActions) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = MM.space.l)
     ) {
-        PageHeader(title = "Tasks", subtitle = dayTitle(today), onBack = null)
+        PageHeader(title = "Tasks", subtitle = dayTitle(today), onBack = null, actions = { AppMenuButton(focus = null) })
         Spacer(Modifier.height(MM.space.s))
         HeroCard(Modifier.fillMaxWidth(), contentPadding = MM.space.l) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MM.space.l)) {
@@ -400,7 +401,7 @@ private fun ViewPage(vm: TasksViewModel, ctx: TaskCtx, view: SmartView, a: Tasks
     }
 
     Column(Modifier.fillMaxSize()) {
-        PageHeader(title = view.label, subtitle = subtitle, onBack = { a.back() })
+        PageHeader(title = view.label, subtitle = subtitle, onBack = { a.back() }, actions = { AppMenuButton(focus = null) })
         Column(
             Modifier
                 .weight(1f)
@@ -461,7 +462,7 @@ private fun LabelPage(ctx: TaskCtx, name: String, a: TasksActions) {
         ctx.labels[task.id].orEmpty().any { it.equals(name, ignoreCase = true) }
     }
     Column(Modifier.fillMaxSize()) {
-        PageHeader(title = "@$name", subtitle = TaskViews.count(rows.size, "open task"), onBack = { a.back() })
+        PageHeader(title = "@$name", subtitle = TaskViews.count(rows.size, "open task"), onBack = { a.back() }, actions = { AppMenuButton(focus = null) })
         Column(
             Modifier
                 .weight(1f)

@@ -143,8 +143,10 @@ fun IntegrationsScreen(
                         text = "Integrations",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Ink
+                        color = Ink,
+                        modifier = Modifier.weight(1f)
                     )
+                    com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
                 }
             }
         }

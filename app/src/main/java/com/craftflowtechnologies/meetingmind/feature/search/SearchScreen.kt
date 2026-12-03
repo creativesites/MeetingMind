@@ -372,6 +372,7 @@ fun SearchScreen(
                     ),
                     modifier = Modifier.weight(1f).testTag("search_input_field")
                 )
+                com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
             }
 
             if (query.isNotBlank()) {

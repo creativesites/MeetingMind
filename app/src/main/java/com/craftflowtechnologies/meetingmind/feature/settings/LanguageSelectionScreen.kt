@@ -116,6 +116,7 @@ fun LanguageSelectionScreen(
                 color = Ink,
                 modifier = Modifier.weight(1f)
             )
+            com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
         }
 
         Column(
