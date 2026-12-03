@@ -2,6 +2,10 @@
 
 Updated: 2026-12-03. **Shipping branch: `release/1.0-paid-launch`** (Head: see `git log -1`).
 
+## Onboarding redesign and Home tour (2026-12-03, branch `ccr-4eced482-bn5f1l`)
+- **Home tour off** (founder decision): it was written for the older Today home. `HomeTourEnabled = false` in `feature/today/HomeStart.kt` turns off the first-run coach marks and hides "Show me around again" in Settings (`Needs.HOME_TOUR`). The tour code and its test stay, for a later redo.
+- **Onboarding:** design canvas "MeetingMind: Launch onboarding" (artifact `597720e9…`) is waiting for founder review. Nothing built yet.
+
 ## Faith and Circles refresh (2026-12-03, branch `ccr-4eced482-bn5f1l`)
 - **Design:** canvas "MeetingMind: Faith and Circles refresh" (artifact `e7ca88a8…`), approved.
 - **Faith home** (`FaithHome.kt`, `FaithSky.kt`, colours in `ui/theme/FaithColors.kt`): full-bleed sky by hour (`FaithPhase`: dawn, day, dusk, night; the light theme stays pastel at night). It has slow sun rays, clouds, birds, motes, and stars and a moon at night, on the garden clock, held still under reduced motion. The header and verse of the day are painted on the sky, and the week is seven lamps on the hill. The sheet holds:

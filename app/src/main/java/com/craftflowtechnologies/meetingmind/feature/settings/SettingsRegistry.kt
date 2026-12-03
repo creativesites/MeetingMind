@@ -15,7 +15,7 @@ enum class SettingsGroup(val title: String, val summary: String) {
     APPEARANCE("Appearance & home", "Colour, text size, home, companion"),
     PRIVACY("Privacy & security", "App lock, on-device only"),
     STORAGE("Storage & backup", "Back up, restore, clear data"),
-    ABOUT("About", "Tour, sharing, diagnostics");
+    ABOUT("About", "Sharing, diagnostics");
 
     val key: String get() = name.lowercase()
 
@@ -56,7 +56,7 @@ enum class SettingId {
 
 /** When a setting is drawn at all. Search skips an entry whose condition is false. */
 /** FAITH_SPACE rows are not listed for someone without Faith, but search still finds them. */
-enum class Needs { NOTHING, WORK_SPACE, FAITH_SPACE, FEATURE_RECIPES, CRASH_REPORT, DEBUG_BUILD }
+enum class Needs { NOTHING, WORK_SPACE, FAITH_SPACE, FEATURE_RECIPES, CRASH_REPORT, DEBUG_BUILD, HOME_TOUR }
 
 /** Where an entry is drawn: in its group's list, or on the Notifications screen reached from Account. */
 enum class Place { GROUP, NOTIFICATIONS }
@@ -149,7 +149,7 @@ object SettingsRegistry {
         e(SettingId.CLEAR_DATA, SettingsGroup.STORAGE, "Delete all meetings & audio", "clear erase wipe reset data storage space", advanced = true),
 
         // About
-        e(SettingId.REPLAY_TOUR, SettingsGroup.ABOUT, "Show me around again", "tour tutorial intro welcome help"),
+        e(SettingId.REPLAY_TOUR, SettingsGroup.ABOUT, "Show me around again", "tour tutorial intro welcome help", needs = Needs.HOME_TOUR),
         e(SettingId.TEST_ONBOARDING, SettingsGroup.ABOUT, "Onboarding experience", "onboarding welcome walkthrough start intro"),
         e(SettingId.TEST_PAYWALL, SettingsGroup.ABOUT, "Paywall and subscription", "paywall subscription plans pricing trial upgrade"),
         e(SettingId.SHARE_APP, SettingsGroup.ABOUT, "Share MeetingMind", "invite friends tell"),
