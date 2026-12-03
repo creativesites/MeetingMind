@@ -50,4 +50,36 @@
     <!-- The short dialog in front of a paid feature or a limit. -->
     <string name="paywall_upgrade_see_plans">See plans</string>
     <string name="paywall_upgrade_not_now">Not now</string>
+
+    <!-- Moments (feature/paywall: the first-result card, the allowance sheet, the weekly review line). -->
+    <string name="moment_first_result_title">The first tower on your skyline</string>
+    <string name="moment_first_result_line">With Pro, every meeting does this, and deep synthesis finds what drifts across them.</string>
+    <string name="moment_first_result_see_pro">See what Pro adds</string>
+    <string name="moment_first_result_read_notes">Read my notes</string>
+    <string name="moment_first_result_a11y">Your first notes are ready</string>
+    <plurals name="moment_chip_decisions">
+        <item quantity="one">%1$d decision</item>
+        <item quantity="other">%1$d decisions</item>
+    </plurals>
+    <plurals name="moment_chip_tasks">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
+    <plurals name="moment_chip_promises">
+        <item quantity="one">%1$d promise</item>
+        <item quantity="other">%1$d promises</item>
+    </plurals>
+    <string name="moment_allowance_title">You used this month's cloud allowance</string>
+    <!-- %1$s: the day and month, e.g. "1 January". -->
+    <string name="moment_allowance_resets">Resets %1$s</string>
+    <string name="moment_allowance_get_pro_sub">A larger allowance every month</string>
+    <string name="moment_allowance_phone_sub">Free. Works offline, and summaries are shorter.</string>
+    <string name="moment_allowance_wait_sub">Free. Your recordings stay safe until the reset.</string>
+    <string name="moment_allowance_get_pro">Get Pro</string>
+    <string name="moment_allowance_phone">Make notes on this phone</string>
+    <string name="moment_allowance_wait">Wait for the reset</string>
+    <!-- %1$d: how many meetings this week, a real count. -->
+    <string name="moment_weekly_line">What Pro would add this week: follow-ups drafted after your %1$d meetings.</string>
+    <string name="moment_weekly_see_pro">See Pro</string>
+    <string name="moment_weekly_close">Close</string>
 </resources>

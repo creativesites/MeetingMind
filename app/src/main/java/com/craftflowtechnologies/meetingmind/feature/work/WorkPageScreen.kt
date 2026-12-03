@@ -112,7 +112,7 @@ fun WorkPageScreen(
     onOpenCircle: (String) -> Unit = {},
     onOpenCircles: () -> Unit = {},
     onStartCircle: () -> Unit = {},
-    onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger) -> Unit = {},
+    onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger, com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature?) -> Unit = { _, _ -> },
     /** No longer drawn inside Work (the in-vertical bar replaces it). Kept so existing callers still compile. */
     @Suppress("UNUSED_PARAMETER") onNavigateBottomNav: ((com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination) -> Unit)? = null,
     /** Home in the in-vertical bar. Defaults to [onNavigateBack], which is where Work was opened from. */
@@ -590,9 +590,9 @@ fun WorkPageScreen(
             target = com.craftflowtechnologies.meetingmind.feature.automation.AutopilotTarget.LatestSession,
             workOnly = true,
             onDismiss = { showAutopilotSheet = false },
-            onOpenPaywall = { trigger ->
+            onOpenPaywall = { trigger, feature ->
                 showAutopilotSheet = false
-                onOpenPaywall(trigger)
+                onOpenPaywall(trigger, feature)
             },
             onOpenNote = { nId ->
                 showAutopilotSheet = false

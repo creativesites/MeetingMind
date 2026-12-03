@@ -822,7 +822,7 @@ fun MeetingDetailScreen(
     onOpenLesson: ((noteId: String) -> Unit)? = null,
     /** "✨ Brief" on a work recording: its Intelligence Brief. */
     onCreateBrief: ((meetingId: String) -> Unit)? = null,
-    onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger) -> Unit = {}
+    onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger, com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature?) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val meeting by viewModel.meeting.collectAsState()
@@ -1590,7 +1590,7 @@ fun MeetingDetailScreen(
             onNavigateCreateCircle = { showSermonCirclePackSheet = false },
             onNavigatePaywall = {
                 showSermonCirclePackSheet = false
-                onOpenSettings()
+                onOpenPaywall(com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger.CHURCH, com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature.CHURCH)
             },
             onPublished = { circleName, count ->
                 Toast.makeText(context, "Published $count items to $circleName", Toast.LENGTH_SHORT).show()
@@ -1622,9 +1622,9 @@ fun MeetingDetailScreen(
             com.craftflowtechnologies.meetingmind.feature.synthesis.DeepSynthesisSheet(
                 target = com.craftflowtechnologies.meetingmind.feature.synthesis.DeepSynthesisTarget.Meeting(mId),
                 onDismiss = { showDeepSynthesisSheet = false },
-                onOpenPaywall = { trigger ->
+                onOpenPaywall = { trigger, feature ->
                     showDeepSynthesisSheet = false
-                    onOpenPaywall(trigger)
+                    onOpenPaywall(trigger, feature)
                 },
                 onOpenNote = { nId ->
                     showDeepSynthesisSheet = false
@@ -1646,9 +1646,9 @@ fun MeetingDetailScreen(
             com.craftflowtechnologies.meetingmind.feature.automation.AutopilotSheet(
                 target = com.craftflowtechnologies.meetingmind.feature.automation.AutopilotTarget.Meeting(mId),
                 onDismiss = { showAutopilotSheet = false },
-                onOpenPaywall = { trigger ->
+                onOpenPaywall = { trigger, feature ->
                     showAutopilotSheet = false
-                    onOpenPaywall(trigger)
+                    onOpenPaywall(trigger, feature)
                 },
                 onOpenNote = { nId ->
                     showAutopilotSheet = false

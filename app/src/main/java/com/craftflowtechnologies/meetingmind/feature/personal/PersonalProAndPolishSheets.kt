@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import com.craftflowtechnologies.meetingmind.ai.automation.AutopilotRecipe
 import com.craftflowtechnologies.meetingmind.core.billing.Billing
 import com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger
+import com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature
 import com.craftflowtechnologies.meetingmind.core.companion.CompanionPage
 import com.craftflowtechnologies.meetingmind.core.companion.CompanionState
 import com.craftflowtechnologies.meetingmind.core.database.PersonEntity
@@ -425,7 +426,7 @@ internal fun PersonalAutopilotCard(
     autopilotUnlocked: Boolean,
     isAutopilotRunning: Boolean,
     onRunPersonalAutopilot: (AutopilotRecipe) -> Unit,
-    onOpenPaywall: (PaywallTrigger) -> Unit
+    onOpenPaywall: (PaywallTrigger, PaywallFeature?) -> Unit
 ) {
     val c = MM.colors
     val billingConfigured = Billing.gateway.configured
@@ -452,7 +453,7 @@ internal fun PersonalAutopilotCard(
                     if (autopilotUnlocked) {
                         onRunPersonalAutopilot(recipe)
                     } else if (billingConfigured) {
-                        onOpenPaywall(PaywallTrigger.PREMIUM_ACTION)
+                        onOpenPaywall(PaywallTrigger.PREMIUM_ACTION, PaywallFeature.PERSONAL_AUTOPILOT)
                     }
                 }) {
                     Text(recipe.label, style = MM.type.bodyStrong, color = c.ink)
@@ -464,7 +465,7 @@ internal fun PersonalAutopilotCard(
             Spacer(Modifier.height(MM.space.s))
             Text("Part of the paid plans.", style = MM.type.caption, color = c.inkSecondary)
             if (billingConfigured) {
-                TextAction("See plans", onClick = { onOpenPaywall(PaywallTrigger.PREMIUM_ACTION) })
+                TextAction("See plans", onClick = { onOpenPaywall(PaywallTrigger.PREMIUM_ACTION, PaywallFeature.PERSONAL_AUTOPILOT) })
             }
         }
     }

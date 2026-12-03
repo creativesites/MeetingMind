@@ -69,7 +69,7 @@ import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 
 /** Entry point: wires the two view models and the sheets around [CircleHomeContent]. */
 @Composable
-fun CircleHomeScreen(circleId: String, onBack: () -> Unit) {
+fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: () -> Unit = {}) {
     val context = LocalContext.current
     val repo = remember { Circles2.repository(context) }
     val home: CircleHomeViewModel = viewModel(key = "circle_home_$circleId", factory = CircleHomeViewModel.Factory(circleId, repo))
@@ -120,6 +120,15 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit) {
     val now = remember(state.posts, chatState.messages) { System.currentTimeMillis() }
 
     LaunchedEffect(home) { home.messages.collect { snackbar.showSnackbar(it) } }
+    // The second leader of a church circle: one uninvited offer, through the paywall gate.
+    LaunchedEffect(home) {
+        home.churchSecondLeader.collect {
+            if (com.craftflowtechnologies.meetingmind.core.billing.PaywallGate.mayShow(context, com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger.CHURCH)) {
+                com.craftflowtechnologies.meetingmind.core.billing.PaywallGate.markShown(context, com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger.CHURCH)
+                onOpenChurchPlans()
+            }
+        }
+    }
     LaunchedEffect(chat) { chat.notices.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(circleId) {
         com.craftflowtechnologies.meetingmind.core.circles2.CirclesNotifier.foregroundAlerts.collect { alert ->

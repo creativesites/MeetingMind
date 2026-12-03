@@ -58,6 +58,7 @@ import com.craftflowtechnologies.meetingmind.ai.automation.AutopilotWorkspace
 import com.craftflowtechnologies.meetingmind.ai.common.AiResult
 import com.craftflowtechnologies.meetingmind.ai.common.describeFailure
 import com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger
+import com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature
 import com.craftflowtechnologies.meetingmind.core.ui.mm.AiCopyButton
 import com.craftflowtechnologies.meetingmind.core.ui.mm.HeroCard
 import com.craftflowtechnologies.meetingmind.core.ui.mm.MMCard
@@ -90,7 +91,7 @@ private sealed interface AutopilotUiState {
 fun AutopilotSheet(
     target: AutopilotTarget,
     onDismiss: () -> Unit,
-    onOpenPaywall: (PaywallTrigger) -> Unit,
+    onOpenPaywall: (PaywallTrigger, PaywallFeature?) -> Unit,
     onOpenNote: (String) -> Unit = {},
     /** Opened from Work: only the Work recipes (Executive Debrief, Client & Deal Sync) are offered. */
     workOnly: Boolean = false
@@ -127,7 +128,7 @@ fun AutopilotSheet(
 
     fun triggerRun(gathered: AutopilotContext, recipe: AutopilotRecipe) {
         if (!gathered.unlocked) {
-            onOpenPaywall(PaywallTrigger.PREMIUM_ACTION)
+            onOpenPaywall(PaywallTrigger.PREMIUM_ACTION, PaywallFeature.AUTOPILOT)
             return
         }
         tasksCommitted = null
@@ -262,7 +263,7 @@ fun AutopilotSheet(
                     } else {
                         PrimaryButton(
                             text = "Unlock Autopilot Workflows",
-                            onClick = { onOpenPaywall(PaywallTrigger.PREMIUM_ACTION) },
+                            onClick = { onOpenPaywall(PaywallTrigger.PREMIUM_ACTION, PaywallFeature.AUTOPILOT) },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }

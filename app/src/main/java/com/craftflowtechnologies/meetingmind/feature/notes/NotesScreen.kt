@@ -164,7 +164,7 @@ fun NotesScreen(
     @Suppress("UNUSED_PARAMETER") onOpenWork: (() -> Unit)? = null,
     onOpenTrash: () -> Unit = {},
     onRecord: (() -> Unit)? = null,
-    onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger) -> Unit = {}
+    onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger, com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature?) -> Unit = { _, _ -> }
 ) {
     val library = viewModel.library
     val holder = viewModel<NotesStateHolder>(key = "notes-library-" + viewModel.scope.toString())
@@ -493,9 +493,9 @@ fun NotesScreen(
             com.craftflowtechnologies.meetingmind.feature.synthesis.DeepSynthesisSheet(
                 target = com.craftflowtechnologies.meetingmind.feature.synthesis.DeepSynthesisTarget.Notebook(nb.id),
                 onDismiss = { showDeepSynthesis = false },
-                onOpenPaywall = { trigger ->
+                onOpenPaywall = { trigger, feature ->
                     showDeepSynthesis = false
-                    onOpenPaywall(trigger)
+                    onOpenPaywall(trigger, feature)
                 },
                 onOpenNote = { nId ->
                     showDeepSynthesis = false

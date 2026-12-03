@@ -1,6 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.personal
 
 import com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger
+import com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature
 import com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenPageHeader
 import com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenPlace
 import com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenTheme
@@ -148,7 +149,7 @@ fun GardenPlaceScreen(
     onOpenPlace: (GardenPlace) -> Unit,
     onBack: () -> Unit,
     onHome: () -> Unit,
-    onOpenPaywall: (PaywallTrigger) -> Unit
+    onOpenPaywall: (PaywallTrigger, PaywallFeature?) -> Unit
 ) {
     GardenTheme {
         GardenPlaceContent(
@@ -182,7 +183,7 @@ private fun GardenPlaceContent(
     onBack: () -> Unit,
     onHome: () -> Unit,
     autopilotUnlocked: Boolean,
-    onOpenPaywall: (PaywallTrigger) -> Unit
+    onOpenPaywall: (PaywallTrigger, PaywallFeature?) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
