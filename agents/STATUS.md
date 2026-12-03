@@ -16,16 +16,14 @@ Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
   - Inbox and item.
   - Ask: one design for the screen and the sheet, with numbered sources and "no source, no answer".
   - Also Brief, Weekly review and Work settings.
-- **Data gaps (left out, not faked):**
-  - Decision "replaced by" links: FindingRow has no supersedes field.
-  - Note length and key moments on Notes cards.
-  - Per-day meeting counts in Weekly review: it uses the recent list.
-  - Week totals on the Friday card: it shows current counts.
-  - A per-event Prepare reminder.
-  - An inline voice recorder in the Inbox: Voice imports a file.
-  - Wrap-up Undo of a dropped change or signal: there is no un-dismiss.
-  - Settings with no store field: nudges, quiet hours, speaker recognition.
-- **Prepare from the Work page:** callers pass no `onRecordInto` or `onOpenNote`, so the sheet there has no Record button and its materials can't be tapped.
+- **Data gaps, now built (2026-12-03):** how each works and its limits are in `docs/WORK_ALIVE_DATA.md`. No schema change (still 35).
+  - Prepare from the Work page and the Professional home: Record and materials work in the sheet.
+  - A per-meeting Prepare reminder; quiet hours (off by default); a "Suggest nudges" switch.
+  - Recognise voices I have named: on this phone, off by default, a suggestion only; prints excluded from backup (see `docs/DATA_SAFETY.md`).
+  - Decision "replaced" and "replaced by" links; Wrap-up Undo of a dropped change or signal.
+  - Notes cards: length, key moments, decision and promise counts.
+  - Real week figures: towers per work day in the Weekly review (its figures stay on the last seven days); the Friday card.
+  - Inbox: record a voice note in place.
 - **Verified:**
   - `compileDebugKotlin`. Full unit suite: 4893 tests, the 12 known failures, plus `BottomBarTest` and `PersonalHomeStyleTest.personal_home_dark` failing intermittently in the full run; both pass alone and in the run before.
   - Work screenshot goldens re-recorded and looked at: today, projects, inbox, prepare, wrap-up.
