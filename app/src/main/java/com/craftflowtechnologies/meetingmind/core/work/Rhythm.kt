@@ -40,11 +40,28 @@ object WorkWindow {
 
     private fun minute(now: LocalDateTime) = now.hour * 60 + now.minute
 
-    /** Whether ordinary nudges (Pulse, Prep, Starting now) may arrive at [now]. */
-    fun open(s: WorkSettings, now: LocalDateTime) = isWorkingDay(s, now.toLocalDate()) && inWorkingHours(s, minute(now))
+    /**
+     * Whether [minuteOfDay] is inside the person's quiet hours. The window may cross midnight: 18:00 to 08:00
+     * covers the evening and the night. Equal start and end means no window.
+     */
+    fun inQuietHours(s: WorkSettings, minuteOfDay: Int): Boolean {
+        if (!s.quietHoursOn) return false
+        val start = s.quietStartMinute
+        val end = s.quietEndMinute
+        return when {
+            start == end -> false
+            start < end -> minuteOfDay in start until end
+            else -> minuteOfDay >= start || minuteOfDay < end
+        }
+    }
 
-    /** Whether the weekly review may arrive at [now]: its day, and working hours. */
-    fun openForReview(s: WorkSettings, now: LocalDateTime) = isReviewDay(s, now.toLocalDate()) && inWorkingHours(s, minute(now))
+    /** Whether ordinary nudges (Pulse, Prep, Starting now) may arrive at [now]: a working day, working hours, not quiet. */
+    fun open(s: WorkSettings, now: LocalDateTime) =
+        isWorkingDay(s, now.toLocalDate()) && inWorkingHours(s, minute(now)) && !inQuietHours(s, minute(now))
+
+    /** Whether the weekly review may arrive at [now]: its day, working hours, and not in quiet hours. */
+    fun openForReview(s: WorkSettings, now: LocalDateTime) =
+        isReviewDay(s, now.toLocalDate()) && inWorkingHours(s, minute(now)) && !inQuietHours(s, minute(now))
 
     fun isQuiet(s: WorkSettings, now: LocalDateTime) = !open(s, now)
 
@@ -85,19 +102,24 @@ object WorkNotices {
         return WorkNotice(WorkNoticeKind.MORNING, WorkNoticeKind.MORNING.id, "Your day", parts.joinToString(" · "), DeepLink.Home)
     }
 
-    /** Prep, [WorkSettings.prepLeadMinutes] before an event with people MeetingMind already knows. */
-    fun prep(s: WorkSettings, now: LocalDateTime, event: PulseEvent, line: PulseDayLine?, zone: ZoneId = ZoneId.systemDefault()): WorkNotice? {
-        if (!s.notifyPrep || !WorkWindow.open(s, now)) return null
-        if (line == null || line.firstMeeting) return null // nobody known: nothing to prepare from
+    /**
+     * Prep, [WorkSettings.prepLeadMinutes] before an event. By default only for people MeetingMind already knows,
+     * and only if [WorkSettings.notifyPrep] is on. [override] is the person's switch for this one event (null: none).
+     */
+    fun prep(s: WorkSettings, now: LocalDateTime, event: PulseEvent, line: PulseDayLine?, zone: ZoneId = ZoneId.systemDefault(), override: Boolean? = null): WorkNotice? {
+        if (!WorkWindow.open(s, now)) return null
+        val known = line != null && !line.firstMeeting
+        if (!PrepReminders.shouldPrep(override, s.notifyPrep, known)) return null
         val begin = LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(event.begin), zone)
         val minutes = java.time.Duration.between(now, begin).toMinutes()
         if (minutes < 1 || minutes > s.prepLeadMinutes) return null
-        val open = line.open
+        val open = line?.open ?: 0
+        val withLabel = line?.withLabel
         val title = if (s.profile.sensitive) "Your next meeting is in $minutes min" else "In $minutes min: ${event.title}"
         val text = when {
             s.profile.sensitive -> if (open > 0) "${plural(open, "thing")} open. Tap to prepare." else "Tap to prepare."
-            line.withLabel != null && open > 0 -> "With ${line.withLabel} · ${plural(open, "thing")} still open. Tap to prepare."
-            line.withLabel != null -> "With ${line.withLabel}. Tap to prepare."
+            withLabel != null && open > 0 -> "With $withLabel · ${plural(open, "thing")} still open. Tap to prepare."
+            withLabel != null -> "With $withLabel. Tap to prepare."
             else -> "Tap to prepare."
         }
         return WorkNotice(WorkNoticeKind.PREP, WorkNoticeKind.PREP.id + (event.key.hashCode() and 0x3F), title, text,
@@ -137,6 +159,19 @@ object WorkRhythmScheduler {
     private const val WEEKLY = "work-weekly"
     private const val TICK = "work-rhythm-tick"
 
+    /** The 15-minute check runs while Prep or Starting now is on, or while any event has its own Prepare switch. */
+    private fun needsTick(context: Context, s: WorkSettings) = s.notifyPrep || s.notifyStartNow || PrepReminderStore(context).hasAny()
+
+    private fun enqueueTick(wm: WorkManager) {
+        wm.enqueueUniquePeriodicWork(TICK, ExistingPeriodicWorkPolicy.UPDATE,
+            PeriodicWorkRequestBuilder<WorkRhythmWorker>(15, TimeUnit.MINUTES).setInputData(workDataOf(WorkRhythmWorker.KIND to WorkRhythmWorker.TICK)).build())
+    }
+
+    /** Called when the person turns on one event's Prepare switch, so the check is running. */
+    fun ensureTick(context: Context) {
+        runCatching { WorkManager.getInstance(context) }.getOrNull()?.let { enqueueTick(it) }
+    }
+
     fun handles(key: String) = key == MORNING || key == WEEKLY
 
     fun sync(context: Context, s: WorkSettings, hasWork: Boolean = true) {
@@ -145,10 +180,7 @@ object WorkRhythmScheduler {
         if (s.notifyMorning) DailyAlarms.schedule(context, MORNING, WorkWindow.clampToHours(s, s.morningMinute)) else DailyAlarms.cancel(context, MORNING)
         if (s.notifyWeekly) DailyAlarms.schedule(context, WEEKLY, WorkWindow.clampToHours(s, s.weeklyReviewMinute)) else DailyAlarms.cancel(context, WEEKLY)
         if (wm == null) return
-        if (s.notifyPrep || s.notifyStartNow) {
-            wm.enqueueUniquePeriodicWork(TICK, ExistingPeriodicWorkPolicy.UPDATE,
-                PeriodicWorkRequestBuilder<WorkRhythmWorker>(15, TimeUnit.MINUTES).setInputData(workDataOf(WorkRhythmWorker.KIND to WorkRhythmWorker.TICK)).build())
-        } else wm.cancelUniqueWork(TICK)
+        if (needsTick(context, s)) enqueueTick(wm) else wm.cancelUniqueWork(TICK)
     }
 
     fun onAlarm(context: Context, key: String) {
@@ -190,7 +222,13 @@ class WorkRhythmWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 val soon = events.filter { it.begin in nowMs - 6 * 60_000L..nowMs + (s.prepLeadMinutes + 1) * 60_000L }
                 if (soon.isEmpty()) emptyList() else {
                     val lines = pulse.today(soon).associateBy { it.event.key }
-                    soon.flatMap { e -> listOfNotNull(WorkNotices.prep(s, now, e, lines[e.key], zone), WorkNotices.startNow(s, now, e, DEFAULT_WORKFLOW, zone)) }
+                    val switches = PrepReminderStore(ctx)
+                    soon.flatMap { e ->
+                        listOfNotNull(
+                            WorkNotices.prep(s, now, e, lines[e.key], zone, switches.get(e.key)),
+                            WorkNotices.startNow(s, now, e, DEFAULT_WORKFLOW, zone)
+                        )
+                    }
                 }
             }
         }

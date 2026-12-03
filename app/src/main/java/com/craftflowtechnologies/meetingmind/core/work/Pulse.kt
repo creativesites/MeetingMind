@@ -70,7 +70,7 @@ class Pulse(
      * 3. what people owe me that is overdue, or has been open five days or more
      * 4. relationships gone quiet with things still open
      */
-    suspend fun attention(now: Long = clock(), limit: Int = 4, projectIdsToday: Set<String> = emptySet(), quietDays: Int = 21): List<AttentionRow> = withContext(Dispatchers.IO) {
+    suspend fun attention(now: Long = clock(), limit: Int = 4, projectIdsToday: Set<String> = emptySet(), quietDays: Int = 21, suggestNudges: Boolean = true): List<AttentionRow> = withContext(Dispatchers.IO) {
         val names = names()
         val endOfToday = DueDates.startOfDay(now) + DAY
         val out = mutableListOf<AttentionRow>()
@@ -111,7 +111,8 @@ class Pulse(
                 "$who · " + if (overdue) "was due ${shortDate(c.dueAt!!)}" else "open ${((now - c.createdAt) / DAY).toInt()} days",
                 itemId = c.id, taskId = c.taskId, meetingId = c.meetingId, startMs = dao.evidenceFor(c.id).firstOrNull()?.startMs,
                 entityType = entityOf(c)?.first, entityId = entityOf(c)?.second, personId = c.ownerPersonId, dueAt = c.dueAt,
-                actions = listOfNotNull(AttentionAction.NUDGE.takeIf { c.ownerPersonId != null }, if (c.meetingId != null) AttentionAction.PLAY else null, AttentionAction.OPEN)
+                // A late promise offers Nudge only when the person wants nudges suggested; the row itself stays.
+                actions = listOfNotNull(AttentionAction.NUDGE.takeIf { suggestNudges && c.ownerPersonId != null }, if (c.meetingId != null) AttentionAction.PLAY else null, AttentionAction.OPEN)
             )
         }
 
