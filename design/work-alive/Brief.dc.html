@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work: a brief</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.mm-scroll::-webkit-scrollbar,.mm-row::-webkit-scrollbar{display:none}
+.mm-scroll,.mm-row{scrollbar-width:none}
+@keyframes mmRise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes mmSheet{from{transform:translateY(100%)}to{transform:none}}
+@keyframes mmGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.a-rise{animation:mmRise .5s cubic-bezier(.2,.8,.2,1) both}
+.a-sheet{animation:mmSheet .35s cubic-bezier(.2,.8,.2,1) both}
+.a-grow{animation:mmGrow .9s cubic-bezier(.2,.8,.2,1) both;transform-origin:0 50%}
+.mm-icon{width:44px;height:44px;border-radius:22px;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none}
+.mm-chip{font:600 13px Inter,system-ui,sans-serif;min-height:40px;border-radius:20px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.mm-btn{font:600 15px Inter,system-ui,sans-serif;border:0;cursor:pointer;min-height:52px;border-radius:26px;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box}
+@media (prefers-reduced-motion: reduce){.a-grow{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <div class="mm-scroll" style="position: absolute; inset: 0; overflow-y: auto">
+    <div style="padding: 8px; display: flex; align-items: center">
+      <a href="Project.dc.html" class="mm-icon" aria-label="Back" style="color: {{t.ink}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a>
+      <span style="flex: 1"></span>
+      <button class="mm-chip" onClick="{{openShape}}" style="border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>Shape</button>
+      <button class="mm-icon" aria-label="Share brief" onClick="{{share}}" style="background: transparent; color: {{t.ink}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6"></path></svg></button>
+    </div>
+
+    <header style="padding: 0 20px">
+      <div style="font: 700 11px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: {{t.muted}}">Brief · {{audienceLabel}} · {{rangeLabel}}</div>
+      <h1 style="margin: 6px 0 0; font: 700 30px/1.08 Outfit, sans-serif">Kestrel onboarding</h1>
+      <div style="margin-top: 12px; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 18px; background: {{statusWash}}">
+        <span style="width: 12px; height: 12px; border-radius: 6px; background: #E0782F; box-shadow: 0 0 0 4px rgba(224,120,47,.25)"></span>
+        <span style="flex: 1; font: 600 14.5px/1.4 Inter, sans-serif">At risk. Launch moved to 1 March, waiting on the signed SOW.</span>
+      </div>
+    </header>
+
+    <section aria-label="Commitments" class="a-rise" style="margin: 14px 16px 0; padding: 16px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+      <div style="display: flex; justify-content: space-between; font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{t.muted}}"><span>Promises</span><span>{{keptLine}}</span></div>
+      <div style="margin-top: 10px; display: flex; height: 14px; border-radius: 7px; overflow: hidden; gap: 2px">
+        <sc-for list="{{bar}}" as="b" hint-placeholder-count="3"><span class="a-grow" style="{{b.style}}"></span></sc-for>
+      </div>
+      <div style="margin-top: 10px; display: flex; gap: 14px; flex-wrap: wrap">
+        <sc-for list="{{bar}}" as="b" hint-placeholder-count="3"><span style="display: inline-flex; align-items: center; gap: 6px; font: 600 12.5px Inter, sans-serif; color: {{t.muted}}"><span style="{{b.dot}}"></span>{{b.n}} {{b.label}}</span></sc-for>
+      </div>
+    </section>
+
+    <div style="padding: 0 16px">
+      <sc-for list="{{sections}}" as="s" hint-placeholder-count="4">
+        <section class="a-rise" style="margin-top: 12px; padding: 14px 16px 8px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+          <h2 style="margin: 0 0 4px; font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{s.ink}}">{{s.title}}</h2>
+          <sc-for list="{{s.items}}" as="it" hint-placeholder-count="2">
+            <div style="border-top: {{it.divider}}">
+              <button onClick="{{it.toggle}}" aria-expanded="{{it.openStr}}" style="width: 100%; min-height: 48px; display: flex; gap: 10px; align-items: center; padding: 10px 0; border: 0; background: transparent; color: {{t.ink}}; cursor: pointer; text-align: left">
+                <span style="flex: 1; font: 600 14.5px/1.45 Inter, sans-serif">{{it.text}}</span>
+                <span style="flex: none; font: 600 12px Inter, sans-serif; color: {{accentText}}">{{it.n}} source{{it.plural}}</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="{{it.chev}}"><path d="M6 9l6 6 6-6"></path></svg>
+              </button>
+              <sc-if value="{{it.open}}" hint-placeholder-val="{{ false }}">
+                <div class="a-rise" style="padding: 0 0 12px">
+                  <sc-for list="{{it.ev}}" as="e" hint-placeholder-count="1">
+                    <div style="display: flex; gap: 10px; align-items: flex-start; margin-top: 6px; padding: 10px; border-radius: 14px; background: {{t.soft}}">
+                      <button class="mm-icon" aria-label="Play this moment" style="width: 36px; height: 36px; flex: none; background: {{accent}}; color: #FFFFFF"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg></button>
+                      <span style="flex: 1"><span style="display: block; font: 600 12px Inter, sans-serif; color: {{t.muted}}">{{e.from}}</span><span style="display: block; margin-top: 2px; font: italic 500 13.5px/1.45 Inter, sans-serif">“{{e.quote}}”</span></span>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+            </div>
+          </sc-for>
+        </section>
+      </sc-for>
+      <p style="margin: 14px 4px 0; font: 500 12.5px/1.5 Inter, sans-serif; color: {{t.muted}}">Built from 6 meetings and 2 files. Every line links to where it was said. Nothing is written that wasn’t said or filed.</p>
+      <div style="height: 40px"></div>
+    </div>
+  </div>
+
+  <sc-if value="{{shape}}" hint-placeholder-val="{{ false }}">
+    <div onClick="{{closeShape}}" style="position: absolute; inset: 0; background: rgba(11,18,40,.45)"></div>
+    <section class="a-sheet" role="dialog" aria-label="Shape this brief" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px 22px; border-radius: 28px 28px 0 0; background: {{t.card}}">
+      <span aria-hidden="true" style="display: block; width: 40px; height: 4px; border-radius: 2px; margin: 0 auto 12px; background: {{t.line}}"></span>
+      <h2 style="margin: 0; font: 700 18px Outfit, sans-serif">Shape this brief</h2>
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+        <div style="margin-top: 14px; font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{t.muted}}">{{g.label}}</div>
+        <div class="mm-row" style="margin-top: 8px; display: flex; gap: 8px; overflow-x: auto">
+          <sc-for list="{{g.opts}}" as="o" hint-placeholder-count="3"><button class="mm-chip" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button></sc-for>
+        </div>
+      </sc-for>
+      <button class="mm-btn" onClick="{{closeShape}}" style="margin-top: 18px; width: 100%; background: {{accent}}; color: #FFFFFF">Show brief</button>
+    </section>
+  </sc-if>
+  <sc-if value="{{toastShown}}" hint-placeholder-val="{{ false }}">
+    <div class="a-rise" role="status" style="position: absolute; left: 20px; right: 20px; bottom: 24px; padding: 12px 14px; border-radius: 18px; background: #151827; color: #FFFFFF; font: 500 13.5px/1.4 Inter, sans-serif">{{toast}}</div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0"},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { open: { 'd-0': true }, shape: false, audience: 'me', range: 'month', length: 'full', toast: null }; }
+  componentWillUnmount() { clearTimeout(this.toastT); }
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  say(msg) { clearTimeout(this.toastT); this.setState({ toast: msg }); this.toastT = setTimeout(() => this.setState({ toast: null }), 2600); }
+  renderVals() {
+    const dark = (this.props.theme ?? 'light') === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const st = this.state;
+    const t = dark
+      ? { bg: '#0F1420', card: '#161E2E', line: '#263247', ink: '#F1F5F9', muted: '#A3B1C6', soft: '#1E293B' }
+      : { bg: '#F4F6FB', card: '#FFFFFF', line: '#E2E8F0', ink: '#0F172A', muted: '#475569', soft: '#EEF2F8' };
+    const accentText = dark ? this.mix(accent, '#FFFFFF', 0.45) : this.mix(accent, '#000000', 0.18);
+    const ok = '#16A34A', warn = '#E0782F', late = '#DC2626';
+    const forClient = st.audience === 'client';
+    const short = st.length === 'short';
+    const S = [
+      { id: 'd', title: 'Decided', c: '#7C5CE0', items: [
+        ['Launch on 1 March, not 1 February', [['Client call · today · 12:47', 'Let’s say the first of March and keep it.']]],
+        ['Check-ins become weekly', [['Client call · today · 44:10', 'Weekly, Thursdays at ten. Same link.']]],
+        ['Status goes out by Friday noon', [['Client call · today · 51:02', 'If we have it by Friday lunchtime we can plan Monday.']]]
+      ] },
+      { id: 'w', title: 'Waiting on Kestrel', c: warn, items: [
+        ['Signed SOW, six days late', [['SOW walkthrough · 17 Oct · 38:20', 'We’ll have it signed by the end of November.'], ['Client call · today · 05:31', 'Legal has it. This week, I promise.']]],
+        ['Brand assets from Priya, due Friday', [['Check-in · 17 Nov · 14:02', 'I’ll send the brand folder before the fifth.']]]
+      ] },
+      { id: 'o', title: forClient ? 'From our side' : 'You owe', c: accent, items: [['Revised SOW with SSO priced separately, Friday', [['Client call · today · 33:15', 'Amara, can you put SSO as its own line?']]]] },
+      { id: 'q', title: 'Still open', c: t.muted, items: [['Does Kestrel need SSO at launch?', [['Client call · today · 31:04', 'Nice to have, not a blocker.']]], ['Who signs off the data migration?', [['Check-in · 17 Nov · 19:44', 'Let me find out who owns that on our side.']]]] }
+    ];
+    const sections = S.filter((s) => !(forClient && s.id === 'q' && short)).map((s) => {
+      const items = (short ? s.items.slice(0, 1) : s.items);
+      return { title: s.title, ink: dark ? this.mix(s.c, '#FFFFFF', 0.4) : (s.c === t.muted ? t.muted : this.mix(s.c, '#000000', 0.2)),
+        items: items.map(([text, ev], i) => {
+          const id = s.id + '-' + i, open = !!st.open[id];
+          return { text, ev: ev.map(([from, quote]) => ({ from, quote })), n: String(ev.length), plural: ev.length > 1 ? 's' : '', open, openStr: String(open),
+            divider: i ? '1px solid ' + t.line : '0',
+            chev: 'flex:none;color:' + t.muted + ';transition:transform .2s;transform:rotate(' + (open ? 180 : 0) + 'deg)',
+            toggle: () => this.setState({ open: Object.assign({}, st.open, { [id]: !open }) }) };
+        }) };
+    });
+    const B = [[5, 'kept', ok], [3, 'open', warn], [1, 'late', late]];
+    const total = B.reduce((a, b) => a + b[0], 0);
+    const bar = B.map(([n, label, c], i) => ({ n: String(n), label, style: 'display:block;height:100%;flex:' + n + ';background:' + c + ';animation-delay:' + (0.1 + i * 0.15) + 's', dot: 'width:10px;height:10px;border-radius:5px;background:' + c }));
+    const G = [
+      ['audience', 'Who is it for', [['me', 'Just me'], ['team', 'My team'], ['client', 'Kestrel']]],
+      ['range', 'Covering', [['week', 'This week'], ['month', 'This month'], ['all', 'Since kick-off']]],
+      ['length', 'Length', [['short', 'Short'], ['full', 'Full']]]
+    ];
+    const lab = (g, v) => G.find((x) => x[0] === g)[2].find((o) => o[0] === v)[1];
+    return {
+      t, accent, accentText,
+      audienceLabel: lab('audience', st.audience), rangeLabel: lab('range', st.range).toLowerCase(),
+      statusWash: dark ? this.mix(warn, '#161E2E', 0.78) : this.mix(warn, '#FFFFFF', 0.86),
+      keptLine: '5 of ' + total + ' kept', bar, sections,
+      shape: st.shape, openShape: () => this.setState({ shape: true }), closeShape: () => this.setState({ shape: false }),
+      groups: G.map(([k, label, opts]) => ({ label, opts: opts.map(([v, l]) => {
+        const on = st[k] === v;
+        return { label: l, on: String(on), pick: () => this.setState({ [k]: v }), style: on ? 'border:0;background:' + t.ink + ';color:' + t.bg : 'border:1px solid ' + t.line + ';background:' + t.card + ';color:' + t.ink };
+      }) })),
+      share: () => this.say(forClient ? 'Ready to send to Kestrel. Your private notes are left out.' : 'Copied as text with links to each moment.'),
+      toastShown: !!st.toast, toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

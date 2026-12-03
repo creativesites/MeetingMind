@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work: Prepare for Design sync</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.mm-scroll::-webkit-scrollbar{display:none}
+.mm-scroll{scrollbar-width:none}
+@keyframes mmRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes mmPulse{0%{transform:scale(1);opacity:.6}100%{transform:scale(2.4);opacity:0}}
+@keyframes mmWave{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+.a-rise{animation:mmRise .55s cubic-bezier(.2,.8,.2,1) both}
+.a-pulse{animation:mmPulse 2s ease-out infinite}
+.a-wave{animation:mmWave .9s ease-in-out infinite;transform-origin:50% 50%}
+.mm-btn{font:600 14px Inter,system-ui,sans-serif;border:0;cursor:pointer;min-height:44px;border-radius:22px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-sizing:border-box}
+.mm-icon{width:44px;height:44px;border-radius:22px;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none}
+@media (prefers-reduced-motion: reduce){.a-pulse,.a-wave{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <div class="mm-scroll" style="position: absolute; inset: 0; overflow-y: auto">
+
+    <!-- hero: the next tower, glowing -->
+    <section style="position: relative; height: 288px; overflow: hidden; background: linear-gradient(180deg, #4E9FF0 0%, #8CC6F6 60%, #DDEFFC 100%); color: #0B1B3A">
+      <sc-for list="{{city}}" as="b" hint-placeholder-count="10"><span aria-hidden="true" style="{{b}}"></span></sc-for>
+      <span aria-hidden="true" style="position: absolute; right: 54px; bottom: 0; width: 64px; height: 176px; border-radius: 6px 6px 0 0; background: linear-gradient(180deg, #7FA2F5, #2B4FC8); box-shadow: 0 0 0 2.5px #FFFFFF, 0 0 30px 4px rgba(62,108,240,.7)">
+        <span style="position: absolute; left: 7px; right: 7px; top: 12px; bottom: 0; background: repeating-linear-gradient(90deg, transparent 0 2px, rgba(255,255,255,.55) 2px 7px, transparent 7px 10px); -webkit-mask: repeating-linear-gradient(180deg, #000 0 6px, transparent 6px 13px); mask: repeating-linear-gradient(180deg, #000 0 6px, transparent 6px 13px)"></span>
+        <span style="position: absolute; left: 50%; top: -16px; margin-left: -1px; width: 2px; height: 16px; background: #2B4FC8"></span>
+        <span class="a-pulse" style="position: absolute; left: 50%; top: -26px; margin-left: -6px; width: 12px; height: 12px; border-radius: 6px; background: #FFB547"></span>
+        <span style="position: absolute; left: 50%; top: -24px; margin-left: -4px; width: 8px; height: 8px; border-radius: 4px; background: #FFB547; box-shadow: 0 0 10px 2px #FFB547"></span>
+      </span>
+      <div style="position: absolute; left: 8px; right: 12px; top: 8px; display: flex; align-items: center">
+        <a href="Main.dc.html" class="mm-icon" aria-label="Back to Work" style="color: #0B1B3A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a>
+        <span style="flex: 1"></span>
+        <span style="padding: 6px 12px; border-radius: 14px; background: rgba(255,255,255,.7); font: 700 12px Inter, sans-serif; backdrop-filter: blur(8px)">In 78 min</span>
+      </div>
+      <div style="position: absolute; left: 20px; top: 64px; width: 240px">
+        <div style="font: 700 11px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; opacity: .8">Prepare · Atlas redesign</div>
+        <h1 style="margin: 4px 0 0; font: 700 32px/1.05 Outfit, sans-serif">Design sync</h1>
+        <div style="margin-top: 6px; font: 500 13.5px Inter, sans-serif; opacity: .85">Today 9:30–10:15 · Meet</div>
+        <div style="margin-top: 14px; display: flex; align-items: center">
+          <sc-for list="{{guests}}" as="g" hint-placeholder-count="4"><span title="{{g.name}}" style="{{g.style}}">{{g.i}}</span></sc-for>
+          <span style="margin-left: 10px; font: 600 12.5px Inter, sans-serif">Thandi, Joel, Sarah, Tom</span>
+        </div>
+      </div>
+    </section>
+
+    <div style="position: relative; margin-top: -26px; padding: 0 16px; display: flex; flex-direction: column; gap: 14px">
+      <!-- Zuri's one-line read -->
+      <section class="a-rise" style="display: flex; gap: 10px; align-items: center; padding: 12px 14px 12px 8px; border-radius: 24px; background: {{t.card}}; border: 1px solid {{t.line}}; box-shadow: 0 20px 34px -26px rgba(15,23,42,.6)">
+        <dc-import name="Zuri" size="{{ 58 }}" accent="{{accent}}" mood="idle" hint-size="58px,58px"></dc-import>
+        <p style="margin: 0; flex: 1; font: 500 13.5px/1.45 Inter, sans-serif">Two things to settle: <b>pricing</b> and <b>who owns onboarding emails</b>. You owe Thandi one thing; she owes you one.</p>
+      </section>
+
+      <!-- last time -->
+      <section aria-labelledby="h-last" class="a-rise" style="padding: 16px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}; animation-delay: .05s">
+        <h2 id="h-last" style="margin: 0; font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{t.muted}}">Last time · Mon 24 Nov</h2>
+        <blockquote style="margin: 10px 0 0; font: 600 16px/1.45 Outfit, sans-serif">“We’re close on pricing, but let’s not lock it until Thandi has the Q1 numbers.”</blockquote>
+        <button class="mm-btn" onClick="{{playLast}}" style="margin-top: 12px; min-height: 40px; height: 40px; background: {{t.soft}}; color: {{t.ink}}">
+          <sc-if value="{{playing}}" hint-placeholder-val="{{ false }}">
+            <span style="display: flex; gap: 2px; align-items: center; height: 14px">
+              <span class="a-wave" style="width: 3px; height: 14px; border-radius: 2px; background: {{accent}}"></span>
+              <span class="a-wave" style="width: 3px; height: 14px; border-radius: 2px; background: {{accent}}; animation-delay: .15s"></span>
+              <span class="a-wave" style="width: 3px; height: 14px; border-radius: 2px; background: {{accent}}; animation-delay: .3s"></span>
+            </span>
+          </sc-if>
+          <sc-if value="{{notPlaying}}" hint-placeholder-val="{{ true }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg></sc-if>
+          {{playLabel}}
+        </button>
+      </section>
+
+      <!-- what's owed, both ways -->
+      <section aria-label="What's owed" class="a-rise" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; animation-delay: .1s">
+        <div style="padding: 14px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+          <div style="font: 700 11px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{accentText}}">You owe</div>
+          <div class="{{oweClass}}" style="margin-top: 8px; font: 600 14px/1.4 Inter, sans-serif">Q1 numbers to Thandi</div>
+          <div style="margin-top: 4px; font: 600 12px Inter, sans-serif; color: {{oweMetaInk}}">{{oweMeta}}</div>
+          <button class="mm-btn" onClick="{{toggleOwe}}" aria-pressed="{{oweDoneStr}}" style="margin-top: 10px; width: 100%; min-height: 40px; height: 40px; padding: 0 10px; background: {{oweBtnBg}}; color: {{oweBtnInk}}; font-size: 13px">{{oweBtn}}</button>
+        </div>
+        <div style="padding: 14px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+          <div style="font: 700 11px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{warnInk}}">Thandi owes</div>
+          <div style="margin-top: 8px; font: 600 14px/1.4 Inter, sans-serif">The final pricing deck</div>
+          <div style="margin-top: 4px; font: 600 12px Inter, sans-serif; color: {{danger}}">1 day late</div>
+          <button class="mm-btn" onClick="{{raise}}" style="margin-top: 10px; width: 100%; min-height: 40px; height: 40px; padding: 0 10px; background: {{t.soft}}; color: {{t.ink}}; font-size: 13px">Raise it</button>
+        </div>
+      </section>
+
+      <!-- suggested agenda -->
+      <section aria-labelledby="h-agenda" class="a-rise" style="padding: 16px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}; animation-delay: .15s">
+        <div style="display: flex; align-items: baseline; gap: 8px">
+          <h2 id="h-agenda" style="margin: 0; flex: 1; font: 700 18px Outfit, sans-serif">Suggested agenda</h2>
+          <span style="font: 500 12px Inter, sans-serif; color: {{t.muted}}">from what's still open</span>
+        </div>
+        <ol style="list-style: none; margin: 10px 0 0; padding: 0">
+          <sc-for list="{{agenda}}" as="a" hint-placeholder-count="4">
+            <li style="display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: {{a.divider}}">
+              <button role="checkbox" aria-checked="{{a.onStr}}" aria-label="{{a.label}}" onClick="{{a.toggle}}" style="width: 44px; height: 44px; margin: -6px -4px; border: 0; padding: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; flex: none">
+                <span style="{{a.num}}">{{a.n}}</span>
+              </button>
+              <div style="flex: 1; min-width: 0; opacity: {{a.op}}">
+                <div style="font: 600 14px/1.4 Inter, sans-serif">{{a.text}}</div>
+                <div style="margin-top: 2px; font: 500 12px Inter, sans-serif; color: {{a.kindInk}}">{{a.kind}}</div>
+              </div>
+            </li>
+          </sc-for>
+        </ol>
+        <button class="mm-btn" onClick="{{share}}" style="margin-top: 8px; min-height: 40px; height: 40px; padding: 0 14px; background: {{t.soft}}; color: {{t.ink}}">Send agenda to guests · {{agendaCount}} items</button>
+      </section>
+
+      <!-- material -->
+      <section aria-labelledby="h-mat" class="a-rise" style="animation-delay: .2s">
+        <h2 id="h-mat" style="margin: 4px 4px 10px; font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{t.muted}}">Material</h2>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <a href="InboxItem.dc.html" style="display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 18px; background: {{t.card}}; border: 1px solid {{t.line}}; color: {{t.ink}}; text-decoration: none">
+            <span style="width: 34px; height: 42px; border-radius: 6px; background: {{t.soft}}; border: 1px solid {{t.line}}; font: 700 9px Inter, sans-serif; color: #B91C1C; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; box-sizing: border-box">PDF</span>
+            <span style="flex: 1"><span style="display: block; font: 600 14px Inter, sans-serif">Pricing v2 draft.pdf</span><span style="display: block; font: 500 12px Inter, sans-serif; color: {{t.muted}}">From Thandi · 6 pages · filed Mon</span></span>
+          </a>
+          <a href="WrapUpDone.dc.html" style="display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 18px; background: {{t.card}}; border: 1px solid {{t.line}}; color: {{t.ink}}; text-decoration: none">
+            <span style="width: 34px; height: 42px; border-radius: 6px; background: {{accentWash}}; display: flex; align-items: center; justify-content: center; color: {{accentText}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 12h2M8 8v8M12 5v14M16 8v8M20 12h0"></path></svg></span>
+            <span style="flex: 1"><span style="display: block; font: 600 14px Inter, sans-serif">Notes · Design sync, 24 Nov</span><span style="display: block; font: 500 12px Inter, sans-serif; color: {{t.muted}}">46 min · 2 decisions · 4 promises</span></span>
+          </a>
+        </div>
+      </section>
+      <div style="height: 120px"></div>
+    </div>
+  </div>
+
+  <!-- the one prominent action -->
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px 18px; background: linear-gradient(180deg, transparent, {{t.bg}} 28%)">
+    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 0 4px">
+      <span style="flex: 1; font: 500 13px Inter, sans-serif; color: {{t.muted}}">Remind me at 9:28 to record</span>
+      <button role="switch" aria-checked="{{remindStr}}" aria-label="Remind me at 9:28 to record" onClick="{{toggleRemind}}" style="width: 52px; height: 32px; border-radius: 16px; border: 0; padding: 0; cursor: pointer; background: {{switchBg}}; position: relative; transition: background .25s">
+        <span style="position: absolute; top: 3px; left: {{knobX}}; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.25); transition: left .25s cubic-bezier(.2,.8,.2,1)"></span>
+      </button>
+    </div>
+    <button class="mm-btn" onClick="{{record}}" style="width: 100%; min-height: 58px; border-radius: 29px; background: #E11D48; color: #FFFFFF; font-size: 16px; box-shadow: 0 16px 30px -16px #E11D48">
+      <span style="width: 12px; height: 12px; border-radius: 6px; background: #FFFFFF"></span>{{recordLabel}}
+    </button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0"},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { playing: false, oweDone: false, agenda: { a1: true, a2: true, a3: true, a4: false }, remind: true, shared: false, recording: false }; }
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const dark = (this.props.theme ?? 'light') === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const st = this.state;
+    const t = dark
+      ? { bg: '#0F1420', card: '#161E2E', line: '#263247', ink: '#F1F5F9', muted: '#A3B1C6', soft: '#1E293B' }
+      : { bg: '#F4F6FB', card: '#FFFFFF', line: '#E2E8F0', ink: '#0F172A', muted: '#475569', soft: '#EEF2F8' };
+    const accentText = dark ? this.mix(accent, '#FFFFFF', 0.45) : this.mix(accent, '#000000', 0.18);
+    const accentWash = dark ? this.mix(accent, '#0F1420', 0.72) : this.mix(accent, '#FFFFFF', 0.86);
+    const danger = dark ? '#F87171' : '#B91C1C', warnInk = dark ? '#FBBF24' : '#B45309', ok = dark ? '#4ADE80' : '#15803D';
+    const rnd = (i, n) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+    const city = [];
+    for (let i = 0, x = -6; x < 420; i++) {
+      const w = 24 + rnd(i, 1) * 30, h = 40 + rnd(i, 2) * 90;
+      city.push('position:absolute;left:' + x.toFixed(0) + 'px;bottom:0;width:' + w.toFixed(0) + 'px;height:' + h.toFixed(0) + 'px;border-radius:2px 2px 0 0;background:' + (i % 2 ? '#A9CDEB' : '#86B2DE'));
+      x += w + 3;
+    }
+    const G = [['TM', 'Thandi', '#FDE3D3', '#9A3412'], ['JA', 'Joel', '#CCF0EA', '#115E59'], ['SC', 'Sarah', '#DCE6FF', '#1E40AF'], ['TB', 'Tom', '#E2E8F0', '#334155']];
+    const guests = G.map((g, n) => ({ i: g[0], name: g[1], style: 'width:34px;height:34px;margin-left:' + (n ? -9 : 0) + 'px;border-radius:17px;border:2px solid rgba(255,255,255,.95);background:' + g[2] + ';color:' + g[3] + ';font:700 11.5px Inter,sans-serif;display:flex;align-items:center;justify-content:center' }));
+    const AG = [
+      { id: 'a1', text: 'Lock the pricing v2 date', kind: 'Still open · since 24 Nov', c: '#7C5CE0' },
+      { id: 'a2', text: 'Who owns the onboarding emails?', kind: 'Open question · Sarah asked', c: '#2F5BE0' },
+      { id: 'a3', text: 'Thandi’s pricing deck', kind: 'Owed to you · 1 day late', c: '#B45309' },
+      { id: 'a4', text: 'Q1 numbers (yours)', kind: 'You owe · due today', c: accent }
+    ];
+    let n = 0;
+    const agenda = AG.map((a, i) => {
+      const on = !!st.agenda[a.id];
+      if (on) n++;
+      return {
+        text: a.text, kind: a.kind, label: (on ? 'Remove from agenda: ' : 'Add to agenda: ') + a.text, onStr: String(on), n: on ? String(n) : '+',
+        op: on ? 1 : 0.55, divider: i ? '1px solid ' + t.line : '0',
+        kindInk: dark ? this.mix(a.c, '#FFFFFF', 0.4) : this.mix(a.c, '#000000', 0.1),
+        num: 'width:28px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;font:700 13px Inter,sans-serif;transition:all .25s;background:' + (on ? accent : 'transparent') + ';color:' + (on ? '#FFFFFF' : t.muted) + ';border:2px ' + (on ? 'solid ' + accent : 'dashed ' + t.line) + ';box-sizing:border-box',
+        toggle: () => this.setState({ agenda: Object.assign({}, st.agenda, { [a.id]: !on }) })
+      };
+    });
+    return {
+      t, accent, accentText, accentWash, danger, warnInk, city, guests, agenda, agendaCount: String(n),
+      playing: st.playing, notPlaying: !st.playing, playLabel: st.playing ? 'Playing · 0:18' : 'Play that moment',
+      playLast: () => this.setState({ playing: !st.playing }),
+      oweClass: '', oweDoneStr: String(st.oweDone), oweMeta: st.oweDone ? 'Done. Zuri will mention it.' : 'Due today', oweMetaInk: st.oweDone ? ok : danger,
+      oweBtn: st.oweDone ? 'Done' : 'Mark done', oweBtnBg: st.oweDone ? (dark ? '#0E2E1F' : '#DCF5E6') : accent, oweBtnInk: st.oweDone ? ok : '#FFFFFF',
+      toggleOwe: () => this.setState({ oweDone: !st.oweDone }),
+      raise: () => this.setState({ agenda: Object.assign({}, st.agenda, { a3: true }) }),
+      share: () => this.setState({ shared: true }),
+      remindStr: String(st.remind), switchBg: st.remind ? accent : (dark ? '#334155' : '#CBD5E1'), knobX: st.remind ? '23px' : '3px',
+      toggleRemind: () => this.setState({ remind: !st.remind }),
+      record: () => this.setState({ recording: !st.recording }),
+      recordLabel: st.recording ? 'Recording · tap to stop' : (st.shared ? 'Agenda sent · Record when it starts' : 'Record when it starts')
+    };
+  }
+}
+</script>
+</body>
+</html>

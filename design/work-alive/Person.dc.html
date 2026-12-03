@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work: a person, Thandi Mokoena</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.mm-scroll::-webkit-scrollbar,.mm-row::-webkit-scrollbar{display:none}
+.mm-scroll,.mm-row{scrollbar-width:none}
+@keyframes mmRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes mmTilt{from{transform:rotate(0)}}
+.a-rise{animation:mmRise .5s cubic-bezier(.2,.8,.2,1) both}
+.a-tilt{animation:mmTilt .9s cubic-bezier(.3,1.4,.5,1) both}
+.mm-icon{width:44px;height:44px;border-radius:22px;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none}
+.mm-act{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;font:600 12px Inter,system-ui,sans-serif;border:0;background:transparent;cursor:pointer;padding:0;min-width:60px}
+.mm-act > span:first-child{width:50px;height:50px;border-radius:25px;display:flex;align-items:center;justify-content:center}
+.mm-chip{font:600 13px Inter,system-ui,sans-serif;min-height:36px;border-radius:18px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+@media (prefers-reduced-motion: reduce){.a-tilt{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <div class="mm-scroll" style="position: absolute; inset: 0; overflow-y: auto">
+    <section style="position: relative; padding: 8px 8px 22px; background: {{heroBg}}">
+      <div style="display: flex">
+        <a href="Projects.dc.html" class="mm-icon" aria-label="Back to people" style="color: {{t.ink}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a>
+        <span style="flex: 1"></span>
+        <button class="mm-icon" aria-label="Edit person" style="background: transparent; color: {{t.ink}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"></path></svg></button>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 12px">
+        <div style="position: relative; width: 112px; height: 112px">
+          <svg width="112" height="112" viewBox="0 0 112 112" aria-hidden="true" style="position: absolute; inset: 0; transform: rotate(-90deg)">
+            <circle cx="56" cy="56" r="52" fill="none" stroke="{{t.line}}" stroke-width="6"></circle>
+            <circle cx="56" cy="56" r="52" fill="none" stroke="{{accent}}" stroke-width="6" stroke-linecap="round" stroke-dasharray="{{ringYou}}"></circle>
+            <circle cx="56" cy="56" r="52" fill="none" stroke="#E0782F" stroke-width="6" stroke-linecap="round" stroke-dasharray="{{ringThem}}" stroke-dashoffset="{{ringThemOff}}"></circle>
+          </svg>
+          <span style="position: absolute; inset: 12px; border-radius: 50%; background: #FDE3D3; color: #9A3412; display: flex; align-items: center; justify-content: center; font: 700 30px Outfit, sans-serif">TM</span>
+        </div>
+        <h1 style="margin: 12px 0 0; font: 700 26px/1.1 Outfit, sans-serif">Thandi Mokoena</h1>
+        <div style="margin-top: 4px; font: 500 13.5px Inter, sans-serif; color: {{t.muted}}">Head of Product · Atlas · Kestrel Foods</div>
+        <div style="margin-top: 6px; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">11 meetings together · last seen yesterday</div>
+      </div>
+      <div style="margin-top: 16px; display: flex; justify-content: space-around">
+        <button class="mm-act" onClick="{{message}}" style="color: {{t.ink}}"><span style="background: {{accentWash}}; color: {{accentText}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"></path></svg></span><span>Message</span></button>
+        <a href="Brief.dc.html" class="mm-act" style="color: {{t.ink}}"><span style="background: {{accentWash}}; color: {{accentText}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M9 12h7M9 16h5"></path></svg></span><span>Brief</span></a>
+        <a href="Prepare.dc.html" class="mm-act" style="color: {{t.ink}}"><span style="background: {{accentWash}}; color: {{accentText}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path></svg></span><span>Prepare</span></a>
+        <a href="Ask.dc.html" class="mm-act" style="color: {{t.ink}}"><span style="background: {{accentWash}}; color: {{accentText}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg></span><span>Ask</span></a>
+      </div>
+    </section>
+
+    <div style="padding: 0 16px">
+      <!-- the balance: a see-saw of who owes whom -->
+      <section class="a-rise" aria-label="The balance between you" style="margin-top: 14px; padding: 16px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+        <div style="display: flex; align-items: baseline; justify-content: space-between">
+          <h2 style="margin: 0; font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{t.muted}}">Between you</h2>
+          <span style="font: 600 12.5px Inter, sans-serif; color: {{balanceInk}}">{{balanceLine}}</span>
+        </div>
+        <div style="position: relative; height: 86px; margin-top: 6px">
+          <div class="a-tilt" style="position: absolute; left: 24px; right: 24px; top: 40px; height: 6px; border-radius: 3px; background: {{t.ink}}; transform: rotate({{tilt}}); transform-origin: 50% 50%; transition: transform .6s cubic-bezier(.3,1.4,.5,1)">
+            <div style="position: absolute; left: 6px; bottom: 6px; display: flex; gap: 3px; align-items: flex-end">
+              <sc-for list="{{youBlocks}}" as="b" hint-placeholder-count="2"><span style="width: 18px; height: 18px; border-radius: 4px; background: {{accent}}"></span></sc-for>
+            </div>
+            <div style="position: absolute; right: 6px; bottom: 6px; display: flex; gap: 3px; align-items: flex-end">
+              <sc-for list="{{themBlocks}}" as="b" hint-placeholder-count="3"><span style="width: 18px; height: 18px; border-radius: 4px; background: #E0782F"></span></sc-for>
+            </div>
+          </div>
+          <span aria-hidden="true" style="position: absolute; left: 50%; top: 46px; margin-left: -12px; width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent; border-bottom: 22px solid {{t.line}}"></span>
+          <span style="position: absolute; left: 0; bottom: 0; font: 600 12px Inter, sans-serif; color: {{accentText}}">You owe {{youN}}</span>
+          <span style="position: absolute; right: 0; bottom: 0; font: 600 12px Inter, sans-serif; color: {{themInk}}">Thandi owes {{themN}}</span>
+        </div>
+        <div style="margin-top: 10px">
+          <sc-for list="{{owes}}" as="o" hint-placeholder-count="4">
+            <div style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid {{t.line}}">
+              <button aria-label="{{o.aria}}" onClick="{{o.tick}}" style="{{o.box}}"><sc-if value="{{o.done}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L19 7"></path></svg></sc-if></button>
+              <div style="flex: 1; min-width: 0">
+                <div style="font: 600 14px/1.35 Inter, sans-serif; text-decoration: {{o.strike}}; opacity: {{o.fade}}">{{o.title}}</div>
+                <div style="margin-top: 2px; font: 500 12px Inter, sans-serif; color: {{o.metaInk}}">{{o.who}} · {{o.meta}}</div>
+              </div>
+              <sc-if value="{{o.canNudge}}" hint-placeholder-val="{{ false }}"><button class="mm-chip" onClick="{{o.nudge}}" style="border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}">{{o.nudgeLabel}}</button></sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+
+      <div role="tablist" aria-label="About Thandi" style="margin-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 18px; background: {{t.soft}}">
+        <sc-for list="{{tabs}}" as="tb" hint-placeholder-count="3"><button role="tab" aria-selected="{{tb.on}}" onClick="{{tb.pick}}" style="{{tb.style}}">{{tb.label}}</button></sc-for>
+      </div>
+
+      <sc-if value="{{isTalks}}" hint-placeholder-val="{{ true }}">
+        <sc-for list="{{talks}}" as="c" hint-placeholder-count="4">
+          <a href="Notes.dc.html" class="a-rise" style="display: block; margin-top: 10px; padding: 14px 16px; border-radius: 20px; background: {{t.card}}; border: 1px solid {{t.line}}; color: {{t.ink}}; text-decoration: none">
+            <div style="display: flex; align-items: center; gap: 8px; font: 600 12px Inter, sans-serif; color: {{t.muted}}"><span style="width: 8px; height: 8px; border-radius: 4px; background: {{c.color}}"></span>{{c.project}} · {{c.date}}<span style="flex: 1"></span>{{c.len}}</div>
+            <div style="margin-top: 6px; font: 600 15px/1.35 Inter, sans-serif">{{c.title}}</div>
+            <div style="margin-top: 8px; padding-left: 10px; border-left: 3px solid {{c.color}}; font: italic 500 13.5px/1.5 Inter, sans-serif; color: {{t.muted}}">“{{c.quote}}”</div>
+          </a>
+        </sc-for>
+      </sc-if>
+
+      <sc-if value="{{isProjects}}" hint-placeholder-val="{{ false }}">
+        <sc-for list="{{projects}}" as="p" hint-placeholder-count="2">
+          <a href="Project.dc.html" class="a-rise" style="display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 14px; border-radius: 20px; background: {{t.card}}; border: 1px solid {{t.line}}; color: {{t.ink}}; text-decoration: none">
+            <span style="{{p.tower}}"></span>
+            <span style="flex: 1; min-width: 0"><span style="display: block; font: 600 15px Inter, sans-serif">{{p.name}}</span><span style="display: block; margin-top: 2px; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">{{p.role}}</span></span>
+            <span style="font: 600 12.5px Inter, sans-serif; color: {{t.muted}}">{{p.count}}</span>
+          </a>
+        </sc-for>
+      </sc-if>
+
+      <sc-if value="{{isKnows}}" hint-placeholder-val="{{ false }}">
+        <section class="a-rise" style="margin-top: 10px; padding: 16px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+          <div style="display: flex; gap: 12px; align-items: flex-start">
+            <dc-import name="Zuri" size="{{ 44 }}" accent="{{accent}}" mood="thinking" hint-size="44px,44px"></dc-import>
+            <p style="margin: 0; font: 500 14px/1.5 Inter, sans-serif">I only know what was said in your recordings and notes. You can correct or remove any of it.</p>
+          </div>
+          <sc-for list="{{knows}}" as="k" hint-placeholder-count="4">
+            <div style="display: flex; gap: 10px; align-items: center; padding: 12px 0; border-top: 1px solid {{t.line}}; margin-top: 10px">
+              <div style="flex: 1; min-width: 0"><div style="font: 600 14px/1.4 Inter, sans-serif">{{k.fact}}</div><div style="margin-top: 2px; font: 500 12px Inter, sans-serif; color: {{t.muted}}">From {{k.src}}</div></div>
+              <button class="mm-icon" aria-label="{{k.aria}}" onClick="{{k.drop}}" style="background: transparent; color: {{t.muted}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+            </div>
+          </sc-for>
+        </section>
+      </sc-if>
+      <div style="height: 130px"></div>
+    </div>
+  </div>
+  <sc-if value="{{toastShown}}" hint-placeholder-val="{{ false }}">
+    <div class="a-rise" role="status" style="position: absolute; left: 20px; right: 20px; bottom: 124px; padding: 12px 14px; border-radius: 18px; background: #151827; color: #FFFFFF; font: 500 13.5px/1.4 Inter, sans-serif">{{toast}}</div>
+  </sc-if>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0"><dc-import name="WorkBar" active="Projects" theme="{{themeName}}" accent="{{accent}}" transparent="{{ true }}" hint-size="412px,110px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0"},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'talks', done: {}, nudged: {}, dropped: {}, toast: null }; }
+  componentWillUnmount() { clearTimeout(this.toastT); }
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  say(msg) { clearTimeout(this.toastT); this.setState({ toast: msg }); this.toastT = setTimeout(() => this.setState({ toast: null }), 2600); }
+  renderVals() {
+    const themeName = this.props.theme ?? 'light';
+    const dark = themeName === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const st = this.state;
+    const t = dark
+      ? { bg: '#0F1420', card: '#161E2E', line: '#263247', ink: '#F1F5F9', muted: '#A3B1C6', soft: '#1E293B' }
+      : { bg: '#F4F6FB', card: '#FFFFFF', line: '#E2E8F0', ink: '#0F172A', muted: '#475569', soft: '#EEF2F8' };
+    const accentText = dark ? this.mix(accent, '#FFFFFF', 0.45) : this.mix(accent, '#000000', 0.18);
+    const accentWash = dark ? this.mix(accent, '#161E2E', 0.78) : this.mix(accent, '#FFFFFF', 0.88);
+    const danger = dark ? '#F87171' : '#B91C1C', ok = dark ? '#4ADE80' : '#15803D';
+    const themInk = dark ? '#FDBA74' : '#9A3412';
+    const OWES = [
+      { id: 'o1', mine: true, title: 'Share the Q1 budget draft', meta: 'due tomorrow', late: false },
+      { id: 'o2', mine: true, title: 'Intro to the Kestrel data team', meta: 'due Fri', late: false },
+      { id: 't1', mine: false, title: 'Final copy for the onboarding screens', meta: '2 days late', late: true },
+      { id: 't2', mine: false, title: 'Sign-off on the Atlas pricing page', meta: 'due Mon', late: false },
+      { id: 't3', mine: false, title: 'Customer list for interviews', meta: 'due 12 Dec', late: false }
+    ];
+    const open = OWES.filter((o) => !st.done[o.id]);
+    const youN = open.filter((o) => o.mine).length, themN = open.length - youN;
+    const diff = themN - youN;
+    const C = 2 * Math.PI * 52, tot = Math.max(1, youN + themN);
+    const owes = OWES.map((o) => {
+      const done = !!st.done[o.id], nudged = !!st.nudged[o.id];
+      return {
+        done, title: o.title, who: o.mine ? 'You owe' : 'Thandi owes',
+        meta: done ? 'done just now' : nudged ? 'nudged just now' : o.meta,
+        metaInk: done || nudged ? ok : o.late ? danger : t.muted,
+        strike: done ? 'line-through' : 'none', fade: done ? '0.55' : '1',
+        aria: (done ? 'Mark not done: ' : 'Mark done: ') + o.title,
+        box: 'flex:none;width:44px;height:44px;margin:-6px -6px -6px -10px;border:0;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;' + 'box-shadow:inset 0 0 0 11px ' + t.card + ',inset 0 0 0 13px ' + (done ? ok : o.mine ? accent : '#E0782F') + ';border-radius:22px;background-color:' + (done ? ok : 'transparent'),
+        tick: () => this.setState({ done: Object.assign({}, st.done, { [o.id]: !done }) }),
+        canNudge: !o.mine && !done, nudgeLabel: nudged ? 'Nudged' : 'Nudge',
+        nudge: () => { if (nudged) return; this.setState({ nudged: Object.assign({}, st.nudged, { [o.id]: true }) }); this.say('Nudge ready for Thandi. It quotes her own words from 17 Nov.'); }
+      };
+    });
+    const CALLS = [
+      { project: 'Atlas redesign', color: '#3E6CF0', date: 'Yesterday', len: '32 min', title: 'Atlas weekly', quote: 'Let’s hold the pricing page until legal reads it.' },
+      { project: 'Q1 budget', color: '#7C5CE0', date: '24 Nov', len: '45 min', title: 'Budget planning', quote: 'I can live with 8 percent if design keeps its contractor.' },
+      { project: 'Atlas redesign', color: '#3E6CF0', date: '17 Nov', len: '28 min', title: 'Onboarding copy review', quote: 'I’ll have the final copy to you by the end of the month.' },
+      { project: 'Kestrel onboarding', color: '#E0782F', date: '12 Nov', len: '51 min', title: 'Kestrel planning', quote: 'Kestrel cares more about the date than the scope.' }
+    ];
+    const PROJ = [['Atlas redesign', '#3E6CF0', 'Owns the product side', '7 meetings'], ['Q1 budget', '#7C5CE0', 'Signs off the product line', '2 meetings'], ['Kestrel onboarding', '#E0782F', 'Joined twice', '2 meetings']];
+    const KNOWS = [
+      { id: 'k1', fact: 'Prefers updates in writing before calls', src: 'Atlas weekly, 3 Nov' },
+      { id: 'k2', fact: 'Signs off anything with pricing', src: 'Atlas weekly, yesterday' },
+      { id: 'k3', fact: 'Off from 22 Dec to 5 Jan', src: 'Budget planning, 24 Nov' },
+      { id: 'k4', fact: 'Reports to Sarah Chen', src: 'your note, 2 Oct' }
+    ];
+    const tabStyle = (on) => 'min-height:40px;border:0;border-radius:14px;cursor:pointer;font:600 13px Inter,sans-serif;background:' + (on ? t.card : 'transparent') + ';color:' + (on ? t.ink : t.muted) + ';box-shadow:' + (on ? '0 4px 12px -8px rgba(15,23,42,.5)' : 'none');
+    return {
+      t, themeName, accent, accentText, accentWash, themInk,
+      heroBg: dark ? 'linear-gradient(180deg,#2A1E2B,' + t.bg + ')' : 'linear-gradient(180deg,#FFEDE2,' + t.bg + ')',
+      ringYou: (C * youN / tot - 4).toFixed(1) + ' ' + C.toFixed(1),
+      ringThem: (C * themN / tot - 4).toFixed(1) + ' ' + C.toFixed(1),
+      ringThemOff: (-C * youN / tot).toFixed(1),
+      youN: String(youN), themN: String(themN),
+      tilt: Math.max(-12, Math.min(12, diff * 4)) + 'deg',
+      youBlocks: Array.from({ length: youN }, (_, i) => i), themBlocks: Array.from({ length: themN }, (_, i) => i),
+      balanceLine: diff > 0 ? 'Thandi owes you more' : diff < 0 ? 'You owe Thandi more' : 'Even',
+      balanceInk: diff > 0 ? themInk : diff < 0 ? accentText : ok,
+      owes,
+      message: () => this.say('Message drafted from your open items. You choose where it goes.'),
+      tabs: [['talks', 'Conversations'], ['projects', 'Projects'], ['knows', 'What Zuri knows']].map(([k, label]) => ({ label, on: String(st.tab === k), style: tabStyle(st.tab === k), pick: () => this.setState({ tab: k }) })),
+      isTalks: st.tab === 'talks', isProjects: st.tab === 'projects', isKnows: st.tab === 'knows',
+      talks: CALLS,
+      projects: PROJ.map(([name, c, role, count]) => ({ name, role, count, tower: 'flex:none;width:34px;height:46px;border-radius:5px 5px 2px 2px;background:repeating-linear-gradient(180deg,transparent 0 6px,rgba(255,255,255,.55) 6px 9px) 7px 8px/20px 34px no-repeat,linear-gradient(180deg,' + this.mix(c, '#FFFFFF', 0.2) + ',' + this.mix(c, '#000000', 0.15) + ')' })),
+      knows: KNOWS.filter((k) => !st.dropped[k.id]).map((k) => ({ fact: k.fact, src: k.src, aria: 'Forget: ' + k.fact, drop: () => { this.setState({ dropped: Object.assign({}, st.dropped, { [k.id]: true }) }); this.say('Forgotten. Zuri will not use it again.'); } })),
+      toastShown: !!st.toast, toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

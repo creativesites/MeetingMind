@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work: an Inbox item</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.mm-scroll::-webkit-scrollbar{display:none}
+.mm-scroll{scrollbar-width:none}
+@keyframes mmRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes mmSheet{from{transform:translateY(100%)}to{transform:none}}
+@keyframes mmDrop{0%{transform:translateY(0) scale(1)}60%{transform:translateY(130px) scale(.5)}100%{transform:translateY(150px) scale(.3);opacity:0}}
+@keyframes mmGlow{0%{box-shadow:0 0 0 0 rgba(224,120,47,.6)}100%{box-shadow:0 0 0 18px rgba(224,120,47,0)}}
+.a-rise{animation:mmRise .5s cubic-bezier(.2,.8,.2,1) both}
+.a-sheet{animation:mmSheet .35s cubic-bezier(.2,.8,.2,1) both}
+.a-drop{animation:mmDrop .7s cubic-bezier(.5,0,.6,1) both}
+.a-glow{animation:mmGlow 1s ease-out 2}
+.mm-icon{width:44px;height:44px;border-radius:22px;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none}
+.mm-btn{font:600 15px Inter,system-ui,sans-serif;border:0;cursor:pointer;min-height:52px;border-radius:26px;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-sizing:border-box}
+@media (prefers-reduced-motion: reduce){.a-drop,.a-glow{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <div class="mm-scroll" style="position: absolute; inset: 0; overflow-y: auto">
+    <div style="padding: 8px; display: flex; align-items: center">
+      <a href="Inbox.dc.html" class="mm-icon" aria-label="Back to Inbox" style="color: {{t.ink}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a>
+      <span style="flex: 1; font: 600 14px Inter, sans-serif; color: {{t.muted}}">{{headLine}}</span>
+      <button class="mm-icon" aria-label="Share" style="background: transparent; color: {{t.ink}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6"></path></svg></button>
+    </div>
+
+    <!-- the document as a stacked paper object -->
+    <section style="position: relative; height: 210px; display: flex; justify-content: center">
+      <div class="{{paperCls}}" style="position: relative; width: 150px; height: 196px">
+        <span style="position: absolute; inset: 0; transform: rotate(-6deg) translate(-10px, 6px); border-radius: 10px; background: {{t.card}}; border: 1px solid {{t.line}}"></span>
+        <span style="position: absolute; inset: 0; transform: rotate(4deg) translate(8px, 2px); border-radius: 10px; background: {{t.card}}; border: 1px solid {{t.line}}"></span>
+        <div style="position: absolute; inset: 0; border-radius: 10px; background: {{paper}}; border: 1px solid {{t.line}}; box-shadow: 0 24px 40px -24px rgba(15,23,42,.55); padding: 16px 14px; box-sizing: border-box">
+          <div style="font: 800 10px Inter, sans-serif; letter-spacing: .1em; color: #DC2626">PDF · 12 PAGES</div>
+          <div style="margin-top: 8px; font: 700 13px/1.2 Outfit, sans-serif; color: #0F172A">Statement of Work v3</div>
+          <sc-for list="{{lines}}" as="l" hint-placeholder-count="9"><span style="{{l}}"></span></sc-for>
+        </div>
+      </div>
+    </section>
+
+    <div style="padding: 0 16px">
+      <h1 style="margin: 10px 0 0; font: 700 24px/1.15 Outfit, sans-serif">Kestrel SOW v3.pdf</h1>
+      <div style="margin-top: 4px; font: 500 13px Inter, sans-serif; color: {{t.muted}}">From Marcus’s email · 20 min ago · read on your phone</div>
+
+      <sc-if value="{{filed}}" hint-placeholder-val="{{ false }}">
+        <a href="Project.dc.html" class="a-rise a-glow" style="margin-top: 14px; display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 20px; background: {{fileWash}}; color: {{t.ink}}; text-decoration: none">
+          <span style="{{pickedTower}}"></span>
+          <span style="flex: 1"><span style="display: block; font: 700 15px Inter, sans-serif">Filed to {{pickedName}}</span><span style="display: block; margin-top: 2px; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">It now sits on the project’s timeline. Open it</span></span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+        </a>
+      </sc-if>
+
+      <section class="a-rise" style="margin-top: 14px; padding: 16px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+        <h2 style="margin: 0; font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{t.muted}}">What it says</h2>
+        <p style="margin: 8px 0 0; font: 500 14.5px/1.55 Inter, sans-serif">A 12-week onboarding for Kestrel Foods, launching <b>1 March</b>. Price is unchanged from v2. New in v3: weekly check-ins and an SSO option.</p>
+        <div style="margin-top: 12px">
+          <sc-for list="{{keys}}" as="k" hint-placeholder-count="4">
+            <button onClick="{{k.go}}" style="width: 100%; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 0; border: 0; border-top: 1px solid {{t.line}}; background: transparent; color: {{t.ink}}; cursor: pointer; text-align: left">
+              <span style="{{k.pill}}">{{k.kind}}</span>
+              <span style="flex: 1; font: 600 14px/1.35 Inter, sans-serif">{{k.text}}</span>
+              <span style="font: 600 12px Inter, sans-serif; color: {{t.muted}}">p. {{k.page}}</span>
+            </button>
+          </sc-for>
+        </div>
+        <div style="margin-top: 6px; font: 500 12px Inter, sans-serif; color: {{t.muted}}">Tap a line to open that page. Nothing here becomes a task until you say so.</div>
+      </section>
+
+      <sc-if value="{{notFiled}}" hint-placeholder-val="{{ true }}">
+        <section class="a-rise" style="margin-top: 12px; padding: 16px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+          <div style="display: flex; gap: 12px; align-items: flex-start">
+            <dc-import name="Zuri" size="{{ 44 }}" accent="{{accent}}" mood="idle" badge="{{ true }}" hint-size="44px,44px"></dc-import>
+            <div style="flex: 1">
+              <div style="font: 700 15px Inter, sans-serif">This looks like {{pickedName}}</div>
+              <div style="margin-top: 3px; font: 500 13px/1.45 Inter, sans-serif; color: {{t.muted}}">{{why}}</div>
+            </div>
+          </div>
+          <div style="margin-top: 14px; display: flex; gap: 8px">
+            <button class="mm-btn" onClick="{{fileIt}}" style="flex: 1; background: {{accent}}; color: #FFFFFF">File it</button>
+            <button class="mm-btn" onClick="{{openPicker}}" style="background: {{t.soft}}; color: {{t.ink}}">Change</button>
+          </div>
+        </section>
+      </sc-if>
+      <div style="height: 40px"></div>
+    </div>
+  </div>
+
+  <sc-if value="{{picker}}" hint-placeholder-val="{{ false }}">
+    <div onClick="{{closePicker}}" style="position: absolute; inset: 0; background: rgba(11,18,40,.45)"></div>
+    <section class="a-sheet" role="dialog" aria-label="Choose a project" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px 24px; border-radius: 28px 28px 0 0; background: {{t.card}}">
+      <span aria-hidden="true" style="display: block; width: 40px; height: 4px; border-radius: 2px; margin: 0 auto 12px; background: {{t.line}}"></span>
+      <h2 style="margin: 0 0 6px; font: 700 18px Outfit, sans-serif">File it to…</h2>
+      <sc-for list="{{choices}}" as="c" hint-placeholder-count="4">
+        <button onClick="{{c.pick}}" style="width: 100%; display: flex; align-items: center; gap: 12px; min-height: 58px; border: 0; border-top: 1px solid {{t.line}}; background: transparent; color: {{t.ink}}; cursor: pointer; text-align: left; padding: 0">
+          <span style="{{c.tower}}"></span>
+          <span style="flex: 1; font: 600 15px Inter, sans-serif">{{c.name}}</span>
+          <span style="font: 600 12px Inter, sans-serif; color: {{t.muted}}">{{c.hint}}</span>
+        </button>
+      </sc-for>
+      <button style="width: 100%; min-height: 52px; margin-top: 8px; border-radius: 26px; border: 1.5px dashed {{t.line}}; background: transparent; color: {{t.ink}}; font: 600 14px Inter, sans-serif; cursor: pointer">New project</button>
+    </section>
+  </sc-if>
+  <sc-if value="{{toastShown}}" hint-placeholder-val="{{ false }}">
+    <div class="a-rise" role="status" style="position: absolute; left: 20px; right: 20px; bottom: 24px; padding: 12px 14px; border-radius: 18px; background: #151827; color: #FFFFFF; font: 500 13.5px/1.4 Inter, sans-serif">{{toast}}</div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0"},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { pick: 'kestrel', picker: false, dropping: false, filed: false, toast: null }; }
+  componentWillUnmount() { clearTimeout(this.toastT); clearTimeout(this.dropT); }
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  say(msg) { clearTimeout(this.toastT); this.setState({ toast: msg }); this.toastT = setTimeout(() => this.setState({ toast: null }), 2600); }
+  renderVals() {
+    const dark = (this.props.theme ?? 'light') === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const st = this.state;
+    const t = dark
+      ? { bg: '#0F1420', card: '#161E2E', line: '#263247', ink: '#F1F5F9', muted: '#A3B1C6', soft: '#1E293B' }
+      : { bg: '#F4F6FB', card: '#FFFFFF', line: '#E2E8F0', ink: '#0F172A', muted: '#475569', soft: '#EEF2F8' };
+    const P = {
+      kestrel: ['Kestrel onboarding', '#E0782F', 'Best match', 'It names Kestrel Foods and the 1 March launch you agreed today. v2 is already filed there.'],
+      atlas: ['Atlas redesign', '#3E6CF0', '', 'You chose this one.'],
+      budget: ['Q1 budget', '#7C5CE0', 'Mentions price', 'You chose this one.'],
+      hiring: ['Hiring: product designer', '#0E9F8E', '', 'You chose this one.']
+    };
+    const tower = (c, w) => 'flex:none;width:' + w + 'px;height:' + Math.round(w * 1.35) + 'px;border-radius:5px 5px 2px 2px;background:repeating-linear-gradient(180deg,transparent 0 5px,rgba(255,255,255,.6) 5px 8px) ' + Math.round(w * .2) + 'px 6px/' + Math.round(w * .6) + 'px ' + Math.round(w * 1.35 - 10) + 'px no-repeat,linear-gradient(180deg,' + this.mix(c, '#FFFFFF', 0.2) + ',' + this.mix(c, '#000000', 0.15) + ')';
+    const cur = P[st.pick];
+    const KIND = { date: ['Date', '#0E9F8E'], money: ['Price', '#7C5CE0'], owe: ['You owe', accent], they: ['They owe', '#E0782F'] };
+    const KEYS = [
+      ['date', 'Launch on 1 March', 2], ['money', 'R 840 000, unchanged from v2', 4],
+      ['they', 'Kestrel signs by 9 December', 11], ['owe', 'You send a weekly status, Fridays', 7]
+    ];
+    const lines = Array.from({ length: 9 }, (_, i) => 'display:block;margin-top:' + (i === 0 ? 12 : 7) + 'px;height:5px;border-radius:3px;width:' + [100, 92, 96, 70, 100, 88, 94, 60, 80][i] + '%;background:' + (i === 3 || i === 6 ? 'rgba(224,120,47,.55)' : '#E2E8F0'));
+    return {
+      t, accent,
+      headLine: st.filed ? 'Filed' : 'Inbox · 1 of 5',
+      paper: '#FFFFFF', paperCls: st.dropping ? 'a-drop' : 'a-rise', lines,
+      filed: st.filed, notFiled: !st.filed && !st.dropping,
+      pickedName: cur[0], why: cur[3], pickedTower: tower(cur[1], 34),
+      fileWash: dark ? this.mix(cur[1], '#161E2E', 0.78) : this.mix(cur[1], '#FFFFFF', 0.86),
+      keys: KEYS.map(([k, text, page]) => {
+        const c = KIND[k][1];
+        return { kind: KIND[k][0], text, page: String(page), go: () => this.say('Opens page ' + page + ' with the line highlighted.'),
+          pill: 'flex:none;min-width:62px;text-align:center;padding:4px 8px;border-radius:10px;font:700 11px Inter,sans-serif;background:' + (dark ? this.mix(c, '#161E2E', 0.75) : this.mix(c, '#FFFFFF', 0.86)) + ';color:' + (dark ? this.mix(c, '#FFFFFF', 0.45) : this.mix(c, '#000000', 0.25)) };
+      }),
+      fileIt: () => { this.setState({ dropping: true }); clearTimeout(this.dropT); this.dropT = setTimeout(() => this.setState({ dropping: false, filed: true }), 700); },
+      picker: st.picker,
+      openPicker: () => this.setState({ picker: true }), closePicker: () => this.setState({ picker: false }),
+      choices: Object.keys(P).map((k) => ({ name: P[k][0], hint: k === st.pick ? 'Selected' : P[k][2], tower: tower(P[k][1], 26), pick: () => this.setState({ pick: k, picker: false }) })),
+      toastShown: !!st.toast, toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>
