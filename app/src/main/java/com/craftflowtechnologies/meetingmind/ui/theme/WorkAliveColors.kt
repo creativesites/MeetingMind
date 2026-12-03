@@ -68,4 +68,9 @@ object WorkAliveColors {
     val KindQuestion = Color(0xFF64748B)
     val KindFile = Color(0xFFDC2626)
     val KindRisk = Color(0xFFB45309)
+
+    // AliveNotes (Work Notes tab): the paper cards that hold pinned notes, day and night, and their ink.
+    val NotesPaperDay = Color(0xFFFFF4DC)
+    val NotesPaperNight = Color(0xFFE9D9B4)
+    val NotesPaperInk = Color(0xFF2B2112)
 }
