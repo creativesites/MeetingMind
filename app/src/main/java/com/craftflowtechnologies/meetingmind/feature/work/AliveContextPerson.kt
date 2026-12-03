@@ -37,7 +37,7 @@ import com.craftflowtechnologies.meetingmind.core.ui.mm.citedAnnotatedString
 import com.craftflowtechnologies.meetingmind.core.ui.work.projectColor
 import com.craftflowtechnologies.meetingmind.core.work.ContextType
 import com.craftflowtechnologies.meetingmind.core.work.ItemKind
-import com.craftflowtechnologies.meetingmind.core.work.Note
+import com.craftflowtechnologies.meetingmind.core.model.Note
 import com.craftflowtechnologies.meetingmind.core.work.Pulse
 import com.craftflowtechnologies.meetingmind.core.work.WorkPerson
 import com.craftflowtechnologies.meetingmind.core.work.itemKind
@@ -159,7 +159,7 @@ internal fun AlivePersonBetween(page: PageData, actions: PageActions) {
                     tickColor = WorkAliveColors.KindTheyOwe,
                     onToggle = { actions.onToggle(t) },
                     onOpen = t.meetingId?.let { m -> { actions.onOpenMeeting(m, t.startMs) } },
-                    action = { AliveRowAction("Nudge") { actions.onNudge(t) } }
+                    action = { AliveRowAction("Nudge", onClick = { actions.onNudge(t) }) }
                 )
             }
             mine.forEach { t ->

@@ -53,7 +53,7 @@ import com.craftflowtechnologies.meetingmind.core.ui.work.projectColor
 import com.craftflowtechnologies.meetingmind.core.work.ContextType
 import com.craftflowtechnologies.meetingmind.core.work.ItemKind
 import com.craftflowtechnologies.meetingmind.core.work.ItemStatus
-import com.craftflowtechnologies.meetingmind.core.work.Note
+import com.craftflowtechnologies.meetingmind.core.model.Note
 import com.craftflowtechnologies.meetingmind.core.work.Pulse
 import com.craftflowtechnologies.meetingmind.core.work.TimelineEntry
 import com.craftflowtechnologies.meetingmind.core.work.itemKind
@@ -189,7 +189,7 @@ internal fun LazyListScope.aliveProjectOverview(page: PageData, actions: PageAct
                     tickColor = WorkAliveColors.KindTheyOwe,
                     onToggle = { actions.onToggle(t) },
                     onOpen = t.meetingId?.let { m -> { actions.onOpenMeeting(m, t.startMs) } },
-                    action = { AliveRowAction("Nudge") { actions.onNudge(t) } }
+                    action = { AliveRowAction("Nudge", onClick = { actions.onNudge(t) }) }
                 )
             }
         }
@@ -282,7 +282,7 @@ internal fun LazyListScope.aliveProjectOverview(page: PageData, actions: PageAct
                     title = pname,
                     detail = role.ifBlank { null },
                     onClick = { actions.onOpenContext(ContextType.PERSON, pid) },
-                    trailing = { AliveRowAction("Remove") { actions.onRemoveMember(pid) } }
+                    trailing = { AliveRowAction("Remove", onClick = { actions.onRemoveMember(pid) }) }
                 )
             }
         }
