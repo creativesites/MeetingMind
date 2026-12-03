@@ -56,8 +56,8 @@ import com.craftflowtechnologies.meetingmind.feature.importing.ImportScreen
 import com.craftflowtechnologies.meetingmind.feature.importing.ImportViewModel
 import com.craftflowtechnologies.meetingmind.feature.meetingdetail.MeetingDetailScreen
 import com.craftflowtechnologies.meetingmind.feature.meetingdetail.MeetingDetailViewModel
-import com.craftflowtechnologies.meetingmind.feature.models.ModelManagerScreen
-import com.craftflowtechnologies.meetingmind.feature.models.ModelManagerViewModel
+import com.craftflowtechnologies.meetingmind.core.setup.SetupPart
+import com.craftflowtechnologies.meetingmind.feature.phoneai.PhoneAiScreen
 import com.craftflowtechnologies.meetingmind.feature.navigation.Routes
 import com.craftflowtechnologies.meetingmind.feature.onboarding.OnboardingScreen
 import com.craftflowtechnologies.meetingmind.feature.onboarding.OnboardingViewModel
@@ -715,11 +715,10 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         }
 
         composable(Routes.SETUP) {
-            val vm: com.craftflowtechnologies.meetingmind.feature.setup.SetupViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
-            com.craftflowtechnologies.meetingmind.feature.setup.SetupScreen(
-                vm, onBack = { navController.popBackStack() },
-                onInternetMode = { navController.navigate(Routes.SETTINGS) },
-                onAdvanced = { navController.navigate(Routes.MODELS) }
+            PhoneAiScreen(
+                onBack = { navController.popBackStack() },
+                onOpenInternetMode = { navController.navigate(Routes.SETTINGS) },
+                initialJob = null
             )
         }
 
@@ -1623,13 +1622,16 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             )
         }
 
-        // AI MODELS
-        composable(Routes.MODELS) {
-            val vm: ModelManagerViewModel = viewModel()
-            ModelManagerScreen(
-                viewModel = vm,
-                onNavigateBack = { navController.popBackStack() },
-                onNavigateBottomNav = navigateToPrimary
+        // YOUR PHONE'S AI (plain Routes.MODELS navigation still lands here: the pattern's query is optional)
+        composable(
+            Routes.PHONE_AI,
+            arguments = listOf(navArgument("job") { type = NavType.StringType; nullable = true; defaultValue = null })
+        ) { entry ->
+            val job = entry.arguments?.getString("job")?.let { name -> SetupPart.entries.firstOrNull { it.name == name } }
+            PhoneAiScreen(
+                onBack = { navController.popBackStack() },
+                onOpenInternetMode = { navController.navigate(Routes.SETTINGS) },
+                initialJob = job
             )
         }
 
@@ -1724,7 +1726,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
 
     // The minimised processing screen, on the main tabs and in the notes library.
     val showPill = activeProcessing != null && !onProcessingScreen &&
-        (currentRoute in routesWithNav || currentRoute == Routes.NOTEBOOK || currentRoute == Routes.MODELS)
+        (currentRoute in routesWithNav || currentRoute == Routes.NOTEBOOK || currentRoute == Routes.MODELS || currentRoute == Routes.PHONE_AI)
     com.craftflowtechnologies.meetingmind.core.ui.ProcessingPill(
         active = activeProcessing.takeIf { showPill },
         onOpen = openProcessing,
