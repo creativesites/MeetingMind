@@ -10,6 +10,7 @@ Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
 
 ## v57 (2026-12-03): Circles accounts never lost; headers, bar, Horizon fixes
 - **Circles account recovery (founder, 2026-12-03):** a reinstalled phone comes back as the same Circles account (ANDROID_ID + Block Store key -> Worker `registerDevice` -> custom token for the same uid); a Google account gets "Welcome back… Continue with Google"; an owner/admin away 30 days is succeeded by the most senior active member (old owner stays admin). Spec and **backend checklist (DEVICE_PEPPER secret, deploy, Data safety form)**: `docs/CIRCLES_ACCOUNT_RECOVERY.md`. Worker tests 131 pass; app: DeviceRestoreTest. **Needs the Worker deployed** before it does anything; until then the app quietly skips it.
+  - **Deployed 2026-12-03:** `DEVICE_PEPPER` set (never change it), Worker version `eda63711`, tests 131/131. Left (founder): the release-build smoke test (§4 step 6) and the Data safety form (step 7).
 - **Headers:** every primary page header has the app menu button (guard: AppMenuHeaderGuardTest); the menu-only avatar is gone from the Today/Calm/Professional hero and Horizon. Horizon: glass header no longer leaves a white bar; up-next card follows the design (ring shows a short count); YouTube notes card added.
 - **Bar:** Settings is always on the bar; a full bar spans the width (icons only past six items). Glow before usage is known: a calm full orb labelled "AI". Study studio respects system bars.
 
@@ -197,6 +198,7 @@ Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
 - **Build notes for cloud sessions:** Android SDK at `/home/user/android-sdk` (needs `dl.google.com`, allowed in the "MeetingMind" environment); Gradle needs `--no-configuration-cache` here; Maven Central sometimes answers 429, so retry after a minute.
 
 ## Production readiness: S20+ review of v52-dev and fixes (2026-12-01)
+- **Online AI fixed (2026-12-03):** the proxy sent `X-Platform: android` to RevenueCat, which refuses a secret key on app requests (403, code 7243). Header removed; proxy version `c8863ef9`; `/usage` answers 200.
 - **Online AI is down for anyone on the managed proxy.** Every call with `X-RC-User` gets `503 entitlement_check_failed`, reproduced from the Mac with a made-up id (without the header: 200). The proxy's RevenueCat lookup fails for every user, so `RC_SECRET_KEY` is wrong, missing, or not a v1 secret key for the Play app's project. v51 likely works for the founder only because all-access lets an own Gemini key bypass the proxy. **Founder action:** fix the secret, redeploy, and check that `wrangler tail` shows no `entitlement_check_failed`. `worker.js` now logs the RevenueCat status in that error.
 - **The stuck-at-70% loop:** a cloud failure falls back to on-device models, the system kills the app (LOW_MEMORY in `diagnostics/exits.log`), and `resumeInterrupted` restarts the run on every open (9 restarts of one 49 s recording, 28–30 Nov). New `ProcessingAttempts` stops after 4 unfinished starts and offers Retry. A person's Retry resets the count.
 - **Fixed in the tree:**
@@ -210,7 +212,6 @@ Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
   - The Work tile's false "on your calendar" line.
   - Proxy failures are named as such, not "Gemini is unavailable".
 - **Open:**
-  - The proxy secret (founder).
   - The meeting-prep 15-minute tick runs even with no calendar access (battery).
   - Paywall polish: price on the button, BYOK wording.
   - The existing "</think>" note on the founder's phone keeps its title; rename it by hand.

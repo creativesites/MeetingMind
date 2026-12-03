@@ -60,7 +60,8 @@ async function rcPlan(rcUser, env, fetchImpl, now) {
   const cached = env.CACHE ? await env.CACHE.get(cacheKey) : null;
   if (cached) return cached;
   const res = await fetchImpl(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(rcUser)}`, {
-    headers: { Authorization: `Bearer ${env.RC_SECRET_KEY}`, 'X-Platform': 'android' }
+    // No X-Platform header: RevenueCat treats it as an app request and refuses a secret key (403, code 7243).
+    headers: { Authorization: `Bearer ${env.RC_SECRET_KEY}` }
   });
   if (!res.ok) throw new Error(`revenuecat ${res.status}`);
   const plan = L.highestPlan((await res.json())?.subscriber?.entitlements, now);
