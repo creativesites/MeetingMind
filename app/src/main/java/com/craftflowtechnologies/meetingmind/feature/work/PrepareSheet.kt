@@ -69,7 +69,9 @@ fun PrepareSheet(
      * Records a new note for the meeting, the same way the full screen does. Null: the red Record button opens
      * [onOpenFull] instead, or is hidden when there is no full screen either.
      */
-    onRecordInto: ((noteId: String, type: RecordingType, title: String) -> Unit)? = null
+    onRecordInto: ((noteId: String, type: RecordingType, title: String) -> Unit)? = null,
+    /** Opens a note listed under the meeting's materials. Null: the materials can't be tapped. */
+    onOpenNote: ((String) -> Unit)? = null
 ) {
     val settings by viewModel.settings.collectAsState()
     val pack by produceState<PrepPack?>(null, target) {
@@ -116,7 +118,8 @@ fun PrepareSheet(
             PrepareSheetContent(
                 pack = pack, prose = prose, onOpenFull = onOpenFull, onDismiss = onDismiss,
                 onOpenMeeting = onOpenMeeting, open = { itemId -> open(itemId) },
-                target = target, material = material, onRecord = record, onSetStatus = setStatus
+                target = target, material = material, onRecord = record, onSetStatus = setStatus,
+                onOpenNote = onOpenNote?.let { openNote -> { id: String -> onDismiss(); openNote(id) } }
             )
         }
     }

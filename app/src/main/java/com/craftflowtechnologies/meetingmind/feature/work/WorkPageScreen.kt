@@ -163,9 +163,11 @@ fun WorkPageScreen(
     val notesList = rememberLazyListState()
     val pulseList = rememberLazyListState()
 
+    // Prepare records into a new note for the meeting, like the full Prepare screen.
+    val prepRecord: (String, RecordingType, String) -> Unit = { id, type, title -> onRecordEvent(id, type, title, null) }
     // A Prep notification opens the sheet here, for the event it named.
     val pendingPrep by com.craftflowtechnologies.meetingmind.core.work.PendingPrepare.event.collectAsState()
-    pendingPrep?.let { e -> PrepareSheet(PrepTarget.Event(e), viewModel, onOpenMeeting, onDismiss = { com.craftflowtechnologies.meetingmind.core.work.PendingPrepare.event.value = null }) }
+    pendingPrep?.let { e -> PrepareSheet(PrepTarget.Event(e), viewModel, onOpenMeeting, onDismiss = { com.craftflowtechnologies.meetingmind.core.work.PendingPrepare.event.value = null }, onRecordInto = prepRecord, onOpenNote = onOpenNote) }
 
     // Another screen (Home's Task button) can ask for a pane; it is taken once and then cleared.
     val requestedSegment by PendingWorkSegment.request.collectAsState()
@@ -567,7 +569,7 @@ fun WorkPageScreen(
         onPick = { id -> moving.forEach { page.move(it, id) }; moving = emptyList(); selectedIds = emptySet() }, onDismiss = { moving = emptyList() }
     )
     if (asking) ScopedAskSheet(com.craftflowtechnologies.meetingmind.ai.assistant.AskScope(), viewModel, onOpenMeeting, onOpenNote, onDismiss = { asking = false })
-    preparing?.let { PrepareSheet(it, viewModel, onOpenMeeting, onDismiss = { preparing = null }) }
+    preparing?.let { PrepareSheet(it, viewModel, onOpenMeeting, onDismiss = { preparing = null }, onRecordInto = prepRecord, onOpenNote = onOpenNote) }
     nudging?.let { NudgeSheet(it, viewModel) { nudging = null } }
     editing?.let { t ->
         WorkTaskSheet(t, viewModel, onDismiss = { editing = null },
