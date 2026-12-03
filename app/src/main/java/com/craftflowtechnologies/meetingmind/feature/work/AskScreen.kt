@@ -1,33 +1,14 @@
 package com.craftflowtechnologies.meetingmind.feature.work
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,30 +17,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import com.craftflowtechnologies.meetingmind.ai.assistant.AskScope
 import com.craftflowtechnologies.meetingmind.ai.assistant.AskSource
 import com.craftflowtechnologies.meetingmind.ai.assistant.ScopedAnswer
 import com.craftflowtechnologies.meetingmind.ai.assistant.ScopedAskStreamEvent
-import com.craftflowtechnologies.meetingmind.ai.assistant.ScopedReason
-import com.craftflowtechnologies.meetingmind.core.ui.mm.AiCopyButton
-import com.craftflowtechnologies.meetingmind.core.ui.mm.AiRecoveryBanner
-import com.craftflowtechnologies.meetingmind.core.ui.mm.AiThinkingSkeleton
-import com.craftflowtechnologies.meetingmind.core.ui.mm.citedAnnotatedString
-import com.craftflowtechnologies.meetingmind.core.ui.work.CiteChip
-import com.craftflowtechnologies.meetingmind.core.ui.work.SourceChip
 import com.craftflowtechnologies.meetingmind.core.ui.work.WhereItRan
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveCard
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveLabel
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
-import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
-import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceBase
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -225,307 +196,75 @@ internal fun AskContent(
     onOpenInstant: (SourceRef) -> Unit,
     onOpenSource: (AskSource) -> Unit
 ) {
-    Scaffold(
-        containerColor = SurfaceBase,
-        bottomBar = {
-            AskInputBar(
-                text = question,
-                placeholder = "Ask about $label",
-                working = working,
-                onChange = onQuestion,
-                onSend = onSend,
-                onStop = onStop
+    val chips = buildList {
+        add(AliveAskScopeChip("Everything", selected = !entityOn) { onEntity(false) })
+        if (hasEntity) add(AliveAskScopeChip(initialLabel, selected = entityOn) { onEntity(true) })
+        add(AliveAskScopeChip("This month", selected = thisMonth) { onThisMonth() })
+    }
+    val isInstant = asked != null && instantQueryFor(asked) != null
+    val instantSlot: (@Composable () -> Unit)? = if (isInstant) {
+        @Composable {
+            InstantPanel(
+                ran = instantRan,
+                lines = instant,
+                label = label,
+                onOpen = { line -> line.itemId?.let { onOpenInstant(SourceRef(itemId = it, meetingId = line.meetingId)) } }
             )
         }
-    ) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = MM.space.l)
-                .animateContentSize()
-                .testTag("ask_screen")
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.ink) }
-                Column(Modifier.weight(1f).padding(start = MM.space.xs)) {
-                    Text("Ask", style = MM.type.heading, color = MM.colors.ink)
-                    Text("Your professional memory", style = MM.type.caption, color = MM.colors.inkMuted)
-                }
-            }
-
-            Row(
-                Modifier.padding(top = MM.space.s).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(MM.space.s)
-            ) {
-                if (hasEntity) {
-                    Chip(initialLabel, selected = entityOn) { onEntity(true) }
-                }
-                Chip("All of Work", selected = !entityOn) { onEntity(false) }
-                Chip("This month", selected = thisMonth) { onThisMonth() }
-            }
-
-            if (confidential) {
-                Text(
-                    "Confidential. Answers for this page are written on this phone only.",
-                    style = MM.type.caption,
-                    color = MM.colors.inkMuted,
-                    modifier = Modifier.padding(top = MM.space.s)
-                )
-            }
-
-            val q = asked
-            if (q == null) {
-                Text(
-                    "What do you want to know about $label?",
-                    style = MM.type.heading,
-                    color = MM.colors.ink,
-                    modifier = Modifier.padding(top = MM.space.l)
-                )
-                Text(
-                    "Answers come from your meetings, notes and files, and every line opens its source.",
-                    style = MM.type.secondary,
-                    color = MM.colors.inkSecondary,
-                    modifier = Modifier.padding(top = MM.space.xs)
-                )
-                Column(Modifier.padding(top = MM.space.m).testTag("ask_suggestions"), verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
-                    suggestedQuestions().forEach { s -> SuggestionRow(s) { onSuggest(s.text) } }
-                }
-            } else {
-                QuestionBubble(q)
-                if (instantQueryFor(q) != null) {
-                    InstantPanel(
-                        ran = instantRan,
-                        lines = instant,
-                        label = label,
-                        onOpen = { line -> line.itemId?.let { onOpenInstant(SourceRef(itemId = it, meetingId = line.meetingId)) } }
-                    )
-                } else {
-                    ModelPanel(
-                        answer = answer,
-                        streaming = streaming,
-                        working = working,
-                        label = label,
-                        confidential = confidential,
-                        onStop = onStop,
-                        onRetry = onRetry,
-                        onOpenSource = onOpenSource
-                    )
-                }
-            }
-            Spacer(Modifier.heightIn(min = MM.space.xl))
-        }
+    } else {
+        null
     }
 
-}
-
-@Composable
-private fun SuggestionRow(s: SuggestedQuestion, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = MM.radius.card,
-        color = MM.colors.surface,
-        modifier = Modifier.fillMaxWidth().heightIn(min = MMSize.minTouch)
-    ) {
-        Row(Modifier.padding(horizontal = MM.space.l, vertical = MM.space.m), verticalAlignment = Alignment.CenterVertically) {
-            Text(s.text, style = MM.type.bodyStrong, color = MM.colors.ink, modifier = Modifier.weight(1f))
-            if (s.instant != null) Text("instant", style = MM.type.caption, color = MM.colors.success)
-        }
-    }
-}
-
-@Composable
-private fun QuestionBubble(q: String) {
-    Row(Modifier.fillMaxWidth().padding(top = MM.space.m), horizontalArrangement = Arrangement.End) {
-        Surface(color = MM.colors.ink, shape = MM.radius.card) {
-            Text(
-                q,
-                style = MM.type.secondary,
-                color = MM.colors.background,
-                modifier = Modifier.padding(horizontal = MM.space.m, vertical = MM.space.s)
-            )
-        }
-    }
+    AliveAskContent(
+        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        testTag = "ask_screen",
+        scopeLabel = label,
+        scopeChips = chips,
+        question = question,
+        asked = asked,
+        working = working,
+        answer = answer,
+        streaming = streaming,
+        confidential = confidential,
+        starters = suggestedQuestions().map { it.text },
+        onQuestion = onQuestion,
+        onSend = onSend,
+        onStop = onStop,
+        onSuggest = onSuggest,
+        onRetry = onRetry,
+        onOpenSource = onOpenSource,
+        onBack = onNavigateBack,
+        instantPanel = instantSlot
+    )
 }
 
 /** Structured-query answer: the matching lines, each opening its source. No model is involved. */
 @Composable
 private fun InstantPanel(ran: Boolean, lines: List<InstantLine>, label: String, onOpen: (InstantLine) -> Unit) {
     if (!ran) {
-        Text("Looking in your record…", style = MM.type.secondary, color = MM.colors.inkMuted, modifier = Modifier.padding(top = MM.space.m))
+        Text("Looking in your record…", fontSize = 13.sp, color = MM.colors.inkMuted, modifier = Modifier.padding(top = 12.dp))
         return
     }
     if (lines.isEmpty()) {
         NoSourceCard("Nothing in ${label.lowercase()} matches that right now. When it comes up in a meeting, it will be listed here.")
         return
     }
-    WorkSectionTitle("From your record", "${lines.size}", top = MM.space.l)
-    lines.forEach { line ->
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clickable(enabled = line.itemId != null) { onOpen(line) }
-                .padding(vertical = MM.space.s)
-        ) {
-            Text(line.text, style = MM.type.bodyStrong, color = MM.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            line.detail?.let { Text(it, style = MM.type.caption, color = MM.colors.inkMuted) }
-        }
-    }
-    Row(Modifier.padding(top = MM.space.s)) { WhereItRan(onDevice = true) }
-}
-
-/** Model answer: prose with cited numbers, the sources behind them, or the reason there is none. */
-@Composable
-private fun ModelPanel(
-    answer: ScopedAnswer?,
-    streaming: String?,
-    working: Boolean,
-    label: String,
-    confidential: Boolean,
-    onStop: () -> Unit,
-    onRetry: () -> Unit,
-    onOpenSource: (AskSource) -> Unit
-) {
-    val a = answer
-    val partial = streaming
-    when {
-        a == null && !partial.isNullOrBlank() -> Column(Modifier.padding(top = MM.space.m).semantics { liveRegion = LiveRegionMode.Polite }) {
-            Text("Answering…", style = MM.type.overline, color = MM.colors.accent)
-            Text(partial, style = MM.type.body, color = MM.colors.ink, modifier = Modifier.padding(top = MM.space.xs))
-        }
-        a == null -> if (working) {
-            AiThinkingSkeleton(
-                label = "Searching ${label.lowercase()}…",
-                modifier = Modifier.padding(top = MM.space.m),
-                onStop = onStop
-            )
-        }
-        else -> Column(Modifier.padding(top = MM.space.m).semantics { liveRegion = LiveRegionMode.Polite }) {
-            val body = a.text
-            if (body != null) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Answer", style = MM.type.overline, color = MM.colors.accent, modifier = Modifier.weight(1f))
-                    AiCopyButton(text = body)
-                    // Play's AI-content policy: an answer can be reported. Confidential work stays on the phone.
-                    com.craftflowtechnologies.meetingmind.core.aireport.ReportAiAction(source = {
-                        com.craftflowtechnologies.meetingmind.core.aireport.AiReportSource(
-                            com.craftflowtechnologies.meetingmind.core.aireport.AiFeature.WORK_ASK, body,
-                            mustStayOnDevice = confidential,
-                            moreNoteIds = a.sources.mapNotNull { it.noteId },
-                            moreMeetingIds = a.sources.mapNotNull { it.meetingId }
-                        )
-                    })
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        AliveLabel("From your record", trailing = "${lines.size}")
+        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            lines.forEach { line ->
+                AliveCard(
+                    contentPadding = PaddingValues(14.dp),
+                    onClick = if (line.itemId != null) ({ onOpen(line) }) else null
+                ) {
+                    Text(
+                        line.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MM.colors.ink,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
+                    line.detail?.let { Text(it, fontSize = 12.5.sp, color = MM.colors.inkMuted, modifier = Modifier.padding(top = 3.dp)) }
                 }
-                Text(
-                    citedAnnotatedString(body, MM.colors.accent),
-                    style = MM.type.body,
-                    color = MM.colors.ink,
-                    modifier = Modifier.padding(top = MM.space.xs).testTag("ask_answer")
-                )
-                if (a.cited.isNotEmpty()) {
-                    Row(Modifier.padding(top = MM.space.s).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(MM.space.xs)) {
-                        a.cited.forEach { s -> CiteChip(n = s.key, onClick = { onOpenSource(s) }) }
-                    }
-                }
-                Row(Modifier.padding(top = MM.space.s)) { WhereItRan(onDevice = confidential) }
-            }
-            when (a.reason) {
-                ScopedReason.NO_MODEL -> AiRecoveryBanner(
-                    message = "Written answers need an AI model set up in Settings. Here is what your record holds on it:",
-                    modifier = Modifier.padding(top = MM.space.s)
-                )
-                ScopedReason.UNCITED -> NoSourceCard(
-                    "I couldn't find a sentence in your record that answers this, so I won't guess. The closest sources are listed below."
-                )
-                ScopedReason.NOTHING_FOUND -> NoSourceCard(
-                    "Nothing in ${label.lowercase()} mentions that yet. If it came up in a meeting, record or file that meeting here, then ask again."
-                )
-                ScopedReason.FAILED -> AiRecoveryBanner(
-                    message = "Ask didn't work this time. These are the sources it found:",
-                    modifier = Modifier.padding(top = MM.space.s),
-                    onRetry = onRetry
-                )
-                null -> Unit
-            }
-            val shown = when {
-                a.cited.isNotEmpty() -> a.cited
-                a.reason == ScopedReason.NOTHING_FOUND -> emptyList()
-                else -> a.sources
-            }
-            if (shown.isNotEmpty()) {
-                WorkSectionTitle(if (a.cited.isNotEmpty()) "Sources" else "Found", "${shown.size}", top = MM.space.l)
-                shown.forEach { s -> SourceLine(s) { onOpenSource(s) } }
             }
         }
-    }
-}
-
-@Composable
-private fun SourceLine(s: AskSource, onOpen: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = MM.space.xs), verticalAlignment = Alignment.Top) {
-        SourceChip(label = s.startMs?.let { formatTime(it) } ?: s.kind.label, onClick = onOpen)
-        Column(Modifier.weight(1f).padding(start = MM.space.xs)) {
-            Text(s.title, style = MM.type.caption, color = MM.colors.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(s.text, style = MM.type.secondary, color = MM.colors.ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-/** "No source, no answer": said plainly, with what to do next. */
-@Composable
-private fun NoSourceCard(message: String) {
-    Surface(
-        color = MM.colors.surfaceSunk,
-        shape = MM.radius.card,
-        modifier = Modifier.fillMaxWidth().padding(top = MM.space.m)
-    ) {
-        Column(Modifier.padding(horizontal = MM.space.l, vertical = MM.space.m)) {
-            Text("No source, no answer", style = MM.type.bodyStrong, color = MM.colors.ink)
-            Text(message, style = MM.type.secondary, color = MM.colors.inkSecondary, modifier = Modifier.padding(top = MM.space.xs))
-        }
-    }
-}
-
-@Composable
-private fun AskInputBar(
-    text: String,
-    placeholder: String,
-    working: Boolean,
-    onChange: (String) -> Unit,
-    onSend: () -> Unit,
-    onStop: () -> Unit
-) {
-    Row(
-        Modifier
-            .navigationBarsPadding()
-            .imePadding()
-            .fillMaxWidth()
-            .padding(horizontal = MM.space.l, vertical = MM.space.s),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = onChange,
-            placeholder = { Text(placeholder) },
-            singleLine = true,
-            shape = MM.radius.card,
-            modifier = Modifier.weight(1f).testTag("ask_field"),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { if (!working && text.isNotBlank()) onSend() })
-        )
-        if (working) {
-            IconButton(onClick = onStop) { Icon(Icons.Filled.Stop, contentDescription = "Stop", tint = MM.colors.accent) }
-        } else {
-            val canAsk = text.isNotBlank()
-            IconButton(onClick = onSend, enabled = canAsk) {
-                Icon(
-                    Icons.AutoMirrored.Filled.Send,
-                    contentDescription = "Ask",
-                    tint = if (canAsk) MM.colors.accent else MM.colors.inkMuted
-                )
-            }
-        }
+        Row(Modifier.padding(top = 10.dp)) { WhereItRan(onDevice = true) }
     }
 }

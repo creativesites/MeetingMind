@@ -1,26 +1,32 @@
 package com.craftflowtechnologies.meetingmind.feature.work
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import com.craftflowtechnologies.meetingmind.core.ui.work.TrustKind
 import com.craftflowtechnologies.meetingmind.core.ui.work.TrustMark
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveCard
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveEyebrow
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AlivePrimaryButton
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveSecondaryButton
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveTitle
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceBase
 
@@ -59,9 +65,9 @@ fun SourceSheet(
     val title = d?.title ?: source.title.ifBlank { "Source" }
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceBase) {
-        Column(Modifier.navigationBarsPadding().padding(horizontal = MM.space.l).padding(bottom = MM.space.m).testTag("source_sheet")) {
-            Text("SOURCE", style = MM.type.overline, color = MM.colors.inkMuted)
-            Text(title, style = MM.type.heading, color = MM.colors.ink, modifier = Modifier.padding(top = MM.space.xs))
+        Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp).testTag("source_sheet")) {
+            AliveEyebrow("Source")
+            AliveTitle(title, modifier = Modifier.padding(top = 4.dp), size = 22)
 
             val meta = listOfNotNull(
                 d?.speaker,
@@ -69,43 +75,55 @@ fun SourceSheet(
                 d?.at?.let { dayLabel(it) }
             ).joinToString(" · ")
             if (meta.isNotEmpty()) {
-                Text(meta, style = MM.type.secondary, color = MM.colors.inkSecondary, modifier = Modifier.padding(top = MM.space.xs))
+                Text(meta, fontSize = 13.sp, color = MM.colors.inkSecondary, modifier = Modifier.padding(top = 4.dp))
             }
 
-            Column(Modifier.fillMaxWidth().padding(top = MM.space.m)) {
+            AliveCard(Modifier.padding(top = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
                 if (quote != null) {
-                    Text("“$quote”", style = MM.type.body.copy(fontStyle = FontStyle.Italic), color = MM.colors.ink)
+                    Text(
+                        "“$quote”",
+                        fontSize = 17.sp,
+                        lineHeight = 25.sp,
+                        fontStyle = FontStyle.Italic,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                        color = MM.colors.ink
+                    )
                 } else {
                     Text(
                         "No quote was kept for this one. Open the transcript to hear it in context.",
-                        style = MM.type.secondary,
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp,
                         color = MM.colors.inkMuted
                     )
                 }
-            }
-
-            if (d != null) {
-                Row(Modifier.padding(top = MM.space.s), verticalAlignment = Alignment.CenterVertically) {
-                    TrustMark(if (d.reviewed) TrustKind.CONFIRMED else TrustKind.SUGGESTED)
-                }
-            }
-
-            Row(
-                Modifier.fillMaxWidth().padding(top = MM.space.l),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(MM.space.s)
-            ) {
-                if (startMs != null) {
-                    PlayChip(startMs) { meetingId?.let { onOpenInTranscript(it, startMs) } }
-                    Spacer(Modifier.weight(1f))
-                }
-                if (meetingId != null) {
-                    TextButton(onClick = { onOpenInTranscript(meetingId, startMs) }) {
-                        Text("Open in transcript", style = MM.type.bodyStrong, color = MM.colors.accent)
+                if (d != null) {
+                    Row(Modifier.padding(top = 10.dp)) {
+                        TrustMark(if (d.reviewed) TrustKind.CONFIRMED else TrustKind.SUGGESTED)
                     }
-                } else {
-                    Text("No recording for this one.", style = MM.type.secondary, color = MM.colors.inkMuted)
                 }
+            }
+
+            if (meetingId != null) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (startMs != null) {
+                        AlivePrimaryButton(
+                            "Play this moment",
+                            onClick = { onOpenInTranscript(meetingId, startMs) },
+                            icon = Icons.Rounded.PlayArrow,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    AliveSecondaryButton(
+                        "Open in transcript",
+                        onClick = { onOpenInTranscript(meetingId, startMs) },
+                        modifier = if (startMs != null) Modifier.weight(1f) else Modifier.fillMaxWidth()
+                    )
+                }
+            } else {
+                Text("No recording for this one.", fontSize = 14.sp, color = MM.colors.inkMuted, modifier = Modifier.padding(top = 16.dp))
             }
         }
     }
