@@ -1754,6 +1754,12 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         onOpenPlans = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) { launchSingleTop = true } }
     )
 
+    // A later second look at the plans, on Home only, under every cap in PaywallPolicy.
+    com.craftflowtechnologies.meetingmind.feature.paywall.SecondLookHost(
+        onHome = currentRoute == Routes.HOME,
+        onOpenPlans = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) { launchSingleTop = true } }
+    )
+
     // A once-a-period heads-up when the managed cloud allowance is nearly or fully used.
     com.craftflowtechnologies.meetingmind.feature.paywall.UsageAlertHost(
         onOpenPlans = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) { launchSingleTop = true } },

@@ -66,3 +66,16 @@ in the `GRACE` state, otherwise null. The banner itself is shown by the screen w
 - `PaywallPolicyTest`: every rule above.
 - `TrialReminderTest`: timing, quiet hours, cancelled and paid trials.
 - `BillingNoticeTest`.
+
+## Where each moment lives
+
+| Trigger | Where it appears | File |
+| --- | --- | --- |
+| `ONBOARDING` | The last onboarding screen, Free and Pro side by side | `feature/onboarding/OnboardingOfferStep.kt` |
+| `FIRST_RESULT` | A card over the first real notes, after about 10 s of reading | `feature/paywall/PaywallMoments.kt` (`PostResultOfferHost`) |
+| `PREMIUM_ACTION` | Tapping a Pro feature: the paywall opens on a preview of that feature (`PaywallFeature`) | call sites pass `Routes.paywallRoute(trigger, feature)` |
+| `USAGE_EXHAUSTED` | A sheet with Pro, notes on this phone, or wait for the reset | `feature/paywall/UsageWarning.kt` |
+| `WEEKLY_REVIEW` | One line under the first weekly review | `feature/paywall/WeeklyReviewOffer.kt` |
+| `SECOND_LOOK` | The paywall, after 20 s on Home | `feature/paywall/PaywallMoments.kt` (`SecondLookHost`) |
+| `CHURCH` | A faith circle gets its second leader; the sermon pack | `CircleHomeViewModel`, sermon-pack gate |
+| `SETTINGS` | Plans in Settings, always | Settings |

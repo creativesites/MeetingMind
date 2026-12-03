@@ -1,10 +1,15 @@
 # Status
 
-## Paywall timing and trial reminder (2026-12-03, branch `wt-pw-core`)
-- Decided: 14-day trial on the yearly Pro plan at launch, reminder 2 days before it ends (`docs/PAYWALL_TIMING.md`).
-- Built: uninvited caps in `PaywallPolicy` and `PaywallGate`, trial reminder (`TrialReminder`), `BillingNotice` for grace.
-- Tests: `PaywallPolicyTest`, `TrialReminderTest`, `BillingNoticeTest`, `ColorLiteralGuardTest`, `DesignSystemGuardTest`, `UserPreferencesManagerTest` pass. Compiles.
-- Not done: the uninvited moments for onboarding, weekly review and second look do not call `PaywallGate` yet; the Play `free-trial` offer is not created.
+## Paywall redesign, timing and the 14-day trial (2026-12-03, branch `ccr-105552cf-fosvl8`)
+- **Design:** approved 2026-12-03, boards in `design/paywall/` (README). Concept: your own skyline, one tower per recording kept.
+- **Decided:** a 14-day free trial on the yearly Pro plan at launch (the old "no trial at launch" is struck out in `docs/ONBOARDING_PAYWALL_SPEC.md`), with our own reminder 2 days before it ends. Play setup steps in `docs/RELEASE_BILLING_SETUP.md`.
+- **Built:**
+  - Paywall (`feature/paywall/`: PaywallScreen, PaywallSheets, PaywallSky, PaywallProof, PaywallCopy): dusk sky with the person's real recordings as towers, a proof line from real counts, three honest outcomes per space, yearly and monthly side by side, the trial path, More plans sheet, exit sheet, Welcome screen, and a feature preview first when opened from a Pro feature (`PaywallFeature` on the route).
+  - Moments (`PaywallMoments.kt`, `UsageWarning.kt`, `WeeklyReviewOffer.kt`): first-notes card after ~10 s of reading, allowance-used sheet with free paths (no pop-up at 80 % any more), weekly-review line, church trigger, second look on Home, feature ids at every Pro call site.
+  - Onboarding offer (`feature/onboarding/OnboardingOffer*.kt`): Free and Pro side by side at the end of onboarding.
+  - Trial card and payment-problem banner on the Horizon home (`HorizonBillingCard.kt`); trial reminder notification (`core/billing/TrialReminder.kt`).
+  - Timing caps in `PaywallPolicy` / `PaywallGate` / `PaywallSession` (rules in `docs/PAYWALL_TIMING.md`).
+- **Not done:** the Play `free-trial` offer is not created in the console. The Work Today has no trial card (Horizon only). The Learning and Personal extras are sold through `PREMIUM_ACTION` call sites, not `Capability` gates. **Not checked on a phone.**
 
 Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 53 (`1.0-v53`), Room schema 35.
 

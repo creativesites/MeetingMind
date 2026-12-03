@@ -310,3 +310,23 @@ suspend fun readNoteCounts(context: Context, meetingId: String): NoteCounts = wi
         }.getOrNull()
     )
 }
+
+/**
+ * The second look (design/paywall, Timing board): a later uninvited offer, only on Home, after the person has settled in
+ * for [SECOND_LOOK_SETTLE_MS] in this visit. [PaywallGate] decides the rest: three or more recordings, no offer for 14 days,
+ * not paused by dismissals, not already shown in this session, and the weekly and 30-day caps.
+ */
+@Composable
+fun SecondLookHost(onHome: Boolean, onOpenPlans: (PaywallTrigger) -> Unit) {
+    val context = LocalContext.current
+    LaunchedEffect(onHome) {
+        if (!onHome) return@LaunchedEffect
+        delay(SECOND_LOOK_SETTLE_MS)
+        if (!PaywallGate.mayShow(context, PaywallTrigger.SECOND_LOOK)) return@LaunchedEffect
+        PaywallGate.markShown(context, PaywallTrigger.SECOND_LOOK)
+        onOpenPlans(PaywallTrigger.SECOND_LOOK)
+    }
+}
+
+/** How long the person stays on Home before a second look may open. */
+const val SECOND_LOOK_SETTLE_MS = 20_000L
