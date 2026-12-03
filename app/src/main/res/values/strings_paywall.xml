@@ -91,4 +91,37 @@
     <string name="moment_weekly_line">What Pro would add this week: follow-ups drafted after your %1$d meetings.</string>
     <string name="moment_weekly_see_pro">See Pro</string>
     <string name="moment_weekly_close">Close</string>
+
+    <!-- Part A, the end-of-onboarding offer (feature/onboarding/OnboardingOfferStep.kt). -->
+    <string name="onboarding_offer_title">You\'re set up. How do you want to start?</string>
+    <string name="onboarding_offer_sub">Both work right away. You can change your mind at any time in Settings.</string>
+    <string name="onboarding_offer_free_title">Free</string>
+    <string name="onboarding_offer_free_price">$0, always</string>
+    <string name="onboarding_offer_free_1">Record and make notes</string>
+    <string name="onboarding_offer_free_2">A monthly cloud allowance</string>
+    <string name="onboarding_offer_free_3">Notes stay yours</string>
+    <string name="onboarding_offer_pro_title">Pro</string>
+    <string name="onboarding_offer_pro_trial">%1$d days free</string>
+    <string name="onboarding_offer_pro_monthly">%1$s a month, yearly</string>
+    <string name="onboarding_offer_pro_yearly">%1$s a year</string>
+    <string name="onboarding_offer_pro_1">Deep synthesis across your meetings</string>
+    <string name="onboarding_offer_pro_2">Follow-ups written for you</string>
+    <string name="onboarding_offer_pro_3">Tasks, Notion and Slack</string>
+    <string name="onboarding_offer_start_trial">Start %1$d free days of Pro</string>
+    <string name="onboarding_offer_start_pro">Start with Pro</string>
+    <string name="onboarding_offer_start_free">Start free</string>
+    <string name="onboarding_offer_fine_trial">Then %1$s a year. Reminder on day %2$d. Cancel any time in Google Play.</string>
+    <string name="onboarding_offer_fine_yearly">%1$s a year, renews until you cancel in Google Play.</string>
+
+    <!-- Part B, the trial card and payment banner on Home (feature/today/horizon/HorizonBillingCard.kt). -->
+    <plurals name="billing_trial_days_left">
+        <item quantity="one">%1$d day left of your free trial</item>
+        <item quantity="other">%1$d days left of your free trial</item>
+    </plurals>
+    <string name="billing_trial_progress">%1$d of %2$d days of the trial used</string>
+    <string name="billing_trial_charge">On %1$s, %2$s for the year begins. Cancel before then in Google Play and you pay nothing.</string>
+    <string name="billing_trial_keep">Keep Pro</string>
+    <string name="billing_trial_manage">Manage</string>
+    <string name="billing_payment_problem">There\'s a problem with your payment. Fix it in Google Play to keep Pro.</string>
+    <string name="billing_payment_fix">Fix</string>
 </resources>

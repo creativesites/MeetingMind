@@ -15,11 +15,13 @@ const val ONBOARDING_VERSION = 4
  * - [SETUP]: how MeetingMind thinks, Internet or on this phone. Always saved; no model catalogue here.
  * - [READY]: "You're all set": what was chosen, an optional Sign in with Google for Circles, and the first thing to
  *   do (record, a YouTube video's notes, or the on-phone download), one tap away.
+ * - [OFFER]: "How do you want to start?", Free and Pro side by side (design/paywall/Onboarding.dc.html). Never in the
+ *   route's list: [stepsWithOffer] adds it at the end only when the paywall gate allows it at the finish.
  *
  * Permissions are asked where they are used (the recorder asks for the microphone, the processing screen for
  * notifications), and the Bible and reading plan are set up in Faith, so neither is an onboarding step.
  */
-enum class OnboardingStep { WELCOME, COMPANION, SPACES, SAMPLE, SETUP, READY }
+enum class OnboardingStep { WELCOME, COMPANION, SPACES, SAMPLE, SETUP, READY, OFFER }
 
 /** How the person chose to start. */
 enum class EntryRoute { SAMPLE, RECORD }
@@ -35,6 +37,10 @@ fun stepsFor(route: EntryRoute): List<OnboardingStep> = when (route) {
     EntryRoute.RECORD -> listOf(OnboardingStep.WELCOME, OnboardingStep.COMPANION, OnboardingStep.SETUP)
     EntryRoute.SAMPLE -> listOf(OnboardingStep.WELCOME, OnboardingStep.COMPANION, OnboardingStep.SPACES, OnboardingStep.SAMPLE, OnboardingStep.SETUP, OnboardingStep.READY)
 }
+
+/** The route's steps, plus the end-of-onboarding offer when it is shown, so the progress counts it only then. */
+fun stepsWithOffer(steps: List<OnboardingStep>, offerShown: Boolean): List<OnboardingStep> =
+    if (offerShown) steps + OnboardingStep.OFFER else steps
 
 /** The spaces onboarding offers, in the order they are shown. All four start selected. */
 val OnboardingSpaces: List<NotebookSpace> = listOf(NotebookSpace.WORK, NotebookSpace.LEARNING, NotebookSpace.FAITH, NotebookSpace.PERSONAL)

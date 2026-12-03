@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -120,7 +121,9 @@ data class AppPreferencesState(
     /** Uninvited offers are paused until this time (epoch ms) after three dismissals in a row. Zero means not paused. */
     val paywallPausedUntil: Long = 0,
     /** The last usage warning shown ("<period end>:<level>"), so each level is shown once a period. */
-    val usageWarned: String? = null
+    val usageWarned: String? = null,
+    /** The end (epoch ms) of the free trial whose in-app card the person kept on "Keep Pro"; 0 when none. */
+    val trialCardDismissedFor: Long = 0
 )
 
 enum class HomeHeroDisplayMode {
@@ -203,6 +206,7 @@ class UserPreferencesManager(private val context: Context) {
     private val PAYWALL_UNINVITED_SHOWN = stringSetPreferencesKey("paywall_uninvited_shown_at")
     private val PAYWALL_PAUSED_UNTIL = androidx.datastore.preferences.core.longPreferencesKey("paywall_paused_until")
     private val USAGE_WARNED = stringPreferencesKey("usage_warned")
+    private val TRIAL_CARD_DISMISSED_FOR = longPreferencesKey("trial_card_dismissed_for")
     private val WORK_SETTINGS = stringPreferencesKey("work_settings")
     private val PULSE_SEEN_AT = androidx.datastore.preferences.core.longPreferencesKey("pulse_seen_at")
 
@@ -344,7 +348,8 @@ class UserPreferencesManager(private val context: Context) {
             paywallOnceShown = prefs[PAYWALL_ONCE_SHOWN] ?: emptySet(),
             paywallUninvitedShownAt = (prefs[PAYWALL_UNINVITED_SHOWN] ?: emptySet()).mapNotNull { it.toLongOrNull() }.sorted(),
             paywallPausedUntil = prefs[PAYWALL_PAUSED_UNTIL] ?: 0L,
-            usageWarned = prefs[USAGE_WARNED]
+            usageWarned = prefs[USAGE_WARNED],
+            trialCardDismissedFor = prefs[TRIAL_CARD_DISMISSED_FOR] ?: 0L
         )
     }
 
@@ -374,6 +379,11 @@ class UserPreferencesManager(private val context: Context) {
                 it[PAYWALL_UNINVITED_SHOWN] = (it[PAYWALL_UNINVITED_SHOWN] ?: emptySet()) + nowMs.toString()
             }
         }
+    }
+
+    /** "Keep Pro" on the trial card: that trial's card stays hidden (a later trial shows its own card). */
+    suspend fun dismissTrialCard(trialEndsAtMs: Long) {
+        context.dataStore.edit { it[TRIAL_CARD_DISMISSED_FOR] = trialEndsAtMs }
     }
 
     suspend fun markUsageWarned(tag: String) {
