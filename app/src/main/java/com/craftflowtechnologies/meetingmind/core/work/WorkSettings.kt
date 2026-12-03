@@ -115,7 +115,9 @@ data class WorkSettings(
     // Privacy (§8.6)
     /** Work recordings are processed on the phone even when Internet mode is on. */
     val onDeviceOnly: Boolean = false,
-    val consentReminder: Boolean = true
+    val consentReminder: Boolean = true,
+    /** Recognise a voice the person has named, in later meetings. Its voice print stays on this phone. Off by default. */
+    val recogniseVoices: Boolean = false
 ) {
     val terms: Terms get() = termsOverride ?: profile.terms
 
@@ -141,7 +143,7 @@ data class WorkSettings(
         put("nStart", notifyStartNow); put("nWeekly", notifyWeekly); put("weeklyAt", weeklyReviewMinute)
         put("tone", tone.name); put("signOff", signOff); put("signature", signature)
         defaultChannel?.let { put("channel", it.name) }
-        put("footer", footer); put("onDevice", onDeviceOnly); put("consent", consentReminder)
+        put("footer", footer); put("onDevice", onDeviceOnly); put("consent", consentReminder); put("voices", recogniseVoices)
     }.toString()
 
     companion object {
@@ -191,7 +193,8 @@ data class WorkSettings(
                     defaultChannel = o.optString("channel").takeIf { it.isNotEmpty() }?.let { enumOr(it, Channel.SHARE) },
                     footer = o.optBoolean("footer", true),
                     onDeviceOnly = o.optBoolean("onDevice", false),
-                    consentReminder = o.optBoolean("consent", true)
+                    consentReminder = o.optBoolean("consent", true),
+                    recogniseVoices = o.optBoolean("voices", false)
                 )
             }.getOrDefault(WorkSettings())
         }

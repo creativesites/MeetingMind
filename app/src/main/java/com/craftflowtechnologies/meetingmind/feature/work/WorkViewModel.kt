@@ -43,6 +43,8 @@ import com.craftflowtechnologies.meetingmind.core.work.WorkPerson
 import com.craftflowtechnologies.meetingmind.core.work.OPEN_TASK_LIMIT
 import com.craftflowtechnologies.meetingmind.core.work.WorkRepository
 import com.craftflowtechnologies.meetingmind.core.work.WorkSettings
+import com.craftflowtechnologies.meetingmind.ai.voiceprint.FileVoicePrintStore
+import com.craftflowtechnologies.meetingmind.ai.voiceprint.voicePrintFile
 import com.craftflowtechnologies.meetingmind.core.work.WorkTask
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -600,7 +602,12 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun pairKey(a: WorkPerson, b: WorkPerson) = listOf(a.id, b.id).sorted().joinToString("|")
 
-    fun updateSettings(change: (WorkSettings) -> WorkSettings) = viewModelScope.launch { prefs.updateWorkSettings(change) }
+    fun updateSettings(change: (WorkSettings) -> WorkSettings) = viewModelScope.launch {
+        var voicesTurnedOff = false
+        prefs.updateWorkSettings { old -> change(old).also { voicesTurnedOff = old.recogniseVoices && !it.recogniseVoices } }
+        // Turning recognition off deletes the voice prints, so nothing stays after the person said no.
+        if (voicesTurnedOff) FileVoicePrintStore(voicePrintFile(getApplication())).clear()
+    }
 
     private companion object {
         const val NOT_SAME = "not_same_people"

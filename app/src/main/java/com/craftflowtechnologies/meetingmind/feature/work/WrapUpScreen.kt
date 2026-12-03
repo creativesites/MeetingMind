@@ -295,7 +295,9 @@ fun WrapUpScreen(
             meetingId = meeting?.id
         )
     }
-    if (naming) NameSpeakersSheet(speakers, with.map { it.name }, onDismiss = { naming = false },
+    LaunchedEffect(naming) { if (naming) viewModel.loadVoiceHints() }
+    val voiceHints by viewModel.voiceHints.collectAsState()
+    if (naming) NameSpeakersSheet(speakers, with.map { it.name }, voiceHints, onDismiss = { naming = false },
         onRename = { s, n -> viewModel.renameSpeaker(s, n) }, onMe = { viewModel.speakerIsMe(it) }, onPlay = onPlay)
     if (projectPicker) {
         ModalBottomSheet(onDismissRequest = { projectPicker = false }, containerColor = SurfaceBase) {
@@ -630,6 +632,8 @@ private fun HintRow(onDismiss: () -> Unit) {
 internal fun NameSpeakersSheet(
     speakers: List<Speaker>,
     suggestions: List<String>,
+    /** Speaker id → a name whose voice matches (on-device only). Shown as "Is this …?"; pre-fills the field, saves nothing. */
+    voiceHints: Map<String, String>,
     onDismiss: () -> Unit,
     onRename: (Speaker, String) -> Unit,
     onMe: (Speaker) -> Unit,
@@ -653,6 +657,7 @@ internal fun NameSpeakersSheet(
                     )
                     FlowRow(Modifier.padding(top = MM.space.xs), horizontalArrangement = Arrangement.spacedBy(MM.space.xs), verticalArrangement = Arrangement.spacedBy(MM.space.xs)) {
                         Chip("That's me", color = Accent) { onMe(s) }
+                        voiceHints[s.id]?.takeIf { text.isEmpty() }?.let { hint -> Chip("Is this $hint?") { text = hint } }
                         suggestions.distinct().filter { !it.equals(s.customName, true) }.take(5).forEach { n -> Chip(n) { text = n; onRename(s, n) } }
                     }
                 }
