@@ -80,7 +80,8 @@ internal fun AliveNotesNoteCard(
             )
             .padding(16.dp)
     ) {
-        if (audio) AliveNoteWaveform(item.id, color)
+        val lengthLine = if (audio) noteLengthLine(item) else null
+        if (audio) AliveNoteWaveform(item.id, color, keyMoments = if (lengthLine != null) item.keyMoments else emptyList())
 
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
@@ -99,6 +100,12 @@ internal fun AliveNotesNoteCard(
                     Text(
                         item.preview, color = c.inkSecondary, fontSize = 13.sp, lineHeight = 19.sp,
                         maxLines = if (audio) 2 else 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+                if (lengthLine != null) {
+                    Text(
+                        lengthLine, color = c.inkMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp)
                     )
                 }
             }

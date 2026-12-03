@@ -297,6 +297,19 @@ interface WorkDao {
         WHERE t.deletedAt IS NULL AND t.doneAt IS NULL AND (t.noteId IS NULL OR t.noteId != m.noteId) AND m.noteId IN (:ids) GROUP BY m.noteId""")
     suspend fun openMeetingTaskCountsForNotes(ids: List<String>): List<NoteTaskCount>
 
+    /** Every recording of these notes, with each of its marks (one row per mark, or one with a null mark). Ordered as the note plays. */
+    @Query("""SELECT m.noteId AS noteId, m.id AS meetingId, m.durationMs AS durationMs, r.timestampMs AS markerMs
+        FROM meetings m LEFT JOIN recording_markers r ON r.meetingId = m.id
+        WHERE m.noteId IN (:ids) ORDER BY m.noteId, m.recordingOrder, m.createdAt, m.id, r.timestampMs""")
+    suspend fun recordingRowsForNotes(ids: List<String>): List<NoteRecordingRow>
+
+    /** Decisions in force and commitments not cancelled, counted per note through the recording they were found in. */
+    @Query("""SELECT m.noteId AS noteId, i.kind AS kind, COUNT(*) AS count FROM items i JOIN meetings m ON m.id = i.meetingId
+        WHERE i.deletedAt IS NULL AND m.noteId IN (:ids)
+        AND ((i.kind = 'DECISION' AND i.status IN ('PROPOSED', 'ACTIVE')) OR (i.kind = 'COMMITMENT' AND i.status != 'CANCELLED'))
+        GROUP BY m.noteId, i.kind""")
+    suspend fun itemCountsForNotes(ids: List<String>): List<NoteKindCount>
+
     // ---- Keyset pages (W-1). Each is a bounded LIMIT query; pass the last row's key + id as the cursor, or
     // ---- Long.MAX_VALUE / "\uFFFF" (dates, updatedAt) for the first page. Ties on the key fall back to id.
 
@@ -353,3 +366,5 @@ interface WorkDao {
 data class NotebookActivity(val notebookId: String, val lastAt: Long)
 data class NoteMeetingStatus(val noteId: String, val status: String)
 data class NoteTaskCount(val noteId: String, val count: Int)
+data class NoteRecordingRow(val noteId: String, val meetingId: String, val durationMs: Long, val markerMs: Long?)
+data class NoteKindCount(val noteId: String, val kind: String, val count: Int)

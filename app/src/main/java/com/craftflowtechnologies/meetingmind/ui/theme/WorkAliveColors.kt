@@ -82,4 +82,6 @@ object WorkAliveColors {
     val PrepareSkyBottomNight = Color(0xFF2E3F7C)
     /** Ink on the blue sky by day. Night uses [OnScene]. */
     val PrepareSkyInk = Color(0xFF0B1B3A)
+    /** AliveNotes: a key moment's tick on a note's waveform (design/work-alive/Notes.dc.html). */
+    val NotesKeyMoment = Color(0xFFF59E0B)
 }

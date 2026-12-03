@@ -146,8 +146,9 @@ internal fun AliveNotesMenu(item: WorkNoteItem, actions: NotesActions, tint: Col
 }
 
 /**
- * Bar heights (0..1) for a note's waveform. There is no stored waveform yet, so the shape comes from the note id:
- * the same note always draws the same bars, and two notes differ.
+ * Bar heights (0..1) for a note's waveform. The recording's loudness is not stored, so the bars are not the audio's
+ * shape: they come from the note id, so the same note always draws the same bars and two notes differ. Only the key
+ * moment ticks on the waveform are real, at their true positions in the recording.
  */
 internal fun aliveWaveHeights(id: String, count: Int = 40): List<Float> {
     var seed = 17L
@@ -159,10 +160,14 @@ internal fun aliveWaveHeights(id: String, count: Int = 40): List<Float> {
     }
 }
 
-/** The waveform of an audio note, in a soft wash of its project colour. */
+/**
+ * The waveform of an audio note, in a soft wash of its project colour. [keyMoments] are fractions 0..1 of the recording;
+ * each draws a tick at its place along the bars.
+ */
 @Composable
-internal fun AliveNoteWaveform(id: String, color: Color, modifier: Modifier = Modifier) {
+internal fun AliveNoteWaveform(id: String, color: Color, modifier: Modifier = Modifier, keyMoments: List<Float> = emptyList()) {
     val heights = remember(id) { aliveWaveHeights(id) }
+    val tick = WorkAliveColors.NotesKeyMoment
     Box(
         modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(14.dp)).background(aliveWash(color)).padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
@@ -176,6 +181,16 @@ internal fun AliveNoteWaveform(id: String, color: Color, modifier: Modifier = Mo
                     topLeft = Offset(i * (barWidth + gap), (size.height - barHeight) / 2f),
                     size = Size(barWidth, barHeight),
                     cornerRadius = CornerRadius(barWidth / 2f)
+                )
+            }
+            val width = 2.dp.toPx()
+            keyMoments.forEach { f ->
+                val x = (size.width * f.coerceIn(0f, 1f)).coerceIn(0f, size.width - width)
+                drawRoundRect(
+                    color = tick,
+                    topLeft = Offset(x, 0f),
+                    size = Size(width, size.height),
+                    cornerRadius = CornerRadius(width / 2f)
                 )
             }
         }
