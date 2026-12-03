@@ -56,7 +56,7 @@ import com.craftflowtechnologies.meetingmind.core.work.ContextType
 import com.craftflowtechnologies.meetingmind.core.work.Direction
 import com.craftflowtechnologies.meetingmind.core.work.DueDates
 import com.craftflowtechnologies.meetingmind.core.work.ItemKind
-import com.craftflowtechnologies.meetingmind.core.work.MeetingRow
+import com.craftflowtechnologies.meetingmind.core.work.WeekTotals
 import com.craftflowtechnologies.meetingmind.core.work.PlanChoice
 import com.craftflowtechnologies.meetingmind.core.work.PlanDecision
 import com.craftflowtechnologies.meetingmind.core.work.isOverdue
@@ -99,7 +99,6 @@ fun WeeklyReviewScreen(
     onOpenBrief: (BriefTarget) -> Unit
 ) {
     val review by viewModel.review.collectAsState()
-    val recent by viewModel.recent.collectAsState()
     LaunchedEffect(Unit) { viewModel.loadReview() }
 
     // One decision per open item. Nothing is pre-chosen, so the plan waits until every item has one.
@@ -123,7 +122,7 @@ fun WeeklyReviewScreen(
         }
 
         val w: WorkWeek = r.week.work ?: WorkWeek(0, 0, 0, 0, 0, 0)
-        val days = weekBuckets(r.from, recent)
+        val days = weekBuckets(r.totals)
         val plan = r.planItems
         val decidedCount = plan.count { decisions.containsKey(it.id) }
         val allDecided = decidedCount == plan.size
@@ -382,20 +381,10 @@ internal fun weekCompanionLine(meetings: Int, busiest: Pair<String, Int>?, kept:
 
 private fun plural(n: Int, word: String) = "$n ${if (n == 1) word else word + "s"}"
 
-/**
- * The seven days ending on the review's last day, oldest first, with the meetings from [meetings] that fall on each.
- * The list is the ViewModel's recent recordings, so a very busy week can be undercounted.
- */
-private fun weekBuckets(from: Long, meetings: List<MeetingRow>): List<Pair<String, Int>> {
+/** The work days of the week, Monday first, with the recordings made on each (counted from the record, not a list). */
+private fun weekBuckets(totals: WeekTotals): List<Pair<String, Int>> {
     val names = SimpleDateFormat("EEE", Locale.getDefault())
-    return (0 until 7).map { i ->
-        val day = Calendar.getInstance().apply { timeInMillis = from; add(Calendar.DAY_OF_MONTH, i) }
-        val n = meetings.count { m ->
-            val c = Calendar.getInstance().apply { timeInMillis = m.at }
-            c.get(Calendar.YEAR) == day.get(Calendar.YEAR) && c.get(Calendar.DAY_OF_YEAR) == day.get(Calendar.DAY_OF_YEAR)
-        }
-        names.format(day.time) to n
-    }
+    return totals.dayStarts.zip(totals.meetingsPerDay) { day, n -> names.format(Date(day)) to n }
 }
 
 private fun busiestDay(days: List<Pair<String, Int>>): Pair<String, Int>? = days.maxByOrNull { it.second }?.takeIf { it.second > 0 }
