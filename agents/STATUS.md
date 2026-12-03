@@ -1,6 +1,12 @@
 # Status
 
-Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 57 (`1.0-v57`), Room schema 35.
+Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 58 (`1.0-v58`), Room schema 35.
+
+## v58 (2026-12-03): Faith and Circles refresh + Work, alive merged
+- **Merged:** ccr-4eced482-bn5f1l (Faith sky home, Bible card, praying-for candles, reading-plan path, Circles list/home/covers refresh; see its section below) and ccr-105552cf-fosvl8 (Work, alive: Today sky, Inbox voice notes, Wrap-up card deck, context pages, Brief, Weekly review figures, Prepare reminders, named voices off by default).
+- **Conflicts:** Brief, Context, Work settings and Wrap-up took the Work redesign. The app menu button is now drawn by Work's shared `AliveTopBar` (`showMenu`, default on) and added to the redesigned Brief, Context, Wrap-up and Today sky headers; AppMenuHeaderGuardTest accepts `AliveTopBar`.
+- **Fix:** Zuri in the garden holds still when the garden does (`LocalCompanionReducedMotion` when `animate` is off). GardenPagesScreenshotTest failed whenever Zuri was awake (05:00-22:00 UTC), on v57 too.
+- **Tests:** full run 5,265 tests; the 12 older failures remain (list in v56 below), nothing new.
 
 ## v57 (2026-12-03): Circles accounts never lost; headers, bar, Horizon fixes
 - **Circles account recovery (founder, 2026-12-03):** a reinstalled phone comes back as the same Circles account (ANDROID_ID + Block Store key -> Worker `registerDevice` -> custom token for the same uid); a Google account gets "Welcome back… Continue with Google"; an owner/admin away 30 days is succeeded by the most senior active member (old owner stays admin). Spec and **backend checklist (DEVICE_PEPPER secret, deploy, Data safety form)**: `docs/CIRCLES_ACCOUNT_RECOVERY.md`. Worker tests 131 pass; app: DeviceRestoreTest. **Needs the Worker deployed** before it does anything; until then the app quietly skips it.

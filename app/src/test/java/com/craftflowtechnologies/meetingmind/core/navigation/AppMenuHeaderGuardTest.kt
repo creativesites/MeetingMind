@@ -81,9 +81,17 @@ class AppMenuHeaderGuardTest {
             val file = File(root, path)
             if (!file.exists()) return@mapNotNull "$path does not exist"
             val source = file.readText()
-            "$path has no AppMenuButton( or LocalAppMenu.current".takeIf { "AppMenuButton(" !in source && "LocalAppMenu.current" !in source }
+            // Work's shared AliveTopBar draws the menu itself unless a screen passes showMenu = false.
+            val viaAliveTopBar = "AliveTopBar(" in source && "showMenu = false" !in source
+            "$path has no AppMenuButton( or LocalAppMenu.current".takeIf { "AppMenuButton(" !in source && "LocalAppMenu.current" !in source && !viaAliveTopBar }
         }
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    @Test fun `Work's shared top bar draws the app menu by default`() {
+        val bar = File(root, "feature/work/alive/AliveParts.kt").readText().substringAfter("fun AliveTopBar(").substringBefore("\n}")
+        assertTrue("AliveTopBar should default showMenu to true", "showMenu: Boolean = true" in bar)
+        assertTrue("AliveTopBar should draw AppMenuButton", "AppMenuButton(" in bar)
     }
 
     @Test fun `the Apps menu button is 48dp and tinted, never the AutoAwesome icon`() {
