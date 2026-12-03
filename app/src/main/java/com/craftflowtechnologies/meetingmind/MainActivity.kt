@@ -1664,10 +1664,14 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         // SETTINGS
         composable(
             Routes.PAYWALL,
-            arguments = listOf(navArgument("trigger") { type = NavType.StringType; defaultValue = "SETTINGS" })
+            arguments = listOf(
+                navArgument("trigger") { type = NavType.StringType; defaultValue = "SETTINGS" },
+                navArgument("feature") { type = NavType.StringType; nullable = true; defaultValue = null }
+            )
         ) { entry ->
             com.craftflowtechnologies.meetingmind.feature.paywall.PaywallScreen(
                 trigger = com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger.parse(entry.arguments?.getString("trigger")),
+                feature = com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature.parse(entry.arguments?.getString("feature")),
                 onClose = { navController.popBackStack() }
             )
         }

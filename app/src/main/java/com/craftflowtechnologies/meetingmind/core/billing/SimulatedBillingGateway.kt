@@ -32,20 +32,24 @@ class SimulatedBillingGateway(app: Application) : BillingGateway {
     }
 
     override suspend fun offers(): List<PlanOffer> = TEST_PRICES.map { (kind, price) ->
-        PlanOffer(kind.packageId, kind.defaultPlan, price, kind, trialDays = null)
+        // As in the store: the yearly Pro plan starts with the free trial.
+        PlanOffer(kind.packageId, kind.defaultPlan, price, kind, trialDays = if (kind == OfferKind.YEARLY) TrialTerms.DAYS else null)
     }
 
     override suspend fun purchase(activity: Activity, offerId: String): PurchaseResult {
         val kind = OfferKind.fromPackageId(offerId) ?: return PurchaseResult.Failed("That plan is not available in this test build.")
         val now = System.currentTimeMillis()
+        val trial = kind == OfferKind.YEARLY
         val expires = when (kind) {
             OfferKind.LIFETIME -> null
-            OfferKind.YEARLY, OfferKind.BYOK_YEARLY, OfferKind.CHURCH_YEARLY -> now + YEAR_MS
+            // A trial's end is what the store reports as the expiry while it runs.
+            OfferKind.YEARLY -> now + TrialTerms.DAYS * TrialTerms.DAY_MS
+            OfferKind.BYOK_YEARLY, OfferKind.CHURCH_YEARLY -> now + YEAR_MS
             else -> now + MONTH_MS
         }
         val granted = Entitlements(
             plan = kind.defaultPlan,
-            state = EntitlementState.ACTIVE,
+            state = if (trial) EntitlementState.TRIAL else EntitlementState.ACTIVE,
             expiresAtMs = expires,
             willRenew = kind != OfferKind.LIFETIME,
             verifiedAtMs = now

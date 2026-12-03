@@ -23,9 +23,13 @@ object Routes {
     fun settingsGroupRoute(group: String) = "settings_group/$group"
     const val INTEGRATIONS = "integrations"
     const val RECIPES = "recipes"
-    /** Plans. [trigger] is a PaywallTrigger name; it only labels where the person came from. */
-    const val PAYWALL = "paywall?trigger={trigger}"
-    fun paywallRoute(trigger: String = "SETTINGS") = "paywall?trigger=$trigger"
+    /**
+     * Plans. [trigger] is a PaywallTrigger name; it labels where the person came from. [feature], a PaywallFeature
+     * name, makes the paywall lead with a preview of the feature they reached for.
+     */
+    const val PAYWALL = "paywall?trigger={trigger}&feature={feature}"
+    fun paywallRoute(trigger: String = "SETTINGS", feature: String? = null) =
+        if (feature == null) "paywall?trigger=$trigger" else "paywall?trigger=$trigger&feature=$feature"
     const val LEARN = "learn"
     /** Personal: "Your garden". */
     const val PERSONAL = "personal"

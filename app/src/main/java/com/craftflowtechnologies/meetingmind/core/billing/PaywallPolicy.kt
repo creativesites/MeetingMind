@@ -11,10 +11,36 @@ enum class PaywallTrigger {
     /** Church or group use came up. */
     CHURCH,
     /** The person opened Plans themselves. */
-    SETTINGS;
+    SETTINGS,
+    /** The last onboarding step: Free and Pro side by side, after the sample notes. */
+    ONBOARDING,
+    /** A single line under the first weekly review. Uninvited, so it counts against the caps. */
+    WEEKLY_REVIEW,
+    /** A later uninvited look, only after real use and a long quiet spell. */
+    SECOND_LOOK;
 
     companion object {
         fun parse(name: String?): PaywallTrigger = entries.firstOrNull { it.name == name } ?: SETTINGS
+    }
+}
+
+/**
+ * The Pro feature the person reached for, when the paywall opens from one. The paywall then leads with a
+ * preview of that feature (design/paywall, board "Tapping a Pro feature") before the plans.
+ */
+enum class PaywallFeature {
+    DEEP_SYNTHESIS,
+    AUTOPILOT,
+    INTEGRATIONS,
+    EXAM_PLAN,
+    CRAM_SHEET,
+    STUDY_PACK,
+    PERSONAL_AUTOPILOT,
+    CIRCLES_SHARING,
+    CHURCH;
+
+    companion object {
+        fun parse(name: String?): PaywallFeature? = entries.firstOrNull { it.name == name }
     }
 }
 
@@ -52,6 +78,7 @@ object PaywallPolicy {
             // A gentle heads-up, and only once the person has seen the first-result offer.
             PaywallTrigger.USAGE_NEAR_LIMIT -> state.firstResultOfferShown
             PaywallTrigger.SETTINGS -> true
+            PaywallTrigger.ONBOARDING, PaywallTrigger.WEEKLY_REVIEW, PaywallTrigger.SECOND_LOOK -> false
         }
     }
 }
