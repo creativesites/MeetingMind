@@ -77,14 +77,19 @@ class WorkPageScreenshotTest {
 
     // ---------------------------------------------------------------- fixtures
 
-    private fun note(id: String, title: String, preview: String, at: Long, rec: Boolean = false, tasks: Int = 0, transcript: NoteTranscriptStatus = NoteTranscriptStatus.None, pinned: Boolean = false) =
-        WorkNoteItem(id, title, preview, null, RecordingType.MEETING, at, pinned, false, rec, transcript, tasks, Cursor(at, id))
+    private fun note(
+        id: String, title: String, preview: String, at: Long, rec: Boolean = false, tasks: Int = 0, transcript: NoteTranscriptStatus = NoteTranscriptStatus.None,
+        pinned: Boolean = false, minutes: Int? = null, moments: List<Float> = emptyList(), decisions: Int = 0, promises: Int = 0
+    ) = WorkNoteItem(
+        id, title, preview, null, RecordingType.MEETING, at, pinned, false, rec, transcript, tasks, Cursor(at, id),
+        durationMs = minutes?.let { it * 60_000L }, keyMoments = moments, decisions = decisions, promises = promises
+    )
 
     private val notes = listOf(
         note("1", "Acme kickoff", "Agreed scope for phase one. Sam owns the migration plan and Priya sends the revised quote by Friday.", now - hour, rec = true, tasks = 3, transcript = NoteTranscriptStatus.Ready, pinned = true),
-        note("2", "Weekly 1:1 with Priya", "Blockers: design handoff. Next: prototype review on Monday.", now - 2 * hour, rec = true, transcript = NoteTranscriptStatus.Processing),
+        note("2", "Weekly 1:1 with Priya", "Blockers: design handoff. Next: prototype review on Monday.", now - 2 * hour, rec = true, transcript = NoteTranscriptStatus.Processing, minutes = 46, moments = listOf(0.22f, 0.61f), decisions = 2, promises = 4),
         note("3", "Pricing options", "Three tiers, annual discount, and what to say to the Acme team about the legacy plan.", now - day - hour, tasks = 1),
-        note("4", "Standup", "Shipped the export fix. Payments still flaky on Android 12.", now - 3 * day, rec = true, tasks = 2, transcript = NoteTranscriptStatus.Failed),
+        note("4", "Standup", "Shipped the export fix. Payments still flaky on Android 12.", now - 3 * day, rec = true, tasks = 2, transcript = NoteTranscriptStatus.Failed, minutes = 12),
         note("5", "Board prep", "Narrative, numbers, asks.", now - 9 * day),
         note("6", "Hiring plan", "Two engineers, one designer, in that order.", now - 40 * day)
     )

@@ -556,6 +556,28 @@ class WorkRepository(private val database: MeetMindDatabase) {
         }
     }
 
+    /**
+     * The recording length, key-moment positions and decision and promise counts for a page of notes. Two batched
+     * queries for the whole page, never one per card.
+     */
+    suspend fun noteLengths(ids: List<String>): Map<String, NoteLength> = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext emptyMap()
+        val recordings = work.recordingRowsForNotes(ids).groupBy { it.noteId }
+        val counts = work.itemCountsForNotes(ids).groupBy({ it.noteId }, { it.kind to it.count })
+        ids.associateWith { id ->
+            val parts = recordings[id].orEmpty().groupBy { it.meetingId }.values.map { rows ->
+                NoteRecordingPart(rows.first().durationMs, rows.mapNotNull { it.markerMs })
+            }
+            val byKind = counts[id].orEmpty().toMap()
+            NoteLength(
+                durationMs = NoteLengths.totalDurationMs(parts),
+                keyMoments = NoteLengths.keyMomentFractions(parts),
+                decisions = byKind["DECISION"] ?: 0,
+                promises = byKind["COMMITMENT"] ?: 0
+            )
+        }
+    }
+
     /** A page of [workTasksPage] as [WorkTask]s, with their owners' names. */
     suspend fun toWorkTasks(list: List<TaskEntity>): List<WorkTask> = withContext(Dispatchers.IO) {
         if (list.isEmpty()) return@withContext emptyList()
