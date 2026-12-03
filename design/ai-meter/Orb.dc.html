@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Glow orb</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&amp;family=Outfit:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+@keyframes glowwave{to{transform:translateX(var(--l))}}
+@keyframes glowrise{0%{transform:translateY(0);opacity:0}20%{opacity:.9}100%{transform:translateY(var(--rise));opacity:0}}
+@keyframes glowpulse{0%,100%{opacity:.55}50%{opacity:1}}
+</style>
+</helmet>
+<div style="width: {{box}}px; height: {{box}}px; display: flex; align-items: center; justify-content: center; font-family: Inter, system-ui, sans-serif">
+<svg width="{{s}}" height="{{s}}" viewBox="0 0 {{s}} {{s}}" role="img" aria-label="{{aria}}">
+  <defs>
+    <clipPath id="c{{uid}}"><circle cx="{{r}}" cy="{{r}}" r="{{rin}}"></circle></clipPath>
+    <linearGradient id="g{{uid}}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{c1}}"></stop><stop offset="1" stop-color="{{c2}}"></stop></linearGradient>
+    <radialGradient id="h{{uid}}" cx="32%" cy="26%" r="40%"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.75"></stop><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"></stop></radialGradient>
+  </defs>
+  <circle cx="{{r}}" cy="{{r}}" r="{{rin}}" fill="{{glass}}"></circle>
+  <sc-if value="{{glowOn}}" hint-placeholder-val="{{ true }}">
+    <circle cx="{{r}}" cy="{{r}}" r="{{rin}}" fill="none" stroke="{{c1}}" stroke-opacity="0.35" stroke-width="{{halo}}" style="animation: glowpulse 2.8s ease-in-out infinite"></circle>
+  </sc-if>
+  <g clip-path="url(#c{{uid}})">
+    <g style="--l: -{{lambda}}px; animation: glowwave {{slow}}s linear infinite">
+      <path d="{{back}}" fill="{{c1}}" fill-opacity="0.45"></path>
+    </g>
+    <g style="--l: -{{lambda}}px; animation: glowwave {{fast}}s linear infinite">
+      <path d="{{front}}" fill="url(#g{{uid}})"></path>
+    </g>
+    <sc-if value="{{working}}" hint-placeholder-val="{{ false }}">
+      <circle cx="{{b1x}}" cy="{{bBase}}" r="{{bR}}" fill="#FFFFFF" fill-opacity="0.85" style="--rise: -{{riseBy}}px; animation: glowrise 1.6s ease-in infinite"></circle>
+      <circle cx="{{b2x}}" cy="{{bBase}}" r="{{bR2}}" fill="#FFFFFF" fill-opacity="0.8" style="--rise: -{{riseBy}}px; animation: glowrise 1.6s ease-in infinite 0.55s"></circle>
+      <circle cx="{{b3x}}" cy="{{bBase}}" r="{{bR}}" fill="#FFFFFF" fill-opacity="0.75" style="--rise: -{{riseBy}}px; animation: glowrise 1.6s ease-in infinite 1.05s"></circle>
+    </sc-if>
+  </g>
+  <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+    <circle cx="{{r}}" cy="{{r}}" r="{{rin}}" fill="none" stroke="{{ring}}" stroke-width="{{ringW}}" stroke-dasharray="{{dash}}"></circle>
+  </sc-if>
+  <circle cx="{{r}}" cy="{{r}}" r="{{rin}}" fill="url(#h{{uid}})"></circle>
+  <circle cx="{{r}}" cy="{{r}}" r="{{rin}}" fill="none" stroke="{{rim}}" stroke-width="{{rimW}}"></circle>
+  <text x="{{r}}" y="{{ty}}" text-anchor="middle" font-family="Outfit, Inter, sans-serif" font-weight="700" font-size="{{fs}}" fill="{{ink}}">{{label}}</text>
+  <sc-if value="{{showUnit}}" hint-placeholder-val="{{ true }}">
+    <text x="{{r}}" y="{{uy}}" text-anchor="middle" font-family="Inter, sans-serif" font-weight="600" font-size="{{ufs}}" fill="{{ink}}" fill-opacity="0.85">{{unit}}</text>
+  </sc-if>
+</svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"size":{"editor":"int","default":160,"min":24,"max":400},"frac":{"editor":"range","default":0.6,"min":0,"max":1,"step":0.01},"label":{"editor":"text","default":"18"},"unit":{"editor":"text","default":"min left"},"working":{"editor":"boolean","default":false},"pro":{"editor":"boolean","default":false},"dark":{"editor":"boolean","default":false},"box":{"editor":null},"$preview":{"width":200,"height":200}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.uid = 'o' + Math.random().toString(36).slice(2, 8); }
+  renderVals() {
+    const s = this.props.size ?? 160;
+    const frac = Math.max(0, Math.min(1, this.props.frac ?? 0.6));
+    const pro = this.props.pro ?? false;
+    const dark = this.props.dark ?? false;
+    const working = this.props.working ?? false;
+    const r = s / 2, rin = r - Math.max(1, s * 0.03);
+    // Colour follows what is left: teal plenty, amber getting low, coral nearly out. Pro is indigo-violet.
+    let c1, c2;
+    if (pro) { c1 = '#9AA4FF'; c2 = '#5B5BD6'; }
+    else if (frac > 0.5) { c1 = '#7FE0EE'; c2 = '#1F9AB5'; }
+    else if (frac > 0.2) { c1 = '#FFD27A'; c2 = '#E08A12'; }
+    else { c1 = '#FFA48F'; c2 = '#E0503C'; }
+    const empty = frac <= 0.001;
+    const level = s * (1 - frac) + (frac >= 0.999 ? -s * 0.05 : 0);
+    const lambda = s / 2, amp = Math.max(1.2, s * (working ? 0.045 : 0.03));
+    const wave = (y, a, phase) => {
+      let d = `M ${-s} ${y}`;
+      for (let x = -s; x < 2 * s; x += lambda / 2) {
+        const k = Math.round((x + s) / (lambda / 2));
+        const cy = y + (k % 2 === 0 ? -a : a) * (phase ? -1 : 1);
+        d += ` Q ${x + lambda / 4} ${cy} ${x + lambda / 2} ${y}`;
+      }
+      return d + ` L ${2 * s} ${s + 4} L ${-s} ${s + 4} Z`;
+    };
+    const ink = empty ? (dark ? '#A9B0C8' : '#5B5B66') : (frac > 0.45 || pro ? '#FFFFFF' : (dark ? '#F4F5FA' : '#1E1B2E'));
+    const label = this.props.label ?? '18';
+    const big = s >= 64;
+    return {
+      uid: this.uid, s, r, rin, box: this.props.box ?? Math.max(s, 40),
+      c1, c2, glass: dark ? '#1A2140' : '#EEF0F8', rim: dark ? 'rgba(255,255,255,0.22)' : 'rgba(30,27,46,0.10)',
+      rimW: Math.max(1, s * 0.012), halo: Math.max(2, s * 0.05), glowOn: !empty && (working || frac <= 0.2),
+      back: wave(level + amp * 0.6, amp * 0.8, true), front: wave(level, amp, false),
+      lambda, slow: working ? 2.2 : 5.5, fast: working ? 1.4 : 3.6,
+      working: working && !empty, bBase: s * 0.92, riseBy: Math.max(4, s - level - s * 0.08),
+      b1x: s * 0.38, b2x: s * 0.55, b3x: s * 0.66, bR: Math.max(0.8, s * 0.022), bR2: Math.max(0.6, s * 0.016),
+      empty, ring: dark ? '#4A5580' : '#C9C5BA', ringW: Math.max(1, s * 0.015), dash: `${Math.max(2, s * 0.04)} ${Math.max(2, s * 0.04)}`,
+      ink, label, unit: this.props.unit ?? 'min left', showUnit: big,
+      fs: big ? s * 0.27 : s * 0.4, ty: big ? r + s * 0.06 : r + s * 0.14,
+      ufs: s * 0.085, uy: r + s * 0.19,
+      aria: `${label} ${this.props.unit ?? 'minutes left'}`
+    };
+  }
+}
+</script>
+</body>
+</html>

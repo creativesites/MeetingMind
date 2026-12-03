@@ -21,6 +21,7 @@ import com.craftflowtechnologies.meetingmind.feature.bible.BibleHomeActions
 import com.craftflowtechnologies.meetingmind.feature.bible.BibleHomeContent
 import com.craftflowtechnologies.meetingmind.feature.bible.BibleHomeState
 import com.craftflowtechnologies.meetingmind.feature.bible.PlanDay
+import com.craftflowtechnologies.meetingmind.ui.theme.FaithPhase
 import com.craftflowtechnologies.meetingmind.ui.theme.MeetMindTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -67,6 +68,8 @@ class FaithBibleSectionsTest {
                     faithState, FaithHomeActions(),
                     createRow = { Box(Modifier.size(1.dp).testTag("faith_create_row")) },
                     hasMore = true,
+                    phase = FaithPhase.DAY,
+                    animate = false,
                     more = {}
                 )
             }

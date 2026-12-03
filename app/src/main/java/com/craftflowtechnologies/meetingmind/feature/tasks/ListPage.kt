@@ -85,6 +85,7 @@ fun ListPage(
                 HeaderAction(Icons.Rounded.CheckCircleOutline, "Select all open tasks") {
                     onSelectAll(tasks.filter { !it.done }.map { it.id })
                 }
+                com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = list?.space?.let { s -> com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.entries.firstOrNull { it.name == s } })
             }
         )
         Column(

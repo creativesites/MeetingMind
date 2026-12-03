@@ -6,6 +6,8 @@ import { parseServiceAccount } from "./google.js";
 import { pushToUsers } from "./fcm.js";
 import { hit, check, record } from "./ratelimit.js";
 import { createUploadTicket, sendMessage, deleteMedia, checkPostAttachments, checkCover, avatarField, removeAvatar } from "./media.js";
+import { registerDevice } from "./devices.js";
+import { ensureSteward } from "./stewards.js";
 import {
   LIMITS, RATE, REACTIONS, POST_TYPES, TEMPLATES, validId, cleanText, cleanVerseRef, normalizeSettings,
   generateCode, extractCodes, CHAT, shapePoll, shapeCelebration, clampInvite, joinDecision, canInvite, isAdmin, canModerate, shapePost, publishFromPending, assertNoAuthorLeak,
@@ -177,7 +179,14 @@ async function myCircles(ctx) {
   const meta = await ctx.db.get(`userMeta/${ctx.uid}`);
   const ids = (meta?.data.circleIds || []).slice(0, LIMITS.circlesPerUser);
   const members = ids.length ? await ctx.db.batchGet(ids.map((id) => `${C(id)}/members/${ctx.uid}`)) : [];
-  return { circleIds: ids.filter((_, i) => members[i]) };
+  const mine = ids.filter((_, i) => members[i]);
+  // Opening Circles is what "active" means for admin succession (stewards.js); written at most every six hours.
+  const seen = meta?.data.lastSeenAt;
+  const seenMs = seen instanceof Date ? seen.getTime() : seen ? new Date(seen).getTime() : 0;
+  if (ctx.now.getTime() - seenMs > 6 * 3_600_000) await ctx.db.commit([userMetaWrite(ctx.uid, { lastSeenAt: ctx.now })]);
+  // Every circle keeps someone who can run it. Best effort: a failure here never hides the list.
+  for (const id of mine) { try { await ensureSteward(ctx, id); } catch (e) { console.error("steward", e?.message); } }
+  return { circleIds: mine };
 }
 
 const ROLE_RANK = { owner: 3, admin: 2, member: 1 };
@@ -194,7 +203,10 @@ async function adoptGuestCircles(ctx) {
   if (typeof token !== "string" || !token) throw new ApiError(400, "bad_request", "Missing guestToken");
   let guest;
   try { guest = await ctx.verifyToken(token); } catch { throw new ApiError(403, "forbidden", "That earlier sign-in couldn't be confirmed."); }
-  if (guest?.claims?.firebase?.sign_in_provider !== "anonymous") throw new ApiError(403, "forbidden", "Only a guest sign-in can be moved.");
+  // A guest is anonymous, or a guest brought back to this phone by registerDevice (a custom token, still no Google).
+  const gf = guest?.claims?.firebase || {};
+  const isGuest = gf.sign_in_provider === "anonymous" || (gf.sign_in_provider === "custom" && !(gf.identities && gf.identities["google.com"]));
+  if (!isGuest) throw new ApiError(403, "forbidden", "Only a guest sign-in can be moved.");
   if (guest.uid === ctx.uid) return { moved: [], skipped: [] };
   await hit(ctx.kv, `rl:adopt:${ctx.uid}`, RATE.createCircle);
   const guestMeta = await ctx.db.get(`userMeta/${guest.uid}`);
@@ -1127,6 +1139,6 @@ export const HANDLERS = {
   createPoll, closePoll, startChain, celebrate, myCircles, adoptGuestCircles, reportMessage,
   decideJoin, setTitle, pinPost, pinMessage, createEvent, updateEvent, cancelEvent, rsvp, claimBringItem,
   setExternal, setDecisionStatus, previewInvite,
-  createUploadTicket, sendMessage, deleteMedia, removeAvatar,
+  createUploadTicket, sendMessage, deleteMedia, removeAvatar, registerDevice,
 };
 export { POST_TYPES };

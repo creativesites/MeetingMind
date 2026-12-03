@@ -344,7 +344,7 @@ fun CreateCircleContent(
             .statusBarsPadding()
             .imePadding()
     ) {
-        CirclesTopBar(title = "New circle", onBack = onBack, subtitle = theme.headline)
+        CirclesTopBar(title = "New circle", onBack = onBack, subtitle = theme.headline, actions = { com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null) })
 
         // Vertical Switcher Rail
         Row(

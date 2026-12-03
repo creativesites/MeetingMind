@@ -76,9 +76,43 @@ data class WorkNoteItem(
     val hasRecording: Boolean,
     val transcript: NoteTranscriptStatus,
     val openTasks: Int,
-    val cursor: Cursor
+    val cursor: Cursor,
+    /** The length of the recording behind the note, in ms. Null when there is no recording or its length is not known. */
+    val durationMs: Long? = null,
+    /** Key moments as fractions 0..1 of [durationMs], sorted, at most [com.craftflowtechnologies.meetingmind.core.work.NoteLengths.MAX_KEY_MOMENTS]. */
+    val keyMoments: List<Float> = emptyList(),
+    /** Decisions in force found in this note's recording. */
+    val decisions: Int = 0,
+    /** Commitments not cancelled found in this note's recording. */
+    val promises: Int = 0
 ) {
     val displayTitle: String get() = title.ifBlank { workflow.displayName }
+}
+
+/**
+ * A recording's length as a Notes card shows it: "<1 min" under a minute, "46 min" under an hour, "1 h 12 min" from an
+ * hour on ("2 h" when the minutes are zero). Whole minutes, rounded down.
+ */
+fun formatNoteLength(ms: Long): String {
+    if (ms < 60_000L) return "<1 min"
+    val minutes = ms / 60_000L
+    if (minutes < 60L) return "$minutes min"
+    val hours = minutes / 60L
+    val rest = minutes % 60L
+    return if (rest == 0L) "$hours h" else "$hours h $rest min"
+}
+
+/**
+ * The line under a note's audio waveform: "46 min", then "· 2 decisions" and "· 4 promises" when each count is above
+ * zero. Null when there is no known length, so the whole line (and its counts) is hidden.
+ */
+fun noteLengthLine(item: WorkNoteItem): String? {
+    val length = item.durationMs?.takeIf { it > 0L } ?: return null
+    return buildList {
+        add(formatNoteLength(length))
+        if (item.decisions > 0) add(if (item.decisions == 1) "1 decision" else "${item.decisions} decisions")
+        if (item.promises > 0) add(if (item.promises == 1) "1 promise" else "${item.promises} promises")
+    }.joinToString(" · ")
 }
 
 /** A task row with its page cursor. */

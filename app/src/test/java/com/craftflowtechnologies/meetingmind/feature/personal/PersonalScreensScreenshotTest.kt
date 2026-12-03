@@ -67,7 +67,7 @@ class PersonalScreensScreenshotTest {
 
     private fun lantern(name: String, dark: Boolean, phase: LanternPhase, ms: Long, amp: Float) {
         rule.setContent {
-            MMPreviewFrame(dark) {
+            StillFrame(dark) {
                 LanternContent(question, "What would you do differently tomorrow morning?", phase, ms, amp, animate = false, {}, {}, {}, {}, {}, {})
             }
         }
@@ -82,14 +82,14 @@ class PersonalScreensScreenshotTest {
     @Test fun lantern_mic_dark() = lantern("mic", true, LanternPhase.NEEDS_MICROPHONE, 0, 0f)
 
     @Test fun `the follow-up waits, and typing is offered only at the start`() {
-        rule.setContent { MMPreviewFrame(false) { LanternContent(question, "Why?", LanternPhase.LISTENING, 5_000, 0.3f, false, {}, {}, {}, {}, {}, {}) } }
+        rule.setContent { StillFrame(false) { LanternContent(question, "Why?", LanternPhase.LISTENING, 5_000, 0.3f, false, {}, {}, {}, {}, {}, {}) } }
         rule.onNodeWithTag("lantern_follow_up").assertDoesNotExist()
         rule.onNodeWithTag("lantern_type").assertIsDisplayed()
     }
 
     @Test fun `after a while the lantern offers the follow-up and keeps what was said`() {
         var kept = 0
-        rule.setContent { MMPreviewFrame(true) { LanternContent(question, "Why?", LanternPhase.LISTENING, 45_000, 0.3f, false, {}, {}, {}, { kept++ }, {}, {}) } }
+        rule.setContent { StillFrame(true) { LanternContent(question, "Why?", LanternPhase.LISTENING, 45_000, 0.3f, false, {}, {}, {}, { kept++ }, {}, {}) } }
         rule.onNodeWithTag("lantern_follow_up").assertIsDisplayed()
         rule.onNodeWithTag("lantern_type").assertDoesNotExist()
         rule.onNodeWithTag("lantern_keep").performClick()
@@ -97,7 +97,7 @@ class PersonalScreensScreenshotTest {
     }
 
     private fun practices(name: String, dark: Boolean, s: PersonalUiState) {
-        rule.setContent { MMPreviewFrame(dark) { PracticesScreen(s, {}, {}, {}, {}) } }
+        rule.setContent { StillFrame(dark) { PracticesScreen(s, {}, {}, {}, {}) } }
         rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/personal/practices_${name}_${if (dark) "dark" else "light"}.png")
     }
 
@@ -107,7 +107,7 @@ class PersonalScreensScreenshotTest {
 
     @Test fun `let go is folded and offers planting again`() {
         var again: LetGoUi? = null
-        rule.setContent { MMPreviewFrame(false) { PracticesScreen(state, {}, {}, {}, { again = it }) } }
+        rule.setContent { StillFrame(false) { PracticesScreen(state, {}, {}, {}, { again = it }) } }
         rule.onNodeWithText("Cold shower every morning").assertDoesNotExist()
         rule.onNodeWithTag("practices_letgo_toggle").performClick()
         rule.onNodeWithTag("practices_again_z").performClick()
@@ -116,7 +116,7 @@ class PersonalScreensScreenshotTest {
 
     @Test fun garden_with_packets_dark() {
         rule.setContent {
-            MMPreviewFrame(true) {
+            StillFrame(true) {
                 PersonalHomeScreen(state, animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = {}, onPlantNew = {}, onOpenSeedJar = {}, onCaptureIdea = {})
             }
         }
@@ -128,7 +128,7 @@ class PersonalScreensScreenshotTest {
         var planted: Triple<String, String, String>? = null
         var sky = 0; var practices = 0
         rule.setContent {
-            MMPreviewFrame(false) {
+            StillFrame(false) {
                 PersonalHomeScreen(
                     state, animate = false, onAnswerAloud = {}, onWriteAnswer = {}, onOpenPlant = {}, onPlantNew = {}, onOpenSeedJar = {}, onCaptureIdea = {},
                     onOpenSky = { sky++ }, onOpenPractices = { practices++ }, onPlantSeed = { n, t, l -> planted = Triple(n, t, l) }
@@ -147,12 +147,12 @@ class PersonalScreensScreenshotTest {
     }
 
     @Test fun window_light() {
-        rule.setContent { MMPreviewFrame(false) { GardenWindowTile(onClick = {}, now = LocalDateTime.of(2026, 11, 26, 10, 0)) } }
+        rule.setContent { StillFrame(false) { GardenWindowTile(onClick = {}, now = LocalDateTime.of(2026, 11, 26, 10, 0)) } }
         rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/personal/window_day_light.png")
     }
 
     @Test fun window_dark() {
-        rule.setContent { MMPreviewFrame(true) { GardenWindowTile(onClick = {}, now = LocalDateTime.of(2026, 11, 26, 18, 30)) } }
+        rule.setContent { StillFrame(true) { GardenWindowTile(onClick = {}, now = LocalDateTime.of(2026, 11, 26, 18, 30)) } }
         rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/personal/window_dusk_dark.png")
     }
 }

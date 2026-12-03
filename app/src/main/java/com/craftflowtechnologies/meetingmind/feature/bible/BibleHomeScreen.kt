@@ -71,7 +71,6 @@ import com.craftflowtechnologies.meetingmind.core.ui.mm.ScreenHeader
 import com.craftflowtechnologies.meetingmind.core.ui.mm.SecondaryButton
 import com.craftflowtechnologies.meetingmind.core.ui.mm.SectionHeader
 import com.craftflowtechnologies.meetingmind.core.ui.mm.TextAction
-import com.craftflowtechnologies.meetingmind.ui.theme.BibleColors
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 
@@ -89,12 +88,6 @@ data class BibleHomeActions(
     val onJournal: () -> Unit = {},
     val onAnother: () -> Unit = {}
 )
-
-/** The Bible's own palette: parchment, indigo ink and gold, so it reads as part of Faith but its own place. */
-private val Parchment = BibleColors.Parchment
-private val Indigo = BibleColors.Indigo
-private val IndigoLift = BibleColors.IndigoLift
-private val GoldLight = BibleColors.GoldLight
 
 private val comingMethods = listOf("Book overview", "Character study", "Word study", "Topical study", "Inductive study", "Small group prep")
 
@@ -213,10 +206,11 @@ private fun Chevron() = Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null
 private fun ContinueHero(state: BibleHomeState, actions: BibleHomeActions) {
     val look = LocalAppLook.current
     val place = state.place
+    val hero = com.craftflowtechnologies.meetingmind.ui.theme.FaithColors.bibleHero(MM.colors.isDark)
     Box(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(listOf(IndigoLift, Indigo)))
+            .background(Brush.linearGradient(listOf(hero.from, hero.to)))
             .clickable(role = Role.Button) { actions.onRead(place ?: state.start) }
             .padding(MM.space.l)
             .testTag("bible_home_continue")
@@ -224,21 +218,21 @@ private fun ContinueHero(state: BibleHomeState, actions: BibleHomeActions) {
         Column {
             Text(
                 if (place == null) "START HERE" else "CONTINUE",
-                fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp, color = GoldLight
+                fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp, color = hero.overline
             )
             Text(
                 if (place == null) EntryPoints.bibleStartReading.label else place.display(),
                 fontFamily = look.headingFont, fontSize = 34.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold,
-                color = Parchment, modifier = Modifier.padding(top = 8.dp)
+                color = hero.title, modifier = Modifier.padding(top = 8.dp)
             )
             Text(
                 if (place == null) "Begin with the Gospel of John" else "Pick up at the exact verse",
-                fontSize = 13.sp, color = Parchment.copy(alpha = 0.8f), modifier = Modifier.padding(top = 6.dp)
+                fontSize = 13.sp, color = hero.line, modifier = Modifier.padding(top = 6.dp)
             )
             Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.clip(RoundedCornerShape(50)).background(GoldLight).padding(horizontal = 18.dp, vertical = 10.dp)
-                ) { Text("Resume", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Indigo) }
+                    Modifier.clip(RoundedCornerShape(50)).background(hero.button).padding(horizontal = 18.dp, vertical = 10.dp)
+                ) { Text("Resume", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = hero.buttonInk) }
             }
         }
     }

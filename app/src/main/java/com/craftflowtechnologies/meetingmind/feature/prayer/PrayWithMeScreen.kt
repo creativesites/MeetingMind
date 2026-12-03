@@ -119,6 +119,8 @@ fun PraySetupContent(ui: PrayUi, startMode: PrayMode?, onNavigateBack: () -> Uni
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Night, Color(0xFF221A3A), Color(0xFF3A2A1A)))).testTag("pray_setup")) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
+            Spacer(Modifier.weight(1f))
+            com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.FAITH, tint = com.craftflowtechnologies.meetingmind.ui.theme.FixedWhite)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)) {
             Text(if (talk) "Talk it through" else "Pray with me", fontSize = 32.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold, color = Color.White)

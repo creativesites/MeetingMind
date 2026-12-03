@@ -13,6 +13,7 @@ import com.craftflowtechnologies.meetingmind.core.model.ActionItem
 import com.craftflowtechnologies.meetingmind.core.model.Decision
 import com.craftflowtechnologies.meetingmind.core.model.Meeting
 import com.craftflowtechnologies.meetingmind.core.model.TranscriptSegment
+import com.craftflowtechnologies.meetingmind.core.notes.NoteRecipes
 import java.io.OutputStream
 
 /**
@@ -87,6 +88,8 @@ object PdfExporter {
         }
     }
 
+    private fun todoTitle(meeting: Meeting): String = NoteRecipes.forType(meeting.recordingType).todoTitle ?: "To do"
+
     private fun writeHeader(writer: PageWriter, meeting: Meeting) {
         writer.title(meeting.title)
         writer.metaLine(
@@ -106,7 +109,7 @@ object PdfExporter {
             decisions.forEach { writer.body("• [${it.type.name}] ${it.text}") }
         }
         if (actionItems.isNotEmpty()) {
-            writer.heading("Action Items")
+            writer.heading(todoTitle(meeting))
             actionItems.forEach { writer.body("${if (it.isCompleted) "[x]" else "[ ]"} ${actionItemSummary(it)}") }
         }
         writer.finish()
@@ -118,7 +121,7 @@ object PdfExporter {
         val document = PdfDocument()
         val writer = PageWriter(document)
         writeHeader(writer, meeting)
-        writer.heading("Action Items")
+        writer.heading(todoTitle(meeting))
         if (actionItems.isEmpty()) {
             writer.body("No action items were found in this recording.")
         } else {

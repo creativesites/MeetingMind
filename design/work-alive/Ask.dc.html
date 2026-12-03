@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work: Ask</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.mm-scroll::-webkit-scrollbar,.mm-row::-webkit-scrollbar{display:none}
+.mm-scroll,.mm-row{scrollbar-width:none}
+@keyframes mmRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes mmDot{0%,80%,100%{opacity:.25}40%{opacity:1}}
+@keyframes mmFlash{0%{background-color:rgba(62,108,240,.35)}100%{background-color:transparent}}
+.a-rise{animation:mmRise .45s cubic-bezier(.2,.8,.2,1) both}
+.a-dot{animation:mmDot 1.1s infinite}
+.a-flash{animation:mmFlash 1.2s ease-out}
+.mm-icon{width:44px;height:44px;border-radius:22px;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none}
+.mm-chip{font:600 13px Inter,system-ui,sans-serif;min-height:40px;border-radius:20px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.mm-cite{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;margin:0 2px;border-radius:10px;border:0;font:700 11px Inter,sans-serif;cursor:pointer;vertical-align:2px}
+@media (prefers-reduced-motion: reduce){.a-dot,.a-flash{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column">
+  <div style="padding: 8px 8px 0; display: flex; align-items: center">
+    <a href="Main.dc.html" class="mm-icon" aria-label="Close Ask" style="color: {{t.ink}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></a>
+    <h1 style="margin: 0 0 0 4px; flex: 1; font: 700 22px Outfit, sans-serif">Ask</h1>
+    <span style="margin-right: 12px; font: 600 12px Inter, sans-serif; color: {{t.muted}}">Only from your recordings and notes</span>
+  </div>
+  <div class="mm-row" role="radiogroup" aria-label="Look in" style="display: flex; gap: 8px; overflow-x: auto; padding: 10px 16px 6px">
+    <sc-for list="{{scopes}}" as="s" hint-placeholder-count="5"><button role="radio" aria-checked="{{s.on}}" class="mm-chip" onClick="{{s.pick}}" style="{{s.style}}"><span style="{{s.dot}}"></span>{{s.label}}</button></sc-for>
+  </div>
+
+  <div class="mm-scroll" style="flex: 1; overflow-y: auto; padding: 4px 16px 0">
+    <sc-if value="{{fresh}}" hint-placeholder-val="{{ false }}">
+      <section class="a-rise" style="display: flex; flex-direction: column; align-items: center; text-align: center; padding: 30px 12px 10px">
+        <dc-import name="Zuri" size="{{ 84 }}" accent="{{accent}}" mood="idle" badge="{{ true }}" hint-size="84px,84px"></dc-import>
+        <h2 style="margin: 12px 0 0; font: 700 22px/1.2 Outfit, sans-serif">Ask about your work</h2>
+        <p style="margin: 6px 0 0; font: 500 14px/1.5 Inter, sans-serif; color: {{t.muted}}">Every answer shows where it came from. If nothing was said about it, I’ll tell you so.</p>
+      </section>
+    </sc-if>
+
+    <sc-for list="{{thread}}" as="m" hint-placeholder-count="2">
+      <div class="a-rise" style="margin-top: 14px">
+        <div style="display: flex; justify-content: flex-end"><div style="max-width: 80%; padding: 10px 14px; border-radius: 20px 20px 6px 20px; background: {{accent}}; color: #FFFFFF; font: 500 14.5px/1.45 Inter, sans-serif">{{m.q}}</div></div>
+        <sc-if value="{{m.thinking}}" hint-placeholder-val="{{ false }}">
+          <div style="margin-top: 10px; display: flex; gap: 10px; align-items: center; font: 500 13px Inter, sans-serif; color: {{t.muted}}">
+            <dc-import name="Zuri" size="{{ 32 }}" accent="{{accent}}" mood="thinking" hint-size="32px,32px"></dc-import>
+            Reading {{m.reading}}<span class="a-dot">.</span><span class="a-dot" style="animation-delay: .2s">.</span><span class="a-dot" style="animation-delay: .4s">.</span>
+          </div>
+        </sc-if>
+        <sc-if value="{{m.answered}}" hint-placeholder-val="{{ true }}">
+          <div style="margin-top: 10px; padding: 14px 16px; border-radius: 6px 22px 22px 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+            <sc-if value="{{m.none}}" hint-placeholder-val="{{ false }}">
+              <div style="display: flex; gap: 10px; align-items: flex-start">
+                <span style="flex: none; width: 28px; height: 28px; border-radius: 14px; background: {{t.soft}}; color: {{t.muted}}; display: flex; align-items: center; justify-content: center; font: 700 14px Inter, sans-serif">?</span>
+                <div>
+                  <div style="font: 700 14.5px Inter, sans-serif">No source, no answer</div>
+                  <div style="margin-top: 4px; font: 500 13.5px/1.5 Inter, sans-serif; color: {{t.muted}}">{{m.noneLine}}</div>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{m.has}}" hint-placeholder-val="{{ true }}">
+              <p style="margin: 0; font: 500 14.5px/1.6 Inter, sans-serif">
+                <sc-for list="{{m.parts}}" as="p" hint-placeholder-count="3"><span>{{p.text}}</span><button class="mm-cite" aria-label="{{p.aria}}" onClick="{{p.open}}" style="{{p.style}}">{{p.n}}</button></sc-for>
+              </p>
+              <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 6px">
+                <sc-for list="{{m.sources}}" as="s" hint-placeholder-count="3">
+                  <button class="{{s.cls}}" onClick="{{s.open}}" style="display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 10px; border-radius: 14px; border: 1px solid {{s.border}}; background: {{t.soft}}; color: {{t.ink}}; cursor: pointer; text-align: left">
+                    <span style="{{s.badge}}">{{s.n}}</span>
+                    <span style="flex: 1; min-width: 0">
+                      <span style="display: block; font: 600 12.5px Inter, sans-serif; color: {{t.muted}}">{{s.from}}</span>
+                      <span style="display: block; margin-top: 2px; font: italic 500 13.5px/1.45 Inter, sans-serif">“{{s.quote}}”</span>
+                    </span>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex: none; margin-top: 2px; color: {{accentText}}"><path d="M8 5v14l11-7z"></path></svg>
+                  </button>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+      </div>
+    </sc-for>
+
+    <section aria-label="Try asking" style="margin-top: 18px">
+      <div style="font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{t.muted}}">{{tryLabel}}</div>
+      <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 8px">
+        <sc-for list="{{chips}}" as="c" hint-placeholder-count="4">
+          <button onClick="{{c.ask}}" style="min-height: 48px; padding: 10px 14px; border-radius: 16px; border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}; font: 500 14px/1.35 Inter, sans-serif; cursor: pointer; text-align: left">{{c.q}}</button>
+        </sc-for>
+      </div>
+    </section>
+    <div style="height: 20px"></div>
+  </div>
+
+  <div style="padding: 10px 12px 18px; border-top: 1px solid {{t.line}}; background: {{t.card}}; display: flex; gap: 8px; align-items: center">
+    <label style="flex: 1; display: flex; align-items: center; min-height: 52px; padding: 0 16px; border-radius: 26px; background: {{t.soft}}">
+      <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Question</span>
+      <input value="{{draft}}" onInput="{{type}}" onKeyDown="{{key}}" placeholder="{{placeholder}}" style="flex: 1; border: 0; outline: 0; background: transparent; color: {{t.ink}}; font: 500 15px Inter, sans-serif">
+    </label>
+    <button class="mm-icon" aria-label="Ask by voice" style="width: 52px; height: 52px; border-radius: 26px; background: {{t.soft}}; color: {{t.ink}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button>
+    <button class="mm-icon" aria-label="Send" onClick="{{send}}" style="width: 52px; height: 52px; border-radius: 26px; background: {{accent}}; color: #FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+  </div>
+  <sc-if value="{{toastShown}}" hint-placeholder-val="{{ false }}">
+    <div class="a-rise" role="status" style="position: absolute; left: 20px; right: 20px; bottom: 96px; padding: 12px 14px; border-radius: 18px; background: #151827; color: #FFFFFF; font: 500 13.5px/1.4 Inter, sans-serif">{{toast}}</div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0"},"start":{"editor":"enum","options":["answered","fresh"],"default":"answered"},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { scope: 'all', draft: '', thread: (props.start ?? 'answered') === 'fresh' ? [] : [{ key: 'sso', done: true }], flash: null, toast: null };
+  }
+  componentWillUnmount() { clearTimeout(this.toastT); clearTimeout(this.ansT); clearTimeout(this.flashT); }
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  say(msg) { clearTimeout(this.toastT); this.setState({ toast: msg }); this.toastT = setTimeout(() => this.setState({ toast: null }), 2600); }
+  ask(key, text) {
+    const thread = this.state.thread.concat([{ key, text, done: false }]);
+    this.setState({ thread, draft: '' });
+    clearTimeout(this.ansT);
+    this.ansT = setTimeout(() => this.setState({ thread: this.state.thread.map((m, i) => (i === this.state.thread.length - 1 ? Object.assign({}, m, { done: true }) : m)) }), 1100);
+  }
+  renderVals() {
+    const dark = (this.props.theme ?? 'light') === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const st = this.state;
+    const t = dark
+      ? { bg: '#0F1420', card: '#161E2E', line: '#263247', ink: '#F1F5F9', muted: '#A3B1C6', soft: '#1E293B' }
+      : { bg: '#F4F6FB', card: '#FFFFFF', line: '#E2E8F0', ink: '#0F172A', muted: '#475569', soft: '#EEF2F8' };
+    const accentText = dark ? this.mix(accent, '#FFFFFF', 0.45) : this.mix(accent, '#000000', 0.18);
+    const accentWash = dark ? this.mix(accent, '#161E2E', 0.75) : this.mix(accent, '#FFFFFF', 0.86);
+    const SC = [['all', 'Everything', t.muted], ['atlas', 'Atlas redesign', '#3E6CF0'], ['kestrel', 'Kestrel onboarding', '#E0782F'], ['budget', 'Q1 budget', '#7C5CE0'], ['thandi', 'With Thandi', '#9A3412']];
+    const scopeName = SC.find((s) => s[0] === st.scope)[1];
+    const A = {
+      sso: { q: 'Did Kestrel ask for SSO?', parts: [['Yes. Marcus asked for it on today’s call, and said it is “nice to have, not a blocker”', 1], ['. v3 of the SOW lists it as an option', 2], ['. Nobody has agreed a date for it yet', 3]],
+        src: [['Client call · today · 31:04', 'If SSO slips, that’s fine. Nice to have, not a blocker.'], ['Kestrel SOW v3.pdf · page 6', 'Single sign-on (optional, priced separately).'], ['Open question · today', 'Does Kestrel need SSO at launch?']] },
+      owe: { q: 'What do I owe Thandi?', parts: [['Two things: the Q1 budget draft, due tomorrow', 1], [', and an intro to the Kestrel data team by Friday', 2]],
+        src: [['Budget planning · 24 Nov · 40:12', 'Amara, can you get me the draft by Thursday?'], ['Atlas weekly · yesterday · 18:30', 'I’ll introduce you to their data people this week.']] },
+      launch: { q: 'When is the Kestrel launch?', parts: [['1 March. It moved from 1 February on today’s call', 1], ['. v3 of the SOW already says 1 March', 2]],
+        src: [['Client call · today · 12:47', 'Let’s say the first of March and keep it.'], ['Kestrel SOW v3.pdf · page 2', 'Go-live: 1 March 2027.']] },
+      budget: { q: 'What did we decide about the design budget?', none: true }
+    };
+    const thread = st.thread.map((m, mi) => {
+      const a = A[m.key];
+      if (!a) return { q: m.text, thinking: !m.done, reading: scopeName.toLowerCase(), answered: m.done, none: true, has: false, noneLine: 'Nothing in ' + scopeName.toLowerCase() + ' mentions that. Try a wider scope, or record the next conversation about it.', parts: [], sources: [] };
+      const fid = (n) => mi + '-' + n;
+      const open = (n, from) => () => { this.setState({ flash: fid(n) }); clearTimeout(this.flashT); this.flashT = setTimeout(() => this.setState({ flash: null }), 1300); this.say('Plays ' + from.split(' · ').slice(-1)[0] + ' in ' + from.split(' · ')[0] + '.'); };
+      return {
+        q: m.text || a.q, thinking: !m.done, reading: scopeName === 'Everything' ? '38 recordings and 12 files' : scopeName.toLowerCase(), answered: m.done,
+        none: !!a.none, has: !a.none,
+        noneLine: 'Nobody has decided that in anything I can see. It came up on 24 Nov but was left open. I won’t guess.',
+        parts: (a.parts || []).map(([text, n]) => ({ text, n: String(n), aria: 'Source ' + n, open: open(n, a.src[n - 1][0]), style: 'background:' + accentWash + ';color:' + accentText })),
+        sources: (a.src || []).map(([from, quote], i) => ({ n: String(i + 1), from, quote, open: open(i + 1, from),
+          cls: st.flash === fid(i + 1) ? 'a-flash' : '', border: st.flash === fid(i + 1) ? accent : t.line,
+          badge: 'flex:none;width:22px;height:22px;border-radius:11px;display:flex;align-items:center;justify-content:center;font:700 11px Inter,sans-serif;background:' + accentWash + ';color:' + accentText }))
+      };
+    });
+    const asked = st.thread.map((m) => m.key);
+    const CH = ['owe', 'launch', 'budget', 'sso'].filter((k) => !asked.includes(k));
+    return {
+      t, accent, accentText,
+      scopes: SC.map(([k, label, c]) => {
+        const on = st.scope === k;
+        return { label, on: String(on), pick: () => this.setState({ scope: k }),
+          dot: k === 'all' ? 'display:none' : 'width:8px;height:8px;border-radius:4px;background:' + (on ? '#FFFFFF' : c),
+          style: on ? 'border:0;background:' + t.ink + ';color:' + t.bg : 'border:1px solid ' + t.line + ';background:' + t.card + ';color:' + t.ink };
+      }),
+      fresh: thread.length === 0, thread,
+      tryLabel: thread.length ? 'Ask next' : 'Try asking',
+      chips: CH.map((k) => ({ q: A[k].q, ask: () => this.ask(k) })),
+      draft: st.draft, placeholder: 'Ask about ' + (st.scope === 'all' ? 'your work' : scopeName),
+      type: (e) => this.setState({ draft: e.target.value }),
+      key: (e) => { if (e.key === 'Enter' && st.draft.trim()) this.ask('free', st.draft.trim()); },
+      send: () => { if (st.draft.trim()) this.ask('free', st.draft.trim()); },
+      toastShown: !!st.toast, toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

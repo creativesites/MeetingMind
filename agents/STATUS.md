@@ -1,6 +1,34 @@
 # Status
 
-Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 53 (`1.0-v53`), Room schema 35.
+Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 59 (`1.0-v59`), Room schema 35.
+
+## v59 (2026-12-03): launch fixes on v58
+- v58 plus the S20+ review fixes (`fb693c51`: tiers on, 70% resume loop ends, proxy errors named, Faith/Work tiles, status bar icons, Create sheet) and the proxy fix (`494bd63c`: online AI works again). Version 59 (`1.0-v59`).
+
+## v58 (2026-12-03): Faith and Circles refresh + Work, alive merged
+- **Merged:** ccr-4eced482-bn5f1l (Faith sky home, Bible card, praying-for candles, reading-plan path, Circles list/home/covers refresh; see its section below) and ccr-105552cf-fosvl8 (Work, alive: Today sky, Inbox voice notes, Wrap-up card deck, context pages, Brief, Weekly review figures, Prepare reminders, named voices off by default).
+- **Conflicts:** Brief, Context, Work settings and Wrap-up took the Work redesign. The app menu button is now drawn by Work's shared `AliveTopBar` (`showMenu`, default on) and added to the redesigned Brief, Context, Wrap-up and Today sky headers; AppMenuHeaderGuardTest accepts `AliveTopBar`.
+- **Fix:** Zuri in the garden holds still when the garden does (`LocalCompanionReducedMotion` when `animate` is off). GardenPagesScreenshotTest failed whenever Zuri was awake (05:00-22:00 UTC), on v57 too.
+- **Tests:** full run 5,265 tests; the 12 older failures remain (list in v56 below), nothing new.
+
+## v57 (2026-12-03): Circles accounts never lost; headers, bar, Horizon fixes
+- **Circles account recovery (founder, 2026-12-03):** a reinstalled phone comes back as the same Circles account (ANDROID_ID + Block Store key -> Worker `registerDevice` -> custom token for the same uid); a Google account gets "Welcome back… Continue with Google"; an owner/admin away 30 days is succeeded by the most senior active member (old owner stays admin). Spec and **backend checklist (DEVICE_PEPPER secret, deploy, Data safety form)**: `docs/CIRCLES_ACCOUNT_RECOVERY.md`. Worker tests 131 pass; app: DeviceRestoreTest. **Needs the Worker deployed** before it does anything; until then the app quietly skips it.
+  - **Deployed 2026-12-03:** `DEVICE_PEPPER` set (never change it), Worker version `eda63711`, tests 131/131. Left (founder): the release-build smoke test (§4 step 6) and the Data safety form (step 7).
+- **Headers:** every primary page header has the app menu button (guard: AppMenuHeaderGuardTest); the menu-only avatar is gone from the Today/Calm/Professional hero and Horizon. Horizon: glass header no longer leaves a white bar; up-next card follows the design (ring shows a short count); YouTube notes card added.
+- **Bar:** Settings is always on the bar; a full bar spans the width (icons only past six items). Glow before usage is known: a calm full orb labelled "AI". Study studio respects system bars.
+
+## v56 (2026-12-02): four branches merged, navigation fixed
+- **Merged:** ccr-4eced482-bn5f1l (Personal alive: living garden, Zuri, planting, journal), ccr-82a8bf7e-2m3b8h (local transcription rebuild, Whisper fixes, Gemma 4 E2B notes model), ccr-1bf922a7-c023v3 (Notes redesign N1-N7), ccr-105552cf-fosvl8 (Horizon home, the default for new installs). Glow is in the Horizon header (shared `feature/aitime/GlowHeaderButton`).
+- **Navigation (founder, 2026-12-02):** every space the person uses has a place on the home bottom bar, Personal included (`BarConfig`: all selected spaces, up to four; Tasks/Search fill only below two; Settings only while there is room, always in the menu; a full bar tightens to fit 320 dp). Tests: NavigationModelTest, BottomBarTest.
+- **Tests:** full run 5,155 tests, 12 failures, all older than this work (Gemini transport/translation, ImportViewModel 3, MomentStage, NoteEditorUnveil, PrivacyNoCloudPath 2, ProcessingScheduler, ProcessingScreenshot, TranscriptToolEngine).
+
+## Glow, the AI time meter (2026-12-02)
+- **Approved design:** `design/ai-meter/` (canvas "MeetingMind: AI meter"). Model: `core/usage/AiTime.kt` (AiTime, GlowMood, AiActivity).
+- **Header:** the home switcher is replaced by Glow (`core/ui/mm/glow`: GlowOrb, GlowButton, GlowPeekCard, AiWorkingStrip). Tap: peek card; resting: the out-of-time sheet. "Switch home" moved to the app menu and a long-press on the avatar.
+- **Sheets:** `feature/aitime` (Your AI time, When the time runs out), one app-wide host in MainActivity (`LocalAiTimeSheet`). Usage ledger on the phone only (`core/usage/AiUsageLedger.kt`, started in MeetingMindApp) for "Where it went"; estimates in `AiTimeEstimates.kt`.
+- **Routing:** per-meeting ProcessingChoice CLOUD / HYBRID (phone transcribes, cloud writes: actions, not minutes) / PHONE (`core/usage/AiRoutingPrefs.kt`, pipeline + worker). Pre-flight before long cloud jobs; "Make it last" switches (AiTimeStore) drive routing. Unasked long jobs with too few minutes default to HYBRID.
+- **Defaults taken (founder to confirm):** free 30 min refills monthly (server); the 30 free actions stay a second meter; Switch home in menu + avatar long-press.
+- **Not verified on a device.** The notification-stop path skips the pre-flight (uses the default rule).
 
 ## Transcription and local AI overhaul (2026-12-02, branch `ccr-82a8bf7e-2m3b8h`)
 - **Why:** notes from local models got worse and one recording transcribed nothing. Audit and plan: `docs/TRANSCRIPTION_AND_LOCAL_AI_AUDIT.md`; Part 3 there lists what was done.
@@ -10,6 +38,53 @@ Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
 - **Golden set:** the developer "Run audio benchmark" row also scores transcripts against `name.ref.txt` (word error rate, speech kept, speed). Recordings still need collecting.
 - **Redo transcript** (`ai/pipeline/TranscriptRedo.kt`, `RedoTranscriptDialog`): from a recording's ⋮ Options, the failed-recording card, the "model required" card and the partial/fell-back note lines. It offers "With internet AI" or "On this phone" and shows why one isn't available (no audio, confidential, no connection, already running). It clears resume checkpoints so the run starts from the audio, then queues through `ProcessingScheduler.enqueue(processingProfile = …)`. Transcript, notes and action items are replaced; a title the person set is kept. Before this, "Try again" and "Redo online" on a finished recording opened the progress screen, which returned at once.
 - **Open:** nothing run on a phone; diarization still loads the whole recording into memory; Parakeet beam search and the map-reduce note pipeline not started.
+
+## Notes redesign N1–N7 (2026-12-02, branch `ccr-1bf922a7-c023v3`)
+- **Approved design:** canvas "MeetingMind: Notes redesign" (artifact `0e61b0dd-3ef7-4d6c-9a81-e1e3de666570`). Founder approved the defaults: keep the chosen companion; open on Notes (Transcript for Dictation and Journal, then the person's own choice per type); copy "as said"; offer Tidy.
+- **N1 clean notes:** a whole-reply JSON string (`"## Overview\n…"`) unwraps (`AiMarkdown.unwrapJsonString`); citation ranges `[98–101, 116]` resolve to times (`NoteCitations.Ref`); untouched template sections leave a recording's note once the AI has written (`core/notes/EmptyTemplateSections`, in `applyGeneratedSections` and on editor load, display only).
+- **N3 recipes:** `core/notes/NoteRecipes` (12 recipes covering all 29 types) feeds the polish prompt, `RecordingNoteBuilder` headings and the PDF/Word "To do" heading.
+- **N2 a note, three ways in:** under the title, a recording dock (play, progress, Recording · Transcript · Copy) and Notes · Transcript · Ask (`feature/notes/editor/NoteRecordingDock.kt`). The transcript view finds words, copies with Speakers/Times/Tidy (`core/notes/TranscriptText`), plays from a tapped line and highlights the line playing; a mini player stays while it plays. Where a note opens is remembered per type (`NoteOpenViewStore`, suggests a new default after three early switches). Only READY/COMPLETED recordings dock; one still processing keeps its card.
+- **N4 reveal:** the opening reveal shows labelled cards by space (`feature/moments/RevealCards`) and doors: Notes, Transcript, Listen (holds 2.8 s with doors).
+- **N5 Zuri:** "AI tools" became the companion's sheet (`feature/notes/ai/NoteZuriMenu`, `NoteZuriSheet`): first actions per space, change the note, across notes. Faith actions never interpret Scripture.
+- **N6 Take it with you:** one sheet (`TakeItSheet`, `TakeItOptions`) from the share button: the note, just the transcript, or both; copy, PDF, Word, Markdown, text, SRT/VTT, the audio file, a picture (not for private notes). Transcript PDF/Word use the recording's transcript exporter. Old Copy as… and Export sheets stay in the menu.
+- **N7 Notes home:** rows from a recording get a play button and a recording menu (Play, Open notes, Open transcript, Open the recording page, Copy transcript); "Pick up where you left off" card for a paused recording (`NotesContinueCard`). `Routes.noteRoute(id, view = …)` opens a note on a view.
+- **Tests (2026-12-02, this branch):** full suite 4,966 tests; 11 failures remain, all in classes that failed before (PrivacyNoCloudPath 2, ImportViewModel 2, TranscriptToolEngine, ProcessingScreenshot, ProcessingScheduler, NoteEditorUnveilScreenshot, MomentStage, GeminiTranslationEngine, GeminiHttpTransport). Robolectric jars for SDK 34 and 36 must be in `~/.m2` (cloud sessions: fetch them from Google's Central mirror).
+- **Open:** not checked on a phone; search-result rows have no play button; the continue card ignores chip filters; `MarkdownExporter` and the meeting share text still say "Action Items".
+
+## Work, alive: the Work vertical redesign (2026-12-03, branch `ccr-105552cf-fosvl8`)
+- **Design:** approved 2026-12-03. Boards and a map to code are in `design/work-alive/` (README). Concept: your day as a skyline. Shared parts are in `feature/work/alive/` (AliveParts, Skyline), and colours in `ui/theme/WorkAliveColors.kt`.
+- **Rebuilt:**
+  - Today: a sky hero with meeting towers, a moment card, promises, swipe-away needs, inbox tray, projects, people, recent, Ask.
+  - Tasks: a ledger header (balance beam, You owe / Owed to you, Late / Due today / This week) over the shared TasksPane, additive only.
+  - Notes: audio cards and pinned paper.
+  - Projects: city, People and Organisations tabs.
+  - Decisions: confirm stamp, in-force timeline.
+  - Project, person and org pages (ContextScreen): building hero, pulse strip, balance.
+  - Prepare: one design for the screen and the sheet.
+  - Wrap-up: a swipe deck, then the done screen.
+  - Inbox and item.
+  - Ask: one design for the screen and the sheet, with numbered sources and "no source, no answer".
+  - Also Brief, Weekly review and Work settings.
+- **Data gaps, now built (2026-12-03):** how each works and its limits are in `docs/WORK_ALIVE_DATA.md`. No schema change (still 35).
+  - Prepare from the Work page and the Professional home: Record and materials work in the sheet.
+  - A per-meeting Prepare reminder; quiet hours (off by default); a "Suggest nudges" switch.
+  - Recognise voices I have named: on this phone, off by default, a suggestion only; prints excluded from backup (see `docs/DATA_SAFETY.md`).
+  - Decision "replaced" and "replaced by" links; Wrap-up Undo of a dropped change or signal.
+  - Notes cards: length, key moments, decision and promise counts.
+  - Real week figures: towers per work day in the Weekly review (its figures stay on the last seven days); the Friday card.
+  - Inbox: record a voice note in place.
+- **Verified:**
+  - After the data gaps: full unit suite 4981 tests, only the 12 known failures (Privacy ×2, Gemini ×2, ProcessingScheduler, TranscriptToolEngine, MomentStage, ImportViewModel ×3, NoteEditorUnveilScreenshot, ProcessingScreenshot). A run at 4 workers hit `AppNotIdleException` in 48 unrelated screenshot tests under load; they pass alone and at 2 workers.
+  - New tests: DecisionLinks, WrapUpUndo, WeekTotals, NoteLength, NoteLengthLine, VoicePrints, VoiceNote, QuietHoursAndPrepSwitch.
+  - Work screenshot goldens re-recorded and looked at: today, projects, inbox, prepare, wrap-up; notes again for length and key moments.
+  - New `SkylineMathTest`.
+- **Not checked on a phone.** The old `ProjectScreen.kt` and `WorkPersonScreen.kt` tab bodies are now only used by a screenshot test. ProfessionalHome (an app home style) is unchanged.
+
+## Horizon: the new default home (2026-12-02, branch `ccr-105552cf-fosvl8`)
+- **Design:** canvas "MeetingMind: Today home, reimagined". Code: `feature/today/horizon/` (Models, Home, Sky, Cards, Capture); colours in `ui/theme/HorizonColors.kt`.
+- **What:** a living sky for the minute (sun or moon, clouds, stars, tilt parallax), today's events as lanterns on a day path, the companion with tap-through lines, captures as night stars. Below: Up next with a countdown ring (Close the day after dark), Needs you, space portals, stories, Faith (only with Faith on), Circles, recent notes, memory and week, then the five-view calendar. A capture orb: tap for Record, Note, Import, Video; hold to record.
+- **Default:** `HomeStyle.HORIZON` is first in the picker and the default for new installs and unknown/retired values. A stored explicit TODAY stays TODAY. Today's calendar and stories were moved to `TodayCalendar.kt` / `TodayStories.kt` and are shared.
+- **Verified:** `compileDebugKotlin`; Appearance, HomeDefault, NavigationModel, ColorLiteralGuard, DesignSystemGuard, PersonalHomeStyle, EverydayHomeScreenshot, new `HorizonTextTest`. **Not checked on a phone**; no Horizon screenshot test yet.
 
 ## Learning homes, study studio, titles and questions (2026-12-02)
 - **Approved design:** `design/learning-homes/` (canvas "MeetingMind: Learning homes redesign"). Every Learning screen works in light and dark.
@@ -41,10 +116,49 @@ Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
 - **Tests:** full run on this branch 2026-11-27: 4,506 tests, 23 failures, none in Learning or Personal. 22 arrived with `ccr-4eced482-bn5f1l` (TodayHeroSun 6, ImportViewModel 3, AudioExtractor, GeminiHttpTransport, GeminiTranslationEngine, MomentStage, NoteEditorUnveilScreenshot, PrivacyNoCloudPath 2, ProcessingScheduler, ProcessingScreenshot, SermonTranscriptSection, TranscriptToolEngine, DesignSystemGuard on AiCraft.kt, Assistant on PaywallScreen.kt sparkles). `NotesLibraryScreenshotTest.populated` fails only in the full run (an earlier test's uncaught exception) and passes alone. Under heavy machine load, Compose screenshot tests can time out as "did not get idle"; rerun before chasing them.
 - **Not verified on a device:** lesson generation on a real lecture, Explain it aloud on a phone with on-device recognition, playback from moments, the next-day review return. Garden page bodies (Rituals, Journeys, Journal, Seed jar, Keepsakes) are restyled by tokens, not redesigned.
 
+## Faith and Circles refresh (2026-12-03, branch `ccr-4eced482-bn5f1l`)
+- **Design:** canvas "MeetingMind: Faith and Circles refresh" (artifact `e7ca88a8…`), approved.
+- **Faith home** (`FaithHome.kt`, `FaithSky.kt`, colours in `ui/theme/FaithColors.kt`): full-bleed sky by hour (`FaithPhase`: dawn, day, dusk, night; the light theme stays pastel at night). It has slow sun rays, clouds, birds, motes, and stars and a moon at night, on the garden clock, held still under reduced motion. The header and verse of the day are painted on the sky, and the week is seven lamps on the hill. The sheet holds:
+  - Bible card (today's reading, Guide me / Just read, Continue);
+  - parchment devotional tile; Pray with me and Circles tiles;
+  - Praying for faces (tap to pray lights a candle) and requests;
+  - plan stepping stones;
+  - round Write tiles, a Sermon card, count tiles, Recent.
+  At night a "Before you sleep" card comes first. Every registry label and test tag kept.
+- **Praying for:** a candle shelf for the last 7 days, Today with Pray buttons, everyone with share and remove. Remove waits for Undo.
+- **Reading plans:** a path of stones up a hill, 44 dp labelled day checkboxes, More plans tiles.
+- **Circles:**
+  - List: big title, New circle / Join with a code pills, space tabs with counts, a cover card for the first circle, 56 dp cover rows with the kind in the space's colour.
+  - Circle home: the cover is the header (tall on Home, a strip on other tabs) with glass buttons.
+  - Chat: my bubbles are the accent.
+  - **Covers:** a circle with no cover set shows a painted sunrise field (`PaintedCover`, tinted by space); a set cover (photo or pack) is unchanged.
+- **Fixes:**
+  - Removing a member or deleting a comment asks first.
+  - Pages left open overnight move on: `rememberToday()`, the circle's minute tick, and Faith's "prayed today" and "Praying for N days".
+  - Delete targets are 44 dp and name the note; Mark done is 44 dp.
+  - The Faith delete dialog and the Add person fields survive rotation.
+  - Faith, Circles list and circle home collect only while showing.
+  - Removed: the dead Circles diagnostics dialog and the unused `ReadingPlanCard`.
+- **Light theme:** the Bible home's Continue card is a dawn card in light. Today's devotional (usually a photo hero) and Pray with me (a candle-lit room) stay dark by design.
+- **Not done:** Circles list has no unread counts or latest line (the list has no such data); the circle tab dock stays at the bottom (keeps ＋ in thumb reach); Updates cards not restyled. Not checked on a phone.
+- **Tests:** 790 run across Faith, Circles, Bible, Prayer, Devotional, ui and the guards: 2 fail, both pre-existing (`MomentStageTest`, and the Bible WorkManager order flake below). `CirclesScreenshotTest` 19/19. `BibleScreenshotTest` can fail with "uncaught exceptions before test" when a Bible view model starts WorkManager in tests (pre-existing, order dependent).
+
 ## Latest dev build (2026-11-27)
 - `MeetingMind-Dev-3b19f7b8.apk` on `apk-downloads` (arm64, 92,832,666 bytes, sha256 `786a9e68…`), built from `ccr-4eced482-bn5f1l` with Personal ("Your garden"). Key scan: only the Firebase key.
 - Full unit suite before it: 4,214 tests. Every failure also fails on `48da219d` (before Personal), except a race in `AudioExtractorTest`, now fixed: PrivacyNoCloudPathTest (2), GeminiHttpTransport, SermonTranscriptSection, ProcessingScheduler, TranscriptToolEngine, GeminiTranslationEngine, MomentStage, ImportViewModel (2), NoteEditorUnveil and Processing screenshots, TodayHeroSun (6), DesignSystemGuard (AiCraft.kt). Six classes could not start here because Robolectric could not download its Android 16 jar (network), not a code fault.
 - Not installed on a phone yet.
+
+## Personal, alive (2026-12-02, branch `ccr-4eced482-bn5f1l`)
+- **Design:** canvas "MeetingMind: Personal, alive" (artifact `8df50ae7…`). Everything below is built.
+- **One garden clock** (`garden/GardenClock.kt`): ~30 fps, only while resumed, still when reduced motion is on; one wind (`Wind.gust`) that crosses left to right every 7 s.
+- **Living garden:** the home is now a full-bleed scene with the day's sheet over its foot. Sky drift, sun pulse and rays, clouds, birds, butterflies, pollen, grass that bends with the gust, fireflies that wander and blink on their own clocks. Plants sway, leaves flutter, blooms breathe and drop petals, dew at dawn. Colours per phase and theme in `GardenColors.life()`.
+- **Tend reaction:** bounce, drops, gold ring, "A new leaf" (only when the stage really grew; otherwise "Tended"), Zuri hops with "N days this week. It's taking root." (never a streak).
+- **Zuri in the garden** (`garden/GardenZuri.kt`): the Orb grows a three-leaf sprout (`LocalCompanionGarden`); lines by hour and plants (`GardenZuriMood`, pure): morning, a resting plant gets "Five minutes for X today?", bloom, evening question, asleep after 22:00. Honours No companion and presence.
+- **Planting** (`garden/PlantingCeremony.kt`): after "Plant it", packet tips, seed arcs in, roots, stem, two leaves, light, Zuri, then a card. Tap skips.
+- **Lantern:** a glass lantern whose flame follows the voice, motes, voice bars, Zuri listening; "Keep it" sends the light up to become a star ("Kept. Your sky has a new light.") before the note opens.
+- **Journal** (`feature/personal/journal/`, routes `personal/journal?q=` and `personal/journal_pages`): the book opens on today's page; paper with margin, rules, ribbon, page curl; moods circled in pencil; the question pencilled; a bloom pressed in; ink that dries; "Aa" handwriting (Caveat); Zuri's margin question after a 4 s pause (fixed local set, `JournalMargin`); Done presses a seal, closes the book, keeps a private JOURNAL note (mood, bloom, margin Q in metadata). Leaving with words keeps them. Pages browser with 3D page turns, month tabs, a year-ago ribbon. Fonts Fraunces and Caveat bundled (OFL, in THIRD_PARTY_NOTICES). Journal entry points (New sheet, home card, "Write", lantern "Type instead") all open it.
+- **Not done:** photos on a page; live words on the lantern (no live transcript); garden sound toggle. Not checked on a phone: frame cost of the scene.
+- **Tests:** `PersonalAliveScreenshotTest` (21: tend, dawn, planting, lantern listening and kept, journal opening, writing, hand, margin, kept, pages, year ago, empty, light and dark), `GardenAliveRulesTest`, `JournalRulesTest`. Personal, Companion, Navigation and the two guards: 722 run, 0 failed. Screenshots use `StillFrame` (reduced motion).
 
 ## Pre-launch audit (2026-12-02, branch `ccr-4eced482-bn5f1l`)
 - **Fixed:** the full player was unreadable in dark mode (its sheet used the theme's ink, near-white in dark; now a fixed dark ink); the share Backgrounds sheet was white in dark mode; release builds strip `Log.d`/`Log.v` (proguard), the meeting-title log prints only its length, analytics logging is debug-only; a `!!` race on the study-pack share sheet; "Coming" on the Bible methods reads "Coming later".
@@ -55,7 +169,7 @@ Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
   - Manifest asks for READ_CALENDAR, SCHEDULE_EXACT_ALARM and REQUEST_IGNORE_BATTERY_OPTIMIZATIONS; each needs a Play Console declaration, or drop the battery one if unused.
   - Sub-screens of Work (All, Person, Project, Brief, Weekly review, Inbox, Settings) and Faith (Bible, Devotional, Pray, Testimonies, Fellowship, Journey) and the Learning session have no space bar, only a back arrow. Decide whether they should carry it.
   - Setup and Pray with me are dark in the light theme by design? Confirm.
-- **Still open:** Personal's pure-Kotlin labels (rhythm names, plant tags, questions, sky lines) are English only; `searchHybrid` loads every embedding per query (CRASH_AUDIT); dead code: `LearnHomeScreen.kt`, `LearningSessionScreen.kt`, `WorkHeroCard`, `ScheduleAgendaRow`, `KeepCirclesOffer`, `ReadingPlanCard`; PLAY_STORE.md versionCode note is stale (build has 51).
+- **Still open:** Personal's pure-Kotlin labels (rhythm names, plant tags, questions, sky lines) are English only; `searchHybrid` loads every embedding per query (CRASH_AUDIT); dead code: `LearnHomeScreen.kt`, `LearningSessionScreen.kt`, `WorkHeroCard`, `ScheduleAgendaRow`, `KeepCirclesOffer`; PLAY_STORE.md versionCode note is stale (build has 51).
 
 ## Personal v3 and one bar for every space (2026-12-02, branch `ccr-4eced482-bn5f1l`)
 - **Design:** canvas "MeetingMind: Personal vertical redesign", page "v3 · Cohesive, light & dark". Outfit headings, the app's own background in both themes; the light theme never paints a dark sky (all four garden phases are pastel).
@@ -86,6 +200,26 @@ Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
   - pure-Kotlin labels (questions, rhythm names, plant tags, sky pattern lines) are English only; screen text is in `strings_personal*.xml`;
   - Gratitude and Reflection are still Faith workflows, so a Personal-only person counts Journal answers as lights but can't pick those two in the recorder.
 - **Build notes for cloud sessions:** Android SDK at `/home/user/android-sdk` (needs `dl.google.com`, allowed in the "MeetingMind" environment); Gradle needs `--no-configuration-cache` here; Maven Central sometimes answers 429, so retry after a minute.
+
+## Production readiness: S20+ review of v52-dev and fixes (2026-12-01)
+- **Online AI fixed (2026-12-03):** the proxy sent `X-Platform: android` to RevenueCat, which refuses a secret key on app requests (403, code 7243). Header removed; proxy version `c8863ef9`; `/usage` answers 200.
+- **Online AI is down for anyone on the managed proxy.** Every call with `X-RC-User` gets `503 entitlement_check_failed`, reproduced from the Mac with a made-up id (without the header: 200). The proxy's RevenueCat lookup fails for every user, so `RC_SECRET_KEY` is wrong, missing, or not a v1 secret key for the Play app's project. v51 likely works for the founder only because all-access lets an own Gemini key bypass the proxy. **Founder action:** fix the secret, redeploy, and check that `wrangler tail` shows no `entitlement_check_failed`. `worker.js` now logs the RevenueCat status in that error.
+- **The stuck-at-70% loop:** a cloud failure falls back to on-device models, the system kills the app (LOW_MEMORY in `diagnostics/exits.log`), and `resumeInterrupted` restarts the run on every open (9 restarts of one 49 s recording, 28–30 Nov). New `ProcessingAttempts` stops after 4 unfinished starts and offers Retry. A person's Retry resets the count.
+- **Fixed in the tree:**
+  - `closedTestingAllAccess=false`: tiers are on.
+  - `<think>` blocks are stripped from on-device output (`ReasoningText`).
+  - Retry inside a failed note, YouTube imports included.
+  - The Faith tile on Today counts days, not items.
+  - Status bar icons after the paywall or onboarding (`LightSystemBars` restored them inverted).
+  - The Bible card's contradicting line.
+  - The Create sheet opens fully, with equal tiles.
+  - The Work tile's false "on your calendar" line.
+  - Proxy failures are named as such, not "Gemini is unavailable".
+- **Open:**
+  - The meeting-prep 15-minute tick runs even with no calendar access (battery).
+  - Paywall polish: price on the button, BYOK wording.
+  - The existing "</think>" note on the founder's phone keeps its title; rename it by hand.
+  - Not re-checked on the S20+ yet.
 
 ## Personal Vertical (Phases 1–3, Schema 32) (2026-11-27)
 - **Room Schema 32 (`MIGRATION_31_32`):** Added 6 normalized tables (`personal_routines`, `routine_steps`, `routine_completions`, `growth_enrollments`, `growth_step_progress`, `personal_daily_plans`), `PeopleDao.observeBySpace`, exported `32.json`, and `Migration31To32Test`.

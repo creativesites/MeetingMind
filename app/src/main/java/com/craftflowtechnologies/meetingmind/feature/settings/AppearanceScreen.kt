@@ -88,6 +88,7 @@ fun AppearanceScreen(vm: AppearanceViewModel, onNavigateBack: () -> Unit) {
             IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Ink) }
             Text("Look and home", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Serif, color = Ink, modifier = Modifier.weight(1f))
             Text("Reset", fontSize = 14.sp, color = Accent, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { vm.reset() }.padding(8.dp))
+            com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
             Preview(a)
@@ -112,7 +113,7 @@ fun AppearanceScreen(vm: AppearanceViewModel, onNavigateBack: () -> Unit) {
             Label("Home")
             HomePicker(a.homeStyle, onSelect = { h -> vm.update { it.copy(homeStyle = h) } })
 
-            if (a.homeStyle == HomeStyle.TODAY) {
+            if (a.homeStyle == HomeStyle.TODAY || a.homeStyle == HomeStyle.HORIZON) {
                 Label("On the Today home")
                 HomeSection.entries.forEach { s ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

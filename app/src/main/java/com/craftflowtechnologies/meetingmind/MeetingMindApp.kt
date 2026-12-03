@@ -28,6 +28,11 @@ class MeetingMindApp : Application() {
         // The app runs in more than one process (speaker separation has its own). Only the main
         // process records exits, so the same exit is not written twice.
         if (isMainProcess()) CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { ExitHistory.record(this@MeetingMindApp) }
+        // Glow's "Where it went": the on-phone usage ledger listens to the AI meter for the app's whole life.
+        if (isMainProcess()) {
+            com.craftflowtechnologies.meetingmind.core.usage.AiUsageLedger.attach(this)
+            com.craftflowtechnologies.meetingmind.core.usage.AiUsageLedger.startRecording(CoroutineScope(SupervisorJob() + Dispatchers.IO))
+        }
         runCatching {
             if (com.google.firebase.FirebaseApp.getApps(this).isEmpty()) {
                 com.google.firebase.FirebaseApp.initializeApp(this)

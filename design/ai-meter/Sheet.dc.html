@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Your AI time</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#5B5BD6}a:hover{color:#4747B8}
+</style>
+</helmet>
+<div style="width: 390px; height: 1640px; box-sizing: border-box; background: {{t.scrim}}; font-family: Inter, system-ui, sans-serif; color: {{t.ink}}; position: relative; overflow: hidden">
+  <div style="position: absolute; left: 0; right: 0; top: 48px; bottom: 0; background: {{t.sheet}}; border-radius: 28px 28px 0 0; display: flex; flex-direction: column; padding: 10px 0 0">
+    <div style="width: 40px; height: 4px; border-radius: 2px; background: {{t.line2}}; align-self: center"></div>
+
+    <div style="display: flex; align-items: center; padding: 14px 20px 0">
+      <h1 style="flex: 1; margin: 0; font-family: Outfit, sans-serif; font-size: 24px">Your AI time</h1>
+      <span style="height: 30px; padding: 0 12px; border-radius: 15px; background: {{t.chip}}; color: {{t.chipInk}}; font-size: 13px; font-weight: 700; display: flex; align-items: center">{{planName}}</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: center; padding: 16px 20px 0">
+      <dc-import name="Orb" size="{{ 188 }}" box="{{ 196 }}" frac="{{frac}}" label="{{bigLabel}}" unit="{{bigUnit}}" pro="{{pro}}" dark="{{dark}}" hint-size="196px,196px"></dc-import>
+      <div style="font-family: Outfit, sans-serif; font-weight: 700; font-size: 20px; margin-top: 4px">{{headline}}</div>
+      <div style="font-size: 14px; color: {{t.ink2}}; margin-top: 4px; text-align: center">{{subline}}</div>
+      <sc-if value="{{pro}}" hint-placeholder-val="{{ false }}">
+        <span style="margin-top: 10px; height: 30px; padding: 0 12px; border-radius: 15px; background: {{t.goldWash}}; color: {{t.goldInk}}; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="{{t.goldInk}}" aria-hidden="true"><path d="M12 2l2.6 6.2L21 9l-5 4.4L17.4 20 12 16.8 6.6 20 8 13.4 3 9l6.4-.8z"></path></svg>Founder boost: 1.5× until 1 Mar</span>
+      </sc-if>
+    </div>
+
+    <div style="margin: 20px 16px 0; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+      <div>
+        <div style="display: flex; justify-content: space-between; font-size: 14px"><span style="font-weight: 600">Listening</span><span style="color: {{t.ink2}}">{{listenText}}</span></div>
+        <div style="font-size: 12px; color: {{t.ink2}}; margin-top: 2px">Turning recordings and videos into notes in the cloud</div>
+        <div style="height: 8px; border-radius: 4px; background: {{t.track}}; margin-top: 8px"><div style="width: {{listenPct}}; height: 8px; border-radius: 4px; background: {{bar}}"></div></div>
+      </div>
+      <div>
+        <div style="display: flex; justify-content: space-between; font-size: 14px"><span style="font-weight: 600">Thinking</span><span style="color: {{t.ink2}}">{{askText}}</span></div>
+        <div style="font-size: 12px; color: {{t.ink2}}; margin-top: 2px">Asks, summaries, lessons, follow-ups</div>
+        <div style="height: 8px; border-radius: 4px; background: {{t.track}}; margin-top: 8px"><div style="width: {{askPct}}; height: 8px; border-radius: 4px; background: {{bar}}"></div></div>
+      </div>
+    </div>
+
+    <div style="padding: 22px 20px 10px"><h2 style="margin: 0; font-size: 17px; font-weight: 700">What's left gets you</h2></div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0 16px">
+      <sc-for list="{{buys}}" as="b" hint-placeholder-count="3">
+        <div style="border-radius: 18px; background: {{t.card}}; border: 1px solid {{t.line}}; padding: 12px; display: flex; flex-direction: column; gap: 4px">
+          <span style="font-family: Outfit, sans-serif; font-weight: 700; font-size: 22px">{{b.n}}</span>
+          <span style="font-size: 12px; line-height: 1.35; color: {{t.ink2}}">{{b.what}}</span>
+        </div>
+      </sc-for>
+    </div>
+    <div style="padding: 8px 20px 0; font-size: 12px; color: {{t.ink2}}">Estimates from your own recent use. Any mix works.</div>
+
+    <div style="padding: 22px 20px 10px; display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 17px; font-weight: 700">Where it went</h2><span style="font-size: 13px; color: {{t.ink2}}">This month</span></div>
+    <div style="margin: 0 16px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}; display: flex; flex-direction: column">
+      <sc-for list="{{spent}}" as="s" hint-placeholder-count="5">
+        <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: {{s.border}}">
+          <span style="width: 36px; height: 36px; border-radius: 12px; background: {{s.wash}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{s.tint}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{s.icon}}"></path></svg>
+          </span>
+          <div style="flex: 1; min-width: 0">
+            <div style="font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.title}}</div>
+            <div style="font-size: 12px; color: {{t.ink2}}">{{s.meta}}</div>
+          </div>
+          <span style="font-size: 13px; font-weight: 700; color: {{s.costInk}}">{{s.cost}}</span>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="padding: 22px 20px 10px"><h2 style="margin: 0; font-size: 17px; font-weight: 700">Make it last</h2></div>
+    <div style="margin: 0 16px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}; display: flex; flex-direction: column">
+      <label style="display: flex; align-items: center; gap: 12px; padding: 14px; border-bottom: 1px solid {{t.line}}">
+        <span style="flex: 1"><span style="display: block; font-size: 14px; font-weight: 600">Short recordings on this phone</span><span style="display: block; font-size: 12px; color: {{t.ink2}}; margin-top: 2px">Under 5 minutes never touch your AI time</span></span>
+        <input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #5B5BD6">
+      </label>
+      <label style="display: flex; align-items: center; gap: 12px; padding: 14px">
+        <span style="flex: 1"><span style="display: block; font-size: 14px; font-weight: 600">Ask before long cloud jobs</span><span style="display: block; font-size: 12px; color: {{t.ink2}}; margin-top: 2px">Over 20 minutes, choose cloud or this phone</span></span>
+        <input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #5B5BD6">
+      </label>
+    </div>
+    <div style="padding: 10px 20px 0; font-size: 12px; color: {{t.ink2}}; line-height: 1.45">Read to Me, search and on-phone notes are always free and never count.</div>
+
+    <div style="margin: 22px 16px 0; border-radius: 22px; background: {{t.planCard}}; padding: 16px; display: flex; align-items: center; gap: 12px">
+      <div style="flex: 1">
+        <div style="font-size: 15px; font-weight: 700; color: {{t.planInk}}">{{planTitle}}</div>
+        <div style="font-size: 13px; color: {{t.planInk2}}; margin-top: 2px">{{planLine}}</div>
+      </div>
+      <button style="height: 44px; padding: 0 16px; border-radius: 22px; border: none; background: {{t.planBtn}}; color: {{t.planBtnInk}}; font-weight: 700; font-size: 14px; font-family: Inter, sans-serif">{{planBtn}}</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"used":{"editor":"range","default":12,"min":0,"max":30,"step":1,"section":"Usage"},"plan":{"editor":"enum","options":["free","pro"],"default":"free","section":"Usage"},"dark":{"editor":"boolean","default":false,"section":"Look"},"$preview":{"width":390,"height":1640}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const pro = (this.props.plan ?? 'free') === 'pro';
+    const used = this.props.used ?? 12;
+    const totalMin = pro ? 2700 : 30, totalAsks = pro ? 600 : 30;
+    const usedMin = pro ? Math.round(used * 60 * 1.1) : used;
+    const usedAsks = pro ? Math.round(used * 9) : Math.min(30, Math.round(used * 0.8));
+    const left = Math.max(0, totalMin - usedMin), asksLeft = Math.max(0, totalAsks - usedAsks);
+    const frac = Math.min(left / totalMin, asksLeft / totalAsks);
+    const fmt = (m) => m >= 60 ? (Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '')) : m + ' min';
+    const t = dark ? {
+      scrim: '#05070F', sheet: '#0F1530', card: '#151D3A', line: '#27305A', line2: '#3A4570', ink: '#F4F5FA', ink2: '#A9B0C8',
+      track: '#27305A', chip: '#2A2D66', chipInk: '#C9CCFF', goldWash: '#3A2E12', goldInk: '#F5C46B',
+      planCard: '#1E2250', planInk: '#F4F5FA', planInk2: '#C2C6E6', planBtn: '#9AA4FF', planBtnInk: '#121433'
+    } : {
+      scrim: '#C9C8D6', sheet: '#F7F6F2', card: '#FFFFFF', line: '#E4E2EE', line2: '#D0CDDC', ink: '#1E1B2E', ink2: '#5B5B66',
+      track: '#ECEAF3', chip: '#ECEBFF', chipInk: '#3B3A9E', goldWash: '#FFF1D6', goldInk: '#8A5A0B',
+      planCard: '#1E1B2E', planInk: '#FFFFFF', planInk2: '#C9C8D6', planBtn: '#FFFFFF', planBtnInk: '#1E1B2E'
+    };
+    const bar = pro ? '#6F6FE8' : (frac > 0.5 ? '#1F9AB5' : frac > 0.2 ? '#E08A12' : '#E0503C');
+    const meeting = Math.floor(left / 45), lecture = Math.floor(left / 50);
+    const buys = pro ? [
+      { n: String(lecture), what: 'lectures of about 50 min' },
+      { n: String(meeting), what: 'meetings of about 45 min' },
+      { n: String(asksLeft), what: 'asks and summaries' }
+    ] : [
+      { n: left >= 15 ? '1' : '0', what: left >= 15 ? `meeting up to ${left} min` : 'meetings (too short)' },
+      { n: String(Math.floor(left / 5)), what: 'voice memos of 5 min' },
+      { n: String(asksLeft), what: 'asks and summaries' }
+    ];
+    const rows = [
+      ['Acme kickoff', 'Meeting · Tue · writing notes', pro ? '46 min' : '8 min', 'M12 3v12M8 7v8M16 7v8M4 10v2M20 10v2', '#1F9AB5'],
+      ['Enzyme kinetics', 'YouTube lecture · Mon · lesson', pro ? '1h 14m' : '4 min', 'M3 7h18v10H3zM10 10v4l3.5-2z', '#1F9AB5'],
+      ['"What did Priya promise?"', 'Ask · Mon', '1 ask', 'M4 5h16v11H9l-5 4z', '#6F6FE8'],
+      ['Weekly sync follow-up', 'Draft · Sun', '2 asks', 'M4 4h16v16H4zM8 9h8M8 13h6', '#6F6FE8'],
+      ['Morning reflection', 'Journal · on this phone', 'Free', 'M12 3v10M8 9a4 4 0 0 0 8 0M12 17v4', '#15803D']
+    ];
+    const spent = rows.map((r, i) => ({
+      title: r[0], meta: r[1], cost: r[2], icon: r[3], tint: r[4], wash: r[4] + '22',
+      costInk: r[2] === 'Free' ? (dark ? '#6EE7A0' : '#15803D') : t.ink,
+      border: i < rows.length - 1 ? '1px solid ' + t.line : 'none'
+    }));
+    return {
+      t, dark, pro, frac, bar, buys, spent,
+      planName: pro ? 'Pro' : 'Free',
+      bigLabel: pro ? Math.floor(left / 60) + 'h' : String(left), bigUnit: pro ? 'left' : (left === 1 ? 'min left' : 'min left'),
+      headline: left === 0 ? 'Resting till 1 Jan' : fmt(left) + ' of AI time left',
+      subline: pro ? 'of 45h this month · refills 1 Jan' : 'of your 30 free minutes · refills 1 Jan',
+      listenText: `${fmt(usedMin)} of ${fmt(totalMin)}`, listenPct: Math.round(100 * usedMin / totalMin) + '%',
+      askText: `${usedAsks} of ${totalAsks}`, askPct: Math.round(100 * usedAsks / totalAsks) + '%',
+      planTitle: pro ? 'MeetingMind Pro' : 'Need more than 30 minutes?',
+      planLine: pro ? 'Renews 1 Jan · managed in Google Play' : 'Pro gives you 30 hours a month and every extra.',
+      planBtn: pro ? 'Manage' : 'See plans'
+    };
+  }
+}
+</script>
+</body>
+</html>

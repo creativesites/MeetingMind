@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work: saved, and the follow-up</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.mm-scroll::-webkit-scrollbar{display:none}
+.mm-scroll{scrollbar-width:none}
+@keyframes mmRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes mmLight{from{background:rgba(255,255,255,.15);box-shadow:none}to{background:#FFD98A;box-shadow:0 0 8px 1px rgba(255,200,120,.8)}}
+@keyframes mmSheet{from{transform:translateY(100%)}to{transform:none}}
+.a-rise{animation:mmRise .55s cubic-bezier(.2,.8,.2,1) both}
+.a-light{animation:mmLight .4s ease-out both}
+.a-sheet{animation:mmSheet .5s cubic-bezier(.2,.8,.2,1) .9s both}
+.mm-btn{font:600 14px Inter,system-ui,sans-serif;border:0;cursor:pointer;min-height:44px;border-radius:22px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-sizing:border-box}
+.mm-icon{width:44px;height:44px;border-radius:22px;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none}
+.mm-chip{font:600 13px Inter,system-ui,sans-serif;min-height:36px;border-radius:18px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+@media (prefers-reduced-motion: reduce){.a-light{animation-duration:.01s!important;animation-delay:0s!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <!-- dusk: the tower for this meeting lights up, window by window -->
+  <section style="position: relative; height: 300px; overflow: hidden; background: linear-gradient(180deg, #2E2766 0%, #B5608D 62%, #F6A66A 100%); color: #FFFFFF">
+    <sc-for list="{{city}}" as="b" hint-placeholder-count="10"><span aria-hidden="true" style="{{b}}"></span></sc-for>
+    <div aria-hidden="true" style="position: absolute; left: 50%; bottom: 0; margin-left: -46px; width: 92px; height: 196px; border-radius: 6px 6px 0 0; background: linear-gradient(180deg, #8F5A3A, #4A2A33); box-shadow: 0 0 40px -4px rgba(255,190,120,.55); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px 6px; padding: 14px 10px 0; box-sizing: border-box; align-content: start">
+      <sc-for list="{{windows}}" as="w" hint-placeholder-count="30"><span class="a-light" style="{{w}}"></span></sc-for>
+    </div>
+    <div style="position: absolute; left: 8px; right: 8px; top: 8px; display: flex">
+      <a href="Main.dc.html" class="mm-icon" aria-label="Back to Work" style="color: #FFFFFF"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a>
+    </div>
+    <div style="position: absolute; left: 0; right: 0; top: 52px; text-align: center">
+      <div class="a-rise" style="font: 700 11px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; opacity: .85">Saved to Kestrel onboarding</div>
+      <h1 class="a-rise" style="margin: 6px 0 0; font: 700 28px Outfit, sans-serif; animation-delay: .1s">Six things, all linked</h1>
+    </div>
+  </section>
+
+  <div class="mm-scroll" style="position: absolute; left: 0; right: 0; top: 300px; bottom: 0; overflow-y: auto; padding: 16px 16px 330px; box-sizing: border-box">
+    <section aria-label="What was saved" class="a-rise" style="border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}; overflow: hidden; animation-delay: .2s">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+        <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: {{r.divider}}">
+          <span style="{{r.dot}}">{{r.n}}</span>
+          <span style="flex: 1; font: 600 14px Inter, sans-serif">{{r.label}}</span>
+          <span style="font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">{{r.where}}</span>
+        </div>
+      </sc-for>
+    </section>
+    <p style="margin: 12px 4px 0; font: 500 13px/1.5 Inter, sans-serif; color: {{t.muted}}">Everything is linked to this recording. Tomorrow morning's Work page picks it up.</p>
+    <button class="mm-btn" onClick="{{openShare}}" style="margin-top: 12px; width: 100%; background: {{t.card}}; color: {{t.ink}}; border: 1px solid {{t.line}}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="9" r="3"></circle><circle cx="16" cy="9" r="3"></circle><path d="M3 19c.8-3 2.8-4.5 5-4.5s4.2 1.5 5 4.5M11 19c.8-3 2.8-4.5 5-4.5s4.2 1.5 5 4.5"></path></svg>{{shareLabel}}
+    </button>
+  </div>
+
+  <!-- the follow-up sheet: written from what you confirmed -->
+  <section aria-labelledby="h-fu" class="a-sheet" style="position: absolute; left: 0; right: 0; bottom: 0; height: {{sheetH}}; border-radius: 28px 28px 0 0; background: {{t.card}}; box-shadow: 0 -20px 40px -20px rgba(15,23,42,.5); padding: 10px 18px 18px; box-sizing: border-box; display: flex; flex-direction: column; transition: height .4s cubic-bezier(.2,.8,.2,1)">
+    <button onClick="{{toggleSheet}}" aria-label="{{sheetToggleLabel}}" style="align-self: center; width: 64px; height: 24px; border: 0; background: transparent; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center"><span style="width: 40px; height: 5px; border-radius: 3px; background: {{t.line}}"></span></button>
+    <div style="display: flex; align-items: center; gap: 8px">
+      <h2 id="h-fu" style="margin: 0; flex: 1; font: 700 20px Outfit, sans-serif">Follow-up</h2>
+      <div role="tablist" aria-label="Channel" style="display: flex; gap: 4px; padding: 3px; border-radius: 16px; background: {{t.soft}}">
+        <sc-for list="{{channels}}" as="ch" hint-placeholder-count="2"><button role="tab" aria-selected="{{ch.on}}" onClick="{{ch.pick}}" style="{{ch.style}}">{{ch.label}}</button></sc-for>
+      </div>
+    </div>
+    <div style="margin-top: 6px; font: 500 13px Inter, sans-serif; color: {{t.muted}}">To Marcus, Priya · {{toLine}}</div>
+    <sc-if value="{{sheetOpen}}" hint-placeholder-val="{{ true }}">
+      <div class="mm-scroll" style="flex: 1; margin-top: 12px; overflow-y: auto; padding: 14px; border-radius: 18px; background: {{bubbleBg}}; color: {{bubbleInk}}; font: 500 13.5px/1.55 Inter, sans-serif; white-space: pre-line">{{message}}</div>
+      <p style="margin: 10px 2px 0; font: 500 12px/1.45 Inter, sans-serif; color: {{t.muted}}">Written from what you confirmed. Nothing is added and no AI writes it. Edit anything before it goes.</p>
+      <sc-if value="{{asking}}" hint-placeholder-val="{{ false }}">
+        <div class="a-rise" style="margin-top: 10px; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 16px; background: {{t.soft}}">
+          <span style="flex: 1; font: 600 13.5px Inter, sans-serif">Did it go?</span>
+          <button class="mm-chip" onClick="{{sent}}" style="border: 0; background: {{okBtn}}; color: #FFFFFF">Yes, sent</button>
+          <button class="mm-chip" onClick="{{notYet}}" style="border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}">Not yet</button>
+        </div>
+      </sc-if>
+      <sc-if value="{{done}}" hint-placeholder-val="{{ false }}">
+        <div class="a-rise" role="status" style="margin-top: 10px; padding: 12px; border-radius: 16px; background: {{okWash}}; color: {{okInk}}; font: 600 13.5px Inter, sans-serif">Marked as sent. Marcus's two promises now count as waiting on him.</div>
+      </sc-if>
+      <div style="display: flex; gap: 10px; margin-top: 12px">
+        <button class="mm-btn" onClick="{{copy}}" style="flex: 1; background: {{t.soft}}; color: {{t.ink}}">{{copyLabel}}</button>
+        <button class="mm-btn" onClick="{{open}}" style="flex: 1.4; background: {{accent}}; color: #FFFFFF">Open in {{channelName}}</button>
+      </div>
+    </sc-if>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0"},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { ch: 'email', open: true, asking: false, done: false, copied: false, shared: false }; }
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const dark = (this.props.theme ?? 'light') === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const st = this.state;
+    const t = dark
+      ? { bg: '#0F1420', card: '#161E2E', line: '#263247', ink: '#F1F5F9', muted: '#A3B1C6', soft: '#1E293B' }
+      : { bg: '#F4F6FB', card: '#FFFFFF', line: '#E2E8F0', ink: '#0F172A', muted: '#475569', soft: '#EEF2F8' };
+    const okInk = dark ? '#4ADE80' : '#15803D';
+    const rnd = (i, n) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+    const city = [];
+    for (let i = 0, x = -6; x < 420; i++) {
+      const w = 24 + rnd(i, 1) * 30, h = 40 + rnd(i, 2) * 100;
+      city.push('position:absolute;left:' + x.toFixed(0) + 'px;bottom:0;width:' + w.toFixed(0) + 'px;height:' + h.toFixed(0) + 'px;border-radius:2px 2px 0 0;background:radial-gradient(circle, #FFD98A 1.2px, transparent 1.8px) 3px 5px/8px 10px, ' + (i % 2 ? '#7A4475' : '#4E2B5C'));
+      x += w + 3;
+    }
+    const order = Array.from({ length: 30 }, (_, i) => i).sort((a, b) => rnd(a, 7) - rnd(b, 7));
+    const windows = Array.from({ length: 30 }, (_, i) => 'height:12px;border-radius:2px;background:rgba(255,255,255,.15);animation-delay:' + (0.3 + order.indexOf(i) * 0.05).toFixed(2) + 's');
+    const R = [['2', 'Decisions', 'In force', '#7C5CE0'], ['1', 'Your promise', 'Fri 5 Dec', accent], ['2', 'Waiting on Marcus', 'Mon 8 Dec', '#D97706'], ['1', 'Open question', 'SSO at launch', '#2F5BE0'], ['1', 'Change confirmed', 'Launch 1 March', '#0E9F8E']];
+    const rows = R.map(([n, label, where, c], i) => ({ n, label, where, divider: i ? '1px solid ' + t.line : '0',
+      dot: 'width:30px;height:30px;flex:none;border-radius:10px;display:flex;align-items:center;justify-content:center;font:700 13px Inter,sans-serif;background:' + (dark ? this.mix(c, '#161E2E', 0.68) : this.mix(c, '#FFFFFF', 0.85)) + ';color:' + (dark ? this.mix(c, '#FFFFFF', 0.4) : this.mix(c, '#000000', 0.25)) }));
+    const email = 'Subject: Kestrel · today’s call, what we agreed\n\nHi Marcus, hi Priya,\n\nThanks for today. What we agreed:\n\n• Check-ins become weekly (from next week).\n• Status goes out every Friday by noon.\n• Launch moves to 1 March.\n\nNext steps:\n• Me: the revised SOW, by Fri 5 Dec.\n• Marcus: the signed SOW back, by Mon 8 Dec.\n\nStill open: does Kestrel need SSO at launch?\n\nBest,\nAmara';
+    const wa = 'Hi both, thanks for today!\n\nAgreed: weekly check-ins, status every Friday by noon, launch on 1 March.\n\nI’ll send the revised SOW by Fri. Marcus, the signed copy back by Mon 8 Dec?\n\nOpen: SSO at launch, yes or no?';
+    const chStyle = (on) => 'min-height:32px;border:0;border-radius:13px;padding:0 12px;cursor:pointer;font:600 12.5px Inter,sans-serif;background:' + (on ? t.card : 'transparent') + ';color:' + (on ? t.ink : t.muted) + ';box-shadow:' + (on ? '0 2px 8px -4px rgba(15,23,42,.5)' : 'none');
+    return {
+      t, accent, okInk, okBtn: '#16A34A', okWash: dark ? '#0E2E1F' : '#DCF5E6',
+      city, windows, rows,
+      sheetOpen: st.open, sheetH: st.open ? '470px' : '118px', sheetToggleLabel: st.open ? 'Fold the follow-up away' : 'Open the follow-up',
+      toggleSheet: () => this.setState({ open: !st.open }),
+      channels: [['email', 'Email'], ['wa', 'WhatsApp']].map(([k, label]) => ({ label, on: String(st.ch === k), style: chStyle(st.ch === k), pick: () => this.setState({ ch: k, copied: false }) })),
+      channelName: st.ch === 'email' ? 'Email' : 'WhatsApp',
+      toLine: st.ch === 'email' ? 'marcus@ and priya@ from the invite' : 'Marcus’s number from the invite; add Priya’s',
+      message: st.ch === 'email' ? email : wa,
+      bubbleBg: st.ch === 'email' ? t.soft : (dark ? '#103B2C' : '#DCF8C6'), bubbleInk: t.ink,
+      copyLabel: st.copied ? 'Copied' : 'Copy',
+      copy: () => this.setState({ copied: true }),
+      open: () => this.setState({ asking: true, done: false }),
+      sent: () => this.setState({ asking: false, done: true }),
+      notYet: () => this.setState({ asking: false }),
+      asking: st.asking, done: st.done,
+      shareLabel: st.shared ? 'Shared to Kestrel team circle' : 'Share decisions and tasks to a team circle',
+      openShare: () => this.setState({ shared: true })
+    };
+  }
+}
+</script>
+</body>
+</html>

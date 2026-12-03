@@ -1,33 +1,24 @@
 package com.craftflowtechnologies.meetingmind.feature.work
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,34 +26,26 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
 import com.craftflowtechnologies.meetingmind.core.notes.PagedState
-import com.craftflowtechnologies.meetingmind.core.companion.CompanionPage
-import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.ZuriSlot
-import com.craftflowtechnologies.meetingmind.core.ui.mm.EmptyState
-import com.craftflowtechnologies.meetingmind.core.ui.mm.FilterChipRow
-import com.craftflowtechnologies.meetingmind.core.ui.mm.NoteRow
-import com.craftflowtechnologies.meetingmind.core.ui.mm.NoteRowModel
-import com.craftflowtechnologies.meetingmind.core.ui.mm.PrimaryButton
-import com.craftflowtechnologies.meetingmind.core.ui.mm.SecondaryButton
-import com.craftflowtechnologies.meetingmind.core.ui.mm.StatusKind
-import com.craftflowtechnologies.meetingmind.core.ui.mm.StatusLine
-import com.craftflowtechnologies.meetingmind.core.ui.mm.TextAction
 import com.craftflowtechnologies.meetingmind.core.work.WorkNoteSort
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveChip
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveChipRow
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveChipTone
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveLabel
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveRowAction
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
-import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 
 /** Start loading the next page when this many rows are left below the viewport (WORK_UX §2.2). */
 internal const val LOAD_AHEAD = 8
@@ -86,11 +69,18 @@ internal class NotesActions(
     val onWriteNote: () -> Unit = {}
 )
 
-private const val PROJECT_CHIP = "PROJECT"
+private const val SKELETON_ROWS = 6
+
+/** The next sort in the cycle Recent, Meeting date, Title, and back to Recent. */
+private fun nextSort(sort: WorkNoteSort): WorkNoteSort {
+    val all = WorkNoteSort.entries
+    return all[(sort.ordinal + 1) % all.size]
+}
 
 /**
- * The Notes segment (WORK_UX §2.2): search and filters pinned on top, then date-grouped notes loaded a page at a
- * time. First load shows skeleton rows, never a spinner on a blank page.
+ * The Notes tab (WORK_UX §2.2, design/work-alive/Notes.dc.html): a search field, a sort chip that cycles, the filter
+ * chips with the project chip, pinned notes as paper cards, then the notes grouped by day. Loaded a page at a time;
+ * the first load shows skeleton cards, never a spinner on a blank page.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,149 +94,91 @@ internal fun NotesContent(
     actions: NotesActions,
     modifier: Modifier = Modifier
 ) {
-    val projectName = projects.firstOrNull { it.notebook.id == query.notebookId }?.notebook?.name
-    val entries = remember(state.items, query.sort, query.isSearching, now / 60_000L) {
-        if (query.isSearching) state.items.map { NoteEntry.Row(it) } else groupNotes(state.items, query.sort, now)
+    // The pinned shelf shows only when nothing narrows the list; otherwise pinned notes sit in the day list.
+    val shelf = !query.isSearching && !query.isFiltered
+    val pinned = remember(state.items, shelf) { if (shelf) state.items.filter { it.pinned } else emptyList() }
+    val entries = remember(state.items, pinned, query.sort, query.isSearching, now / 60_000L) {
+        val rest = if (pinned.isEmpty()) state.items else state.items.filterNot { it.pinned }
+        if (query.isSearching) rest.map { NoteEntry.Row(it) } else groupNotes(rest, query.sort, now)
     }
+    val total = (if (pinned.isEmpty()) 0 else 1) + entries.size
     // Load the next page when we are near the end of what is loaded.
-    LaunchedEffect(listState, entries.size) {
+    LaunchedEffect(listState, total) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
-            .collect { last -> if (entries.isNotEmpty() && last >= entries.size - LOAD_AHEAD) actions.onLoadMore() }
+            .collect { last -> if (total > 0 && last >= total - LOAD_AHEAD) actions.onLoadMore() }
     }
 
+    val projectNames = projects.associate { it.notebook.id to it.notebook.name }
+    val projectColors = projects.associate { it.notebook.id to projectColor(it) }
+    val selectedDot = query.notebookId?.let { projectColors[it] }
+    val projectLabel = query.notebookId?.let { projectNames[it] } ?: "Project"
+    val fallback = MM.colors.inkFaint
+    val selecting = selected.isNotEmpty()
+
     Column(modifier.fillMaxSize()) {
-        Row(Modifier.padding(horizontal = MM.space.l), verticalAlignment = Alignment.CenterVertically) {
-            WorkTextField(
-                query.search, actions.onSearch, "Search notes", Icons.Rounded.Search,
-                modifier = Modifier.weight(1f).testTag("work_notes_search"), clearLabel = "Clear search"
-            )
-            SortMenu(query.sort, actions.onSort)
-        }
-        FilterChipRow(
-            options = NoteChip.entries.map { it.name } + PROJECT_CHIP,
-            selected = query.chips.map { it.name }.toSet() + listOfNotNull(PROJECT_CHIP.takeIf { query.notebookId != null }),
-            onToggle = { key -> if (key == PROJECT_CHIP) actions.onPickProject() else actions.onToggleChip(NoteChip.valueOf(key)) },
-            label = { key -> if (key == PROJECT_CHIP) (projectName ?: "Project") else NoteChip.valueOf(key).label },
-            modifier = Modifier.padding(horizontal = MM.space.l)
+        AliveNotesSearchField(
+            query.search, actions.onSearch,
+            Modifier.fillMaxWidth().padding(horizontal = MM.space.l).testTag("work_notes_search")
         )
+        AliveChipRow(sidePadding = MM.space.l, modifier = Modifier.padding(top = MM.space.s)) {
+            AliveChip(
+                query.sort.label, onClick = { actions.onSort(nextSort(query.sort)) },
+                icon = Icons.AutoMirrored.Rounded.Sort,
+                modifier = Modifier.heightIn(min = 44.dp).semantics { stateDescription = "Sorted by ${query.sort.label}" }
+            )
+            NoteChip.entries.forEach { chip ->
+                val on = chip in query.chips
+                AliveChip(
+                    chip.label, onClick = { actions.onToggleChip(chip) },
+                    tone = if (on) AliveChipTone.SELECTED else AliveChipTone.NEUTRAL,
+                    modifier = Modifier.heightIn(min = 44.dp)
+                )
+            }
+            val filtered = query.notebookId != null
+            AliveChip(
+                projectLabel, onClick = actions.onPickProject, dot = selectedDot,
+                modifier = Modifier.heightIn(min = 44.dp).semantics { stateDescription = if (filtered) "Filtered" else "Not filtered" }
+            )
+        }
+
         PullToRefreshBox(isRefreshing = state.isRefreshing, onRefresh = actions.onRefresh, modifier = Modifier.weight(1f)) {
-            val projectColors = projects.associate { it.notebook.id to projectColor(it) }
-            val fallback = MM.colors.inkFaint
             LazyColumn(
                 Modifier.fillMaxSize().testTag("work_notes_list"), state = listState,
-                contentPadding = PaddingValues(start = MM.space.l, end = MM.space.l, bottom = MM.space.xxl)
+                contentPadding = PaddingValues(start = MM.space.l, end = MM.space.l, top = MM.space.s, bottom = MM.space.xxl)
             ) {
                 when {
-                    state.isLoadingFirst && state.items.isEmpty() -> items(SKELETON_ROWS, key = { "skeleton-$it" }) { SkeletonRow() }
-                    state.error != null && state.items.isEmpty() -> item(key = "error") {
-                        StatusLine(StatusKind.Error, "Couldn't load your notes.", Modifier.padding(top = MM.space.l), actionLabel = "Retry", onAction = actions.onRetry)
-                    }
-                    state.items.isEmpty() -> item(key = "empty") {
-                        if (query.isSearching || query.isFiltered) {
-                            EmptyState(
-                                title = if (query.isSearching) "Nothing matches “${query.search.trim()}”" else "No notes match these filters",
-                                body = "Try fewer filters, or search for a different word.",
-                                action = { SecondaryButton("Clear filters", actions.onClearFilters) }
-                            )
-                        } else {
-                            EmptyState(
-                                illustration = { ZuriSlot(CompanionPage.EMPTY, EmptyCompanionSize) },
-                                title = "Your meeting notes live here",
-                                body = "Record a meeting or write a note — we'll keep decisions and tasks linked to what was said.",
-                                action = {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
-                                        PrimaryButton("Record", actions.onRecord)
-                                        SecondaryButton("Write note", actions.onWriteNote)
-                                    }
-                                }
-                            )
-                        }
-                    }
+                    state.isLoadingFirst && state.items.isEmpty() -> items(SKELETON_ROWS, key = { "skeleton-$it" }) { AliveNotesSkeleton(Modifier.padding(bottom = 10.dp)) }
+                    state.error != null && state.items.isEmpty() -> item(key = "error") { AliveNotesError(actions.onRetry) }
+                    state.items.isEmpty() -> item(key = "empty") { AliveNotesEmpty(query, actions) }
                     else -> {
-                        items(entries, key = { it.key }) { entry ->
+                        if (pinned.isNotEmpty()) {
+                            item(key = "pinned") { AliveNotesShelf(pinned, now, projectNames, projectColors, fallback, selected, actions) }
+                        }
+                        itemsIndexed(entries, key = { _, entry -> entry.key }) { index, entry ->
                             when (entry) {
-                                is NoteEntry.Header -> Text(
-                                    entry.label, style = MM.type.caption, color = MM.colors.inkMuted,
-                                    modifier = Modifier.fillMaxWidth().padding(top = MM.space.l, bottom = MM.space.xs).semantics { heading() }
+                                is NoteEntry.Header -> AliveLabel(
+                                    entry.label,
+                                    Modifier.fillMaxWidth().padding(top = MM.space.l, bottom = MM.space.s, start = MM.space.xs).semantics { heading() }
                                 )
-                                is NoteEntry.Row -> NoteListRow(
-                                    entry.item, now, projectColors[entry.item.notebookId] ?: fallback,
-                                    selecting = selected.isNotEmpty(), isSelected = entry.item.id in selected, actions = actions
-                                )
+                                is NoteEntry.Row -> {
+                                    val id = entry.item.notebookId
+                                    AliveNotesNoteCard(
+                                        item = entry.item,
+                                        now = now,
+                                        project = id?.let { projectNames[it] },
+                                        color = id?.let { projectColors[it] } ?: fallback,
+                                        index = index,
+                                        selecting = selecting,
+                                        isSelected = entry.item.id in selected,
+                                        actions = actions,
+                                        modifier = Modifier.padding(bottom = MM.space.s)
+                                    )
+                                }
                             }
                         }
                         pagedFooter(state, "That's everything", actions.onRetry)
                     }
                 }
-            }
-        }
-    }
-}
-
-private const val SKELETON_ROWS = 6
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun NoteListRow(item: WorkNoteItem, now: Long, color: Color, selecting: Boolean, isSelected: Boolean, actions: NotesActions) {
-    val model = NoteRowModel(
-        title = item.displayTitle, preview = item.preview, spaceColor = color, hasRecording = item.hasRecording,
-        transcriptStatus = item.transcript, taskCount = item.openTasks, timeLabel = noteTimeLabel(item.at, now),
-        pinned = item.pinned, isPrivate = item.isPrivate
-    )
-    Row(
-        Modifier.fillMaxWidth()
-            .background(if (isSelected) MM.colors.accentWash else Color.Transparent, MM.radius.small)
-            .padding(horizontal = MM.space.xs)
-            .semantics { selected = isSelected },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        NoteRow(
-            model,
-            Modifier.weight(1f).combinedClickable(
-                role = Role.Button,
-                onClick = { if (selecting) actions.onSelect(item) else actions.onOpen(item) },
-                onLongClick = { actions.onSelect(item) }
-            )
-        )
-        if (selecting) {
-            Box(Modifier.size(MMSize.minTouch), contentAlignment = Alignment.Center) {
-                if (isSelected) Icon(Icons.Rounded.Check, "Selected", tint = MM.colors.accent)
-            }
-        } else RowMenu(item, actions)
-    }
-}
-
-@Composable
-private fun RowMenu(item: WorkNoteItem, actions: NotesActions) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, "Actions for ${item.displayTitle}", tint = MM.colors.inkMuted) }
-        DropdownMenu(open, { open = false }, containerColor = MM.colors.surfaceRaised, shape = MM.radius.card) {
-            @Composable fun entry(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, run: () -> Unit) = DropdownMenuItem(
-                text = { Text(label, style = MM.type.body, color = MM.colors.ink) },
-                leadingIcon = { Icon(icon, null, tint = MM.colors.inkSecondary) },
-                onClick = { open = false; run() }
-            )
-            entry(if (item.pinned) "Unpin" else "Pin", Icons.Rounded.PushPin) { actions.onPin(item) }
-            entry("Move to project", Icons.Rounded.FolderOpen) { actions.onMove(item) }
-            entry("Share", Icons.Rounded.Share) { actions.onShare(item) }
-            entry("Delete", Icons.Rounded.Delete) { actions.onDelete(item) }
-        }
-    }
-}
-
-@Composable
-private fun SortMenu(sort: WorkNoteSort, onSort: (WorkNoteSort) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, "Sort: ${sort.label}", tint = MM.colors.inkSecondary) }
-        DropdownMenu(open, { open = false }, containerColor = MM.colors.surfaceRaised, shape = MM.radius.card) {
-            WorkNoteSort.entries.forEach { s ->
-                DropdownMenuItem(
-                    text = { Text(s.label, style = if (s == sort) MM.type.bodyStrong else MM.type.body, color = MM.colors.ink) },
-                    trailingIcon = { if (s == sort) Icon(Icons.Rounded.Check, null, tint = MM.colors.accent) },
-                    onClick = { open = false; onSort(s) }
-                )
             }
         }
     }
@@ -292,7 +224,7 @@ internal fun SelectionBar(count: Int, onMove: () -> Unit, onDelete: () -> Unit, 
     Row(modifier.fillMaxWidth().padding(vertical = MM.space.xs), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Cancel selection", tint = MM.colors.ink) }
         Text("$count selected", style = MM.type.heading, color = MM.colors.ink, modifier = Modifier.weight(1f))
-        TextAction("Move", onMove)
-        TextAction("Delete", onDelete)
+        AliveRowAction("Move", onMove)
+        AliveRowAction("Delete", onDelete)
     }
 }

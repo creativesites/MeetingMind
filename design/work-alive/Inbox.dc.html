@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work: Inbox</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.mm-scroll::-webkit-scrollbar,.mm-row::-webkit-scrollbar{display:none}
+.mm-scroll,.mm-row{scrollbar-width:none}
+@keyframes mmRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes mmFile{0%{opacity:1;transform:none}100%{opacity:0;transform:translate(120px,-40px) scale(.4) rotate(8deg)}}
+@keyframes mmBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes mmBar{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
+.a-rise{animation:mmRise .5s cubic-bezier(.2,.8,.2,1) both}
+.a-file{animation:mmFile .55s cubic-bezier(.5,0,.8,.4) both}
+.a-breath{animation:mmBreath 3.4s ease-in-out infinite}
+.a-bar{animation:mmBar .5s ease-in-out infinite alternate;transform-origin:50% 100%}
+.mm-icon{width:44px;height:44px;border-radius:22px;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none}
+.mm-chip{font:600 13px Inter,system-ui,sans-serif;min-height:36px;border-radius:18px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;text-decoration:none}
+.mm-tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;min-height:86px;padding:12px;border-radius:20px;border:0;cursor:pointer;font:600 13px Inter,system-ui,sans-serif;text-align:left;box-sizing:border-box}
+@media (prefers-reduced-motion: reduce){.a-breath,.a-bar{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <div class="mm-scroll" style="position: absolute; inset: 0; overflow-y: auto">
+    <div style="padding: 8px 8px 0; display: flex; align-items: center">
+      <a href="Main.dc.html" class="mm-icon" aria-label="Back to Today" style="color: {{t.ink}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a>
+      <h1 style="margin: 0 0 0 4px; flex: 1; font: 700 26px Outfit, sans-serif">Inbox</h1>
+      <span style="margin-right: 12px; font: 600 13px Inter, sans-serif; color: {{t.muted}}">{{countLine}}</span>
+    </div>
+    <p style="margin: 2px 20px 0; font: 500 13.5px/1.5 Inter, sans-serif; color: {{t.muted}}">Anything you drop here gets read, then Zuri suggests where it belongs. Nothing files itself.</p>
+
+    <section aria-label="Add to Inbox" style="margin-top: 14px; padding: 0 16px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{tiles}}" as="tl" hint-placeholder-count="4">
+        <button class="mm-tile" onClick="{{tl.go}}" style="background: {{tl.bg}}; color: {{tl.ink}}">
+          <span style="{{tl.dot}}" aria-hidden="true">{{tl.glyph}}</span>
+          <span>{{tl.label}}</span>
+        </button>
+      </sc-for>
+    </section>
+
+    <sc-if value="{{voiceOn}}" hint-placeholder-val="{{ false }}">
+      <div class="a-rise" role="status" style="margin: 12px 16px 0; padding: 14px; border-radius: 20px; background: #151827; color: #FFFFFF; display: flex; align-items: center; gap: 12px">
+        <span style="width: 10px; height: 10px; border-radius: 5px; background: #E11D48"></span>
+        <span style="display: flex; gap: 3px; align-items: flex-end; height: 22px">
+          <sc-for list="{{bars}}" as="b" hint-placeholder-count="10"><span class="a-bar" style="{{b}}"></span></sc-for>
+        </span>
+        <span style="flex: 1; font: 600 13px Inter, sans-serif">Voice note · 0:{{voiceSec}}</span>
+        <button class="mm-chip" onClick="{{stopVoice}}" style="border: 0; background: #FFFFFF; color: #151827">Done</button>
+      </div>
+    </sc-if>
+
+    <div class="mm-row" role="tablist" aria-label="Filter" style="margin-top: 14px; display: flex; gap: 8px; overflow-x: auto; padding: 0 16px">
+      <sc-for list="{{filters}}" as="f" hint-placeholder-count="5"><button role="tab" aria-selected="{{f.on}}" class="mm-chip" onClick="{{f.pick}}" style="{{f.style}}">{{f.label}}<span style="opacity: .7">{{f.n}}</span></button></sc-for>
+    </div>
+
+    <div style="padding: 4px 16px 0">
+      <sc-for list="{{items}}" as="it" hint-placeholder-count="5">
+        <article class="{{it.cls}}" style="margin-top: 10px; padding: 14px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+          <div style="display: flex; gap: 12px; align-items: flex-start">
+            <span style="{{it.thumb}}" aria-hidden="true">{{it.badge}}</span>
+            <div style="flex: 1; min-width: 0">
+              <a href="{{it.href}}" style="display: block; font: 600 15px/1.35 Inter, sans-serif; color: {{t.ink}}; text-decoration: none">{{it.title}}</a>
+              <div style="margin-top: 2px; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">{{it.meta}}</div>
+              <sc-if value="{{it.reading}}" hint-placeholder-val="{{ false }}">
+                <div style="margin-top: 8px; height: 6px; border-radius: 3px; background: {{t.soft}}; overflow: hidden"><div style="{{it.bar}}"></div></div>
+                <div style="margin-top: 4px; font: 500 12px Inter, sans-serif; color: {{t.muted}}">{{it.readLine}}</div>
+              </sc-if>
+            </div>
+          </div>
+          <sc-if value="{{it.hasSuggest}}" hint-placeholder-val="{{ true }}">
+            <div style="margin-top: 12px; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-radius: 16px; background: {{t.soft}}">
+              <span style="{{it.pdot}}"></span>
+              <span style="flex: 1; min-width: 0; font: 500 13px/1.35 Inter, sans-serif">{{it.suggest}}</span>
+              <button class="mm-chip" onClick="{{it.file}}" style="border: 0; background: {{accent}}; color: #FFFFFF">File</button>
+            </div>
+          </sc-if>
+          <div style="margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap">
+            <sc-for list="{{it.acts}}" as="a" hint-placeholder-count="2"><button class="mm-chip" onClick="{{a.go}}" style="border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}">{{a.label}}</button></sc-for>
+          </div>
+        </article>
+      </sc-for>
+
+      <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+        <section class="a-rise" style="margin-top: 28px; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 30px">
+          <div class="a-breath"><dc-import name="Zuri" size="{{ 96 }}" accent="{{accent}}" mood="happy" hint-size="96px,96px"></dc-import></div>
+          <h2 style="margin: 14px 0 0; font: 700 22px Outfit, sans-serif">Inbox clear</h2>
+          <p style="margin: 6px 0 0; font: 500 14px/1.5 Inter, sans-serif; color: {{t.muted}}">{{emptyLine}}</p>
+          <button class="mm-chip" onClick="{{reset}}" style="margin-top: 14px; border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}">Show the demo items again</button>
+        </section>
+      </sc-if>
+      <div style="height: 140px"></div>
+    </div>
+  </div>
+  <sc-if value="{{toastShown}}" hint-placeholder-val="{{ false }}">
+    <div class="a-rise" role="status" style="position: absolute; left: 20px; right: 20px; bottom: 124px; padding: 10px 10px 10px 14px; border-radius: 18px; background: #151827; color: #FFFFFF; display: flex; align-items: center; gap: 10px; font: 500 13.5px/1.4 Inter, sans-serif">
+      <span style="flex: 1">{{toast}}</span>
+      <sc-if value="{{canUndo}}" hint-placeholder-val="{{ true }}"><button class="mm-chip" onClick="{{undo}}" style="border: 0; background: transparent; color: #9DB8FF">Undo</button></sc-if>
+    </div>
+  </sc-if>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0"><dc-import name="WorkBar" active="Today" theme="{{themeName}}" accent="{{accent}}" transparent="{{ true }}" hint-size="412px,110px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0"},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { filter: 'all', filed: {}, leaving: null, voice: false, sec: 0, added: [], read: {}, toast: null, undo: null }; }
+  componentWillUnmount() { clearTimeout(this.toastT); clearTimeout(this.leaveT); clearInterval(this.voiceT); }
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  say(msg, undo) { clearTimeout(this.toastT); this.setState({ toast: msg, undo: undo || null }); this.toastT = setTimeout(() => this.setState({ toast: null, undo: null }), 3200); }
+  fileIt(id, label) {
+    this.setState({ leaving: id });
+    clearTimeout(this.leaveT);
+    this.leaveT = setTimeout(() => {
+      this.setState({ leaving: null, filed: Object.assign({}, this.state.filed, { [id]: true }) });
+      this.say('Filed to ' + label, id);
+    }, 520);
+  }
+  renderVals() {
+    const themeName = this.props.theme ?? 'light';
+    const dark = themeName === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const st = this.state;
+    const t = dark
+      ? { bg: '#0F1420', card: '#161E2E', line: '#263247', ink: '#F1F5F9', muted: '#A3B1C6', soft: '#1E293B' }
+      : { bg: '#F4F6FB', card: '#FFFFFF', line: '#E2E8F0', ink: '#0F172A', muted: '#475569', soft: '#EEF2F8' };
+    const tint = (c) => ({ bg: dark ? this.mix(c, '#161E2E', 0.76) : this.mix(c, '#FFFFFF', 0.88), ink: dark ? this.mix(c, '#FFFFFF', 0.45) : this.mix(c, '#000000', 0.25) });
+    const P = { atlas: ['Atlas redesign', '#3E6CF0'], kestrel: ['Kestrel onboarding', '#E0782F'], budget: ['Q1 budget', '#7C5CE0'], hiring: ['Hiring: product designer', '#0E9F8E'] };
+    const BASE = [
+      { id: 'sow', kind: 'docs', badge: 'PDF', c: '#DC2626', title: 'Kestrel SOW v3.pdf', meta: 'From email · 12 pages · 20 min ago', p: 'kestrel', why: 'it names Kestrel and the 1 March launch', href: 'InboxItem.dc.html' },
+      { id: 'scan', kind: 'docs', badge: 'SCAN', c: '#0E9F8E', title: 'Whiteboard from the design crit', meta: 'Photo · yesterday', p: 'atlas', why: 'the board says “Atlas v2 nav”', href: 'InboxItem.dc.html', reading: true },
+      { id: 'vn', kind: 'voice', badge: 'VOICE', c: '#E11D48', title: 'Voice note · 1:42', meta: 'Recorded in the car · 8:12', p: 'budget', why: 'you mention “the 8 percent line”', href: 'InboxItem.dc.html', transcribe: true },
+      { id: 'link', kind: 'links', badge: 'LINK', c: '#3E6CF0', title: 'Portfolio: Lindiwe Dube', meta: 'Pasted link · Monday', p: 'hiring', why: 'it is a designer portfolio', href: 'InboxItem.dc.html' },
+      { id: 'cv', kind: 'docs', badge: 'DOC', c: '#7C5CE0', title: 'Candidate notes.docx', meta: 'Shared to MeetingMind · Monday', none: true, href: 'InboxItem.dc.html' }
+    ];
+    const ALL = st.added.concat(BASE);
+    const live = ALL.filter((i) => !st.filed[i.id]);
+    const F = [['all', 'All'], ['docs', 'Files'], ['voice', 'Voice'], ['links', 'Links'], ['nofit', 'No match yet']];
+    const match = (i, f) => f === 'all' || (f === 'nofit' ? !!i.none : i.kind === f);
+    const filters = F.map(([k, label]) => {
+      const on = st.filter === k;
+      return { label, on: String(on), n: String(live.filter((i) => match(i, k)).length), pick: () => this.setState({ filter: k }),
+        style: on ? 'border:0;background:' + t.ink + ';color:' + t.bg : 'border:1px solid ' + t.line + ';background:' + t.card + ';color:' + t.ink };
+    });
+    const items = live.filter((i) => match(i, st.filter)).map((i) => {
+      const tn = tint(i.c);
+      const pr = i.p ? P[i.p] : null;
+      const readPct = i.reading ? (st.read[i.id] ? 100 : 64) : 100;
+      const acts = [];
+      if (i.transcribe && !st.read[i.id]) acts.push({ label: 'Transcribe', go: () => { this.setState({ read: Object.assign({}, st.read, { [i.id]: true }) }); this.say('Transcribed. Two things to do were found in it.'); } });
+      if (i.none) acts.push({ label: 'Choose a project', go: () => this.say('Opens the project picker. You can also make a new one.') });
+      acts.push({ label: 'Dismiss', go: () => this.fileIt(i.id, 'nowhere. Removed from Inbox') });
+      return {
+        cls: st.leaving === i.id ? 'a-file' : 'a-rise',
+        href: i.href, title: i.title, meta: i.meta, badge: i.badge,
+        thumb: 'flex:none;width:52px;height:60px;border-radius:12px;display:flex;align-items:flex-end;padding:6px;box-sizing:border-box;font:800 9.5px Inter,sans-serif;letter-spacing:.06em;background:' + tn.bg + ';color:' + tn.ink,
+        reading: readPct < 100, bar: 'height:100%;width:' + readPct + '%;border-radius:3px;background:' + accent,
+        readLine: 'Reading the handwriting · ' + readPct + '%',
+        hasSuggest: !!pr, pdot: pr ? 'flex:none;width:10px;height:10px;border-radius:5px;background:' + pr[1] : '',
+        suggest: pr ? pr[0] + ', because ' + i.why : '',
+        file: () => this.fileIt(i.id, pr ? pr[0] : ''),
+        acts
+      };
+    });
+    const TILES = [['voice', 'Voice note', '#E11D48', 'M'], ['scan', 'Scan', '#0E9F8E', 'S'], ['paste', 'Paste', accent, 'P'], ['file', 'File', '#7C5CE0', 'F']];
+    const tiles = TILES.map(([k, label, c]) => {
+      const tn = tint(c);
+      return { label, glyph: '', bg: tn.bg, ink: tn.ink,
+        dot: 'width:26px;height:26px;border-radius:13px;background:' + c + ';box-shadow:inset 0 0 0 7px ' + tn.bg + (k === 'voice' && st.voice ? ',0 0 0 4px ' + this.mix(c, '#FFFFFF', 0.6) : ''),
+        go: () => {
+          if (k === 'voice') {
+            if (st.voice) return;
+            this.setState({ voice: true, sec: 0 });
+            clearInterval(this.voiceT);
+            this.voiceT = setInterval(() => this.setState({ sec: this.state.sec + 1 }), 1000);
+          } else if (k === 'paste') {
+            const id = 'p' + Date.now();
+            this.setState({ added: [{ id, kind: 'links', badge: 'TEXT', c: accent, title: 'Pasted: “Kestrel wants SSO at launch…”', meta: 'Clipboard · just now', p: 'kestrel', why: 'it mentions Kestrel and SSO', href: 'InboxItem.dc.html' }].concat(st.added), filter: 'all' });
+          } else this.say(k === 'scan' ? 'Camera opens. Pages are straightened and read on your phone.' : 'Picker opens. PDF, Word, slides and images.');
+        } };
+    });
+    const bars = Array.from({ length: 12 }, (_, i) => 'display:block;width:3px;height:' + (8 + ((i * 7) % 14)) + 'px;border-radius:2px;background:#FFFFFF;animation-delay:' + (i * 0.07).toFixed(2) + 's');
+    return {
+      t, themeName, accent,
+      countLine: live.length ? live.length + ' to sort' : '',
+      tiles, filters, items,
+      voiceOn: st.voice, voiceSec: String(st.sec).padStart(2, '0'), bars,
+      stopVoice: () => {
+        clearInterval(this.voiceT);
+        const id = 'v' + Date.now();
+        this.setState({ voice: false, filter: 'all', added: [{ id, kind: 'voice', badge: 'VOICE', c: '#E11D48', title: 'Voice note · 0:' + String(st.sec).padStart(2, '0'), meta: 'Just now', p: 'atlas', why: 'you said “Atlas”', href: 'InboxItem.dc.html', transcribe: true }].concat(st.added) });
+      },
+      empty: items.length === 0,
+      emptyLine: live.length === 0 ? 'Everything is where it belongs. New things you share to MeetingMind land here first.' : 'Nothing under this filter.',
+      reset: () => this.setState({ filed: {}, added: [], filter: 'all', read: {} }),
+      toastShown: !!st.toast, toast: st.toast || '', canUndo: !!st.undo,
+      undo: () => { const f = Object.assign({}, st.filed); delete f[st.undo]; clearTimeout(this.toastT); this.setState({ filed: f, toast: null, undo: null }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

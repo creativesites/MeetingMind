@@ -318,6 +318,10 @@ class NoteRepositoryTest {
         val meeting = meetings.createInitialMeeting(title = "Sermon", source = MeetingSource.LOCAL_RECORDING, recordingType = RecordingType.SERMON)
         val noteId = database.meetingDao().getMeetingById(meeting.id)!!.noteId!!
         fun gen(text: String, key: String) = NoteBlock(NoteRepository.newId("block"), noteId, 0, NoteBlockType.PARAGRAPH, RichText.plain(text), source = BlockSource.AI, sectionKey = key)
+        // The person wrote in their own section while recording (an untouched one is dropped once the AI writes; see EmptyTemplateSections).
+        val start = notes.getDocument(noteId)!!.blocks
+        val myBody = start.first { it.sectionKey == "my_notes" && it.type != NoteBlockType.HEADING_2 }
+        notes.saveBlocks(noteId, start.map { if (it.id == myBody.id) it.copy(content = RichText.plain("what struck me"), isUserEdited = true) else it })
 
         notes.applyGeneratedSections(noteId, listOf(gen("first message", "key_message"), gen("first app", "application")), emptyList(), setOf("key_message", "application"))
         var blocks = notes.getDocument(noteId)!!.blocks

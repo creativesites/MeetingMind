@@ -43,12 +43,13 @@ import com.craftflowtechnologies.meetingmind.ui.theme.MM
 /** What the account card says. Pure, so the wording is tested. */
 internal data class AccountCardCopy(val title: String, val body: String, val action: String?)
 
-internal fun accountCardCopy(linked: Boolean, email: String?, earlier: Int, busy: Boolean): AccountCardCopy = when {
+internal fun accountCardCopy(linked: Boolean, email: String?, earlier: Int, busy: Boolean, welcomeBack: Boolean = false, welcomeBackEmail: String? = null): AccountCardCopy = when {
     linked -> AccountCardCopy(
         "Signed in${email?.let { " as $it" }.orEmpty()}",
         "Your circles follow you to any phone.",
         null
     )
+    welcomeBack -> AccountCardCopy("Welcome back", welcomeBackLine(welcomeBackEmail), if (busy) null else "Continue with Google")
     earlier > 0 -> AccountCardCopy(
         "Sign in to get your circles back",
         "${if (earlier == 1) "A circle" else "$earlier circles"} from an earlier sign-in ${if (earlier == 1) "isn't" else "aren't"} showing. " +
@@ -76,7 +77,7 @@ internal fun CirclesAccountCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val copy = accountCardCopy(account.linked, account.email, earlier, account.busy)
+    val copy = accountCardCopy(account.linked, account.email, earlier, account.busy, account.welcomeBack, account.welcomeBackEmail)
     if (account.linked) {
         Row(
             modifier.fillMaxWidth().padding(vertical = MM.space.xs),
@@ -116,6 +117,7 @@ internal fun CirclesAccountCard(
                     Text(copy.body, style = MM.type.secondary, color = MM.colors.inkSecondary)
                     com.craftflowtechnologies.meetingmind.core.ui.GoogleSignInButton(
                         onClick = { onLink(context.findHostActivity() ?: context) },
+                        text = copy.action ?: "Sign in with Google",
                         busy = account.busy,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -188,10 +190,14 @@ internal fun CirclesSignInPrompt(
         Column(Modifier.padding(MM.space.l), verticalArrangement = Arrangement.spacedBy(MM.space.m)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
                 Icon(Icons.Rounded.CloudDone, null, tint = MM.colors.inkSecondary, modifier = Modifier.size(MMSize.iconSmall))
-                Text(body, style = MM.type.secondary, color = MM.colors.inkSecondary, modifier = Modifier.weight(1f))
+                Text(
+                    if (account.welcomeBack) welcomeBackLine(account.welcomeBackEmail) else body,
+                    style = MM.type.secondary, color = MM.colors.inkSecondary, modifier = Modifier.weight(1f)
+                )
             }
             com.craftflowtechnologies.meetingmind.core.ui.GoogleSignInButton(
                 onClick = { onLink(context.findHostActivity() ?: context) },
+                text = if (account.welcomeBack) "Continue with Google" else "Sign in with Google",
                 busy = account.busy,
                 modifier = Modifier.fillMaxWidth()
             )

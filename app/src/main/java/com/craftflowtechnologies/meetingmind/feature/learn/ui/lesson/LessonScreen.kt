@@ -1,5 +1,8 @@
 package com.craftflowtechnologies.meetingmind.feature.learn.ui.lesson
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -178,7 +181,7 @@ fun LessonScreen(
         Box(
             modifier.fillMaxSize().background(c.background).onGloballyPositioned { viewportTop.value = it.positionInRoot().y }
         ) {
-            Column(Modifier.fillMaxSize().verticalScroll(scrollState).padding(bottom = 120.dp)) {
+            Column(Modifier.fillMaxSize().verticalScroll(scrollState).statusBarsPadding().navigationBarsPadding().padding(bottom = 120.dp)) {
                 LessonTopBar(
                     courseName = state.courseName,
                     reviewsPaused = reviewsPaused,
@@ -245,7 +248,8 @@ fun LessonScreen(
                 onListen = onListen,
                 onPractice = onPractice,
                 onAsk = onAsk,
-                modifier = Modifier.align(Alignment.BottomCenter)
+                // Above the gesture bar, not under it.
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
             )
             if (openConcept != null) {
                 val id = openConcept.id
@@ -319,11 +323,16 @@ private fun LessonTopBar(
             courseName.orEmpty(),
             style = MM.type.caption.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
             color = c.accent,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = MM.space.xs)
         )
         IconButton(onClick = onRename) {
             Icon(Icons.Rounded.Edit, contentDescription = "Rename this lecture", tint = c.ink)
         }
+        com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(
+            focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.LEARNING, tint = c.ink
+        )
         LessonOverflowMenu(
             reviewsPaused = reviewsPaused,
             onOpenNotes = onOpenNote,
@@ -369,7 +378,13 @@ private fun PartMap(sections: List<LessonSection>, states: List<PartState>, stre
                 Text(stressedCountLabel(stressedCount), style = MM.type.caption.copy(fontWeight = FontWeight.SemiBold), color = c.goldInk)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = MM.space.m), verticalAlignment = Alignment.Top) {
+        // Up to four parts share the width; more scroll sideways at a width where words fit whole.
+        val many = sections.size > 4
+        Row(
+            (if (many) Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth())
+                .padding(top = MM.space.m),
+            verticalAlignment = Alignment.Top
+        ) {
             sections.forEachIndexed { i, section ->
                 val state = states.getOrElse(i) { PartState.NEW }
                 PartItem(
@@ -377,7 +392,7 @@ private fun PartMap(sections: List<LessonSection>, states: List<PartState>, stre
                     title = section.title,
                     state = state,
                     onClick = { onTap(i) },
-                    modifier = Modifier.weight(1f)
+                    modifier = if (many) Modifier.width(92.dp) else Modifier.weight(1f)
                 )
             }
         }
@@ -430,7 +445,8 @@ private fun PartItem(number: Int, title: String, state: PartState, onClick: () -
             style = MM.type.caption.copy(fontWeight = FontWeight.SemiBold),
             color = c.ink,
             textAlign = TextAlign.Center,
-            maxLines = 2
+            maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
         Text(state.label, style = MM.type.caption, color = stateColor, textAlign = TextAlign.Center)
     }

@@ -183,7 +183,7 @@ object RecordingTitles {
      */
     fun parseTitleCandidate(raw: String?): String? {
         if (raw.isNullOrBlank()) return null
-        var text = raw.replace("```json", "", ignoreCase = true).replace("```", "").trim()
+        var text = ReasoningText.strip(raw).replace("```json", "", ignoreCase = true).replace("```", "").trim()
 
         val start = text.indexOf('{')
         val end = text.lastIndexOf('}')
@@ -199,7 +199,7 @@ object RecordingTitles {
         title = title.removePrefix("Title:").removePrefix("title:").trim()
         title = title.trim('"', '\'', '`', ' ').trim()
         title = title.trimEnd('.', ',', ';', ':', '!', '?', '-', '—', ' ').trim()
-        if (title.any { it == '{' || it == '}' || it == '[' || it == ']' }) return null
+        if (title.any { it == '{' || it == '}' || it == '[' || it == ']' || it == '<' || it == '>' }) return null
         if (title.count { it.isLetterOrDigit() } < 2) return null
         if (title.split(WHITESPACE).size > 12) return null
         return MeetingTitleGenerator.sanitizeAndValidate(title)

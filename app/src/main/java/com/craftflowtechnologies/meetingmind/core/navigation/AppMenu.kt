@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.TaskAlt
@@ -93,19 +94,21 @@ import kotlinx.coroutines.launch
  * Opens the app menu from anywhere. [focus] puts that vertical's group first (null on a home).
  * [local] is the vertical's own menu, which takes that group's place (see [AppMenuModel.sections]).
  */
-class AppMenuController(private val show: (NotebookSpace?, MenuSection?) -> Unit) {
-    fun open(focus: NotebookSpace? = null, local: MenuSection? = null) = show(focus, local)
+class AppMenuController(private val show: (NotebookSpace?, MenuSection?, (() -> Unit)?) -> Unit) {
+    /** [switchHome] is what "Switch home" does here (the home's own switch); null on a screen with no home switch. */
+    fun open(focus: NotebookSpace? = null, local: MenuSection? = null, switchHome: (() -> Unit)? = null) = show(focus, local, switchHome)
 }
 
 /** The app menu, for any screen: `LocalAppMenu.current.open(focus = NotebookSpace.WORK)`. A no-op outside [AppMenuHost]. */
-val LocalAppMenu = staticCompositionLocalOf { AppMenuController { _, _ -> } }
+val LocalAppMenu = staticCompositionLocalOf { AppMenuController { _, _, _ -> } }
 
 /** Whether the menu is open, and from where. One per app; see [rememberAppMenuState]. */
 class AppMenuState {
     var open by mutableStateOf(false)
     var focus by mutableStateOf<NotebookSpace?>(null)
     var local by mutableStateOf<MenuSection?>(null)
-    val controller = AppMenuController { f, l -> focus = f; local = l; open = true }
+    var switchHome by mutableStateOf<(() -> Unit)?>(null)
+    val controller = AppMenuController { f, l, s -> focus = f; local = l; switchHome = s; open = true }
 }
 
 @Composable
@@ -123,12 +126,15 @@ fun AppMenuHost(state: AppMenuState, navigate: (String) -> Unit, onCreate: () ->
         local = state.local,
         onDismiss = { state.open = false },
         onTarget = { target ->
+            val switchHome = state.switchHome
             state.open = false
             when (target) {
                 is MenuTarget.Go -> navigate(target.route)
                 MenuTarget.Create -> onCreate()
                 is MenuTarget.Run -> target.action()
                 is MenuTarget.YouTube -> onYouTube(target.from)
+                // The home's own switch when the menu was opened from a home; otherwise the Today home.
+                MenuTarget.SwitchHome -> if (switchHome != null) switchHome() else navigate(Routes.HOME)
             }
         }
     )
@@ -298,4 +304,5 @@ internal fun iconFor(icon: MenuIcon): ImageVector = when (icon) {
     MenuIcon.BACKUP -> Icons.Rounded.Backup
     MenuIcon.INTEGRATIONS -> Icons.Rounded.Extension
     MenuIcon.VIDEO -> Icons.Rounded.SmartDisplay
+    MenuIcon.SWITCH -> Icons.Rounded.SwapHoriz
 }

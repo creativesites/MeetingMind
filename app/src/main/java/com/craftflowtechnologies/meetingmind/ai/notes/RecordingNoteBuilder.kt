@@ -10,6 +10,7 @@ import com.craftflowtechnologies.meetingmind.core.model.ScriptureOrigin
 import com.craftflowtechnologies.meetingmind.core.model.ScriptureRef
 import com.craftflowtechnologies.meetingmind.core.model.Speaker
 import com.craftflowtechnologies.meetingmind.core.model.TranscriptSegment
+import com.craftflowtechnologies.meetingmind.core.notes.NoteRecipes
 import com.craftflowtechnologies.meetingmind.core.notes.RichText
 import com.craftflowtechnologies.meetingmind.core.notes.TranscriptBlocks
 import com.craftflowtechnologies.meetingmind.core.repository.NoteRepository
@@ -87,28 +88,17 @@ object RecordingNoteBuilder {
             )
         }
 
-        val summaryTitle = when (recordingType) {
-            RecordingType.DICTATION, RecordingType.JOURNAL -> "Overview"
-            RecordingType.BIBLE_STUDY, RecordingType.DEVOTIONAL, RecordingType.PRAYER, RecordingType.TESTIMONY -> "Reflection Overview"
-            RecordingType.MOTIVATION -> "Core Mindset Shift"
-            RecordingType.LIFE_SKILLS -> "What This Teaches"
-            else -> "Summary"
-        }
-        val topicsTitle = when (recordingType) {
-            RecordingType.MOTIVATION -> "Key Bytes & Principles (Quick Read)"
-            RecordingType.LIFE_SKILLS -> "Step-by-Step Playbook & Key Bytes"
-            else -> "Key Topics"
-        }
-        val actionsTitle = when (recordingType) {
-            RecordingType.MOTIVATION -> "Daily Challenge & Habits"
-            RecordingType.LIFE_SKILLS -> "Action Checklist (Try This)"
-            else -> "Action Items"
-        }
+        val recipe = NoteRecipes.forType(recordingType)
+        val summaryTitle = recipe.gistTitle
+        val topicsTitle = recipe.topicsTitle
+        val actionsTitle = recipe.todoTitle ?: "To do"
+        val decidedTitle = recipe.decidedTitle ?: "Decided"
+        val openTitle = recipe.openTitle ?: "Still open"
 
         if (polishedBlocks.isNotEmpty()) {
             blocks += polishedBlocks.map { it.copy(noteId = noteId, sectionKey = KEY_POLISHED) }
             if (summary != null && summary.actionItems.isNotEmpty() && polishedBlocks.none { it.type == NoteBlockType.CHECKLIST }) {
-                heading(KEY_ACTIONS, "Action Items")
+                heading(KEY_ACTIONS, actionsTitle)
                 summary.actionItems.filter { it.task.isNotBlank() }.forEach { item ->
                     val meta = listOfNotNull(
                         item.assigneeName?.takeIf { it.isNotBlank() },
@@ -144,7 +134,7 @@ object RecordingNoteBuilder {
                 }
             }
             if (summary.decisions.isNotEmpty()) {
-                heading(KEY_DECISIONS, "Decisions")
+                heading(KEY_DECISIONS, decidedTitle)
                 summary.decisions.filter { it.text.isNotBlank() }.forEach { d ->
                     addBlock(KEY_DECISIONS, NoteBlockType.BULLET, d.text.trim())
                 }
@@ -161,7 +151,7 @@ object RecordingNoteBuilder {
                 }
             }
             if (summary.questions.isNotEmpty()) {
-                heading(KEY_QUESTIONS, "Open Questions")
+                heading(KEY_QUESTIONS, openTitle)
                 summary.questions.filter { it.text.isNotBlank() }.forEach { q ->
                     addBlock(KEY_QUESTIONS, NoteBlockType.NUMBERED, q.text.trim())
                 }

@@ -133,7 +133,7 @@ class MainActivity : FragmentActivity() {
                     com.craftflowtechnologies.meetingmind.core.i18n.AppLocaleManager.applyLocale(applicationContext, savedLanguageTag)
                 }
             }
-            MeetMindTheme(darkTheme = dark, appearance = themePrefs?.appearance ?: com.craftflowtechnologies.meetingmind.ui.theme.Appearance(homeStyle = com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.TODAY)) {
+            MeetMindTheme(darkTheme = dark, appearance = themePrefs?.appearance ?: com.craftflowtechnologies.meetingmind.ui.theme.Appearance(homeStyle = com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.HORIZON)) {
                 // Who the app is for — spaces, look, name, avatar — available to every screen.
                 val identityContext = androidx.compose.ui.platform.LocalContext.current
                 val identity by remember { UserPreferencesManager(identityContext).preferencesFlow }
@@ -485,6 +485,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             onOpenGarden = { navController.navigate(Routes.PERSONAL) { launchSingleTop = true } },
             // The Sanctuary's garden pages (rituals, journeys, living journal, keepsakes, privacy).
             onOpenRoute = { route -> navController.navigate(route) { launchSingleTop = true } },
+            onOpenJournal = { question -> navController.navigate(Routes.journalRoute(question)) },
+            onOpenJournalPages = { navController.navigate(Routes.PERSONAL_JOURNAL_PAGES) { launchSingleTop = true } },
             onPlace = { place ->
                 val route = when (place) {
                     com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.GARDEN -> Routes.PERSONAL
@@ -500,7 +502,10 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             }
         )
     }
+    // Glow: one "Your AI time" sheet for the whole app; every orb opens it (design/ai-meter).
+    val aiTimeSheet = com.craftflowtechnologies.meetingmind.feature.aitime.rememberAiTimeSheetState()
     androidx.compose.runtime.CompositionLocalProvider(
+        com.craftflowtechnologies.meetingmind.feature.aitime.LocalAiTimeSheet provides aiTimeSheet,
         com.craftflowtechnologies.meetingmind.core.navigation.LocalAppMenu provides appMenu.controller,
         com.craftflowtechnologies.meetingmind.feature.importing.LocalYouTubeSheet provides youTubeSheet.controller,
         com.craftflowtechnologies.meetingmind.feature.personal.LocalPersonalNav provides personalNav,
@@ -508,6 +513,14 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         com.craftflowtechnologies.meetingmind.core.ui.mm.LocalAiOpenSettings provides { navController.navigate(Routes.SETTINGS) }
     ) {
     Box(modifier = Modifier.fillMaxSize()) {
+    com.craftflowtechnologies.meetingmind.feature.aitime.AiTimeHost(
+        state = aiTimeSheet,
+        orb = { time, size -> com.craftflowtechnologies.meetingmind.core.ui.mm.glow.GlowOrb(time = time, size = size, working = false) },
+        onSeePlans = { aiTimeSheet.dismiss(); navController.navigate(Routes.paywallRoute("USAGE_EXHAUSTED")) },
+        onManage = { aiTimeSheet.dismiss(); navController.navigate(Routes.paywallRoute("PREMIUM_ACTION")) },
+        onOwnKey = { aiTimeSheet.dismiss(); navController.navigate(Routes.SETTINGS) },
+        closedTesting = com.craftflowtechnologies.meetingmind.core.billing.ClosedTesting.allAccess
+    )
     NavHost(
         navController = navController,
         startDestination = startRoute
@@ -551,7 +564,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 .effectiveFor(com.craftflowtechnologies.meetingmind.core.identity.LocalAppIdentity.current.spaces)
             // The Circles card is on the Today and Work homes. Other homes never load circles, so no sign-in happens for them.
             val homeCirclesVm: com.craftflowtechnologies.meetingmind.feature.today.home.HomeCirclesViewModel? =
-                if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.TODAY ||
+                if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.HORIZON ||
+                    homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.TODAY ||
                     homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.EVERYDAY ||
                     homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.PROFESSIONAL ||
                     homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.PERSONAL) viewModel<com.craftflowtechnologies.meetingmind.feature.today.home.HomeCirclesViewModel>(
@@ -579,7 +593,45 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenSky = personalNav.onOpenSky,
                 onOpenNote = personalNav.onOpenNote
             ) else null
-            if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.EVERYDAY) com.craftflowtechnologies.meetingmind.feature.today.EverydayHome(
+            if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.HORIZON) com.craftflowtechnologies.meetingmind.feature.today.horizon.HorizonHome(
+                viewModel = vm,
+                onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                onOpenProcessing = openProcessing,
+                onRecord = { navController.navigate(Routes.RECORDING) },
+                onRecordType = { navController.navigate(Routes.recordTypeRoute(it)) },
+                onRecordEvent = { noteId, type, title, speakers -> navController.navigate(Routes.recordEventRoute(noteId, type, title, speakers)) },
+                onSearch = openSearch,
+                onNavigateBottomNav = navigateToPrimary,
+                onOpenDevotional = { navController.navigate(Routes.devotionalRoute()) },
+                onOpenStories = { navController.navigate(Routes.storiesRoute(it?.name)) },
+                onOpenFaith = { navController.navigate(Routes.FAITH) },
+                onOpenWork = { navController.navigate(Routes.WORK) },
+                onOpenStudy = { navController.navigate(Routes.LEARN) },
+                onOpenLearn = { navController.navigate(Routes.LEARN) },
+                onOpenPersonal = { navController.navigate(Routes.PERSONAL) },
+                onOpenTasks = { navController.navigate(Routes.TASKS) },
+                onOpenCircles = { navController.navigate(Routes.FELLOWSHIP) },
+                homeCircles = homeCircles,
+                onOpenCircle = { navController.navigate(Routes.circleDetailRoute(it)) },
+                onStartCircle = { navController.navigate(Routes.circleCreateRoute()) },
+                onRetryCircles = { homeCirclesVm?.retry() },
+                onOpenPrayer = { navController.navigate(Routes.prayRoute()) },
+                onOpenWord = { navController.navigate(Routes.devotionalRoute()) },
+                onOpenTestimonies = { navController.navigate(Routes.TESTIMONIES) },
+                onShare = { req ->
+                    com.craftflowtechnologies.meetingmind.feature.share.ShareRequests.pending = req
+                    navController.navigate(Routes.SHARE)
+                },
+                onNewNote = { openNewNote(false) },
+                onImport = { navController.navigate(Routes.IMPORT) },
+                setup = setupState,
+                setupSnoozed = setupSnoozedUntil > System.currentTimeMillis(),
+                // Home's one tap gets what transcription needs; the extras stay on the setup page.
+                onSetUp = { setupVm.setUp(listOf(com.craftflowtechnologies.meetingmind.core.setup.SetupPart.HEAR)) },
+                onOpenSetup = { navController.navigate(Routes.SETUP) },
+                onSnoozeSetup = { setupVm.snooze() },
+                tourEnabled = true
+            ) else if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.EVERYDAY) com.craftflowtechnologies.meetingmind.feature.today.EverydayHome(
                 viewModel = vm,
                 onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
                 onOpenProcessing = openProcessing,
@@ -805,6 +857,30 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             }
         }
         composable(
+            route = Routes.PERSONAL_JOURNAL,
+            arguments = listOf(navArgument("q") { type = NavType.StringType; nullable = true; defaultValue = null })
+        ) { entry ->
+            val question = entry.arguments?.getString("q")?.takeIf { it.isNotBlank() }
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalHost(
+                prompt = question,
+                onClose = { navController.popBackStack() },
+                onTalk = { q ->
+                    navController.navigate(Routes.lanternRoute(q)) { popUpTo(Routes.PERSONAL_JOURNAL) { inclusive = true } }
+                },
+                onOpenNote = { id ->
+                    navController.navigate(Routes.noteRoute(id)) { popUpTo(Routes.PERSONAL_JOURNAL) { inclusive = true } }
+                },
+                onOpenPages = { navController.navigate(Routes.PERSONAL_JOURNAL_PAGES) { launchSingleTop = true } }
+            )
+        }
+        composable(Routes.PERSONAL_JOURNAL_PAGES) {
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalPagesHost(
+                onClose = { navController.popBackStack() },
+                onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                onWrite = { navController.navigate(Routes.journalRoute()) { popUpTo(Routes.PERSONAL_JOURNAL_PAGES) { inclusive = true } } }
+            )
+        }
+        composable(
             route = Routes.LANTERN,
             arguments = listOf(navArgument("q") { type = NavType.StringType; nullable = true; defaultValue = null })
         ) { entry ->
@@ -821,10 +897,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                     }
                 },
                 onWriteInstead = {
-                    recoveryScope.launch {
-                        val note = noteRepository.createNote(workflow = RecordingType.JOURNAL, title = question, draft = true)
-                        navController.navigate(Routes.noteRoute(note.id)) { popUpTo(Routes.LANTERN) { inclusive = true } }
-                    }
+                    navController.navigate(Routes.journalRoute(question)) { popUpTo(Routes.LANTERN) { inclusive = true } }
                 }
             )
         }
@@ -1173,6 +1246,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
                 onOpenNotebook = { navController.navigate(Routes.notebookRoute(it)) },
                 onOpenArchive = { navController.navigate(Routes.NOTES_ARCHIVE) },
+                onOpenNoteIn = { id, view -> navController.navigate(Routes.noteRoute(id, view = view)) },
+                onOpenRecording = { navController.navigate(Routes.meetingDetailRoute(it)) },
                 onNavigateBack = null,
                 onNavigateBottomNav = navigateToPrimary,
                 onOpenFaith = { navController.navigate(Routes.FAITH) },
@@ -1443,6 +1518,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
                 onOpenNotebook = { navController.navigate(Routes.notebookRoute(it)) },
                 onOpenArchive = { navController.navigate(Routes.NOTES_ARCHIVE) },
+                onOpenNoteIn = { id, view -> navController.navigate(Routes.noteRoute(id, view = view)) },
+                onOpenRecording = { navController.navigate(Routes.meetingDetailRoute(it)) },
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateBottomNav = navigateToPrimary,
                 onOpenPaywall = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) }
@@ -1457,18 +1534,24 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenNotebook = { navController.navigate(Routes.notebookRoute(it)) },
                 onOpenArchive = {},
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateBottomNav = navigateToPrimary
+                onNavigateBottomNav = navigateToPrimary,
+                onOpenNoteIn = { id, view -> navController.navigate(Routes.noteRoute(id, view = view)) },
+                onOpenRecording = { navController.navigate(Routes.meetingDetailRoute(it)) }
             )
         }
         composable(
             Routes.NOTE,
             arguments = listOf(
                 navArgument("noteId") { type = NavType.StringType },
-                navArgument("media") { type = NavType.BoolType; defaultValue = false }
+                navArgument("media") { type = NavType.BoolType; defaultValue = false },
+                navArgument("view") { type = NavType.StringType; nullable = true; defaultValue = null }
             )
         ) { backStackEntry ->
             val noteId = backStackEntry.arguments?.getString("noteId").orEmpty()
             val media = backStackEntry.arguments?.getBoolean("media") ?: false
+            // The view the note opens on; null (no argument) keeps the saved choice.
+            val initialView = backStackEntry.arguments?.getString("view")
+                ?.let { arg -> com.craftflowtechnologies.meetingmind.core.notes.NoteOpenView.entries.firstOrNull { it.name == arg } }
             val app = context.applicationContext as android.app.Application
             val vm: com.craftflowtechnologies.meetingmind.feature.notes.editor.NoteEditorViewModel = viewModel(
                 key = "note-$noteId",
@@ -1487,6 +1570,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onRecordHere = { navController.navigate(Routes.recordIntoNoteRoute(it)) },
                 onOpenTasks = { navController.navigate(Routes.TASKS) },
                 startWithMediaPicker = media,
+                initialView = initialView,
                 onCreateCircle = { navController.navigate(Routes.circleCreateRoute("faith")) },
                 onOpenStudyStudio = { id -> navController.navigate(Routes.learningSessionRoute(id)) },
                 onOpenPaywall = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) },
@@ -1530,6 +1614,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 audioPath = audioPath,
                 durationMs = durationMs,
                 onNavigateBack = { navController.popBackStack() },
+                onSeePlans = { navController.navigate(Routes.paywallRoute("PREMIUM_ACTION")) },
                 onProcessingComplete = { finishedMeetingId ->
                     // A work recording with findings opens its Wrap-up (PLAN_PROFESSIONAL.md §4.3);
                     // a Sermon or Lecture/Lesson with a polished note opens straight into the note;

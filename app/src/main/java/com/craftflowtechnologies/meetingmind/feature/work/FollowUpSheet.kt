@@ -4,7 +4,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AlivePrimaryButton
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveSecondaryButton
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveSegmented
 import com.craftflowtechnologies.meetingmind.ui.theme.Briefing
+import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,14 +19,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -109,10 +109,13 @@ fun FollowUpSheet(
             FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 FollowUpLength.entries.forEach { l -> Chip(l.label, length == l, Ink) { length = l } }
             }
-            FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Chip("Email preview", channel == Channel.EMAIL, Ink) { channel = Channel.EMAIL }
-                Chip("WhatsApp preview", channel == Channel.WHATSAPP, Briefing.WhatsApp) { channel = Channel.WHATSAPP }
-            }
+            // Email or message: the same draft, two tabs. The send button below follows the tab.
+            AliveSegmented(
+                labels = listOf("Email", "WhatsApp"),
+                selected = if (channel == Channel.WHATSAPP) 1 else 0,
+                onSelect = { channel = if (it == 1) Channel.WHATSAPP else Channel.EMAIL },
+                modifier = Modifier.padding(top = 8.dp)
+            )
 
             if (channel == Channel.EMAIL) Text("Subject: " + draft.subject, fontSize = 13.sp, color = InkMuted, modifier = Modifier.padding(top = 12.dp))
             OutlinedTextField(
@@ -130,11 +133,12 @@ fun FollowUpSheet(
                 if (Send.send(context, c, message, recipients)) awaiting = c
             }
             Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { copyToClipboard(context, body) }, shape = RoundedCornerShape(14.dp)) { Text("Copy") }
-                Button(
-                    onClick = { go(channel) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = if (channel == Channel.WHATSAPP) Briefing.WhatsApp else Ink, contentColor = if (channel == Channel.WHATSAPP) Briefing.OnBrief else com.craftflowtechnologies.meetingmind.ui.theme.OnInk)
-                ) { Text("Open in " + channel.label, fontSize = 16.sp, modifier = Modifier.padding(vertical = 4.dp)) }
+                AliveSecondaryButton("Copy", onClick = { copyToClipboard(context, body) }, modifier = Modifier.weight(1f))
+                AlivePrimaryButton(
+                    "Open in " + channel.label, onClick = { go(channel) }, modifier = Modifier.weight(1.4f),
+                    color = if (channel == Channel.WHATSAPP) Briefing.WhatsApp else MM.colors.accent,
+                    contentColor = if (channel == Channel.WHATSAPP) Briefing.OnBrief else MM.colors.onAccent
+                )
             }
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 listOf(Channel.SMS, Channel.SHARE).forEach { c ->

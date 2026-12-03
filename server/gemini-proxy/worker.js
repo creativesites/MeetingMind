@@ -60,7 +60,8 @@ async function rcPlan(rcUser, env, fetchImpl, now) {
   const cached = env.CACHE ? await env.CACHE.get(cacheKey) : null;
   if (cached) return cached;
   const res = await fetchImpl(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(rcUser)}`, {
-    headers: { Authorization: `Bearer ${env.RC_SECRET_KEY}`, 'X-Platform': 'android' }
+    // No X-Platform header: RevenueCat treats it as an app request and refuses a secret key (403, code 7243).
+    headers: { Authorization: `Bearer ${env.RC_SECRET_KEY}` }
   });
   if (!res.ok) throw new Error(`revenuecat ${res.status}`);
   const plan = L.highestPlan((await res.json())?.subscriber?.entitlements, now);
@@ -88,7 +89,11 @@ export async function handle(request, env, deps = {}) {
   if (rcUser && env.RC_SECRET_KEY) {
     // If RevenueCat can't be asked, say so. Treating a paying person as free during an outage would be wrong.
     try { plan = await rcPlan(rcUser, env, fetchImpl, now); }
-    catch { return json({ error: 'entitlement_check_failed' }, 503, { 'Retry-After': '30' }); }
+    catch (e) {
+      // Log why (e.g. "revenuecat 401": a wrong or v2-only RC_SECRET_KEY), so `wrangler tail` shows the cause.
+      console.error(`entitlement_check_failed: ${e && e.message ? e.message : e}`);
+      return json({ error: 'entitlement_check_failed' }, 503, { 'Retry-After': '30' });
+    }
   }
   const subject = plan === 'free' ? `install:${install}` : `rc:${rcUser}`;
   const period = L.currentPeriod(now);

@@ -208,6 +208,7 @@ fun TodayScreen(
 
     // The avatar opens the app menu; the photo itself is changed in Settings › Account.
     val appMenu = com.craftflowtechnologies.meetingmind.core.navigation.LocalAppMenu.current
+    val aiTime = com.craftflowtechnologies.meetingmind.core.ui.mm.glow.rememberAiTime()
     val calendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) viewModel.setCalendarEnabled(true) }
 
     // Refresh each minute while Home is showing.
@@ -246,13 +247,14 @@ fun TodayScreen(
     }
     val inboxCount = jobs.size + (if (rhythm != null) 1 else 0) + (if ((upNext as? UpNextTile.Event)?.prep != null) 1 else 0) + (if (memories.isNotEmpty()) 1 else 0)
     val switchTo = when (focus) { TodayFocus.ALL -> TodayFocus.FAITH; TodayFocus.FAITH -> TodayFocus.WORK; TodayFocus.WORK -> TodayFocus.ALL }
+    val switchHome: (() -> Unit)? = if (viewModel.canSwitchFocus(identity)) ({ viewModel.setFocus(switchTo) }) else null
 
     // The Today home: the sections for the spaces this person chose, and the data its tiles read.
     val sections = HomeSections.of(identity, focus)
     val devOpened = devotional?.note?.metadata?.get(com.craftflowtechnologies.meetingmind.core.devotional.DevotionalNotes.META_OPENED) != null
     val bentoFmt = timeFormat()
     val bentoData = BentoData(
-        weekCount = stats.weekCount,
+        weekCount = stats.faithDays,
         devotionalTitle = devotional?.devotional?.title ?: "A word for your day",
         devotionalSub = devotional?.devotional?.scripture?.firstOrNull()?.display() ?: "Scripture, a reflection and a prayer",
         devotionalNew = !devOpened,
@@ -305,7 +307,7 @@ fun TodayScreen(
                     // The floating "Up next" card is hidden on the Today home; the layout reads cleaner without it.
                     showTile = false,
                     listState = listState,
-                    onAvatar = { appMenu.open(null) },
+                    onAvatar = { appMenu.open(null, switchHome = switchHome) },
                     onSearch = onSearch,
                     onInbox = { showInbox = true },
                     onSwitch = { viewModel.setFocus(switchTo) },
@@ -316,6 +318,7 @@ fun TodayScreen(
                     quoteAuthor = devData?.insight?.author,
                     onToggleMode = { viewModel.cycleHomeHeroMode() },
                     onOpenDevotional = onOpenDevotional,
+                    aiTime = aiTime,
                     banner = personal?.let { p ->
                         {
                             com.craftflowtechnologies.meetingmind.feature.personal.PersonalHeroQuestion(
@@ -325,6 +328,15 @@ fun TodayScreen(
                         }
                     }
                 )
+            }
+            // "AI is working": a strip under the hero while cloud AI runs (AiActivity.job is set by the pipeline).
+            item(key = "ai-working") {
+                val job by com.craftflowtechnologies.meetingmind.core.usage.AiActivity.job.collectAsState()
+                job?.let { active ->
+                    com.craftflowtechnologies.meetingmind.core.ui.mm.glow.AiWorkingStrip(
+                        job = active, time = aiTime, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
             }
             if (viewModel.canSwitchFocus(identity)) item(key = "focus") {
                 com.craftflowtechnologies.meetingmind.feature.today.home.HomeModeSwitch(
@@ -437,122 +449,18 @@ fun TodayScreen(
             // Stories from today: three shareable cards drawn from the devotional.
             val dev = devotional?.devotional
             if (dev != null && identity.showsFaith && appearance.shows(com.craftflowtechnologies.meetingmind.ui.theme.HomeSection.STORIES)) item(key = "stories") {
-                // Only AI-written devotionals can be reported (bundled readings are written by people).
-                val aiWritten = dev.origin == com.craftflowtechnologies.meetingmind.core.devotional.DevotionalOrigin.CLOUD_AI ||
-                    dev.origin == com.craftflowtechnologies.meetingmind.core.devotional.DevotionalOrigin.DEVICE_AI
-                fun report(vararg parts: String?) = if (!aiWritten) null else com.craftflowtechnologies.meetingmind.core.aireport.AiReportSource(
-                    feature = com.craftflowtechnologies.meetingmind.core.aireport.AiFeature.HOME_STORY,
-                    text = parts.filterNotNull().filter { it.isNotBlank() }.joinToString("\n\n")
-                )
-                val cards = listOf(
-                    StoryCardData(
-                        reference = dev.scripture.firstOrNull()?.display() ?: "Today",
-                        headline = dev.keyText ?: dev.title,
-                        body = dev.reflection.firstOrNull().orEmpty(),
-                        caption = dev.title,
-                        onOpen = { onOpenStories(com.craftflowtechnologies.meetingmind.feature.stories.StoryKind.DEVOTIONAL) },
-                        report = report(dev.keyText ?: dev.title, dev.reflection.firstOrNull())
-                    ),
-                    StoryCardData(
-                        reference = "Reflection",
-                        headline = dev.liveItToday ?: "One thing to do today",
-                        body = dev.reflection.getOrNull(1).orEmpty(),
-                        caption = "Live it today",
-                        onOpen = { onOpenStories(com.craftflowtechnologies.meetingmind.feature.stories.StoryKind.WORD) },
-                        report = report(dev.liveItToday, dev.reflection.getOrNull(1))
-                    ),
-                    StoryCardData(
-                        reference = "Prayer",
-                        headline = dev.prayer ?: "Lord, shape this day",
-                        body = dev.question.orEmpty(),
-                        caption = dev.insight?.author ?: "Prayer",
-                        onOpen = { onOpenStories(com.craftflowtechnologies.meetingmind.feature.stories.StoryKind.PRAYER) },
-                        report = report(dev.prayer, dev.question)
-                    )
-                )
+                val cards = devotionalStoryCards(dev, onOpenStories)
                 StoryCards(cards, onShareAll = { onOpenStories(null) }, modifier = Modifier.padding(top = 20.dp))
             }
 
-            // Calendar controls.
-            if (appearance.shows(com.craftflowtechnologies.meetingmind.ui.theme.HomeSection.TIMELINE)) item(key = "controls") {
-                Column(Modifier.padding(top = 24.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { viewModel.shift(-1) }) { Icon(Icons.Filled.ChevronLeft, contentDescription = "Earlier", tint = InkNavy) }
-                        Text(
-                            java.text.SimpleDateFormat(if (view == CalendarView.DAY) "EEEE d MMMM" else "MMMM yyyy", java.util.Locale.getDefault()).format(Date(selectedDay)),
-                            fontSize = 18.sp, fontWeight = FontWeight.SemiBold, fontFamily = OutfitFamily, color = InkNavy,
-                            modifier = Modifier.weight(1f).clickable { showJump = true }.testTag("today_period")
-                        )
-                        if (TimelineDays.key(selectedDay) != TimelineDays.key(System.currentTimeMillis())) {
-                            TextButton(onClick = { viewModel.goToday() }) { Text("Today", color = look.accent) }
-                        }
-                        IconButton(onClick = { viewModel.shift(1) }) { Icon(Icons.Filled.ChevronRight, contentDescription = "Later", tint = InkNavy) }
-                        IconButton(onClick = { showLayers = true }, modifier = Modifier.testTag("today_layers")) { Icon(Icons.Filled.Layers, contentDescription = "What shows", tint = InkNavy) }
-                    }
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("view_chips")) {
-                        items(CalendarView.entries) { v ->
-                            val on = v == view
-                            Surface(onClick = { viewModel.setView(v) }, shape = CircleShape, color = if (on) InkNavy else SurfaceBase, border = if (on) null else BorderStroke(1.dp, Hairline),
-                                modifier = Modifier.testTag("view_${v.name.lowercase()}")) {
-                                Text(v.label, color = if (on) OnInk else InkNavy, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
-                            }
-                        }
-                    }
-                    if (view == CalendarView.AGENDA || view == CalendarView.DAY || view == CalendarView.WEEK) {
-                        WeekStrip(selectedDay, activity, look.accent, onSelect = { viewModel.select(it) }, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
-                    } else Spacer(Modifier.height(12.dp))
-                }
-            }
-
-            if (appearance.shows(com.craftflowtechnologies.meetingmind.ui.theme.HomeSection.TIMELINE)) when (view) {
-                CalendarView.AGENDA -> item(key = "agenda") {
-                    AgendaView(items, selectedDay, ::open, { quick = it }, onPlan = { day -> viewModel.planNote(day, onOpenNote) })
-                }
-                CalendarView.DAY -> item(key = "day") { DayView(items, selectedDay, ::open, { quick = it }, onPlan = { day -> viewModel.planNote(day, onOpenNote) }) }
-                CalendarView.WEEK -> item(key = "week") {
-                    WeekView(items, TimelineDays.startOfWeek(selectedDay), onDay = { viewModel.select(it); viewModel.setView(CalendarView.DAY) }, onOpen = ::open)
-                }
-                CalendarView.MONTH -> {
-                    item(key = "month") {
-                        MonthView(items, TimelineDays.startOfWeek(TimelineDays.startOfMonth(selectedDay)), selectedDay, selectedDay) { viewModel.select(it) }
-                    }
-                    val dayItems = items.filter { it.dayKey == TimelineDays.key(selectedDay) }
-                    item(key = "month-day") {
-                        Text(java.text.SimpleDateFormat("EEEE d MMMM", java.util.Locale.getDefault()).format(Date(selectedDay)),
-                            fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = InkNavy, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp))
-                    }
-                    if (dayItems.isEmpty()) item(key = "month-empty") { Text("Nothing on this day.", color = Slate, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp)) }
-                    items(dayItems.distinctBy { it.id }, key = { "m-" + it.id }) { TimelineCard(it, ::open, { q -> quick = q }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
-                }
-                CalendarView.RIVER -> {
-                    // Newest first, grouped by month, with big picture cards, a page at a time.
-                    val river = TimelinePaging.riverItems(items, now)
-                    val byMonth = TimelinePaging.visible(river, riverPage).withIndex()
-                        .groupBy { java.text.SimpleDateFormat("MMMM yyyy", java.util.Locale.getDefault()).format(Date(it.value.start)) }
-                    byMonth.forEach { (month, list) ->
-                        stickyHeader(key = "h-$month") {
-                            Text(month, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = OutfitFamily, color = InkNavy,
-                                modifier = Modifier.fillMaxWidth().background(SurfaceBase.copy(alpha = 0.96f)).padding(horizontal = 16.dp, vertical = 8.dp))
-                        }
-                        items(list, key = { "r-" + it.value.id }) { (index, item) ->
-                            val animateIn = remember(item.id) { index >= riverPage.revealFrom && revealed.add(item.id) }
-                            TimelineCard(item, ::open, { quick = it },
-                                Modifier.padding(horizontal = 16.dp, vertical = 5.dp).animateItem().revealIn(animateIn, index - riverPage.revealFrom),
-                                height = if (item.coverPath != null) 190.dp else 132.dp, showDate = true)
-                        }
-                    }
-                    if (riverPage.loading) items(2, key = { "river-skeleton-$it" }) { TimelineSkeleton(Modifier.padding(horizontal = 16.dp, vertical = 5.dp).animateItem()) }
-                    item(key = "river-more") {
-                        TimelineFooter(
-                            page = riverPage,
-                            hasMore = TimelinePaging.hasMore(river.size, riverPage),
-                            empty = river.isEmpty(),
-                            onMore = { viewModel.loadMore() },
-                            modifier = Modifier.animateItem()
-                        )
-                    }
-                }
-            }
+            // The calendar in five views, shared with the Horizon home.
+            if (appearance.shows(com.craftflowtechnologies.meetingmind.ui.theme.HomeSection.TIMELINE)) calendarSection(CalendarSection(
+                view = view, items = items, selectedDay = selectedDay, activity = activity, riverPage = riverPage, now = now,
+                revealed = revealed, accent = look.accent,
+                onShift = { viewModel.shift(it) }, onToday = { viewModel.goToday() }, onJump = { showJump = true }, onLayers = { showLayers = true },
+                onView = { viewModel.setView(it) }, onSelect = { viewModel.select(it) }, onOpen = ::open, onQuick = { quick = it },
+                onPlan = { day -> viewModel.planNote(day, onOpenNote) }, onMore = { viewModel.loadMore() }
+            ))
         }
     }
     // Near the end of the Timeline, the next page loads by itself; the button stays as the fallback.
@@ -635,7 +543,7 @@ private fun ForYouCard(icon: ImageVector, tint: Color, label: String, title: Str
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QuickActions(item: TimelineItem, onOpen: () -> Unit, onRecord: () -> Unit, onDismiss: () -> Unit) {
+internal fun QuickActions(item: TimelineItem, onOpen: () -> Unit, onRecord: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceBase) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding()) {
@@ -703,7 +611,7 @@ private fun InboxRow(icon: ImageVector, label: String, line: String, onClick: ()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LayersSheet(
+internal fun LayersSheet(
     layers: Set<TimelineLayer>,
     allowed: Set<TimelineLayer>,
     calendarOn: Boolean,

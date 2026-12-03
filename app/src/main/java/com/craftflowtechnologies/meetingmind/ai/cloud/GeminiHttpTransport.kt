@@ -582,6 +582,7 @@ class GeminiHttpTransport(
      */
     private fun describeHttpFailure(stage: String, code: Int, body: String?): AiResult<Nothing> {
         val rawBody = body.orEmpty()
+        proxyFailureMessage(stage, code, rawBody)?.let { return AiResult.Failed(it) }
         val parsed = GeminiErrors.fromHttp(code, rawBody)
         val serverMessage = try {
             JSONObject(rawBody).optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
@@ -686,5 +687,27 @@ class GeminiHttpTransport(
             .writeTimeout(5, TimeUnit.MINUTES)
             .readTimeout(5, TimeUnit.MINUTES)
             .build()
+    }
+}
+
+/**
+ * MeetingMind's own proxy answers some failures itself, with `{"error":"<code>"}`. Those are not
+ * Gemini being down, and saying so sent people (and us) looking in the wrong place: on 2026-12-01
+ * every managed call failed with `entitlement_check_failed` while the app said "Gemini is unavailable".
+ * Null when the body isn't one of the proxy's own answers.
+ */
+internal fun proxyFailureMessage(stage: String, code: Int, body: String): String? {
+    val error = try {
+        JSONObject(body).opt("error") as? String
+    } catch (e: org.json.JSONException) {
+        null
+    } ?: return null
+    return when {
+        error == "entitlement_check_failed" ->
+            "$stage failed: MeetingMind couldn't check your plan just now. Try again in a minute."
+        error == "not_configured" ->
+            "$stage failed: MeetingMind's AI service isn't available right now. Try again later, or process this recording offline."
+        code in 500..599 -> "$stage failed: MeetingMind's AI service had a problem ($error). Try again shortly."
+        else -> null
     }
 }

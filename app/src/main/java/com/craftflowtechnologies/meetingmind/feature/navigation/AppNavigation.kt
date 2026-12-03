@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.navigation
 
+import com.craftflowtechnologies.meetingmind.core.notes.NoteOpenView
+
 object Routes {
     const val ONBOARDING = "onboarding"
     const val HOME = "home"
@@ -11,7 +13,7 @@ object Routes {
     const val NOTES_ARCHIVE = "notes_archive"
     const val NOTES_TRASH = "notes_trash"
     const val DATA_BACKUP = "data_backup"
-    const val NOTE = "note/{noteId}?media={media}"
+    const val NOTE = "note/{noteId}?media={media}&view={view}"
     const val IMPORT = "import"
     const val PROCESSING = "processing/{meetingId}/{audioPath}/{durationMs}"
     const val MEETING_DETAIL = "meeting_detail/{meetingId}?startAtMs={startAtMs}"
@@ -33,6 +35,9 @@ object Routes {
     const val PERSONAL_SKY = "personal/sky"
     const val PERSONAL_SEEDS = "personal/seeds"
     /** The lantern: answering the day's question out loud. No question means today's. */
+    const val PERSONAL_JOURNAL = "personal/journal?q={q}"
+    fun journalRoute(question: String? = null) = "personal/journal" + (question?.let { "?q=" + android.net.Uri.encode(it) } ?: "")
+    const val PERSONAL_JOURNAL_PAGES = "personal/journal_pages"
     const val LANTERN = "personal/lantern?q={q}"
     fun lanternRoute(question: String? = null) = "personal/lantern" + (question?.let { "?q=" + android.net.Uri.encode(it) } ?: "")
     const val LEARNING_SESSION = "learning_session/{noteId}"
@@ -163,8 +168,12 @@ object Routes {
 
     fun notebookRoute(notebookId: String) = "notebook/$notebookId"
 
-    /** [openMediaPicker] opens the photo picker as the note appears (Create → Photo or video). */
-    fun noteRoute(noteId: String, openMediaPicker: Boolean = false) = "note/$noteId?media=$openMediaPicker"
+    /**
+     * [openMediaPicker] opens the photo picker as the note appears (Create → Photo or video). [view] picks the view
+     * the note opens on; null keeps the person's saved choice and leaves the route without a `view` argument.
+     */
+    fun noteRoute(noteId: String, openMediaPicker: Boolean = false, view: NoteOpenView? = null): String =
+        "note/$noteId?media=$openMediaPicker" + (view?.let { "&view=${it.name}" } ?: "")
 
     /**
      * Stands in for a missing or blank audio path. The NavHost can only match a non-empty path

@@ -21,6 +21,7 @@ service account. Phones only read circles they belong to and write their own com
    ```
 5. **KV namespace** (rate limits): `npx wrangler kv namespace create RATE`, then paste the printed id into `wrangler.toml`.
 6. **Secret**: `npx wrangler secret put SERVICE_ACCOUNT_JSON`, then paste the *entire contents* of the JSON file. Delete the file afterwards.
+6b. **Device pepper** (once, before the first deploy that includes `registerDevice`; never change it afterwards): `openssl rand -base64 48 | npx wrangler secret put DEVICE_PEPPER`. See `docs/CIRCLES_ACCOUNT_RECOVERY.md`.
 7. `npx wrangler deploy`. It prints `https://meetingmind-circles.<you>.workers.dev`; that is the URL the app will use.
 8. Daily prayer digest: the cron in `wrangler.toml` (18:00 UTC) is registered by the deploy. Nothing else to do.
 
@@ -68,7 +69,8 @@ media older than 24 hours that no message, post, pending request or cover refere
 | `commentAsAuthor` | the hidden author of an anonymous prayer request | `circleId, postId, body, parentId?` -> `commentId`. Written by the service account with no `authorUid` and `author: true` (shown as "Requester"); 60/h |
 | `report` | member | `circleId, postId, reason?` |
 | `reportAiContent` | **anyone, no sign-in** | `reportId, feature, reason, comment?, text, model, appVersion, createdAt`; any other field is refused. Stored in `aiReports/{reportId}` (idempotent); 20/h per keyed hash of the IP. See `design/ai-content-reporting.md` |
-| `myCircles` | any signed-in | `circleIds` the caller is still a member of |
+| `myCircles` | any signed-in | `circleIds` the caller is still a member of. Also records "last seen" and, at most daily per circle, promotes a new owner when every owner/admin has been away `STEWARD_IDLE_DAYS` (default 30) |
+| `registerDevice` | any signed-in | `androidId?, secret?` (at least one) -> `status`: `registered`, `restore` + `token` (custom token for the guest account this phone had), `google` + `emailHint`, or `kept`. See `docs/CIRCLES_ACCOUNT_RECOVERY.md` |
 | `reportMessage` | member | `circleId, messageId, reason?`; reporter stored as a keyed hash |
 | `createPoll` | member | `circleId, question, options[2-6], multi?` -> `pollId, messageId` (10/h). Votes are written by clients under rules (doc id = uid, open polls only) |
 | `closePoll` | poll creator or admin | `circleId, pollId` |

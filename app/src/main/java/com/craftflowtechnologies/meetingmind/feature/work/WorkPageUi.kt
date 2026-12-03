@@ -109,6 +109,7 @@ internal fun WorkPageHeader(
                 )
             } else {
                 MenuButton(Icons.Rounded.MoreHoriz, "More", moreActions, tint = MM.colors.ink)
+                com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK, tint = MM.colors.ink)
             }
         }
         Row(
@@ -127,7 +128,7 @@ internal fun WorkPageHeader(
 }
 
 @Composable
-private fun MenuButton(icon: ImageVector, description: String, actions: List<WorkMenuAction>, tint: Color) {
+internal fun MenuButton(icon: ImageVector, description: String, actions: List<WorkMenuAction>, tint: Color) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(icon, description, tint = tint) }

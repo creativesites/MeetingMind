@@ -90,4 +90,8 @@
     <string name="companion_moment_card_added">%1$s added. %2$s pose.</string>
     <!-- %1$s: mode. -->
     <string name="companion_moment_card_pose">%1$s pose.</string>
+    <!-- The opening reveal's doors (FirstKeepOverlay, reveal only). -->
+    <string name="moment_reveal_door_notes">Notes</string>
+    <string name="moment_reveal_door_transcript">Transcript</string>
+    <string name="moment_reveal_door_listen">Listen</string>
 </resources>

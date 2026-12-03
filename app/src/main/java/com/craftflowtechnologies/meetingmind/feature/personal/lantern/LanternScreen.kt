@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -49,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,7 +64,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -83,7 +88,13 @@ import com.craftflowtechnologies.meetingmind.R
 import com.craftflowtechnologies.meetingmind.core.audio.RecordingState
 import com.craftflowtechnologies.meetingmind.core.model.RecordingContext
 import com.craftflowtechnologies.meetingmind.core.model.RecordingType
+import com.craftflowtechnologies.meetingmind.core.companion.CompanionPage
+import com.craftflowtechnologies.meetingmind.core.companion.CompanionState
+import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.ZuriSlot
 import com.craftflowtechnologies.meetingmind.feature.personal.GardenSerif
+import com.craftflowtechnologies.meetingmind.feature.personal.garden.Wind
+import com.craftflowtechnologies.meetingmind.feature.personal.garden.rememberGardenTime
+import kotlinx.coroutines.delay
 import com.craftflowtechnologies.meetingmind.feature.recording.RecordingViewModel
 import com.craftflowtechnologies.meetingmind.ui.theme.GardenColors
 import com.craftflowtechnologies.meetingmind.ui.theme.InterFamily
@@ -123,6 +134,18 @@ fun LanternHost(
     var started by rememberSaveable { mutableStateOf(false) }
     var confirmClose by remember { mutableStateOf(false) }
     val animate = rememberSystemAnimationScale() > 0f
+    var kept by rememberSaveable { mutableStateOf(false) }
+    var finished by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var ceremonyDone by remember { mutableStateOf(false) }
+    LaunchedEffect(kept) {
+        if (!kept) return@LaunchedEffect
+        delay(if (animate) KeptCeremonyMs else 900L)
+        ceremonyDone = true
+    }
+    LaunchedEffect(ceremonyDone, finished) {
+        val go = finished
+        if (ceremonyDone && go != null) { finished = null; go() }
+    }
 
     fun start() {
         started = true
@@ -142,7 +165,7 @@ fun LanternHost(
         if (recording && durationMs >= LanternRules.SHORTEST_KEEP_MS) confirmClose = true
         else { if (recording) viewModel.discardRecording(); onClose() }
     }
-    BackHandler { close() }
+    BackHandler(enabled = !kept) { close() }
 
     val phase = when {
         !hasMic -> LanternPhase.NEEDS_MICROPHONE
@@ -161,7 +184,15 @@ fun LanternHost(
         onClose = ::close,
         onAllowMicrophone = { askMic.launch(Manifest.permission.RECORD_AUDIO) },
         onTogglePause = { if (state == RecordingState.RECORDING) viewModel.pauseRecording() else viewModel.resumeRecording() },
-        onKeep = { viewModel.finishRecording(onComplete = onComplete, onDiscardedOrEmpty = onClose) },
+        kept = kept,
+        onKeep = {
+            kept = true
+            // The light rises to the sky while the recording is finished; then on to the note.
+            viewModel.finishRecording(
+                onComplete = { id, path, ms -> finished = { onComplete(id, path, ms) } },
+                onDiscardedOrEmpty = { kept = false; onClose() }
+            )
+        },
         onTypeInstead = { if (recording) viewModel.discardRecording(); onWriteInstead() },
         onRetry = { start() }
     )
@@ -194,9 +225,18 @@ fun LanternContent(
     onTogglePause: () -> Unit,
     onKeep: () -> Unit,
     onTypeInstead: () -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    /** "Keep it" was pressed: the light rises to the sky and becomes a star. */
+    kept: Boolean = false
 ) {
     val p = GardenColors.lantern(MM.colors.isDark)
+    val time = rememberGardenTime(animate)
+    val keptAt = remember { Animatable(if (kept && !animate) KeptCeremonyMs / 1000f else 0f) }
+    LaunchedEffect(kept) {
+        if (!kept) { keptAt.snapTo(0f); return@LaunchedEffect }
+        if (!animate) { keptAt.snapTo(KeptCeremonyMs / 1000f); return@LaunchedEffect }
+        keptAt.animateTo(KeptCeremonyMs / 1000f, tween(KeptCeremonyMs.toInt(), easing = LinearEasing))
+    }
     Box(
         Modifier.fillMaxSize()
             .drawBehind {
@@ -213,13 +253,21 @@ fun LanternContent(
                 modifier = Modifier.fillMaxWidth().padding(top = 20.dp, start = 8.dp, end = 8.dp).semantics { heading() }
             )
             Spacer(Modifier.weight(1f))
-            when (phase) {
-                LanternPhase.NEEDS_MICROPHONE -> MicrophoneAsk(p, onAllowMicrophone, onTypeInstead)
-                LanternPhase.FAILED -> Failed(p, onRetry, onTypeInstead)
+            when {
+                kept -> KeptLight(p, keptAt, time, animate)
+                phase == LanternPhase.NEEDS_MICROPHONE -> MicrophoneAsk(p, onAllowMicrophone, onTypeInstead)
+                phase == LanternPhase.FAILED -> Failed(p, onRetry, onTypeInstead)
                 else -> {
-                    Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) {
-                        Lantern(amplitude = if (phase == LanternPhase.LISTENING) amplitude else 0f, lit = phase != LanternPhase.STARTING, animate = animate)
+                    Box(Modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
+                        Lantern(amplitude = if (phase == LanternPhase.LISTENING) amplitude else 0f, lit = phase != LanternPhase.STARTING, listening = phase == LanternPhase.LISTENING, animate = animate, time = time)
+                        ZuriSlot(
+                            page = CompanionPage.RECORDING, size = 64.dp,
+                            state = if (phase == LanternPhase.LISTENING) CompanionState.LISTENING else CompanionState.IDLE,
+                            level = { amplitude },
+                            modifier = Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 6.dp)
+                        )
                     }
+                    if (phase == LanternPhase.LISTENING || phase == LanternPhase.PAUSED) VoiceBars(amplitude, phase == LanternPhase.LISTENING, time, animate)
                     AnimatedVisibility(
                         visible = phase == LanternPhase.LISTENING && LanternRules.showFollowUp(durationMs),
                         enter = fadeIn(tween(900)), exit = fadeOut(tween(300))
@@ -227,10 +275,69 @@ fun LanternContent(
                 }
             }
             Spacer(Modifier.weight(1f))
-            if (phase == LanternPhase.LISTENING || phase == LanternPhase.PAUSED || phase == LanternPhase.STARTING) {
+            if (!kept && (phase == LanternPhase.LISTENING || phase == LanternPhase.PAUSED || phase == LanternPhase.STARTING)) {
                 Controls(p, phase, durationMs, onTogglePause, onKeep, onTypeInstead)
             }
             Spacer(Modifier.height(20.dp))
+        }
+    }
+}
+
+/** How long the kept light takes to rise and become a star, before the note opens. */
+internal const val KeptCeremonyMs = 4200L
+
+/**
+ * "Keep it": the flame leaves the lantern as a light, rises (2.2 s) and is born as a new star
+ * (2.1 s) joined to the stars already kept; then "Kept. Your sky has a new light."
+ */
+@Composable
+private fun KeptLight(p: LanternPalette, keptAt: Animatable<Float, *>, time: State<Float>, animate: Boolean) {
+    val flame = remember { LanternFlame() }
+    val path = remember { Path() }
+    val star = if (MM.colors.isDark) GardenColors.Star else GardenColors.ChartInk
+    Column(Modifier.fillMaxWidth().testTag("lantern_kept"), horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.fillMaxWidth().height(380.dp)) {
+            val s = keptAt.value
+            val rise = (s / 2.2f).coerceIn(0f, 1f)
+            val born = ((s - 2.1f) / 2.1f).coerceIn(0f, 1f)
+            val c = Offset(size.width / 2f, size.height * 0.72f)
+            flame.t = time.value; flame.level = 0f; flame.lit = true; flame.listening = false; flame.gone = rise; flame.animate = animate
+            drawLantern(c, size.height * 0.36f, p, flame, path)
+            val sky = listOf(Offset(0.16f, 0.2f), Offset(0.3f, 0.08f), Offset(0.46f, 0.16f), Offset(0.6f, 0.06f)).map { Offset(it.x * size.width, it.y * size.height) }
+            drawKeptLight(c.copy(y = c.y - size.height * 0.05f), Offset(size.width * 0.78f, size.height * 0.14f), rise, born, sky, star)
+        }
+        val card = keptAt.value >= 3.2f
+        AnimatedVisibility(visible = card, enter = fadeIn(tween(if (animate) 500 else 0))) {
+            Column(
+                Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(p.quiet).border(1.dp, p.line, RoundedCornerShape(22.dp))
+                    .padding(18.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(stringResource(R.string.lantern_kept_title), color = p.ink, fontFamily = GardenSerif, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
+                Text(stringResource(R.string.lantern_kept_line), color = p.inkSoft, fontFamily = InterFamily, fontSize = 14.sp, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+/** Seven soft bars under the lantern, showing the voice; still while paused. */
+@Composable
+private fun VoiceBars(amplitude: Float, listening: Boolean, time: State<Float>, animate: Boolean) {
+    Canvas(Modifier.fillMaxWidth().height(28.dp).testTag("lantern_voice")) {
+        val n = 7
+        val gap = 6.dp.toPx()
+        val w = 4.dp.toPx()
+        val total = n * w + (n - 1) * gap
+        val x0 = (size.width - total) / 2f
+        val t = time.value
+        for (i in 0 until n) {
+            val shape = 1f - kotlin.math.abs(i - 3) / 4.5f
+            val wobble = if (animate && listening) 0.55f + 0.45f * Wind.wave(t, 0.42f + i * 0.07f, i * 0.13f) else 0.6f
+            val h = (4.dp.toPx() + size.height * 0.85f * (if (listening) amplitude else 0.05f) * shape * wobble).coerceAtMost(size.height)
+            drawRoundRect(
+                GardenColors.Gold.copy(alpha = if (listening) 0.9f else 0.4f),
+                topLeft = Offset(x0 + i * (w + gap), (size.height - h) / 2f), size = Size(w, h), cornerRadius = CornerRadius(w / 2f)
+            )
         }
     }
 }
@@ -256,42 +363,30 @@ private fun TopRow(p: LanternPalette, onClose: () -> Unit) {
     }
 }
 
-/** The light: a warm core that swells with the voice, and rings that leave it while someone speaks. */
+/**
+ * The lantern: a glass lantern whose flame breathes at rest and, while someone speaks, flickers,
+ * swells with the voice and sends motes up; rings leave it as they talk.
+ */
 @Composable
-private fun Lantern(amplitude: Float, lit: Boolean, animate: Boolean) {
-    val target = if (lit) LanternRules.orbScale(amplitude) else 0.82f
-    val scale by animateFloatAsState(target, animationSpec = tween(if (animate) 180 else 0), label = "lantern_scale")
-    val t = if (animate) {
-        val transition = rememberInfiniteTransition(label = "lantern_rings")
-        val v by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart), label = "rings")
-        v
-    } else 0.35f
-    val speaking = amplitude > 0.08f
-    Canvas(Modifier.size(260.dp)) {
+private fun Lantern(amplitude: Float, lit: Boolean, animate: Boolean, listening: Boolean = false, time: State<Float>? = null) {
+    val clock = time ?: rememberGardenTime(animate)
+    val level by animateFloatAsState(if (listening) amplitude.coerceIn(0f, 1f) else 0f, animationSpec = tween(if (animate) 160 else 0), label = "lantern_level")
+    val flame = remember { LanternFlame() }
+    val path = remember { Path() }
+    val p = GardenColors.lantern(MM.colors.isDark)
+    Canvas(Modifier.size(280.dp)) {
         val c = center
-        val core = size.minDimension * 0.24f
-        if (lit) {
+        val t = clock.value
+        val speaking = listening && level > 0.08f
+        if (lit && listening) {
             for (i in 0 until 3) {
-                val f = (t + i / 3f) % 1f
-                val alpha = (if (speaking) 0.55f else 0.25f) * (1f - f)
-                drawCircle(GardenColors.Gold.copy(alpha = alpha), radius = core * (1f + 1.1f * f), center = c, style = Stroke(width = 2.dp.toPx()))
+                val f = ((t / 2.6f + i / 3f) % 1f + 1f) % 1f
+                val alpha = (if (speaking) 0.5f else 0.2f) * (1f - f)
+                drawCircle(GardenColors.Gold.copy(alpha = alpha), radius = size.minDimension * (0.2f + 0.28f * f), center = c, style = Stroke(width = 1.5.dp.toPx()))
             }
         }
-        drawCircle(
-            Brush.radialGradient(listOf(GardenColors.EmberGlow.copy(alpha = if (lit) 0.55f else 0.25f), Color.Transparent), center = c, radius = core * 2.4f * scale),
-            radius = core * 2.4f * scale, center = c
-        )
-        drawCircle(
-            Brush.radialGradient(listOf(GardenColors.Ember, GardenColors.Gold, GardenColors.GoldDeep), center = c.copy(x = c.x - core * 0.15f, y = c.y - core * 0.2f), radius = core * 1.3f * scale),
-            radius = core * scale, center = c
-        )
-        if (lit && speaking && animate) {
-            for (i in 0 until 4) {
-                val f = (t * 1.3f + i * 0.25f) % 1f
-                val x = c.x + core * 0.6f * sin(2f * PI.toFloat() * (i * 0.27f + f * 0.3f))
-                drawCircle(GardenColors.Ember.copy(alpha = 1f - f), radius = 2.5.dp.toPx(), center = Offset(x, c.y - core - f * core * 2.2f))
-            }
-        }
+        flame.t = t; flame.level = level; flame.lit = lit; flame.listening = listening; flame.gone = 0f; flame.animate = animate
+        drawLantern(c, size.minDimension * 0.62f, p, flame, path)
     }
 }
 

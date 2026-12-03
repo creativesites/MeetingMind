@@ -99,6 +99,11 @@ fun CircleCoverImage(
     thumb: Boolean = false,
     contentDescription: String? = null
 ) {
+    // No cover set (or an uploaded one we can't fetch yet): the painted field at sunrise.
+    if (coverPath.isNullOrBlank() || (circleId == null && !CircleCovers.isPack(coverPath))) {
+        PaintedCover(template, space, modifier.semantics { contentDescription?.let { this.contentDescription = it } })
+        return
+    }
     val source = remember(coverPath, template, space, circleId) {
         val s = CircleCovers.resolve(coverPath, template, space)
         if (s is CircleCovers.Source.Uploaded && circleId == null) CircleCovers.Source.Pack(CircleCovers.defaultFor(template, space)) else s
@@ -215,7 +220,8 @@ fun CoverChooserSheet(
     onDismiss: () -> Unit
 ) {
     val choices = remember(template, space) { CircleCovers.choices(template, space) }
-    val current = CircleCovers.packId(currentCover) ?: if (currentCover == null) CircleCovers.defaultFor(template, space) else null
+    // No cover yet means the painted one: no pack picture is chosen.
+    val current = CircleCovers.packId(currentCover)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MM.colors.surface) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             Text("Choose a cover", style = MM.type.title, color = MM.colors.ink, modifier = Modifier.padding(horizontal = MM.space.l))
@@ -236,5 +242,50 @@ fun CoverChooserSheet(
                 }
             }
         }
+    }
+}
+
+/**
+ * The cover a circle wears until someone sets one: a field at sunrise, a soft sun and two bare
+ * trees, tinted by the circle's space. Drawn, so it is sharp at any size and costs no download.
+ */
+@Composable
+fun PaintedCover(template: String?, space: String?, modifier: Modifier = Modifier) {
+    val p = com.craftflowtechnologies.meetingmind.ui.theme.CircleCoverColors.forSpace(space, template)
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to p.skyTop, 0.45f to p.skyMid, 1f to p.skyLow))
+        val sun = androidx.compose.ui.geometry.Offset(w * 0.34f, h * 0.36f)
+        val glow = minOf(w, h) * 0.5f
+        drawCircle(
+            androidx.compose.ui.graphics.Brush.radialGradient(listOf(p.sun, p.sun.copy(alpha = 0f)), sun, glow), glow, sun
+        )
+        drawCircle(p.sun.copy(alpha = 0.9f), minOf(w, h) * 0.09f, sun)
+        val far = androidx.compose.ui.graphics.Path().apply {
+            moveTo(0f, h * 0.70f)
+            cubicTo(w * 0.25f, h * 0.62f, w * 0.6f, h * 0.66f, w, h * 0.68f)
+            lineTo(w, h); lineTo(0f, h); close()
+        }
+        drawPath(far, p.field)
+        val near = androidx.compose.ui.graphics.Path().apply {
+            moveTo(0f, h * 0.80f)
+            cubicTo(w * 0.3f, h * 0.74f, w * 0.65f, h * 0.78f, w, h * 0.76f)
+            lineTo(w, h); lineTo(0f, h); close()
+        }
+        drawPath(near, p.fieldNear)
+        // Two bare trees, one small and one tall, so even a thumbnail reads as a place.
+        fun tree(x: Float, base: Float, tall: Float) {
+            val stroke = maxOf(1.2f, tall * 0.045f)
+            val top = base - tall
+            val c = p.tree.copy(alpha = 0.75f)
+            val cap = androidx.compose.ui.graphics.StrokeCap.Round
+            drawLine(c, androidx.compose.ui.geometry.Offset(x, base), androidx.compose.ui.geometry.Offset(x, top), stroke, cap)
+            drawLine(c, androidx.compose.ui.geometry.Offset(x, top + tall * 0.28f), androidx.compose.ui.geometry.Offset(x - tall * 0.3f, top), stroke, cap)
+            drawLine(c, androidx.compose.ui.geometry.Offset(x, top + tall * 0.12f), androidx.compose.ui.geometry.Offset(x + tall * 0.26f, top - tall * 0.12f), stroke, cap)
+            drawLine(c, androidx.compose.ui.geometry.Offset(x, top + tall * 0.45f), androidx.compose.ui.geometry.Offset(x + tall * 0.32f, top + tall * 0.25f), stroke, cap)
+        }
+        tree(w * 0.17f, h * 0.72f, h * 0.27f)
+        tree(w * 0.70f, h * 0.70f, h * 0.33f)
     }
 }

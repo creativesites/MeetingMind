@@ -31,6 +31,12 @@ class HomeYouTubeCardGuardTest {
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 
+    @Test fun `Horizon, the default home, offers notes from a YouTube video`() {
+        val horizon = source("feature/today/horizon/HorizonHome.kt")
+        assertTrue("Horizon should show YouTubeHomeCard", "YouTubeHomeCard(" in horizon)
+        assertTrue("Horizon should offer a copied link", "YouTubeClipboardBanner(" in horizon)
+    }
+
     @Test fun `Today's card is the shared card too`() {
         assertTrue("TodayScreen no longer shows YouTubeHomeCard", "YouTubeHomeCard(" in source("feature/today/TodayScreen.kt"))
         val link = source("feature/importing/YouTubeLink.kt")

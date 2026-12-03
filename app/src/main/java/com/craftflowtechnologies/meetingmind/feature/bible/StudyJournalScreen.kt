@@ -49,7 +49,8 @@ fun StudyJournalScreen(viewModel: StudyJournalViewModel, onBack: () -> Unit, onO
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().testTag("bible_journal")) {
         ScreenHeader(
             title = "My study journal", modifier = Modifier.padding(horizontal = MM.space.l),
-            leading = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = c.ink) } }
+            leading = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = c.ink) } },
+            actions = { com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.FAITH) }
         )
         val list = entries
         if (list != null && list.isEmpty()) {

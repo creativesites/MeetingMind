@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
@@ -21,12 +22,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.craftflowtechnologies.meetingmind.core.ui.mm.HeroCard
 import com.craftflowtechnologies.meetingmind.core.ui.mm.MMCard
 import com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle
+import com.craftflowtechnologies.meetingmind.ui.theme.HorizonColors
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 
@@ -85,6 +88,22 @@ private fun HomeThumbnail(style: HomeStyle) {
         verticalArrangement = Arrangement.spacedBy(MM.space.xs)
     ) {
         when (style) {
+            HomeStyle.HORIZON -> {
+                // A living sky with the sun, a hill below it, and the day's path of dots.
+                Box(
+                    Modifier.fillMaxWidth().height(40.dp)
+                        .background(Brush.verticalGradient(listOf(HorizonColors.Work, HorizonColors.Sunny)), MM.radius.small)
+                ) {
+                    Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(6.dp).background(HorizonColors.NowSun, MM.radius.pill))
+                    Box(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(16.dp)
+                            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                            .background(HorizonColors.DayHillBack)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(MM.space.xs)) { repeat(3) { Dot() } }
+                Line()
+            }
             HomeStyle.EVERYDAY -> {
                 Block(c.accentWash, 18.dp)
                 Line(); Line(); Line()

@@ -36,3 +36,20 @@ export async function getAccessToken(env, fetchImpl = fetch) {
   })();
   return cached.inflight;
 }
+
+/**
+ * A Firebase custom token for [uid], signed with the service account (no network). The app signs in with it to come
+ * back as the same account (registerDevice). Firebase accepts it for an hour; it can't be used for anything else.
+ */
+export async function mintCustomToken(env, uid, nowSec = Math.floor(Date.now() / 1000)) {
+  if (typeof uid !== "string" || !uid || uid.length > 128) throw new Error("bad uid");
+  const sa = parseServiceAccount(env);
+  const head = b64urlEncode(JSON.stringify({ alg: "RS256", typ: "JWT", ...(sa.private_key_id ? { kid: sa.private_key_id } : {}) }));
+  const claims = b64urlEncode(JSON.stringify({
+    iss: sa.client_email, sub: sa.client_email,
+    aud: "https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit",
+    iat: nowSec, exp: nowSec + 3600, uid,
+  }));
+  const sig = await signRs256(await importPkcs8(sa.private_key), `${head}.${claims}`);
+  return `${head}.${claims}.${sig}`;
+}

@@ -353,7 +353,8 @@ fun ImportScreen(
                         .testTag("import_back_btn")
                         .wrapContentSize(Alignment.Center)
                 )
-                Text("Import audio or YouTube", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                Text("Import audio or YouTube", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
+                com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
             }
 
             val fileName = state.fileName

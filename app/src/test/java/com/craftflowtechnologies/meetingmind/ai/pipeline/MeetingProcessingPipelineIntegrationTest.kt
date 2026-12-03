@@ -756,4 +756,89 @@ class MeetingProcessingPipelineIntegrationTest {
         )
         assertEquals(0, database.transcriptDao().getSegmentsForMeetingDirect(meetingId).size)
     }
+
+    // --- Pre-flight choice: which engine transcribes, and which writes the notes ---
+
+    /** Passes everything through to [inner] and counts how often the notes were written by it. */
+    private class CountingIntelligence(private val inner: MeetingIntelligenceEngine) : MeetingIntelligenceEngine by inner {
+        var writes = 0
+        override suspend fun processMeeting(
+            transcript: com.craftflowtechnologies.meetingmind.core.model.Transcript,
+            meetingTitle: String,
+            recordingType: com.craftflowtechnologies.meetingmind.core.model.RecordingType,
+            customContext: String?
+        ): AiResult<com.craftflowtechnologies.meetingmind.core.model.MeetingSummary> {
+            writes++
+            return inner.processMeeting(transcript, meetingTitle, recordingType, customContext)
+        }
+    }
+
+    @Test
+    fun `hybrid choice listens on the phone and writes the notes in the cloud`() = runBlocking {
+        val meetingId = UUID.randomUUID().toString()
+        insertRecordingMeeting(meetingId)
+        var verbatimCalls = 0
+        val transport = scriptedCloudTransport { verbatimCalls++; AiResult.Success(cloudVerbatimJson) }
+        val cloudWriter = CountingIntelligence(fakeIntelligenceEngine)
+        val localWriter = CountingIntelligence(fakeIntelligenceEngine)
+        val pipeline = MeetingProcessingPipeline(
+            context = context,
+            database = database,
+            modelStorage = LocalModelStorage(context),
+            vad = fakeVad,
+            speechRecognizer = fakeAsr,
+            diarizer = fakeDiarizer,
+            intelligenceEngine = localWriter,
+            embeddingEngine = LocalEmbeddingEngine(),
+            geminiTransport = transport,
+            cloudIntelligenceEngine = cloudWriter
+        )
+
+        val meeting = pipeline.processMeeting(
+            meetingId, audioFile, 4000L,
+            processingProfile = com.craftflowtechnologies.meetingmind.core.model.ProcessingProfile.INTERNET,
+            processingChoice = com.craftflowtechnologies.meetingmind.core.usage.ProcessingChoice.HYBRID
+        ) { _, _, _ -> }
+
+        assertEquals("the phone's words, not the cloud's, are the transcript", 0, verbatimCalls)
+        val segments = database.transcriptDao().getSegmentsForMeetingDirect(meetingId)
+        assertTrue(segments.joinToString(" ") { it.text }.contains("We will ship on Friday."))
+        assertTrue("the cloud writes the notes", cloudWriter.writes >= 1)
+        assertEquals("the phone did not write them", 0, localWriter.writes)
+        assertEquals("transcribed on this phone", "OFFLINE", meeting.processingProfile)
+        assertTrue("the transcript engine is the phone's, not Gemini's",
+            meeting.transcriptionEngine != com.craftflowtechnologies.meetingmind.ai.routing.DefaultAiModelRouter.GEMINI_TRANSCRIBE_MODEL)
+    }
+
+    @Test
+    fun `phone choice never reaches the cloud, even when it is configured`() = runBlocking {
+        val meetingId = UUID.randomUUID().toString()
+        insertRecordingMeeting(meetingId)
+        var cloudCalls = 0
+        val transport = scriptedCloudTransport { cloudCalls++; AiResult.Failed("must not be called") }
+        val cloudWriter = CountingIntelligence(fakeIntelligenceEngine)
+        val localWriter = CountingIntelligence(fakeIntelligenceEngine)
+        val pipeline = MeetingProcessingPipeline(
+            context = context,
+            database = database,
+            modelStorage = LocalModelStorage(context),
+            vad = fakeVad,
+            speechRecognizer = fakeAsr,
+            diarizer = fakeDiarizer,
+            intelligenceEngine = localWriter,
+            embeddingEngine = LocalEmbeddingEngine(),
+            geminiTransport = transport,
+            cloudIntelligenceEngine = cloudWriter
+        )
+
+        pipeline.processMeeting(
+            meetingId, audioFile, 4000L,
+            processingProfile = com.craftflowtechnologies.meetingmind.core.model.ProcessingProfile.INTERNET,
+            processingChoice = com.craftflowtechnologies.meetingmind.core.usage.ProcessingChoice.PHONE
+        ) { _, _, _ -> }
+
+        assertEquals("no cloud transcription", 0, cloudCalls)
+        assertEquals("no cloud notes", 0, cloudWriter.writes)
+        assertTrue("the phone writes the notes", localWriter.writes >= 1)
+    }
 }

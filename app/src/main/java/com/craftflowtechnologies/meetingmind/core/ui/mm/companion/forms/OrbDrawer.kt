@@ -3,12 +3,15 @@ package com.craftflowtechnologies.meetingmind.core.ui.mm.companion.forms
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.Fx
 import com.craftflowtechnologies.meetingmind.ui.theme.CompanionPalette
+import com.craftflowtechnologies.meetingmind.ui.theme.GardenColors
 import kotlin.math.max
 
 /**
@@ -20,6 +23,32 @@ object OrbDrawer : FormDrawer {
     private val Anchors = FxAnchors(floatArrayOf(16f, 30f, 5f, 84f, 24f, 4f, 88f, 62f, 3.5f, 12f, 64f, 3.5f), 67f, 20f, 70f, 32f)
     private val BarX = floatArrayOf(43.5f, 50f, 56.5f)
     private val RingStroke = Stroke(1.4f)
+    private val leaf = Path()
+
+    /**
+     * The garden sprout: a short stem with three leaves, the middle one tallest. The bars' heights
+     * still drive it, so it listens and celebrates as the bars do.
+     */
+    private fun DrawScope.leafSprout(h0: Float, h1: Float, h2: Float) {
+        val mid = max(8f, h1)
+        drawLine(GardenColors.Stem, Offset(50f, 34f), Offset(50f, 30f - mid * 0.55f), strokeWidth = 2.2f, cap = StrokeCap.Round)
+        leafAt(50f, 30f - mid * 0.55f, 0f, 0.7f + mid / 40f, GardenColors.Leaf2)
+        leafAt(49f, 30f - mid * 0.2f, -48f - h0, 0.55f + h0 / 50f, GardenColors.Leaf1)
+        leafAt(51f, 30f - mid * 0.2f, 48f + h2, 0.55f + h2 / 50f, GardenColors.Leaf3)
+    }
+
+    /** One leaf from ([x], [y]), pointing up turned by [deg], [k] times its full size. */
+    private fun DrawScope.leafAt(x: Float, y: Float, deg: Float, k: Float, colour: androidx.compose.ui.graphics.Color) {
+        leaf.reset()
+        leaf.moveTo(x, y)
+        leaf.cubicTo(x - 5f * k, y - 4f * k, x - 4.5f * k, y - 11f * k, x, y - 14f * k)
+        leaf.cubicTo(x + 4.5f * k, y - 11f * k, x + 5f * k, y - 4f * k, x, y)
+        leaf.close()
+        rotate(deg, Offset(x, y)) {
+            drawPath(leaf, colour)
+            drawLine(GardenColors.Stem.copy(alpha = 0.55f), Offset(x, y - 1f), Offset(x, y - 11f * k), strokeWidth = 0.7f, cap = StrokeCap.Round)
+        }
+    }
 
     override fun DrawScope.draw(kit: CompanionDrawKit, f: CompanionFrame, p: CompanionPalette) = with(kit) {
         val pose = f.pose
@@ -41,7 +70,8 @@ object OrbDrawer : FormDrawer {
         body(pose, 88f, bodyShift(f)) {
             // The sprout, behind the body.
             rotate(pose.sproutLean, Offset(50f, 30f)) {
-                for (i in 0..2) {
+                if (f.garden) leafSprout(pose.sprout0, pose.sprout1, pose.sprout2)
+                else for (i in 0..2) {
                     val h = max(2.5f, if (i == 0) pose.sprout0 else if (i == 1) pose.sprout1 else pose.sprout2)
                     drawRoundRect(p.deep, topLeft = Offset(BarX[i] - 2.2f, 30f - h), size = Size(4.4f, h + 4f), cornerRadius = CornerRadius(2.2f))
                 }
