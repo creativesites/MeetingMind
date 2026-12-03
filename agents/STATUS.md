@@ -1,5 +1,11 @@
 # Status
 
+## Paywall timing and trial reminder (2026-12-03, branch `wt-pw-core`)
+- Decided: 14-day trial on the yearly Pro plan at launch, reminder 2 days before it ends (`docs/PAYWALL_TIMING.md`).
+- Built: uninvited caps in `PaywallPolicy` and `PaywallGate`, trial reminder (`TrialReminder`), `BillingNotice` for grace.
+- Tests: `PaywallPolicyTest`, `TrialReminderTest`, `BillingNoticeTest`, `ColorLiteralGuardTest`, `DesignSystemGuardTest`, `UserPreferencesManagerTest` pass. Compiles.
+- Not done: the uninvited moments for onboarding, weekly review and second look do not call `PaywallGate` yet; the Play `free-trial` offer is not created.
+
 Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 53 (`1.0-v53`), Room schema 35.
 
 ## Work, alive: the Work vertical redesign (2026-12-03, branch `ccr-105552cf-fosvl8`)

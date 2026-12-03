@@ -84,11 +84,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.craftflowtechnologies.meetingmind.BuildConfig
 import com.craftflowtechnologies.meetingmind.R
-import com.craftflowtechnologies.meetingmind.core.billing.Billing
 import com.craftflowtechnologies.meetingmind.core.billing.Capability
 import com.craftflowtechnologies.meetingmind.core.billing.OfferKind
-import com.craftflowtechnologies.meetingmind.core.billing.PaywallPolicy
-import com.craftflowtechnologies.meetingmind.core.billing.PaywallState
 import com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger
 import com.craftflowtechnologies.meetingmind.core.billing.PlanOffer
 import com.craftflowtechnologies.meetingmind.core.datastore.UserPreferencesManager
@@ -128,8 +125,6 @@ fun PostResultOfferHost(onResultScreen: Boolean, onOpenPlans: (PaywallTrigger) -
     val context = LocalContext.current
     val prefsManager = remember { UserPreferencesManager(context) }
     val prefs by prefsManager.preferencesFlow.collectAsState(initial = null)
-    val billing = Billing.gateway
-    val owned by billing.entitlements.collectAsState()
     val tierMode by com.craftflowtechnologies.meetingmind.core.billing.TieringModeStore.mode.collectAsState()
     var show by remember { mutableStateOf(false) }
     val saved = prefs
@@ -150,9 +145,8 @@ fun PostResultOfferHost(onResultScreen: Boolean, onOpenPlans: (PaywallTrigger) -
             outcome == com.craftflowtechnologies.meetingmind.core.companion.moment.NoteOutcome.AI_FALLBACK
         if (!succeeded) return@LaunchedEffect
         val now = System.currentTimeMillis()
-        val state = PaywallState(saved.paywallLastShownAt, saved.paywallDismissals, saved.firstResultOfferShown)
-        if (PaywallPolicy.shouldShow(PaywallTrigger.FIRST_RESULT, billing, owned.effective(now), state, now, tierMode)) {
-            runCatching { prefsManager.markPaywallShown(now, firstResult = true) }
+        if (com.craftflowtechnologies.meetingmind.core.billing.PaywallGate.mayShow(context, PaywallTrigger.FIRST_RESULT, now)) {
+            com.craftflowtechnologies.meetingmind.core.billing.PaywallGate.markShown(context, PaywallTrigger.FIRST_RESULT, now)
             // PAYWALL_VIEWED is tracked once, by PaywallViewModel when the paywall itself opens.
             show = true
         }

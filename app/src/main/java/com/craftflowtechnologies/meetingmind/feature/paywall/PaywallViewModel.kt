@@ -82,6 +82,8 @@ class PaywallViewModel @JvmOverloads constructor(application: Application, priva
         if (_state.value.busy || _state.value.pending) return
         _state.update { it.copy(busy = true, message = null) }
         Analytics.track(Events.PURCHASE_STARTED, "plan" to offer.plan.name, "period" to offer.period)
+        // Tapping buy clears the dismissals in a row and any pause (PaywallPolicy).
+        viewModelScope.launch { com.craftflowtechnologies.meetingmind.core.billing.PaywallGate.markEngaged(getApplication()) }
         viewModelScope.launch { handle(gateway.purchase(activity, offer.id)) }
     }
 
@@ -146,15 +148,20 @@ class PaywallViewModel @JvmOverloads constructor(application: Application, priva
         }
     }
 
-    /** Records that the paywall was put in front of the person unasked, for the weekly limit. */
+    /**
+     * The paywall opened. Only an invited trigger is recorded here: an uninvited moment records its own offer
+     * when it shows it ([com.craftflowtechnologies.meetingmind.core.billing.PaywallGate.markShown]), so it counts once.
+     */
     fun shown(trigger: PaywallTrigger) {
         Analytics.track(Events.PAYWALL_VIEWED, "placement" to trigger.name.lowercase())
-        if (trigger != PaywallTrigger.SETTINGS) viewModelScope.launch { runCatching { prefs.markPaywallShown(System.currentTimeMillis(), trigger == PaywallTrigger.FIRST_RESULT) } }
+        if (trigger != PaywallTrigger.SETTINGS && !trigger.uninvited) {
+            viewModelScope.launch { com.craftflowtechnologies.meetingmind.core.billing.PaywallGate.markShown(getApplication(), trigger) }
+        }
     }
 
     fun dismissed() {
         Analytics.track(Events.PAYWALL_DISMISSED)
-        viewModelScope.launch { runCatching { prefs.recordPaywallDismissed() } }
+        viewModelScope.launch { com.craftflowtechnologies.meetingmind.core.billing.PaywallGate.markDismissed(getApplication()) }
     }
 
     fun exitSheetShown() = Analytics.track(Events.EXIT_SHEET_SHOWN)

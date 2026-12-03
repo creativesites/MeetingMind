@@ -50,4 +50,13 @@
     <!-- The short dialog in front of a paid feature or a limit. -->
     <string name="paywall_upgrade_see_plans">See plans</string>
     <string name="paywall_upgrade_not_now">Not now</string>
+
+    <!-- Trial reminder and payment notice (billing timing, core/billing/TrialReminder.kt). -->
+    <plurals name="trial_reminder_title">
+        <item quantity="one">Your free trial of Pro ends in %1$d day</item>
+        <item quantity="other">Your free trial of Pro ends in %1$d days</item>
+    </plurals>
+    <string name="trial_reminder_body_price">On %1$s, %2$s for the year begins unless you cancel.</string>
+    <string name="trial_reminder_body_no_price">On %1$s, the yearly plan begins unless you cancel.</string>
+    <string name="trial_reminder_action_manage">Manage or cancel</string>
 </resources>
