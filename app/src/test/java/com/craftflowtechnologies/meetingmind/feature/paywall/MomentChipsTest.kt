@@ -34,7 +34,7 @@ class MomentChipsTest {
         )
     }
 
-    @Test fun `allowance choices: get pro needs plans, phone needs a path, waiting is always there`() {
+    @Test fun `allowance choices - get pro needs plans, phone needs a path, waiting is always there`() {
         assertEquals(
             listOf(AllowanceChoice.GET_PRO, AllowanceChoice.NOTES_ON_PHONE, AllowanceChoice.WAIT),
             allowanceChoices(plansAvailable = true, phoneAvailable = true)

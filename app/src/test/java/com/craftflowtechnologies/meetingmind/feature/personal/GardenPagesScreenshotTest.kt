@@ -66,7 +66,7 @@ class GardenPagesScreenshotTest {
         rule.setContent {
             MMPreviewFrame(dark) {
                 GardenTheme(GardenPhase.DAY) {
-                    PersonalAutopilotCard(unlocked, isAutopilotRunning = false, onRunPersonalAutopilot = {}, onOpenPaywall = {})
+                    PersonalAutopilotCard(unlocked, isAutopilotRunning = false, onRunPersonalAutopilot = {}, onOpenPaywall = { _, _ -> })
                 }
             }
         }
@@ -83,7 +83,7 @@ class GardenPagesScreenshotTest {
     @Test fun `a locked autopilot does not run a recipe`() {
         var ran = 0
         rule.setContent {
-            MMPreviewFrame(false) { GardenTheme(GardenPhase.DAY) { PersonalAutopilotCard(false, false, { ran++ }, {}) } }
+            MMPreviewFrame(false) { GardenTheme(GardenPhase.DAY) { PersonalAutopilotCard(false, false, { ran++ }, { _, _ -> }) } }
         }
         rule.onNodeWithText(AutopilotRecipe.PERSONAL_RECIPES.first().label).performClick()
         assertEquals(0, ran)
@@ -92,7 +92,7 @@ class GardenPagesScreenshotTest {
     @Test fun `an unlocked autopilot runs the recipe`() {
         var ran = 0
         rule.setContent {
-            MMPreviewFrame(false) { GardenTheme(GardenPhase.DAY) { PersonalAutopilotCard(true, false, { ran++ }, {}) } }
+            MMPreviewFrame(false) { GardenTheme(GardenPhase.DAY) { PersonalAutopilotCard(true, false, { ran++ }, { _, _ -> }) } }
         }
         rule.onNodeWithText(AutopilotRecipe.PERSONAL_RECIPES.first().label).performClick()
         assertEquals(1, ran)
