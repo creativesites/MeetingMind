@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.notes
 
+import com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -210,6 +211,7 @@ internal fun NotesHomeTopBar(
             if (archived > 0 || trash > 0) {
                 LibraryMenu(archived, trash, onArchive, onTrash)
             }
+            AppMenuButton(focus = null)
         }
     }
 }

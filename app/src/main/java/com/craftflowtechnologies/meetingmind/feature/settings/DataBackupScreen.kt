@@ -113,7 +113,8 @@ fun DataBackupScreen(onNavigateBack: () -> Unit, onOpenTrash: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Row(Modifier.padding(start = 6.dp, top = 8.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            Text("Data & backup", style = MaterialTheme.typography.headlineSmall)
+            Text("Data & backup", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
         }
         Text(
             "Your notes live on this phone. A backup is one file with every note, notebook, picture, highlight and setting; restore it on any phone.",

@@ -61,7 +61,8 @@ fun PlanMyDayPage(
             subtitle = session?.let { s ->
                 if (s.finished) "Done" else "${s.index + 1} of ${s.queue.size} · overdue, promised and due soon"
             },
-            onBack = onBack
+            onBack = onBack,
+            actions = { com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null) }
         )
         Spacer(Modifier.height(MM.space.l))
         val s = session

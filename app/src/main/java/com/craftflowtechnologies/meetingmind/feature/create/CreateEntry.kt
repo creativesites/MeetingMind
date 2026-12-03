@@ -235,7 +235,7 @@ fun CreateGalleryContent(
         ScreenHeader(
             "My creations", Modifier.padding(start = MM.space.s, end = MM.space.l),
             leading = { IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Close", tint = MM.colors.inkSecondary) } },
-            actions = { TextAction("New", onCreate) }
+            actions = { TextAction("New", onCreate); com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null) }
         )
         when {
             cards == null -> Unit

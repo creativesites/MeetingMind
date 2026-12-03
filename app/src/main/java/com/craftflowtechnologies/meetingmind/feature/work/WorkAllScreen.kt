@@ -47,7 +47,8 @@ fun WorkAllScreen(
             ScreenHeader(
                 title = "Work",
                 modifier = Modifier.padding(horizontal = MM.space.s),
-                leading = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = MM.colors.ink) } }
+                leading = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = MM.colors.ink) } },
+                actions = { com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK) }
             )
             Box(Modifier.fillMaxSize()) {
                 when (initial) {

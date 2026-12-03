@@ -87,6 +87,7 @@ fun RecipesScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
+                actions = { com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = SurfaceBase,
                     titleContentColor = Ink

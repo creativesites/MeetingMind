@@ -107,6 +107,7 @@ import com.craftflowtechnologies.meetingmind.core.companion.CompanionPage
 import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.rememberCompanionVisible
 import com.craftflowtechnologies.meetingmind.core.model.Note
 import com.craftflowtechnologies.meetingmind.core.model.Notebook
+import com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton
 import com.craftflowtechnologies.meetingmind.core.model.NotebookSpace
 import com.craftflowtechnologies.meetingmind.core.model.OfferedNotebookSpaces
 import com.craftflowtechnologies.meetingmind.core.model.RecordingType
@@ -359,6 +360,7 @@ fun NotesScreen(
                     if (isRoot && (archivedCount > 0 || trashCount > 0)) {
                         LibraryMenu(archivedCount, trashCount, onOpenArchive, onOpenTrash)
                     }
+                    AppMenuButton(focus = null)
                 }
             }
             if (!homeMode) {

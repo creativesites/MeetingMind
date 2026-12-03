@@ -109,6 +109,7 @@ internal fun WorkPageHeader(
                 )
             } else {
                 MenuButton(Icons.Rounded.MoreHoriz, "More", moreActions, tint = MM.colors.ink)
+                com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK, tint = MM.colors.ink)
             }
         }
         Row(

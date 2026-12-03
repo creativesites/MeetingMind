@@ -517,6 +517,7 @@ fun CircleHomeContent(
                             }
                         }
                     }
+                    com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
                 }
             )
             when {

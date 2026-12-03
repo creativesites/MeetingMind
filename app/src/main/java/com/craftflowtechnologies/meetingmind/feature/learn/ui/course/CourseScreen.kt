@@ -101,6 +101,8 @@ private fun Back(onBack: () -> Unit) {
         IconButton(onClick = onBack, modifier = Modifier.testTag("course_back")) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = MM.colors.ink)
         }
+        Spacer(Modifier.weight(1f))
+        com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.LEARNING)
     }
 }
 

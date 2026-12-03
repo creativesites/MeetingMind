@@ -342,6 +342,7 @@ internal fun JournalTopBar(desk: JournalDesk, onClose: () -> Unit, onPages: (() 
             Icon(Icons.Outlined.MenuBook, contentDescription = null, tint = desk.ink, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.journal_open_pages), color = desk.ink, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
+        com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.PERSONAL, tint = desk.ink)
     }
 }
 

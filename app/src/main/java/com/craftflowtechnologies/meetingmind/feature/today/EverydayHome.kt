@@ -172,6 +172,7 @@ fun EverydayHomeContent(
                     Box(Modifier.size(MMSize.minTouch).testTag("everyday_avatar"), contentAlignment = Alignment.Center) {
                         Avatar(model.identity, AvatarSize, onClick = actions.onOpenSettings)
                     }
+                    com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
                 }
             )
         },
