@@ -543,9 +543,13 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         composable(Routes.HOME) {
             // Home is the Today hub: the day, the calendar and the timeline (PLAN_V2 F1).
             val vm: com.craftflowtechnologies.meetingmind.feature.today.TodayViewModel = viewModel()
-            val setupVm: com.craftflowtechnologies.meetingmind.feature.setup.SetupViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
-            val setupState by setupVm.state.collectAsState()
-            val setupSnoozedUntil by setupVm.snoozedUntil.collectAsState()
+            // The local-AI guide: one slot, under the greeting of every home style.
+            val phoneAiSlot: @Composable () -> Unit = {
+                com.craftflowtechnologies.meetingmind.feature.phoneai.PhoneAiGuideHost(
+                    onOpenPhoneAi = { navController.navigate(Routes.phoneAi(it)) },
+                    onSeePlans = { navController.navigate(Routes.paywallRoute("USAGE_EXHAUSTED")) }
+                )
+            }
             // A vertical's home falls back to Today while its space is turned off (core/navigation).
             val homeStyle = com.craftflowtechnologies.meetingmind.ui.theme.LocalAppearance.current.homeStyle
                 .effectiveFor(com.craftflowtechnologies.meetingmind.core.identity.LocalAppIdentity.current.spaces)
@@ -593,7 +597,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenCircles = { navController.navigate(Routes.FELLOWSHIP) },
                 onOpenCircle = { navController.navigate(Routes.circleDetailRoute(it)) },
                 onStartCircle = { navController.navigate(Routes.circleCreateRoute()) },
-                onRetryCircles = { homeCirclesVm?.retry() }
+                onRetryCircles = { homeCirclesVm?.retry() },
+                phoneAiGuide = phoneAiSlot
             ) else if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.PROFESSIONAL) com.craftflowtechnologies.meetingmind.feature.work.ProfessionalHome(
                 today = vm,
                 work = viewModel(viewModelStoreOwner = context as ComponentActivity),
@@ -632,10 +637,12 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                     com.craftflowtechnologies.meetingmind.feature.share.ShareRequests.pending = req
                     navController.navigate(Routes.SHARE)
                 },
-                onNavigateBottomNav = navigateToPrimary
+                onNavigateBottomNav = navigateToPrimary,
+                phoneAiGuide = phoneAiSlot
             ) else if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.LEARNING) LearnHomeHost(
                 navController = navController,
-                onNavigateBottomNav = navigateToPrimary
+                onNavigateBottomNav = navigateToPrimary,
+                phoneAiGuide = phoneAiSlot
             ) else if (homeStyle == com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.CALM) com.craftflowtechnologies.meetingmind.feature.today.home.CalmHome(
                 today = vm,
                 onRecord = { navController.navigate(Routes.RECORDING) },
@@ -655,7 +662,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenCircles = { navController.navigate(Routes.FELLOWSHIP) },
                 onOpenStories = { navController.navigate(Routes.storiesRoute(it?.name)) },
                 onCustomize = { navController.navigate(Routes.APPEARANCE) },
-                onNavigateBottomNav = navigateToPrimary
+                onNavigateBottomNav = navigateToPrimary,
+                phoneAiGuide = phoneAiSlot
 ) else if (homeStyle != com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.TODAY && homeStyle != com.craftflowtechnologies.meetingmind.ui.theme.HomeStyle.PERSONAL) com.craftflowtechnologies.meetingmind.feature.today.FocusHome(
                 rich = false,
                 onOpenStories = { navController.navigate(Routes.storiesRoute(it?.name)) },
@@ -668,7 +676,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenDevotional = { navController.navigate(Routes.devotionalRoute()) },
                 onOpenTasks = { navController.navigate(Routes.TASKS) },
                 onCustomize = { navController.navigate(Routes.APPEARANCE) },
-                onNavigateBottomNav = navigateToPrimary
+                onNavigateBottomNav = navigateToPrimary,
+                phoneAiGuide = phoneAiSlot
             ) else com.craftflowtechnologies.meetingmind.feature.today.TodayScreen(
                 viewModel = vm,
                 onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
@@ -700,14 +709,9 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 },
                 onNewNote = { openNewNote(false) },
                 onImport = { navController.navigate(Routes.IMPORT) },
-                setup = setupState,
-                setupSnoozed = setupSnoozedUntil > System.currentTimeMillis(),
-                // Home's one tap gets what transcription needs; the extras stay on the setup page.
-                onSetUp = { setupVm.setUp(listOf(com.craftflowtechnologies.meetingmind.core.setup.SetupPart.HEAR)) },
-                onOpenSetup = { navController.navigate(Routes.SETUP) },
-                onSnoozeSetup = { setupVm.snooze() },
                 tourEnabled = true,
-                personal = personalHome
+                personal = personalHome,
+                phoneAiGuide = phoneAiSlot
             )
             if (homePlanting && personalVm != null) com.craftflowtechnologies.meetingmind.feature.personal.PlantSheet(
                 initialTitle = "", onDismiss = { homePlanting = false }, onPlant = { personalVm.plant(it); homePlanting = false }
@@ -1897,11 +1901,13 @@ private fun FaithSpaceScaffold(
 private fun LearnHomeHost(
     navController: NavHostController,
     onNavigateBottomNav: ((com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination) -> Unit)? = null,
-    onHome: (() -> Unit)? = null
+    onHome: (() -> Unit)? = null,
+    phoneAiGuide: @Composable () -> Unit = {}
 ) {
     // The Learning home style: the Learn home (morning, study night, first day), with Home current.
     com.craftflowtechnologies.meetingmind.feature.learn.mainhome.LearnMainHomeHost(
         onNavigateBottomNav = onNavigateBottomNav,
-        actions = com.craftflowtechnologies.meetingmind.feature.learn.learningHomeActions(navController)
+        actions = com.craftflowtechnologies.meetingmind.feature.learn.learningHomeActions(navController),
+        phoneAiGuide = phoneAiGuide
     )
 }

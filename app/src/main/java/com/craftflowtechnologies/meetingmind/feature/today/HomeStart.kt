@@ -164,11 +164,10 @@ private fun StartStep(icon: ImageVector, title: String, line: String, done: Bool
 }
 
 /** The first-run tour of Home. Steps whose target isn't on screen are skipped. */
-fun homeTourSteps(hasStories: Boolean, hasSetup: Boolean) = buildList {
+fun homeTourSteps(hasStories: Boolean) = buildList {
     add(com.craftflowtechnologies.meetingmind.core.ui.CoachStep("record", "Record anything", "Meetings, classes, sermons, voice notes. It keeps going with the screen off, and turns into a transcript and summary."))
     add(com.craftflowtechnologies.meetingmind.core.ui.CoachStep("new", "New, from anywhere", "This button is on every screen: record, write a note, add photos or import audio and video."))
     if (hasStories) add(com.craftflowtechnologies.meetingmind.core.ui.CoachStep("stories", "Your day in stories", "Tap a ring to watch. Hold to pause, swipe up to open, share any card."))
     add(com.craftflowtechnologies.meetingmind.core.ui.CoachStep("tile", "What's next", "Your next event, or a nudge for what to do. Tap to open it — or record it."))
     add(com.craftflowtechnologies.meetingmind.core.ui.CoachStep("home_search_button", "Find anything", "Search every word ever spoken in a recording, your notes and scripture."))
-    if (hasSetup) add(com.craftflowtechnologies.meetingmind.core.ui.CoachStep("setup", "One last thing", "Get the offline pack so recordings become private transcripts and summaries on this phone."))
 }

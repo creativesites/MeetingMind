@@ -59,7 +59,11 @@ enum class SettingId {
 enum class Needs { NOTHING, WORK_SPACE, FAITH_SPACE, FEATURE_RECIPES, CRASH_REPORT, DEBUG_BUILD }
 
 /** Where an entry is drawn: in its group's list, or on the Notifications screen reached from Account. */
-enum class Place { GROUP, NOTIFICATIONS }
+enum class Place {
+    GROUP, NOTIFICATIONS,
+    /** Drawn nowhere and not searched: kept so the key still resolves. Its words live on the row it folded into. */
+    HIDDEN
+}
 
 data class SettingEntry(
     val id: SettingId,
@@ -115,9 +119,11 @@ object SettingsRegistry {
         e(SettingId.RECIPES, SettingsGroup.RECORDING, "Recipes & automation", "post meeting actions tasks review triggers", advanced = true, needs = Needs.FEATURE_RECIPES),
 
         // AI & offline models
+        // One row for the phone's own AI: the setup guide and the models page, folded together.
+        e(SettingId.AI_ENGINE, SettingsGroup.AI, "Your phone's AI",
+            "setup guide get started transcribe summarise permissions what the app needs on-device models download pause resume remove offline no internet whisper parakeet qwen phi hearing who spoke thinking"),
+        e(SettingId.SETUP_GUIDE, SettingsGroup.AI, "Setup guide", "get started transcribe summarise permissions what the app needs", place = Place.HIDDEN),
         e(SettingId.PLAN_USAGE, SettingsGroup.AI, "Plan and usage", "plan subscription paywall usage gemini monthly billing upgrade tiering testing production byok"),
-        e(SettingId.SETUP_GUIDE, SettingsGroup.AI, "Setup guide", "get started transcribe summarise permissions what the app needs"),
-        e(SettingId.AI_ENGINE, SettingsGroup.AI, "AI Engine", "on-device models download pause resume remove offline whisper parakeet qwen"),
         e(SettingId.GEMINI_KEY, SettingsGroup.AI, "Gemini API key", "google internet mode cloud key api byok"),
         e(SettingId.WIFI_ONLY, SettingsGroup.AI, "Download models over Wi-Fi only", "wifi mobile data cellular downloads", advanced = true),
         e(SettingId.GEMINI_CHECK, SettingsGroup.AI, "Check Gemini key", "test key transcription writing live voice", advanced = true),
@@ -179,7 +185,7 @@ object SettingsRegistry {
     fun search(query: String, available: (SettingEntry) -> Boolean = { true }): List<SettingEntry> {
         val words = query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
         if (words.isEmpty()) return emptyList()
-        return entries.filter { available(it) }.filter { entry ->
+        return entries.filter { it.place != Place.HIDDEN && available(it) }.filter { entry ->
             val haystack = (entry.title + " " + entry.keywords + " " + entry.group.title).lowercase()
             words.all { it in haystack }
         }

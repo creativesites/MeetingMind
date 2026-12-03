@@ -101,6 +101,14 @@ object PhoneAiGuide {
     fun switchedText(usage: UsageState, locale: Locale = Locale.getDefault()): String =
         "Cloud allowance used up${until(usage, locale)}. Recordings now finish on this phone."
 
+    /** The subtitle of "Your phone's AI" in Settings. */
+    fun settingsSubtitle(setup: SetupState?): String = when {
+        setup == null -> "Checking what is on this phone"
+        setup.offlineReady -> "All set on this phone"
+        setup.downloading -> "Getting ready… ${(setup.progress * 100).toInt()}%"
+        else -> "${setup.doneCount} of ${setup.parts.size} ready · ${setup.missing.first().part.title} needed"
+    }
+
     /** The one button: "Get the rest · 1.6 GB", "Set up my phone · 2.3 GB". */
     fun actionLabel(level: GuideLevel, setup: SetupState): String {
         val size = SetupGuide.formatBytes(setup.remainingBytes)
