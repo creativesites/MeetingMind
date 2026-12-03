@@ -293,6 +293,7 @@ private fun ProjectCardRow(p: ProjectCard, status: ProjectStatus, now: Long, sel
     }
 }
 
+@Composable
 private fun statusColor(kind: ProjectStatusKind): Color = when (kind) {
     ProjectStatusKind.NEEDS_ATTENTION -> MM.colors.danger
     ProjectStatusKind.RISKS_OPEN -> MM.colors.warning
