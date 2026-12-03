@@ -138,13 +138,14 @@ internal fun ScopedAskContent(
         add(AliveAskScopeChip("Everything", selected = !isScopedNow) { if (isScopedNow) onScopeChip() })
         if (hasInitialScope) add(AliveAskScopeChip(initial.label, selected = isScopedNow) { if (!isScopedNow) onLimit() })
     }
-    val fullLink: (@Composable () -> Unit)? = if (onOpenFull == null) null else @Composable {
+    val fullLinkContent: @Composable () -> Unit = {
         AliveRowAction(
             "Open full screen",
-            onClick = { onStop(); onDismiss(); onOpenFull(scope) },
+            onClick = { onStop(); onDismiss(); onOpenFull?.invoke(scope) },
             modifier = Modifier.testTag("ask_open_full")
         )
     }
+    val fullLink: (@Composable () -> Unit)? = if (onOpenFull == null) null else fullLinkContent
 
     AliveAskContent(
         modifier = Modifier.fillMaxHeight(0.92f),
