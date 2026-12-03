@@ -1,6 +1,13 @@
 package com.craftflowtechnologies.meetingmind.feature.onboarding
 
 import android.app.Application
+import com.craftflowtechnologies.meetingmind.core.companion.CompanionState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -252,8 +259,22 @@ class OnboardingViewModel(
         continueAfterHello?.let { continueAfterHello = null; it() }
     }
 
+    /** Set when "You're all set" sends the person back to change one answer: Continue then comes straight back. */
+    private var returnTo: OnboardingStep? = null
+
+    /** From "You're all set": change one answer ([step]), then Continue returns to the end. */
+    fun edit(step: OnboardingStep) {
+        if (_step.value != OnboardingStep.READY) return
+        returnTo = OnboardingStep.READY
+        goTo(step)
+    }
+
     fun next(steps: List<OnboardingStep>, finish: () -> Unit) {
         if (_step.value == OnboardingStep.COMPANION) commitCompanion()
+        returnTo?.let { target ->
+            returnTo = null
+            if (target in steps) { goTo(target); return }
+        }
         val advance = {
             val i = steps.indexOf(_step.value)
             if (i < 0 || i >= steps.lastIndex) completeOnboarding(finish) else goTo(steps[i + 1])
@@ -263,6 +284,7 @@ class OnboardingViewModel(
     }
 
     fun back(steps: List<OnboardingStep>) {
+        returnTo = null
         val i = steps.indexOf(_step.value)
         if (i > 0) goTo(steps[i - 1])
     }
@@ -466,17 +488,13 @@ private fun OnboardingContent(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back), tint = c.ink)
                     }
                     val total = (steps.size - 1).coerceAtLeast(1)
-                    StepProgress(
-                        done = index, total = total,
+                    PathProgress(
+                        index = (index - 1).coerceIn(0, total - 1), total = total, form = companion,
                         description = stringResource(R.string.onboarding_progress_step, index.coerceIn(1, total), total),
-                        modifier = Modifier.weight(1f).padding(horizontal = MM.space.s)
+                        modifier = Modifier.weight(1f).padding(horizontal = MM.space.m)
                     )
-                    // Balances the back button, so the progress sits in the middle.
+                    // Balances the back button, so the path sits in the middle.
                     Spacer(Modifier.width(MMSize.minTouch))
-                }
-                val activeCompanion = companion
-                if (step != OnboardingStep.COMPANION && activeCompanion != null) {
-                    OnboardingCompanionGuideBar(step = step, form = activeCompanion, userName = userName)
                 }
             }
             AnimatedContent(
@@ -493,17 +511,18 @@ private fun OnboardingContent(
                     when (s) {
                         OnboardingStep.WELCOME -> Welcome(companion)
                         OnboardingStep.COMPANION -> {
-                            CompanionPickStep(companion, viewModel::setCompanion)
+                            CompanionPickStep(companion, viewModel::setCompanion, userName = userName)
                             CompanionNameField(companion, userName, viewModel::setUserName)
                         }
-                        OnboardingStep.SPACES -> SpacesStep(spaces, viewModel::toggleSpace)
+                        OnboardingStep.SPACES -> SpacesStep(spaces, viewModel::toggleSpace, form = companion, userName = userName)
                         OnboardingStep.SAMPLE -> SampleStep(
                             kind = sampleKind, onKind = viewModel::setSampleKind,
                             onViewed = { viewModel.playHello(sampleKind) },
-                            onRecordInstead = { forward = true; viewModel.startRecordNow() }
+                            onRecordInstead = { forward = true; viewModel.startRecordNow() },
+                            form = companion
                         )
                         OnboardingStep.SETUP -> SetupStep(pack, setup, viewModel::setSetup)
-                        OnboardingStep.READY -> ReadyStepWithAccount(companion, userName, spaces, setup, pack)
+                        OnboardingStep.READY -> ReadyStepWithAccount(companion, userName, spaces, setup, pack) { forward = false; viewModel.edit(it) }
                     }
                 }
             }
@@ -571,41 +590,6 @@ private fun OnboardingContent(
 internal const val SampleNoteId = "onboarding.sample"
 
 @Composable
-private fun OnboardingCompanionGuideBar(step: OnboardingStep, form: CompanionForm, userName: String) {
-    val c = MM.colors
-    val companionName = stringResource(CompanionRoster.displayName(form))
-    val state = when (step) {
-        OnboardingStep.SAMPLE -> com.craftflowtechnologies.meetingmind.core.companion.CompanionState.LISTENING
-        OnboardingStep.SETUP -> com.craftflowtechnologies.meetingmind.core.companion.CompanionState.THINKING
-        else -> com.craftflowtechnologies.meetingmind.core.companion.CompanionState.IDLE
-    }
-    val variant = when (step) {
-        OnboardingStep.SPACES -> com.craftflowtechnologies.meetingmind.core.companion.CompanionVariant.Nod
-        else -> com.craftflowtechnologies.meetingmind.core.companion.CompanionVariant.Normal
-    }
-    val line = when (step) {
-        OnboardingStep.SPACES -> if (userName.isNotBlank()) stringResource(R.string.onboarding_guide_spaces_named, userName) else stringResource(R.string.onboarding_guide_spaces)
-        OnboardingStep.SAMPLE -> stringResource(R.string.onboarding_guide_sample, companionName)
-        OnboardingStep.SETUP -> stringResource(R.string.onboarding_guide_setup)
-        else -> ""
-    }
-    if (line.isEmpty()) return
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = MM.space.xl, vertical = MM.space.xs)
-            .clip(MM.radius.card).background(c.surface)
-            .border(MMSize.hairline, c.lineSoft, MM.radius.card)
-            .padding(horizontal = MM.space.m, vertical = MM.space.s).testTag("onboarding_companion_guide"),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(MMSize.minTouch).clip(MM.radius.pill).background(c.accentWash), contentAlignment = Alignment.Center) {
-            com.craftflowtechnologies.meetingmind.core.ui.mm.companion.Companion(form = form, state = state, size = 34.dp, variant = variant)
-        }
-        Spacer(Modifier.width(MM.space.m))
-        Text(line, style = MM.type.secondary, color = c.inkSecondary)
-    }
-}
-
-@Composable
 private fun LanguagePill(label: String, onClick: () -> Unit) {
     val c = MM.colors
     Surface(
@@ -622,21 +606,53 @@ private fun LanguagePill(label: String, onClick: () -> Unit) {
     }
 }
 
+/**
+ * The welcome: the companion asleep on a soft light. Tapping it wakes it (a hop, listening rings and a hello), which
+ * is the one gesture worth learning first: the companion is the record button. Nothing waits on the tap; Get started
+ * is always there.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Welcome(companion: CompanionForm?) {
     val c = MM.colors
-    // Shorter phones get a smaller hero, so the promise and its pills stay in view above the buttons.
+    // Shorter phones get a smaller stage, so the promise and its pills stay in view above the buttons.
     val compact = LocalConfiguration.current.screenHeightDp < 720
-    Column(Modifier.fillMaxWidth().padding(top = if (compact) MM.space.xs else MM.space.xl), horizontalAlignment = Alignment.CenterHorizontally) {
-        CompanionHalo(
-            form = companion, size = if (compact) 148.dp else 208.dp,
-            contentDescription = companion?.let { stringResource(CompanionRoster.displayName(it)) }
-        )
-        Text("MeetingMind", style = MM.type.overline, color = c.accent, modifier = Modifier.padding(top = MM.space.m))
+    var awake by rememberSaveable { mutableStateOf(false) }
+    val stage = if (compact) 128.dp else 216.dp
+    val name = companion?.let { stringResource(CompanionRoster.displayName(it)) }
+    Column(Modifier.fillMaxWidth().padding(top = if (compact) 0.dp else MM.space.s), horizontalAlignment = Alignment.CenterHorizontally) {
+        // The hint (then the hello) tucks under the bottom of the light, so the stage costs less height.
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.size(stage), contentAlignment = Alignment.Center) {
+                Glow(Modifier.fillMaxSize())
+                if (awake) ListeningRings(Modifier.size(stage * 0.74f))
+                val wake = Modifier.clip(CircleShape).then(
+                    if (companion != null) Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.onboarding_wake_action, name ?: "")) { awake = true }
+                    else Modifier
+                )
+                Hop(awake, Modifier.size(stage * 0.8f).then(wake).testTag("onboarding_wake")) {
+                    if (companion != null) {
+                        CompanionMark(companion, stage * 0.62f, if (awake) CompanionState.CELEBRATING else CompanionState.SLEEPY, contentDescription = name)
+                    } else {
+                        com.craftflowtechnologies.meetingmind.core.ui.AppIconTile(size = stage * 0.36f)
+                    }
+                }
+            }
+            if (companion != null) {
+                AnimatedContent(awake, label = "hello", modifier = Modifier.padding(top = stage - MM.space.l)) { isAwake ->
+                    if (isAwake) {
+                        SpeechBubble(stringResource(R.string.onboarding_wake_hello), tag = "onboarding_wake_hello")
+                    } else {
+                        WakeHint(stringResource(R.string.onboarding_wake_hint, name ?: ""))
+                    }
+                }
+            }
+        }
+        // The name is on the icon the person just tapped; short phones skip it to keep the pills in view.
+        if (!compact) Text("MeetingMind", style = MM.type.overline, color = c.accent, modifier = Modifier.padding(top = MM.space.l))
         Text(
-            stringResource(R.string.onboarding_headline), style = MM.type.display, color = c.ink,
-            textAlign = TextAlign.Center, modifier = Modifier.padding(top = MM.space.s)
+            stringResource(R.string.onboarding_headline), style = if (compact) MM.type.title else MM.type.display, color = c.ink,
+            textAlign = TextAlign.Center, modifier = Modifier.padding(top = if (compact) MM.space.m else MM.space.s)
         )
         Text(
             stringResource(R.string.onboarding_body), style = MM.type.body, color = c.inkSecondary,
@@ -644,7 +660,7 @@ private fun Welcome(companion: CompanionForm?) {
         )
         // Wraps to a second line on narrow screens instead of squeezing a pill into a column of letters.
         FlowRow(
-            Modifier.padding(top = MM.space.xl, bottom = MM.space.l),
+            Modifier.padding(top = if (compact) MM.space.m else MM.space.l, bottom = MM.space.l),
             horizontalArrangement = Arrangement.spacedBy(MM.space.s, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(MM.space.s)
         ) {
@@ -653,6 +669,25 @@ private fun Welcome(companion: CompanionForm?) {
             Pill(com.craftflowtechnologies.meetingmind.ui.icons.AiMark, stringResource(R.string.onboarding_pill_ai), "welcome_pill_ai")
         }
     }
+}
+
+/** "Tap Zuri to say hello": a soft pill that breathes until the companion is woken. */
+@Composable
+private fun WakeHint(text: String) {
+    val c = MM.colors
+    val animate = onboardingAnimates()
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "hint")
+    val s by t.animateFloat(
+        1f, 1.04f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1100), androidx.compose.animation.core.RepeatMode.Reverse),
+        label = "breathe"
+    )
+    Text(
+        text, style = MM.type.bodyStrong, color = c.accent,
+        modifier = Modifier.graphicsLayer { if (animate) { scaleX = s; scaleY = s } }
+            .clip(MM.radius.pill).background(c.accentWash)
+            .padding(horizontal = MM.space.l, vertical = MM.space.s)
+    )
 }
 
 @Composable
@@ -750,59 +785,80 @@ internal fun StepTitle(title: String, line: String) {
 }
 
 /**
- * How MeetingMind thinks (design 1d). Two plain choices with their real trade-offs, Internet pre-selected
- * (decision D1). No model catalogue here: "On this phone" hands over to the guided setup after onboarding.
- * The backup text provider is disclosed (decision D10): text, never audio, and only in Internet mode.
+ * How MeetingMind thinks (design 1d). A picture first: over the internet a spark of audio rises to the cloud and
+ * comes back as notes; on this phone the cloud is crossed out and the spark circles inside a locked phone. Then two
+ * plain choices with their real trade-offs, Internet pre-selected (decision D1). No model catalogue here: "On this
+ * phone" hands over to the guided setup after onboarding. The backup text provider is disclosed (decision D10):
+ * text, never audio, and only in Internet mode.
  */
 @Composable
 private fun SetupStep(pack: PhonePack, choice: SetupChoice, onChoice: (SetupChoice) -> Unit) {
     val c = MM.colors
     val motion = MM.motion
     var compare by rememberSaveable { mutableStateOf(false) }
+    val internet = choice == SetupChoice.INTERNET
     StepTitle(stringResource(R.string.onboarding_setup_title), stringResource(R.string.onboarding_setup_line))
-    Column(Modifier.selectableGroup()) {
-        ChoiceCard(
-            selected = choice == SetupChoice.INTERNET, onClick = { onChoice(SetupChoice.INTERNET) },
-            icon = Icons.Filled.Cloud, title = stringResource(R.string.onboarding_setup_internet),
-            badge = stringResource(R.string.onboarding_setup_internet_badge),
-            line = stringResource(R.string.onboarding_setup_internet_line),
-            tag = "setup_choice_internet", alwaysShowExtra = true
+    SetupPicture(internet)
+    // The choice: two segments on a sunk track.
+    Row(
+        Modifier.fillMaxWidth().padding(top = MM.space.m).clip(MM.radius.card).background(c.surfaceSunk).padding(MM.space.xs)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(MM.space.xs)
+    ) {
+        Segment(stringResource(R.string.onboarding_setup_internet), internet, "setup_choice_internet", Modifier.weight(1f)) { onChoice(SetupChoice.INTERNET) }
+        Segment(stringResource(R.string.onboarding_setup_device), !internet, "setup_choice_device", Modifier.weight(1f)) { onChoice(SetupChoice.ON_DEVICE) }
+    }
+    AnimatedContent(internet, label = "choice", modifier = Modifier.padding(top = MM.space.m)) { isInternet ->
+        Column(
+            Modifier.fillMaxWidth().clip(OnboardingCard).background(c.surface)
+                .border(1.5.dp, c.accent, OnboardingCard).padding(MM.space.l)
+                .testTag(if (isInternet) "setup_detail_internet" else "setup_detail_device")
         ) {
-            SetupFacts(
-                stringResource(R.string.onboarding_setup_internet_fact_1),
-                stringResource(R.string.onboarding_setup_internet_fact_2),
-                stringResource(R.string.onboarding_setup_internet_fact_3)
-            )
-        }
-        ChoiceCard(
-            selected = choice == SetupChoice.ON_DEVICE, onClick = { onChoice(SetupChoice.ON_DEVICE) },
-            icon = Icons.Filled.PhoneAndroid, title = stringResource(R.string.onboarding_setup_device),
-            badge = stringResource(R.string.onboarding_setup_device_badge),
-            line = stringResource(R.string.onboarding_setup_device_line),
-            tag = "setup_choice_device", alwaysShowExtra = true
-        ) {
-            SetupFacts(
-                stringResource(R.string.onboarding_setup_device_fact_1),
-                if (pack.ready) stringResource(R.string.onboarding_setup_device_fact_ready)
-                else stringResource(R.string.onboarding_setup_device_fact_2, SetupGuide.formatBytes(pack.bytes)),
-                stringResource(R.string.onboarding_setup_device_fact_3)
-            )
-            // The room the download leaves, or a plain warning when this phone is short of space. Nothing when it's
-            // all on the phone already.
-            if (!pack.ready) when (pack.fits) {
-                true -> pack.freeAfterBytes?.let {
-                    Text(
-                        stringResource(R.string.onboarding_setup_device_fits, SetupGuide.formatBytes(it)),
-                        style = MM.type.caption, color = c.inkMuted,
-                        modifier = Modifier.padding(top = MM.space.s).testTag("setup_pack_fits")
-                    )
-                }
-                false -> com.craftflowtechnologies.meetingmind.core.ui.mm.StatusLine(
-                    com.craftflowtechnologies.meetingmind.core.ui.mm.StatusKind.Warning,
-                    stringResource(R.string.onboarding_setup_device_tight, SetupGuide.formatBytes(pack.freeBytes ?: 0L)),
-                    modifier = Modifier.padding(top = MM.space.s).testTag("setup_pack_tight")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(if (isInternet) R.string.onboarding_setup_internet else R.string.onboarding_setup_device),
+                    style = MM.type.heading, color = c.ink, modifier = Modifier.weight(1f)
                 )
-                null -> Unit
+                Text(
+                    stringResource(if (isInternet) R.string.onboarding_setup_internet_badge else R.string.onboarding_setup_device_badge),
+                    style = MM.type.caption, color = c.accent,
+                    modifier = Modifier.clip(MM.radius.pill).background(c.accentWash).padding(horizontal = MM.space.s, vertical = 2.dp)
+                )
+            }
+            Text(
+                stringResource(if (isInternet) R.string.onboarding_setup_internet_line else R.string.onboarding_setup_device_line),
+                style = MM.type.secondary, color = c.inkSecondary, modifier = Modifier.padding(top = MM.space.xs)
+            )
+            if (isInternet) {
+                SetupFacts(
+                    stringResource(R.string.onboarding_setup_internet_fact_1),
+                    stringResource(R.string.onboarding_setup_internet_fact_2),
+                    stringResource(R.string.onboarding_setup_internet_fact_3)
+                )
+            } else {
+                SetupFacts(
+                    stringResource(R.string.onboarding_setup_device_fact_1),
+                    if (pack.ready) stringResource(R.string.onboarding_setup_device_fact_ready)
+                    else stringResource(R.string.onboarding_setup_device_fact_2, SetupGuide.formatBytes(pack.bytes)),
+                    stringResource(R.string.onboarding_setup_device_fact_3)
+                )
+                // The room the download leaves, or a plain warning when this phone is short of space. Nothing when it's
+                // all on the phone already.
+                if (!pack.ready) when (pack.fits) {
+                    true -> pack.freeAfterBytes?.let {
+                        Text(
+                            stringResource(R.string.onboarding_setup_device_fits, SetupGuide.formatBytes(it)),
+                            style = MM.type.caption, color = c.inkMuted,
+                            modifier = Modifier.padding(top = MM.space.s).testTag("setup_pack_fits")
+                        )
+                    }
+                    false -> com.craftflowtechnologies.meetingmind.core.ui.mm.StatusLine(
+                        com.craftflowtechnologies.meetingmind.core.ui.mm.StatusKind.Warning,
+                        stringResource(R.string.onboarding_setup_device_tight, SetupGuide.formatBytes(pack.freeBytes ?: 0L)),
+                        modifier = Modifier.padding(top = MM.space.s).testTag("setup_pack_tight")
+                    )
+                    null -> Unit
+                }
             }
         }
     }
@@ -831,6 +887,111 @@ private fun SetupStep(pack: PhonePack, choice: SetupChoice, onChoice: (SetupChoi
     )
 }
 
+/** One half of the setup choice: lifted white when chosen, quiet on the track when not. */
+@Composable
+private fun Segment(label: String, selected: Boolean, tag: String, modifier: Modifier, onClick: () -> Unit) {
+    val c = MM.colors
+    Box(
+        modifier.heightIn(min = MMSize.minTouch)
+            .then(if (selected) Modifier.shadow(MMSize.hairline * 3, MM.radius.small) else Modifier)
+            .clip(MM.radius.small).background(if (selected) c.surface else Color.Transparent)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = MM.space.s).testTag(tag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, style = MM.type.bodyStrong, color = if (selected) c.ink else c.inkSecondary, textAlign = TextAlign.Center, maxLines = 2)
+    }
+}
+
+/**
+ * The setup picture: a cloud above a phone. Over the internet, a warm spark (the person's audio) rises to the cloud
+ * and comes back down. On this phone the cloud is crossed out, a lock sits on the phone and the spark circles inside.
+ * Still (spark at rest) when animations are off.
+ */
+@Composable
+private fun SetupPicture(internet: Boolean) {
+    val c = MM.colors
+    val animate = onboardingAnimates()
+    val spark = com.craftflowtechnologies.meetingmind.ui.theme.OnboardingColors.Spark
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "spark")
+    val p by t.animateFloat(
+        0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(2800, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "p"
+    )
+    val cloudAlpha by androidx.compose.animation.core.animateFloatAsState(if (internet) 1f else 0.35f, MM.motion.standard(), label = "cloud")
+    Box(
+        Modifier.fillMaxWidth().height(196.dp).clip(OnboardingCard).background(c.surface)
+            .border(MMSize.hairline, c.line, OnboardingCard).testTag("setup_picture")
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val cx = size.width / 2
+            val u = 1.dp.toPx()
+            // The cloud.
+            val cloudTop = 18 * u
+            val cloud = androidx.compose.ui.graphics.Path().apply {
+                moveTo(cx - 18 * u, cloudTop + 46 * u)
+                lineTo(cx + 20 * u, cloudTop + 46 * u)
+                cubicTo(cx + 40 * u, cloudTop + 46 * u, cx + 42 * u, cloudTop + 18 * u, cx + 22 * u, cloudTop + 18 * u)
+                cubicTo(cx + 18 * u, cloudTop - 2 * u, cx - 14 * u, cloudTop - 4 * u, cx - 16 * u, cloudTop + 14 * u)
+                cubicTo(cx - 40 * u, cloudTop + 14 * u, cx - 40 * u, cloudTop + 46 * u, cx - 18 * u, cloudTop + 46 * u)
+                close()
+            }
+            drawPath(cloud, c.accentWash.copy(alpha = cloudAlpha))
+            drawPath(cloud, c.accent.copy(alpha = cloudAlpha), style = androidx.compose.ui.graphics.drawscope.Stroke(2 * u))
+            if (!internet) {
+                drawLine(c.inkMuted, androidx.compose.ui.geometry.Offset(cx - 26 * u, cloudTop + 2 * u), androidx.compose.ui.geometry.Offset(cx + 26 * u, cloudTop + 44 * u), 2.5f * u, androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+            // The phone, standing in from the bottom edge.
+            val pw = 68 * u
+            val ph = 108 * u
+            val left = cx - pw / 2
+            val top = size.height - ph + 18 * u
+            drawRoundRect(c.background, androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Size(pw, ph), androidx.compose.ui.geometry.CornerRadius(16 * u))
+            drawRoundRect(c.ink, androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Size(pw, ph), androidx.compose.ui.geometry.CornerRadius(16 * u), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5f * u))
+            drawRoundRect(c.ink, androidx.compose.ui.geometry.Offset(cx - 9 * u, top + 6 * u), androidx.compose.ui.geometry.Size(18 * u, 4 * u), androidx.compose.ui.geometry.CornerRadius(2 * u))
+            val phoneMid = androidx.compose.ui.geometry.Offset(cx, top + 40 * u)
+            if (internet) {
+                // Up to the cloud and back: rise, pause, fall, fading at both ends.
+                val v = if (animate) p else 0.5f
+                val rise = when {
+                    v < 0.44f -> v / 0.44f
+                    v < 0.56f -> 1f
+                    else -> 1f - (v - 0.56f) / 0.44f
+                }
+                val ease = (1f - kotlin.math.cos(rise * Math.PI.toFloat())) / 2f
+                val from = top - 8 * u
+                val to = cloudTop + 30 * u
+                val y = from + (to - from) * ease
+                val a = if (animate) minOf(1f, minOf(v, 1f - v) / 0.12f) else 1f
+                drawCircle(spark.copy(alpha = 0.25f * a), 11 * u, androidx.compose.ui.geometry.Offset(cx, y))
+                drawCircle(spark.copy(alpha = a), 6 * u, androidx.compose.ui.geometry.Offset(cx, y))
+            } else {
+                // The lock, and the spark going round it.
+                drawCircle(c.accent, 12 * u, phoneMid)
+                drawRoundRect(c.onAccent, androidx.compose.ui.geometry.Offset(cx - 5 * u, phoneMid.y - 1 * u), androidx.compose.ui.geometry.Size(10 * u, 7 * u), androidx.compose.ui.geometry.CornerRadius(1.5f * u))
+                drawArc(
+                    c.onAccent, 180f, 180f, false, androidx.compose.ui.geometry.Offset(cx - 3.5f * u, phoneMid.y - 6 * u), androidx.compose.ui.geometry.Size(7 * u, 8 * u),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.8f * u)
+                )
+                val ang = (if (animate) p else 0.15f) * 2f * Math.PI.toFloat()
+                val r = 22 * u
+                drawCircle(spark, 5 * u, androidx.compose.ui.geometry.Offset(cx + r * kotlin.math.cos(ang), phoneMid.y + r * kotlin.math.sin(ang)))
+            }
+        }
+        Text(
+            stringResource(if (internet) R.string.onboarding_setup_pic_internet_up else R.string.onboarding_setup_pic_device_up),
+            style = MM.type.caption, color = c.inkSecondary,
+            modifier = Modifier.align(Alignment.BottomStart).padding(MM.space.m).widthIn(max = 112.dp)
+        )
+        Text(
+            stringResource(if (internet) R.string.onboarding_setup_pic_internet_back else R.string.onboarding_setup_pic_device_back),
+            style = MM.type.caption, color = c.inkSecondary, textAlign = TextAlign.End,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(MM.space.m).widthIn(max = 112.dp)
+        )
+    }
+}
+
 @Composable
 private fun SetupFacts(vararg facts: String) {
     val c = MM.colors
@@ -845,36 +1006,6 @@ private fun SetupFacts(vararg facts: String) {
     }
 }
 
-@Composable
-private fun ChoiceCard(selected: Boolean, onClick: () -> Unit, icon: ImageVector, title: String, badge: String?, line: String, tag: String, alwaysShowExtra: Boolean = false, extra: @Composable () -> Unit = {}) {
-    val c = MM.colors
-    Column(
-        Modifier.fillMaxWidth().padding(vertical = MM.space.s)
-            .choiceCard(c, MM.radius.card, selected, MM.elevation.floating)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(MM.space.l).testTag(tag)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(icon, on = selected)
-            Spacer(Modifier.width(MM.space.m))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MM.type.heading, color = c.ink)
-                badge?.let {
-                    Text(
-                        it, style = MM.type.caption, color = c.accent,
-                        modifier = Modifier.padding(top = MM.space.xs).clip(MM.radius.pill).background(c.accentWash)
-                            .padding(horizontal = MM.space.s, vertical = 2.dp)
-                    )
-                }
-            }
-            Spacer(Modifier.width(MM.space.s))
-            ChoiceMark(selected)
-        }
-        Text(line, style = MM.type.secondary, color = c.inkSecondary, modifier = Modifier.padding(top = MM.space.m))
-        if (selected || alwaysShowExtra) extra()
-    }
-}
-
 /**
  * The "You're all set" step with the Circles account behind its Sign in with Google. The account comes from the
  * Circles repository; if that can't be built (no Firebase in this build or a test), the step still shows, signed out.
@@ -885,7 +1016,8 @@ private fun ReadyStepWithAccount(
     userName: String,
     spaces: Set<com.craftflowtechnologies.meetingmind.core.model.NotebookSpace>,
     setup: SetupChoice,
-    pack: PhonePack
+    pack: PhonePack,
+    onEdit: (OnboardingStep) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val repo = remember { runCatching { com.craftflowtechnologies.meetingmind.core.circles2.Circles2.repository(context) }.getOrNull() }
@@ -897,6 +1029,7 @@ private fun ReadyStepWithAccount(
         companion = companion, userName = userName, spaces = spaces, setup = setup, pack = pack, account = state,
         onLink = { ctx -> account?.link(ctx) },
         onSwitchAccount = { account?.switchAccount() },
-        onDismissConflict = { account?.dismissConflict() }
+        onDismissConflict = { account?.dismissConflict() },
+        onEdit = onEdit
     )
 }

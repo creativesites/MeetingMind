@@ -116,6 +116,18 @@ Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
 - **Tests:** full run on this branch 2026-11-27: 4,506 tests, 23 failures, none in Learning or Personal. 22 arrived with `ccr-4eced482-bn5f1l` (TodayHeroSun 6, ImportViewModel 3, AudioExtractor, GeminiHttpTransport, GeminiTranslationEngine, MomentStage, NoteEditorUnveilScreenshot, PrivacyNoCloudPath 2, ProcessingScheduler, ProcessingScreenshot, SermonTranscriptSection, TranscriptToolEngine, DesignSystemGuard on AiCraft.kt, Assistant on PaywallScreen.kt sparkles). `NotesLibraryScreenshotTest.populated` fails only in the full run (an earlier test's uncaught exception) and passes alone. Under heavy machine load, Compose screenshot tests can time out as "did not get idle"; rerun before chasing them.
 - **Not verified on a device:** lesson generation on a real lecture, Explain it aloud on a phone with on-device recognition, playback from moments, the next-day review return. Garden page bodies (Rituals, Journeys, Journal, Seed jar, Keepsakes) are restyled by tokens, not redesigned.
 
+## Onboarding redesign and Home tour (2026-12-03, branch `ccr-4eced482-bn5f1l`)
+- **Home tour off** (founder decision): it was written for the older Today home. `HomeTourEnabled = false` in `feature/today/HomeStart.kt` turns off the first-run coach marks and hides "Show me around again" in Settings (`Needs.HOME_TOUR`). The tour code and its test stay, for a later redo.
+- **Onboarding (built from the approved canvas "MeetingMind: Launch onboarding", artifact `597720e9…`):** always light, the same steps and saved choices as before. Shared pieces are in `feature/onboarding/LaunchKit.kt` and the colours in `ui/theme/OnboardingColors.kt`.
+  - Welcome: the companion sleeps until tapped, then hops and says hello. Short phones get a smaller stage so the pills stay in view.
+  - Header: a path with a dot per step, and the companion hopping along it.
+  - Companion step: a big stage, and a line per companion that uses the person's name.
+  - Spaces: four picture tiles; the last space shakes rather than turn off; a live preview of the Home.
+  - Example: a playable recording with a waveform you can scrub, a transcript, notes with tickable actions, and Ask.
+  - Setup: a picture of where audio goes, a two-way switch and one detail card.
+  - Ready: a mini Home with three numbered tips in place of the tour, plus "What you chose" chips. Each chip goes back to its step, and Continue returns to Ready.
+  - New strings are English only (`strings_onboarding_launch.xml`). Not yet checked on a phone.
+
 ## Faith and Circles refresh (2026-12-03, branch `ccr-4eced482-bn5f1l`)
 - **Design:** canvas "MeetingMind: Faith and Circles refresh" (artifact `e7ca88a8…`), approved.
 - **Faith home** (`FaithHome.kt`, `FaithSky.kt`, colours in `ui/theme/FaithColors.kt`): full-bleed sky by hour (`FaithPhase`: dawn, day, dusk, night; the light theme stays pastel at night). It has slow sun rays, clouds, birds, motes, and stars and a moon at night, on the garden clock, held still under reduced motion. The header and verse of the day are painted on the sky, and the week is seven lamps on the hill. The sheet holds:

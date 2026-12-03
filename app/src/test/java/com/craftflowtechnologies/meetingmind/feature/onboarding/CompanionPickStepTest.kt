@@ -1,7 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.onboarding
 
 import android.app.Application
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -20,7 +19,6 @@ import com.craftflowtechnologies.meetingmind.core.companion.CompanionForm
 import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionForceCanvas
 import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionReducedMotion
 import com.craftflowtechnologies.meetingmind.feature.settings.companion.FakeCompanionSettings
-import com.craftflowtechnologies.meetingmind.ui.theme.Brand
 import com.craftflowtechnologies.meetingmind.ui.theme.MeetMindTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
@@ -97,7 +95,13 @@ class CompanionPickStepTest {
     private fun Harness(dark: Boolean, content: @androidx.compose.runtime.Composable () -> Unit) {
         MeetMindTheme(darkTheme = dark) {
             CompositionLocalProvider(LocalCompanionForceCanvas provides true, LocalCompanionReducedMotion provides true) {
-                Column(Modifier.fillMaxSize().background(Brand.Navy).padding(horizontal = 24.dp)) { content() }
+                // Onboarding is always drawn light, whatever the phone's theme: the harness draws it the same way.
+                AlwaysLight {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                        LightBackdrop()
+                        Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) { content() }
+                    }
+                }
             }
         }
     }

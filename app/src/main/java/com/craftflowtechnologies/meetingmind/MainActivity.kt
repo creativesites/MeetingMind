@@ -758,7 +758,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onSetUp = { setupVm.setUp(listOf(com.craftflowtechnologies.meetingmind.core.setup.SetupPart.HEAR)) },
                 onOpenSetup = { navController.navigate(Routes.SETUP) },
                 onSnoozeSetup = { setupVm.snooze() },
-                tourEnabled = true,
+                tourEnabled = com.craftflowtechnologies.meetingmind.feature.today.HomeTourEnabled,
                 personal = personalHome
             )
             if (homePlanting && personalVm != null) com.craftflowtechnologies.meetingmind.feature.personal.PlantSheet(

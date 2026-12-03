@@ -380,6 +380,7 @@ private class SettingsEnv(
         Needs.FEATURE_RECIPES -> BuildConfig.FEATURE_RECIPES
         Needs.CRASH_REPORT -> crashPresent
         Needs.DEBUG_BUILD -> BuildConfig.DEBUG
+        Needs.HOME_TOUR -> com.craftflowtechnologies.meetingmind.feature.today.HomeTourEnabled
     }
 
     /** Whether to list a setting when browsing (not searching). */

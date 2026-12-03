@@ -66,4 +66,10 @@ class SettingsRegistryTest {
         pages.forEach { assertEquals(it, parsePage(it.encode())) }
         assertEquals(SettingsPage.Hub, parsePage("nonsense"))
     }
+
+    @Test fun `the old Home tour is off, and its replay row goes with it`() {
+        // Founder decision, 2026-12-03: the tour was written for the older Today home. Turn both back on together.
+        org.junit.Assert.assertFalse(com.craftflowtechnologies.meetingmind.feature.today.HomeTourEnabled)
+        assertEquals(Needs.HOME_TOUR, SettingsRegistry.entry(SettingId.REPLAY_TOUR).needs)
+    }
 }

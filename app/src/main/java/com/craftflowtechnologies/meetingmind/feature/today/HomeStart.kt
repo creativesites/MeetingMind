@@ -163,6 +163,13 @@ private fun StartStep(icon: ImageVector, title: String, line: String, done: Bool
     }
 }
 
+/**
+ * Whether the first-run Home tour runs, and "Show me around again" is in Settings. Off (founder decision,
+ * 2026-12-03): the tour was written for the older Today home, which is no longer the default, and the new
+ * onboarding is being redesigned. The tour code stays, so it can be redone later.
+ */
+const val HomeTourEnabled = false
+
 /** The first-run tour of Home. Steps whose target isn't on screen are skipped. */
 fun homeTourSteps(hasStories: Boolean, hasSetup: Boolean) = buildList {
     add(com.craftflowtechnologies.meetingmind.core.ui.CoachStep("record", "Record anything", "Meetings, classes, sermons, voice notes. It keeps going with the screen off, and turns into a transcript and summary."))
