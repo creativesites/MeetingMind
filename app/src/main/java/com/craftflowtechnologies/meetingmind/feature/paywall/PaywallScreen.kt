@@ -14,7 +14,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -222,9 +224,10 @@ private fun PaywallContent(trigger: PaywallTrigger, onClose: () -> Unit, vm: Pay
                 }
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     SmallLink(stringResource(R.string.paywall_continue_free), "paywall_continue_free") { close() }
-                    SmallLink(stringResource(R.string.paywall_restore), "paywall_restore") { vm.restore() }
+                    // In a debug build with the stand-in store, a long press on Restore returns it to the free plan,
+                    // so the plans themselves carry nothing that says "test".
+                    SmallLink(stringResource(R.string.paywall_restore), "paywall_restore", onLongClick = if (vm.isTestStore) ({ vm.resetTestStore() }) else null) { vm.restore() }
                     if (owned.isPaid) SmallLink(stringResource(R.string.paywall_manage), "paywall_manage") { manageSubscription(activity) }
-                    if (vm.isTestStore) SmallLink(stringResource(R.string.paywall_reset_test_store), "paywall_reset_test") { vm.resetTestStore() }
                     // Google Play requires these for subscriptions; they appear once the URLs are configured.
                     if (BuildConfig.TERMS_OF_USE_URL.isNotBlank()) SmallLink(stringResource(R.string.paywall_terms), "paywall_terms") { openLink(activity, BuildConfig.TERMS_OF_USE_URL) }
                     if (BuildConfig.PRIVACY_POLICY_URL.isNotBlank()) SmallLink(stringResource(R.string.paywall_privacy), "paywall_privacy") { openLink(activity, BuildConfig.PRIVACY_POLICY_URL) }
@@ -484,10 +487,11 @@ private fun Mark(on: Boolean) {
 
 /** A quiet link under the button, with a full 48 dp touch target. */
 @Composable
-private fun SmallLink(label: String, tag: String, onClick: () -> Unit) {
+@OptIn(ExperimentalFoundationApi::class)
+private fun SmallLink(label: String, tag: String, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val c = MM.colors
     Box(
-        Modifier.heightIn(min = MMSize.minTouch).clip(MM.radius.small).clickable(role = Role.Button, onClick = onClick)
+        Modifier.heightIn(min = MMSize.minTouch).clip(MM.radius.small).combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick)
             .padding(horizontal = MM.space.s).testTag(tag),
         contentAlignment = Alignment.Center
     ) {

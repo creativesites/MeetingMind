@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
  *
  * [com.craftflowtechnologies.meetingmind.MeetingMindApp] creates it only when BuildConfig.DEBUG is true
  * and no key is configured. A release build never creates it, so no simulated purchase can happen there.
- * The prices are placeholders marked as test prices; the store's own prices replace them once the
+ * The prices are stand-ins with no "test" mark; the store's own prices replace them once the
  * RevenueCat key and the Play products exist.
  */
 class SimulatedBillingGateway(app: Application) : BillingGateway {
@@ -78,15 +78,18 @@ class SimulatedBillingGateway(app: Application) : BillingGateway {
         private const val MONTH_MS = 30L * 24 * 60 * 60 * 1000
         private const val YEAR_MS = 365L * 24 * 60 * 60 * 1000
 
-        /** Placeholder test prices, one per offer. Not the launch prices. */
+        /**
+         * Stand-in prices, one per offer, as planned in docs/RELEASE_BILLING_SETUP.md. They carry no "test" mark, so
+         * the plans look as they will in the store; the store's own prices replace them once RevenueCat is set up.
+         */
         val TEST_PRICES: List<Pair<OfferKind, String>> = listOf(
-            OfferKind.BYOK_MONTHLY to "\$4.99 (test)",
-            OfferKind.BYOK_YEARLY to "\$49.99 (test)",
-            OfferKind.MONTHLY to "\$12.99 (test)",
-            OfferKind.YEARLY to "\$119.99 (test)",
-            OfferKind.LIFETIME to "\$249.99 (test)",
-            OfferKind.CHURCH_MONTHLY to "\$49.99 (test)",
-            OfferKind.CHURCH_YEARLY to "\$499.99 (test)"
+            OfferKind.BYOK_MONTHLY to "\$4.99",
+            OfferKind.BYOK_YEARLY to "\$44.99",
+            OfferKind.MONTHLY to "\$12.99",
+            OfferKind.YEARLY to "\$99.99",
+            OfferKind.LIFETIME to "\$249.99",
+            OfferKind.CHURCH_MONTHLY to "\$49.99",
+            OfferKind.CHURCH_YEARLY to "\$499.99"
         )
     }
 }
