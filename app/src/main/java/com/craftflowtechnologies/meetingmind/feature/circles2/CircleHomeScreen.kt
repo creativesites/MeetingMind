@@ -1,5 +1,21 @@
 package com.craftflowtechnologies.meetingmind.feature.circles2
 
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.runtime.produceState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -74,19 +90,19 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit) {
     val repo = remember { Circles2.repository(context) }
     val home: CircleHomeViewModel = viewModel(key = "circle_home_$circleId", factory = CircleHomeViewModel.Factory(circleId, repo))
     val chat: ChatViewModel = viewModel(key = "circle_chat_$circleId", factory = ChatViewModel.Factory(circleId, repo))
-    val state by home.state.collectAsState()
-    val chatState by chat.state.collectAsState()
-    val draft by chat.draft.collectAsState()
-    val composer by home.composer.collectAsState()
-    val savedDraft by home.savedDraft.collectAsState()
-    val commentDraft by home.commentDraft.collectAsState()
-    val thread by home.thread.collectAsState()
-    val invite by home.invite.collectAsState()
-    val pollDraft by chat.pollDraft.collectAsState()
+    val state by home.state.collectAsStateWithLifecycle()
+    val chatState by chat.state.collectAsStateWithLifecycle()
+    val draft by chat.draft.collectAsStateWithLifecycle()
+    val composer by home.composer.collectAsStateWithLifecycle()
+    val savedDraft by home.savedDraft.collectAsStateWithLifecycle()
+    val commentDraft by home.commentDraft.collectAsStateWithLifecycle()
+    val thread by home.thread.collectAsStateWithLifecycle()
+    val invite by home.invite.collectAsStateWithLifecycle()
+    val pollDraft by chat.pollDraft.collectAsStateWithLifecycle()
     val settings by rememberCompanionSettings()
     val companionId = settings.form?.name?.lowercase()
     val account: AccountViewModel = viewModel(factory = AccountViewModel.Factory(repo))
-    val accountState by account.state.collectAsState()
+    val accountState by account.state.collectAsStateWithLifecycle()
     val create = rememberCreateController()
 
     var tab by rememberSaveable { mutableStateOf(CircleTab.Home) }
@@ -106,6 +122,9 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit) {
     var reporting by remember { mutableStateOf<Post?>(null) }
     var reportingMessage by remember { mutableStateOf<com.craftflowtechnologies.meetingmind.core.circles2.ChatMessage?>(null) }
     var deleting by remember { mutableStateOf<Post?>(null) }
+    // Asked before it happens: removing someone and deleting a comment can't be undone.
+    var removingMember by remember { mutableStateOf<Member?>(null) }
+    var deletingComment by remember { mutableStateOf<Pair<String, com.craftflowtechnologies.meetingmind.core.circles2.Comment>?>(null) }
     var titling by remember { mutableStateOf<Member?>(null) }
     var openingEvent by remember { mutableStateOf<CircleEvent?>(null) }
     var showEventForm by remember { mutableStateOf(false) }
@@ -117,7 +136,14 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit) {
     val eventRsvps by home.eventRsvps.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val now = remember(state.posts, chatState.messages) { System.currentTimeMillis() }
+    // "2 min ago" and "Yesterday" move on while the page stays open: a tick each minute, only while it shows.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val minute by produceState(System.currentTimeMillis(), lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) { value = System.currentTimeMillis(); kotlinx.coroutines.delay(60_000L) }
+        }
+    }
+    val now = remember(state.posts, chatState.messages, minute) { System.currentTimeMillis() }
 
     LaunchedEffect(home) { home.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(chat) { chat.notices.collect { snackbar.showSnackbar(it) } }
@@ -235,7 +261,7 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit) {
             state = state, chat = chatState, draft = draft, tab = tab, onTab = { tab = it }, now = now,
             feed = feed, chatActions = chatActions,
             members = MemberActions(
-                onInvite = { home.createInvite(); showInvite = true }, onSetRole = home::setRole, onRemove = home::remove,
+                onInvite = { home.createInvite(); showInvite = true }, onSetRole = home::setRole, onRemove = { removingMember = it },
                 onSetTitle = { titling = it }, onDecideJoin = home::decideJoin,
                 onMemberClick = { activeMemberInfo = it },
                 onUpdatePhoto = home::setProfilePhoto,
@@ -292,7 +318,7 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit) {
         now = now,
         // Read the thread when the tap lands: it may have closed in between, and a null here must not crash.
         onSend = { body -> thread?.postId?.let { home.comment(it, body) } },
-        onDeleteComment = { c -> thread?.postId?.let { home.deleteComment(it, c.id) } },
+        onDeleteComment = { c -> thread?.postId?.let { deletingComment = it to c } },
         onDismiss = home::closeThread,
         onMemberClick = { idOrName ->
             activeMemberInfo = state.members.firstOrNull { it.uid == idOrName || it.displayName.equals(idOrName, ignoreCase = true) }
@@ -317,7 +343,7 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit) {
             },
             onSetTitle = { targetMember -> titling = targetMember; activeMemberInfo = null },
             onSetRole = { mem, role -> home.setRole(mem, role); activeMemberInfo = null },
-            onRemove = { mem -> home.remove(mem); activeMemberInfo = null },
+            onRemove = { mem -> removingMember = mem; activeMemberInfo = null },
             circleId = circle?.id,
             onUpdatePhoto = home::setProfilePhoto,
             onRemovePhoto = home::removeProfilePhoto,
@@ -434,6 +460,24 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit) {
             dismissButton = { TextAction("Keep", { deleting = null }) }
         )
     }
+    removingMember?.let { m ->
+        AlertDialog(
+            onDismissRequest = { removingMember = null }, containerColor = MM.colors.surfaceRaised,
+            title = { Text("Remove ${m.displayName}?", style = MM.type.heading, color = MM.colors.ink) },
+            text = { Text("They leave the circle and stop seeing new posts. They can join again with a new invite.", style = MM.type.body, color = MM.colors.inkSecondary) },
+            confirmButton = { TextAction("Remove", { home.remove(m); removingMember = null }) },
+            dismissButton = { TextAction("Keep", { removingMember = null }) }
+        )
+    }
+    deletingComment?.let { (postId, c) ->
+        AlertDialog(
+            onDismissRequest = { deletingComment = null }, containerColor = MM.colors.surfaceRaised,
+            title = { Text("Delete this comment?", style = MM.type.heading, color = MM.colors.ink) },
+            text = { Text("It disappears for everyone in the circle.", style = MM.type.body, color = MM.colors.inkSecondary) },
+            confirmButton = { TextAction("Delete", { home.deleteComment(postId, c.id); deletingComment = null }) },
+            dismissButton = { TextAction("Keep", { deletingComment = null }) }
+        )
+    }
 }
 
 /** The screen without view models: header, the active place and the thumb dock. Screenshot tests render this directly. */
@@ -489,37 +533,37 @@ fun CircleHomeContent(
     Box(Modifier.fillMaxSize().background(MM.colors.background)) {
         // Edge to edge: the top and the sides clear the status bar and cutouts here; the bottom is cleared by the dock
         // (or, while it steps aside for the keyboard, by the content itself), so nothing sits under 3-button navigation.
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-            CirclesTopBar(
-                title = circle?.name ?: "Circle",
-                onBack = onBack,
-                subtitle = circle?.let { circleSubtitle(it, state.isAdmin) },
-                leading = if (circle != null) ({
-                    CircleCoverImage(
-                        circle.coverPath, circle.template, circle.space, circle.id,
-                        Modifier.size(36.dp).clip(MM.radius.small), thumb = true
-                    )
-                }) else null,
-                actions = {
-                    if (circle != null) CirclesHeaderAction(Icons.Rounded.Search, "Search in circle", onSearch)
-                    if (canInvite) CirclesHeaderAction(Icons.Rounded.PersonAdd, "Invite people", onInvite)
-                    if (circle != null) {
-                        Box {
-                            CirclesHeaderAction(Icons.Rounded.MoreHoriz, "More for this ${circle.groupWord.lowercase()}") { menuOpen = true }
-                            DropdownMenu(
-                                expanded = menuOpen, onDismissRequest = { menuOpen = false },
-                                containerColor = MM.colors.surfaceRaised, shape = MM.radius.card
-                            ) {
-                                CircleMenuItem(Icons.Rounded.NotificationsNone, "Notifications and daily rhythm") { menuOpen = false; onNotifications() }
-                                CircleMenuItem(Icons.Rounded.PhotoLibrary, "Photos and files") { menuOpen = false; onMedia() }
-                                if (circle.isWork) CircleMenuItem(Icons.Rounded.Gavel, "Decision ledger") { menuOpen = false; onDecisions() }
-                                CircleMenuItem(Icons.Rounded.Settings, "Settings") { menuOpen = false; onSettings() }
-                            }
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+            val menu: @Composable (tint: Color) -> Unit = { tint ->
+                if (circle != null) {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Rounded.MoreHoriz, "More for this ${circle.groupWord.lowercase()}", tint = tint) }
+                        DropdownMenu(
+                            expanded = menuOpen, onDismissRequest = { menuOpen = false },
+                            containerColor = MM.colors.surfaceRaised, shape = MM.radius.card
+                        ) {
+                            CircleMenuItem(Icons.Rounded.NotificationsNone, "Notifications and daily rhythm") { menuOpen = false; onNotifications() }
+                            CircleMenuItem(Icons.Rounded.PhotoLibrary, "Photos and files") { menuOpen = false; onMedia() }
+                            if (circle.isWork) CircleMenuItem(Icons.Rounded.Gavel, "Decision ledger") { menuOpen = false; onDecisions() }
+                            CircleMenuItem(Icons.Rounded.Settings, "Settings") { menuOpen = false; onSettings() }
                         }
                     }
                     com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
                 }
-            )
+            }
+            if (circle != null && !state.gone) {
+                // The circle's cover, edge to edge under the status bar: tall on Home, a strip on the other tabs.
+                CircleCoverHeader(
+                    circle = circle, subtitle = circleSubtitle(circle, state.isAdmin),
+                    tall = tab == CircleTab.Home, onBack = onBack, onSearch = onSearch,
+                    onInvite = if (canInvite) onInvite else null, menu = menu
+                )
+            } else {
+                CirclesTopBar(
+                    title = circle?.name ?: "Circle", onBack = onBack,
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                )
+            }
             when {
                 state.gone -> EmptyState(
                     "You're not in this circle any more", "You may have been removed, or left from another phone. Ask for a new invite code to join again.",
@@ -746,4 +790,63 @@ private fun CircleMenuItem(icon: androidx.compose.ui.graphics.vector.ImageVector
         onClick = onClick,
         modifier = Modifier.heightIn(min = MMSize.minTouch)
     )
+}
+
+/**
+ * The circle's cover as its header: the cover image when one is set, otherwise the painted field.
+ * Glass buttons ride on it, and the name and kind sit at its foot. [tall] on Home;
+ * a shorter strip on Updates, Chat and People so the page keeps its room.
+ */
+@Composable
+private fun CircleCoverHeader(
+    circle: com.craftflowtechnologies.meetingmind.core.circles2.Circle,
+    subtitle: String,
+    tall: Boolean,
+    onBack: () -> Unit,
+    onSearch: () -> Unit,
+    onInvite: (() -> Unit)?,
+    menu: @Composable (tint: Color) -> Unit
+) {
+    val height by androidx.compose.animation.core.animateDpAsState(if (tall) 236.dp else 150.dp, MM.motion.standard(), label = "cover")
+    val white = com.craftflowtechnologies.meetingmind.ui.theme.FixedWhite
+    Box(Modifier.fillMaxWidth().height(height + WindowInsets.statusBars.asPaddingValues().calculateTopPadding())) {
+        CircleCoverImage(circle.coverPath, circle.template, circle.space, circle.id, Modifier.matchParentSize(), contentDescription = null)
+        Box(
+            Modifier.matchParentSize().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    0f to MM.colors.scrim.copy(alpha = 0.42f), 0.35f to Color.Transparent, 0.5f to Color.Transparent, 1f to MM.colors.scrim.copy(alpha = 0.8f)
+                )
+            )
+        )
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(start = 10.dp, end = 10.dp, top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CoverGlass { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = white) } }
+            Spacer(Modifier.weight(1f))
+            CoverGlass { IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, "Search in circle", tint = white) } }
+            if (onInvite != null) CoverGlass { IconButton(onClick = onInvite) { Icon(Icons.Rounded.PersonAdd, "Invite people", tint = white) } }
+            CoverGlass { menu(white) }
+        }
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 14.dp)) {
+            Text(
+                circle.name, color = white, fontFamily = com.craftflowtechnologies.meetingmind.ui.theme.OutfitFamily, fontWeight = FontWeight.SemiBold,
+                fontSize = if (tall) 28.sp else 22.sp, lineHeight = if (tall) 32.sp else 26.sp, maxLines = if (tall) 2 else 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }
+            )
+            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(subtitle, style = MM.type.caption, color = white.copy(alpha = 0.92f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** A frosted dark circle behind a cover button, so it reads on any picture. */
+@Composable
+private fun CoverGlass(content: @Composable () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).background(com.craftflowtechnologies.meetingmind.ui.theme.CircleCoverColors.Glass)
+            .border(1.dp, com.craftflowtechnologies.meetingmind.ui.theme.CircleCoverColors.GlassLine, CircleShape),
+        contentAlignment = Alignment.Center
+    ) { content() }
 }

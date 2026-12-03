@@ -33,6 +33,9 @@ class CirclesScreenshotTest {
                 MeetMindTheme(darkTheme = dark.value) { content() }
             }
         }
+        // Play the list's entrance through: its fade starts after a short delay, which idling alone doesn't run.
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
         for (d in listOf(false, true)) {
             dark.value = d
             compose.waitForIdle()

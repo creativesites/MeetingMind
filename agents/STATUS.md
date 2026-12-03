@@ -76,6 +76,33 @@ Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
 - **Tests:** full run on this branch 2026-11-27: 4,506 tests, 23 failures, none in Learning or Personal. 22 arrived with `ccr-4eced482-bn5f1l` (TodayHeroSun 6, ImportViewModel 3, AudioExtractor, GeminiHttpTransport, GeminiTranslationEngine, MomentStage, NoteEditorUnveilScreenshot, PrivacyNoCloudPath 2, ProcessingScheduler, ProcessingScreenshot, SermonTranscriptSection, TranscriptToolEngine, DesignSystemGuard on AiCraft.kt, Assistant on PaywallScreen.kt sparkles). `NotesLibraryScreenshotTest.populated` fails only in the full run (an earlier test's uncaught exception) and passes alone. Under heavy machine load, Compose screenshot tests can time out as "did not get idle"; rerun before chasing them.
 - **Not verified on a device:** lesson generation on a real lecture, Explain it aloud on a phone with on-device recognition, playback from moments, the next-day review return. Garden page bodies (Rituals, Journeys, Journal, Seed jar, Keepsakes) are restyled by tokens, not redesigned.
 
+## Faith and Circles refresh (2026-12-03, branch `ccr-4eced482-bn5f1l`)
+- **Design:** canvas "MeetingMind: Faith and Circles refresh" (artifact `e7ca88a8…`), approved.
+- **Faith home** (`FaithHome.kt`, `FaithSky.kt`, colours in `ui/theme/FaithColors.kt`): full-bleed sky by hour (`FaithPhase`: dawn, day, dusk, night; the light theme stays pastel at night). It has slow sun rays, clouds, birds, motes, and stars and a moon at night, on the garden clock, held still under reduced motion. The header and verse of the day are painted on the sky, and the week is seven lamps on the hill. The sheet holds:
+  - Bible card (today's reading, Guide me / Just read, Continue);
+  - parchment devotional tile; Pray with me and Circles tiles;
+  - Praying for faces (tap to pray lights a candle) and requests;
+  - plan stepping stones;
+  - round Write tiles, a Sermon card, count tiles, Recent.
+  At night a "Before you sleep" card comes first. Every registry label and test tag kept.
+- **Praying for:** a candle shelf for the last 7 days, Today with Pray buttons, everyone with share and remove. Remove waits for Undo.
+- **Reading plans:** a path of stones up a hill, 44 dp labelled day checkboxes, More plans tiles.
+- **Circles:**
+  - List: big title, New circle / Join with a code pills, space tabs with counts, a cover card for the first circle, 56 dp cover rows with the kind in the space's colour.
+  - Circle home: the cover is the header (tall on Home, a strip on other tabs) with glass buttons.
+  - Chat: my bubbles are the accent.
+  - **Covers:** a circle with no cover set shows a painted sunrise field (`PaintedCover`, tinted by space); a set cover (photo or pack) is unchanged.
+- **Fixes:**
+  - Removing a member or deleting a comment asks first.
+  - Pages left open overnight move on: `rememberToday()`, the circle's minute tick, and Faith's "prayed today" and "Praying for N days".
+  - Delete targets are 44 dp and name the note; Mark done is 44 dp.
+  - The Faith delete dialog and the Add person fields survive rotation.
+  - Faith, Circles list and circle home collect only while showing.
+  - Removed: the dead Circles diagnostics dialog and the unused `ReadingPlanCard`.
+- **Light theme:** the Bible home's Continue card is a dawn card in light. Today's devotional (usually a photo hero) and Pray with me (a candle-lit room) stay dark by design.
+- **Not done:** Circles list has no unread counts or latest line (the list has no such data); the circle tab dock stays at the bottom (keeps ＋ in thumb reach); Updates cards not restyled. Not checked on a phone.
+- **Tests:** 790 run across Faith, Circles, Bible, Prayer, Devotional, ui and the guards: 2 fail, both pre-existing (`MomentStageTest`, and the Bible WorkManager order flake below). `CirclesScreenshotTest` 19/19. `BibleScreenshotTest` can fail with "uncaught exceptions before test" when a Bible view model starts WorkManager in tests (pre-existing, order dependent).
+
 ## Latest dev build (2026-11-27)
 - `MeetingMind-Dev-3b19f7b8.apk` on `apk-downloads` (arm64, 92,832,666 bytes, sha256 `786a9e68…`), built from `ccr-4eced482-bn5f1l` with Personal ("Your garden"). Key scan: only the Firebase key.
 - Full unit suite before it: 4,214 tests. Every failure also fails on `48da219d` (before Personal), except a race in `AudioExtractorTest`, now fixed: PrivacyNoCloudPathTest (2), GeminiHttpTransport, SermonTranscriptSection, ProcessingScheduler, TranscriptToolEngine, GeminiTranslationEngine, MomentStage, ImportViewModel (2), NoteEditorUnveil and Processing screenshots, TodayHeroSun (6), DesignSystemGuard (AiCraft.kt). Six classes could not start here because Robolectric could not download its Android 16 jar (network), not a code fault.
@@ -102,7 +129,7 @@ Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
   - Manifest asks for READ_CALENDAR, SCHEDULE_EXACT_ALARM and REQUEST_IGNORE_BATTERY_OPTIMIZATIONS; each needs a Play Console declaration, or drop the battery one if unused.
   - Sub-screens of Work (All, Person, Project, Brief, Weekly review, Inbox, Settings) and Faith (Bible, Devotional, Pray, Testimonies, Fellowship, Journey) and the Learning session have no space bar, only a back arrow. Decide whether they should carry it.
   - Setup and Pray with me are dark in the light theme by design? Confirm.
-- **Still open:** Personal's pure-Kotlin labels (rhythm names, plant tags, questions, sky lines) are English only; `searchHybrid` loads every embedding per query (CRASH_AUDIT); dead code: `LearnHomeScreen.kt`, `LearningSessionScreen.kt`, `WorkHeroCard`, `ScheduleAgendaRow`, `KeepCirclesOffer`, `ReadingPlanCard`; PLAY_STORE.md versionCode note is stale (build has 51).
+- **Still open:** Personal's pure-Kotlin labels (rhythm names, plant tags, questions, sky lines) are English only; `searchHybrid` loads every embedding per query (CRASH_AUDIT); dead code: `LearnHomeScreen.kt`, `LearningSessionScreen.kt`, `WorkHeroCard`, `ScheduleAgendaRow`, `KeepCirclesOffer`; PLAY_STORE.md versionCode note is stale (build has 51).
 
 ## Personal v3 and one bar for every space (2026-12-02, branch `ccr-4eced482-bn5f1l`)
 - **Design:** canvas "MeetingMind: Personal vertical redesign", page "v3 · Cohesive, light & dark". Outfit headings, the app's own background in both themes; the light theme never paints a dark sky (all four garden phases are pastel).

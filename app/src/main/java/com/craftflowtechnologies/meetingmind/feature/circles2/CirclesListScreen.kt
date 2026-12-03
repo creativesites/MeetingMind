@@ -1,5 +1,8 @@
 package com.craftflowtechnologies.meetingmind.feature.circles2
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.border
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -13,18 +16,14 @@ import androidx.compose.foundation.layout.Arrangement
 import com.craftflowtechnologies.meetingmind.core.circles2.InvitePreview
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.flow.first
@@ -39,24 +38,20 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.rounded.BusinessCenter
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VolunteerActivism
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -83,13 +78,8 @@ import com.craftflowtechnologies.meetingmind.core.circles2.Circles2
 import com.craftflowtechnologies.meetingmind.core.circles2.CirclesFailure
 import com.craftflowtechnologies.meetingmind.core.circles2.CirclesListState
 import com.craftflowtechnologies.meetingmind.core.ui.mm.EmptyState
-import com.craftflowtechnologies.meetingmind.core.ui.mm.ListRow
 import com.craftflowtechnologies.meetingmind.core.ui.mm.MMCard
-import com.craftflowtechnologies.meetingmind.core.ui.mm.MMChip
 import com.craftflowtechnologies.meetingmind.core.ui.mm.PrimaryButton
-import com.craftflowtechnologies.meetingmind.core.ui.mm.ScreenHeader
-import com.craftflowtechnologies.meetingmind.core.ui.mm.SecondaryButton
-import com.craftflowtechnologies.meetingmind.core.ui.mm.SectionHeader
 import com.craftflowtechnologies.meetingmind.core.ui.mm.StatusKind
 import com.craftflowtechnologies.meetingmind.core.ui.mm.StatusLine
 import com.craftflowtechnologies.meetingmind.core.ui.mm.TextAction
@@ -132,16 +122,12 @@ fun CirclesListScreen(
     val context = LocalContext.current
     val repo = remember { Circles2.repository(context) }
     val vm: CirclesListViewModel = viewModel(factory = CirclesListViewModel.Factory(repo))
-    val list by vm.list.collectAsState()
-    val join by vm.join.collectAsState()
+    val list by vm.list.collectAsStateWithLifecycle()
+    val join by vm.join.collectAsStateWithLifecycle()
     val account: AccountViewModel = viewModel(factory = AccountViewModel.Factory(repo))
-    val accountState by account.state.collectAsState()
+    val accountState by account.state.collectAsStateWithLifecycle()
     val askNotifications = rememberNotificationAsk()
     var showJoin by rememberSaveable { mutableStateOf(false) }
-    var showDiagnostics by rememberSaveable { mutableStateOf(false) }
-    var diagnostics by rememberSaveable { mutableStateOf("Not run") }
-    var checking by rememberSaveable { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { vm.refreshEngagement() }
     // Circles uses the app's profile photo until the person picks one in Circles.
     LaunchedEffect(Unit) {
@@ -165,40 +151,8 @@ fun CirclesListScreen(
         onJoin = { vm.join { id -> showJoin = false; vm.resetJoin(); if (repo.isFirstCircle()) askNotifications { onOpenCircle(id) } else onOpenCircle(id) } },
         onRefresh = vm::refresh,
         account = accountState, onLink = account::link, onSwitch = account::switchAccount, onDismissConflict = account::dismissConflict,
-        onDiagnostics = { showDiagnostics = true },
         onCreateInSpace = onCreateInSpace
     )
-    if (showDiagnostics) {
-        val firebaseProject = remember { runCatching { com.google.firebase.FirebaseApp.getInstance().options.projectId }.getOrNull() ?: "Firebase not initialized" }
-        AlertDialog(
-            onDismissRequest = { showDiagnostics = false },
-            title = { Text("Circles diagnostics") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
-                    Text("API: ${com.craftflowtechnologies.meetingmind.BuildConfig.CIRCLES_API_URL.ifBlank { "not configured" }}")
-                    Text("Firebase project: $firebaseProject")
-                    Text("Account: ${repo.auth.currentUid?.let { if (repo.auth.isAnonymous) "anonymous · ${it.take(8)}…" else "signed in · ${it.take(8)}…" } ?: "not signed in"}")
-                    Text("Check: $diagnostics")
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = !checking, onClick = {
-                    checking = true; diagnostics = "Checking Firebase sign-in and Circles API…"
-                    scope.launch {
-                        diagnostics = when (val signed = repo.uid()) {
-                            is com.craftflowtechnologies.meetingmind.core.circles2.CirclesResult.Err -> "Firebase sign-in failed: ${signed.failure.code ?: signed.failure.kind}: ${signed.failure.message}"
-                            is com.craftflowtechnologies.meetingmind.core.circles2.CirclesResult.Ok -> when (val result = repo.api.myCircles()) {
-                                is com.craftflowtechnologies.meetingmind.core.circles2.CirclesResult.Ok -> "PASS · authenticated API responded (${result.value.size} circles)"
-                                is com.craftflowtechnologies.meetingmind.core.circles2.CirclesResult.Err -> "API failed: ${result.failure.code ?: result.failure.kind}: ${result.failure.message}${result.failure.httpStatus?.let { " (HTTP $it)" } ?: ""}${result.failure.requestId?.let { " · request $it" } ?: ""}"
-                            }
-                        }
-                        checking = false
-                    }
-                }) { Text(if (checking) "Checking…" else "Run check") }
-            },
-            dismissButton = { TextButton(onClick = { showDiagnostics = false }) { Text("Close") } }
-        )
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -220,7 +174,6 @@ fun CirclesListContent(
     onLink: (android.content.Context) -> Unit = {},
     onSwitch: () -> Unit = {},
     onDismissConflict: () -> Unit = {},
-    onDiagnostics: () -> Unit = {},
     onCreateInSpace: ((String?) -> Unit)? = null
 ) {
     val canAct = state !is CirclesListState.NotConnected
@@ -242,24 +195,41 @@ fun CirclesListContent(
     val scope = rememberCoroutineScope()
     val ready = state as? CirclesListState.Ready
     Column(Modifier.fillMaxSize().background(MM.colors.background).statusBarsPadding()) {
-        CirclesTopBar(
-            title = "Circles",
-            onBack = onBack,
-            subtitle = ready?.circles?.takeIf { it.isNotEmpty() }?.let { if (it.size == 1) "1 circle" else "${it.size} circles" },
-            actions = {
-                if (canAct) {
-                    if (hasManyCircles) {
-                        CirclesHeaderAction(if (searchOpen) Icons.Rounded.Close else Icons.Rounded.Search, if (searchOpen) "Close search" else "Search circles") {
-                            searchOpen = !searchOpen
-                            if (!searchOpen) searchQuery = ""
-                        }
-                    }
-                    TextAction("Join", onShowJoin)
-                    CirclesHeaderAction(Icons.Rounded.Add, "Start a circle", createForActiveSpace)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = MM.space.xs, end = MM.space.s, top = MM.space.xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = MM.colors.ink) }
+            Text(
+                "Circles", color = MM.colors.ink, fontFamily = com.craftflowtechnologies.meetingmind.ui.theme.OutfitFamily,
+                fontWeight = FontWeight.SemiBold, fontSize = 28.sp, modifier = Modifier.weight(1f).semantics { heading() }
+            )
+            if (canAct && hasManyCircles) {
+                CirclesHeaderAction(if (searchOpen) Icons.Rounded.Close else Icons.Rounded.Search, if (searchOpen) "Close search" else "Search circles") {
+                    searchOpen = !searchOpen
+                    if (!searchOpen) searchQuery = ""
                 }
                 com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
             }
-        )
+        }
+        if (canAct) {
+            Row(Modifier.padding(start = MM.space.l, end = MM.space.l, top = MM.space.xs, bottom = MM.space.s), horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
+                Row(
+                    Modifier.heightIn(min = 44.dp).clip(CircleShape).background(MM.colors.ink)
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Start a circle", onClick = createForActiveSpace)
+                        .padding(start = 14.dp, end = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.Add, null, tint = MM.colors.background, modifier = Modifier.size(18.dp))
+                    Text("New circle", color = MM.colors.background, style = MM.type.bodyStrong, modifier = Modifier.padding(start = 4.dp))
+                }
+                Box(
+                    Modifier.heightIn(min = 44.dp).clip(CircleShape).border(1.dp, MM.colors.line, CircleShape)
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onShowJoin).padding(horizontal = 18.dp),
+                    contentAlignment = Alignment.Center
+                ) { Text("Join with a code", color = MM.colors.ink, style = MM.type.bodyStrong) }
+            }
+        }
         AnimatedVisibility(
             visible = searchOpen && hasManyCircles,
             enter = fadeIn(MM.motion.quick()) + expandVertically(MM.motion.standard()),
@@ -339,7 +309,8 @@ fun CirclesListContent(
                                     horizontalArrangement = Arrangement.spacedBy(MM.space.s)
                                 ) {
                                     (listOf("All") + spacesInUse).forEach { spaceName ->
-                                        MMChip(spaceName, selected = selectedSpace == spaceName, onClick = { selectedSpace = spaceName })
+                                        val count = if (spaceName == "All") state.circles.size else state.circles.count { circleSpace(it) == spaceName }
+                                        SpaceTab(spaceName, count, selected = selectedSpace == spaceName) { selectedSpace = spaceName }
                                     }
                                 }
                             }
@@ -372,11 +343,9 @@ fun CirclesListContent(
                                     CirclesReveal(2, Modifier.animateItem()) {
                                         Column {
                                             CirclesSectionTitle(if (selectedSpace == "All") "All circles" else "$selectedSpace circles")
-                                            MMCard(contentPadding = 0.dp) {
-                                                filteredCircles.drop(1).forEachIndexed { i, c ->
-                                                    if (i > 0) CirclesRowDivider(startInset = MM.space.l + 44.dp + MM.space.m)
-                                                    CircleRow(c) { onOpen(c.id) }
-                                                }
+                                            filteredCircles.drop(1).forEachIndexed { i, c ->
+                                                if (i > 0) CirclesRowDivider(startInset = 56.dp + 14.dp)
+                                                CircleRow(c) { onOpen(c.id) }
                                             }
                                         }
                                     }
@@ -419,62 +388,95 @@ private fun CircleListSkeleton() {
     }
 }
 
+/** A space filter: "All · 4", tinted when chosen. */
+@Composable
+private fun SpaceTab(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+    val c = MM.colors
+    Box(
+        Modifier.heightIn(min = 40.dp).clip(CircleShape).background(if (selected) c.accentWash else Color.Transparent)
+            .clickable(role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected }.padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            if (selected) "$label · $count" else label, style = MM.type.bodyStrong.copy(fontSize = 13.sp),
+            color = if (selected) c.accent else c.inkSecondary
+        )
+    }
+}
+
+/** "Faith · Cell group · 6 members", in the space's own colour. */
+private fun circleKindLine(c: Circle): String =
+    "${circleSpace(c)} · ${c.groupWord} · ${if (c.memberCount == 1) "1 member" else "${c.memberCount} members"}"
+
 /**
- * The circle you were last in, as a living card: its cover edge to edge with the name and one quiet line over it.
- * No coloured band, no extra pills; the whole card opens the circle.
+ * The circle you were last in leads, as a living card: its cover edge to edge (the painted field
+ * when none is set) with the name and kind over it, and its description below.
  */
 @Composable
 private fun FeaturedCircleCard(c: Circle, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val memberLabel = "${circleSpace(c)} · ${c.groupWord} · ${if (c.memberCount == 1) "1 member" else "${c.memberCount} members"}"
     Surface(
         onClick = onClick,
-        shape = MM.radius.card,
-        color = MM.colors.surfaceSunk,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
+        color = MM.colors.surface,
+        border = BorderStroke(1.dp, MM.colors.line),
         modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) { }
     ) {
-        Box(Modifier.fillMaxWidth().height(196.dp)) {
-            CircleCoverImage(c.coverPath, c.template, c.space, c.id, Modifier.fillMaxSize(), contentDescription = null)
-            Box(
-                Modifier.matchParentSize().background(
-                    Brush.verticalGradient(0.35f to Color.Transparent, 1f to MM.colors.scrim.copy(alpha = 0.85f))
+        Column {
+            Box(Modifier.fillMaxWidth().height(196.dp)) {
+                CircleCoverImage(c.coverPath, c.template, c.space, c.id, Modifier.fillMaxSize(), contentDescription = null)
+                Box(
+                    Modifier.matchParentSize().background(
+                        Brush.verticalGradient(0.4f to Color.Transparent, 1f to MM.colors.scrim.copy(alpha = 0.78f))
+                    )
                 )
-            )
-            Column(
-                Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(MM.space.l),
-                verticalArrangement = Arrangement.spacedBy(MM.space.xs)
-            ) {
-                Text(
-                    c.name, style = MM.type.title, color = FixedWhite,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis
-                )
-                Text(memberLabel, style = MM.type.caption, color = FixedWhite.copy(alpha = 0.86f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (c.description.isNotBlank()) {
-                    Text(c.description, style = MM.type.secondary, color = FixedWhite.copy(alpha = 0.86f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        c.name, color = FixedWhite, fontFamily = com.craftflowtechnologies.meetingmind.ui.theme.OutfitFamily,
+                        fontWeight = FontWeight.SemiBold, fontSize = 24.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(circleKindLine(c), style = MM.type.caption, color = FixedWhite.copy(alpha = 0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    c.description.ifBlank { "Open ${c.name}" }, style = MM.type.secondary, color = MM.colors.inkSecondary,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+                )
+                Icon(Icons.Rounded.ChevronRight, null, tint = MM.colors.inkMuted, modifier = Modifier.size(MMSize.iconSmall))
             }
         }
     }
 }
 
-/** One circle in the grouped list: its cover, the name, one quiet line, and a chevron. */
+/** One circle: a 56 dp cover, its name, its kind in the space's colour and one quiet line. */
 @Composable
 private fun CircleRow(c: Circle, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 68.dp)
-            .padding(horizontal = MM.space.l, vertical = MM.space.m),
+        Modifier.fillMaxWidth().clip(MM.radius.small).clickable(onClick = onClick).heightIn(min = 80.dp).padding(vertical = MM.space.s),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(MM.space.m)
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        CircleCoverImage(c.coverPath, c.template, c.space, c.id, Modifier.size(44.dp).clip(MM.radius.small), thumb = true)
+        CircleCoverImage(c.coverPath, c.template, c.space, c.id, Modifier.size(56.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)), thumb = true)
         Column(Modifier.weight(1f)) {
-            Text(c.name, style = MM.type.bodyStrong, color = MM.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                "${circleSpace(c)} · ${if (c.memberCount == 1) "1 member" else "${c.memberCount} members"}",
-                style = MM.type.caption, color = MM.colors.inkMuted, maxLines = 1
-            )
+            Text(c.name, style = MM.type.bodyStrong.copy(fontSize = 16.sp), color = MM.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(circleKindLine(c), style = MM.type.caption, fontWeight = FontWeight.SemiBold, color = spaceInk(c), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (c.description.isNotBlank()) {
+                Text(c.description, style = MM.type.secondary, color = MM.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         Icon(Icons.Rounded.ChevronRight, null, tint = MM.colors.inkFaint, modifier = Modifier.size(MMSize.iconSmall))
     }
+}
+
+/** The space's colour as readable text: gold ink for faith, the accent for work. */
+@Composable
+private fun spaceInk(c: Circle): Color = when (circleSpace(c)) {
+    "Faith" -> MM.colors.goldInk
+    else -> spaceTint(c)
 }
 
 /** What a code leads to, shown before the person joins. A pack cover shows as is; an uploaded one needs membership, so the type's picture stands in. */

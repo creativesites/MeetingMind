@@ -1,5 +1,9 @@
 package com.craftflowtechnologies.meetingmind.feature.circles2
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -101,28 +105,28 @@ private fun FaithHome(circle: Circle, state: CircleHomeUiState, now: Long, actio
     }
 }
 
+/**
+ * Under the cover (which the header now shows): what the circle is for, and who is in it. The
+ * whole card opens People.
+ */
 @Composable
 private fun HomeBanner(circle: Circle, faces: List<Member>, myUid: String?, nav: HomeNav) {
-    Box(
-        Modifier.fillMaxWidth().height(168.dp).clip(MM.radius.card)
+    Column(
+        Modifier.fillMaxWidth().clip(MM.radius.card).background(MM.colors.surface)
+            .border(MMSize.hairline, MM.colors.line, MM.radius.card)
+            .clickable(onClickLabel = "See everyone in ${circle.name}", onClick = nav.onOpenPeople).padding(MM.space.l),
+        verticalArrangement = Arrangement.spacedBy(MM.space.s)
     ) {
-        // Its own photo, a pack picture it chose, or the picture that fits its type.
-        CircleCoverImage(circle.coverPath, circle.template, circle.space, circle.id, Modifier.fillMaxSize(), contentDescription = "Cover for ${circle.name}")
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.3f to Color.Transparent, 1f to MM.colors.scrim.copy(alpha = 0.85f))))
-        Column(Modifier.align(Alignment.BottomStart).padding(MM.space.l), verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
-            if (circle.description.isNotBlank()) {
-                Text(circle.description, style = MM.type.secondary, color = com.craftflowtechnologies.meetingmind.ui.theme.CirclesFixedColors.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (circle.description.isNotBlank()) {
+            Text(circle.description, style = MM.type.body, color = MM.colors.ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
+                faces.take(5).forEach { m -> MemberAvatar(circle.id, m.uid, m.displayName, m.avatarVersion, size = 30.dp) }
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable(onClick = nav.onOpenPeople)
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
-                    faces.take(5).forEach { m -> MemberAvatar(circle.id, m.uid, m.displayName, m.avatarVersion, size = 28.dp) }
-                }
-                Spacer(Modifier.width(MM.space.s))
-                Text(facesLine(faces, myUid), style = MM.type.caption.copy(fontWeight = FontWeight.SemiBold), color = com.craftflowtechnologies.meetingmind.ui.theme.CirclesFixedColors.White)
-            }
+            Spacer(Modifier.width(MM.space.s))
+            Text(facesLine(faces, myUid), style = MM.type.caption.copy(fontWeight = FontWeight.SemiBold), color = MM.colors.inkSecondary, modifier = Modifier.weight(1f))
+            Icon(Icons.Rounded.ChevronRight, null, tint = MM.colors.inkFaint, modifier = Modifier.size(MMSize.iconSmall))
         }
     }
 }
@@ -552,7 +556,7 @@ private fun DueThisWeek(groups: List<Pair<String, List<FeedPost>>>, state: Circl
                             enabled = canComplete && !done,
                             shape = CircleShape,
                             color = Color.Transparent,
-                            modifier = Modifier.size(36.dp).semantics { contentDescription = if (done) "Done" else "Mark done" }
+                            modifier = Modifier.size(44.dp).semantics { contentDescription = if (done) "Done" else "Mark done" }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
