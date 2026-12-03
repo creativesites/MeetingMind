@@ -49,6 +49,9 @@ import com.craftflowtechnologies.meetingmind.core.ui.mm.ListRow
 import com.craftflowtechnologies.meetingmind.core.ui.mm.MMChip
 import com.craftflowtechnologies.meetingmind.core.ui.mm.PrimaryButton
 import com.craftflowtechnologies.meetingmind.core.ui.work.ProgressRing
+import com.craftflowtechnologies.meetingmind.feature.work.LedgerCounts
+import com.craftflowtechnologies.meetingmind.feature.work.LedgerFilter
+import com.craftflowtechnologies.meetingmind.feature.work.LedgerRules
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import kotlinx.coroutines.launch
 
@@ -76,7 +79,10 @@ fun TasksPane(
     scope: TaskScope,
     onOpenTask: (String) -> Unit,
     onOpenList: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    ledger: LedgerFilter? = null,
+    onLedger: (LedgerFilter) -> Unit = {},
+    ledgerTop: (@Composable (LedgerCounts, LedgerFilter, (LedgerFilter) -> Unit) -> Unit)? = null
 ) {
     val vm: TasksViewModel = viewModel()
     val ctx = rememberTaskCtx(vm)
@@ -90,12 +96,19 @@ fun TasksPane(
     val space = if (scope == TaskScope.WORK) "WORK" else null
     val rows = TaskViews.scoped(ctx.all, scope, ctx.lists)
     val lists = if (scope == TaskScope.WORK) ctx.lists.filter { it.space == "WORK" } else ctx.lists
+    // Without a ledger (every scope but Work) the rows and commitments pass through unchanged.
+    val shownRows = if (ledger == null) rows else LedgerRules.apply(rows, ledger, ctx.today, ctx.zone)
+    val shownTheirs = if (ledger == null) theirs else LedgerRules.theirsFor(theirs, ledger)
+    val topSlot: (@Composable () -> Unit)? = if (ledger != null && ledgerTop != null) {
+        { ledgerTop(LedgerRules.counts(rows, theirs), ledger, onLedger) }
+    } else null
 
     TasksPaneContent(
-        rows = rows,
+        rows = shownRows,
         ctx = ctx,
         lists = lists,
-        theirs = theirs,
+        theirs = shownTheirs,
+        ledgerTop = topSlot,
         nowMs = vm.now(),
         view = view,
         onView = { view = it },
@@ -158,7 +171,8 @@ internal fun TasksPaneContent(
     onSchedule: (Task) -> Unit,
     onMove: (Task, BoardColumn) -> Unit,
     onAdd: (BoardColumn) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    ledgerTop: (@Composable () -> Unit)? = null
 ) {
     val colors = MM.colors
     val today = ctx.today
@@ -170,6 +184,7 @@ internal fun TasksPaneContent(
     val (doneToday, totalToday) = TaskViews.dayProgress(rows, today, zone)
 
     Column(modifier.fillMaxSize()) {
+        ledgerTop?.invoke()
         Row(
             Modifier.fillMaxWidth().padding(horizontal = MM.space.l),
             verticalAlignment = Alignment.CenterVertically,
