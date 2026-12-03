@@ -721,7 +721,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         composable(Routes.SETUP) {
             PhoneAiScreen(
                 onBack = { navController.popBackStack() },
-                onOpenInternetMode = { navController.navigate(Routes.SETTINGS) },
+                onOpenInternetMode = { navController.navigate(Routes.settingsGroupRoute("ai")) },
                 initialJob = null
             )
         }
@@ -1634,7 +1634,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             val job = entry.arguments?.getString("job")?.let { name -> SetupPart.entries.firstOrNull { it.name == name } }
             PhoneAiScreen(
                 onBack = { navController.popBackStack() },
-                onOpenInternetMode = { navController.navigate(Routes.SETTINGS) },
+                onOpenInternetMode = { navController.navigate(Routes.settingsGroupRoute("ai")) },
                 initialJob = job
             )
         }

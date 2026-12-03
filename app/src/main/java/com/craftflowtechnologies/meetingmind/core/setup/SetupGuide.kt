@@ -223,11 +223,17 @@ object SetupGuide {
         val storage = LocalModelStorage(app)
         val downloads = runCatching { WorkManager.getInstance(app).getWorkInfosByTagFlow(ModelDownloadWorker.TAG_ALL) }.getOrNull()
             ?.onStart { emit(emptyList()) }?.catch { emit(emptyList()) } ?: flowOf(emptyList())
+        // The model table changes when a model is removed (and when one finishes): files on disk have no
+        // flow of their own, so this is what makes a removal show at once.
+        val inventory = runCatching {
+            com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase.getInstance(app).aiModelDao().getAllModels()
+        }.getOrNull()?.catch { emit(emptyList()) } ?: flowOf(emptyList())
         return combine(
             downloads,
             UserPreferencesManager(app).preferencesFlow,
-            GeminiCredentialStore(app).apiKeyFlow.catch { emit(null) }
-        ) { infos, prefs, key ->
+            GeminiCredentialStore(app).apiKeyFlow.catch { emit(null) },
+            inventory
+        ) { infos, prefs, key, _ ->
             // Internet mode works with the person's key or through MeetingMind's own service (the proxy).
             val cloud = key != null || com.craftflowtechnologies.meetingmind.BuildConfig.GEMINI_PROXY_URL.trim().startsWith("https://")
             compute(ram, storage::isInstalled, progressOf(infos), prefs.processingProfile, cloud, prefs.selectedLanguage, prefs.selectedAsrModelId, prefs.selectedLlmModelId)
