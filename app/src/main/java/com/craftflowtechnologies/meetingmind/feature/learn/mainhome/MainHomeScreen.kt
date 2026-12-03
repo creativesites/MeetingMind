@@ -96,7 +96,8 @@ fun MainHomeScreen(
     state: MainHomeState?,
     callbacks: MainHomeCallbacks,
     modifier: Modifier = Modifier,
-    setup: @Composable () -> Unit = {}
+    setup: @Composable () -> Unit = {},
+    phoneAiGuide: @Composable () -> Unit = {}
 ) {
     if (state == null) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -106,7 +107,12 @@ fun MainHomeScreen(
     }
     HomeScaffold(
         modifier = modifier.fillMaxSize().background(MM.colors.background),
-        header = { Header(state.dayLine, state.greeting, callbacks) },
+        header = {
+            Column(verticalArrangement = spacedBy(MM.space.s)) {
+                Header(state.dayLine, state.greeting, callbacks)
+                phoneAiGuide()
+            }
+        },
         sections = {
             when (state.mode) {
                 MainHomeMode.MORNING -> state.morning?.let { morning(it, state, callbacks) }

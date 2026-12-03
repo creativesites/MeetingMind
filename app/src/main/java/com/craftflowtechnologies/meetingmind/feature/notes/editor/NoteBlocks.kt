@@ -665,7 +665,7 @@ internal fun RecordingBlock(
                             // Audio is safe on the phone (a recovered recording, say) but nothing has been made from it.
                             "SAVED" -> Triple("Notes not made yet", SurfaceSunk, InkSecondary)
                             "QUEUED" -> Triple("Waiting to make notes", SurfaceSunk, InkSecondary)
-                            "MODEL_REQUIRED" -> Triple("Needs a speech model", AccentWash, Accent)
+                            "MODEL_REQUIRED" -> Triple("Needs Hearing", AccentWash, Accent)
                             else -> Triple("Ready", SurfaceSunk, InkSecondary)
                         }
                         Surface(
@@ -698,7 +698,7 @@ internal fun RecordingBlock(
                 ) {
                     Text(
                         when (card.status) {
-                            "MODEL_REQUIRED" -> "Get a speech model or use Internet mode, then try again."
+                            "MODEL_REQUIRED" -> "Add Hearing and this recording becomes a note on its own. Or use Internet mode."
                             "SAVED" -> "The audio is safe. Make notes from it now."
                             else -> if (video != null) "Notes couldn't be made from this video yet. The link is saved." else "Processing stopped. The audio is safe."
                         },

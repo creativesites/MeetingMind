@@ -120,7 +120,9 @@ fun ProfessionalHome(
     onOpenBrief: () -> Unit = onOpenWork,
     /** Quick access "Review" (the weekly review). Defaults to Work until the caller passes it. */
     onOpenWeeklyReview: () -> Unit = onOpenWork,
-    onNavigateBottomNav: (com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination) -> Unit
+    onNavigateBottomNav: (com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination) -> Unit,
+    /** The local-AI guide, under the header. */
+    phoneAiGuide: @Composable () -> Unit = {}
 ) {
     val create = com.craftflowtechnologies.meetingmind.feature.create.rememberCreateController()
     com.craftflowtechnologies.meetingmind.feature.create.CreateHost(create)
@@ -233,6 +235,9 @@ fun ProfessionalHome(
                     today = today, home = ModeHome.WORK, tile = nextTile, listState = listState,
                     inboxCount = inboxCount, onSearch = onSearch, onInbox = onOpenInbox, onOpenDevotional = onOpenDevotional
                 )
+            }
+            item(key = "phone_ai") {
+                Box(Modifier.fillMaxWidth().padding(horizontal = MM.space.l)) { phoneAiGuide() }
             }
 
             // 2. The Up next tile, under the mode switch at its full height. (It used to float 38 dp up over the

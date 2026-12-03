@@ -140,12 +140,9 @@ fun HorizonHome(
     onShare: (com.craftflowtechnologies.meetingmind.feature.share.ShareRequest) -> Unit = {},
     onNewNote: () -> Unit = {},
     onImport: () -> Unit = {},
-    setup: com.craftflowtechnologies.meetingmind.core.setup.SetupState? = null,
-    setupSnoozed: Boolean = false,
-    onSetUp: () -> Unit = {},
-    onOpenSetup: () -> Unit = {},
-    onSnoozeSetup: () -> Unit = {},
-    tourEnabled: Boolean = false
+    tourEnabled: Boolean = false,
+    /** The local-AI home guide, the same slot every home style shows (feature/phoneai). */
+    phoneAiGuide: @Composable () -> Unit = {}
 ) {
     val identity by viewModel.identity.collectAsState()
     val devotional by viewModel.devotional.collectAsState()
@@ -419,7 +416,6 @@ fun HorizonHome(
     }
 
     val capture = HorizonCapture(onRecord = onRecord, onNote = onNewNote, onImport = onImport, onVideo = { youTube.open() })
-    val showSetup = setup != null && (setup.needsAttention || setup.thinkingOnly || setup.downloading) && (!setupSnoozed || setup.thinkingOnly || setup.downloading)
 
     val density = LocalDensity.current
     val skyGonePx = with(density) { 300.dp.toPx() }
@@ -480,15 +476,10 @@ fun HorizonHome(
                     HorizonBillingCard(entitlements, now, companionSettings.form, Modifier.padding(horizontal = 16.dp).padding(top = 12.dp))
                 }; index++
 
-                if (showSetup) {
-                    item(key = "setup") {
-                        com.craftflowtechnologies.meetingmind.feature.setup.SetupCard(
-                            setup!!, onSetUp = onSetUp, onDetails = onOpenSetup,
-                            onLater = if (setup.thinkingOnly) null else onSnoozeSetup,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp)
-                        )
-                    }; index++
-                }
+                // Your phone's AI: the guide shows only when there is something to say (it draws nothing otherwise).
+                item(key = "phone_ai") {
+                    Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp)) { phoneAiGuide() }
+                }; index++
 
                 if (needs.isNotEmpty()) {
                     item(key = "needs") {

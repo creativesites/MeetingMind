@@ -1,6 +1,8 @@
 package com.craftflowtechnologies.meetingmind.ai.cloud
 
+import com.craftflowtechnologies.meetingmind.ai.modelmanagement.ModelCatalog
 import com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger
+import com.craftflowtechnologies.meetingmind.core.setup.SetupGuide
 import com.craftflowtechnologies.meetingmind.feature.paywall.UsageWarning
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -71,6 +73,38 @@ class UsageStateTest {
         val withoutPlans = UsageWarning.body(PaywallTrigger.USAGE_NEAR_LIMIT, near, paid = false, plansAvailable = false)
         assertFalse(withoutPlans.contains("plan", ignoreCase = true))
         assertTrue(withoutPlans.contains("You've used 80%"))
+    }
+
+    private fun setupWith(installed: Set<String>) = SetupGuide.compute(8f, isInstalled = { it in installed })
+
+    @Test fun `used up says recordings finish on the phone only when the phone is ready`() {
+        val out = UsageState.fromHeaders(200, headers(*full))!!.copy(exhausted = true)
+        val ready = setupWith(ModelCatalog.entries.map { it.id }.toSet())
+        assertTrue(UsageWarning.body(PaywallTrigger.USAGE_EXHAUSTED, out, paid = false, setup = ready).startsWith("Recordings now finish on this phone"))
+        assertTrue(UsageWarning.body(PaywallTrigger.USAGE_EXHAUSTED, out, paid = false, setup = ready).contains(" until "))
+    }
+
+    @Test fun `used up with the phone not ready names what it needs and how big`() {
+        val out = UsageState.fromHeaders(200, headers(*full))!!.copy(exhausted = true)
+        val notReady = setupWith(emptySet())
+        val text = UsageWarning.body(PaywallTrigger.USAGE_EXHAUSTED, out, paid = false, setup = notReady)
+        assertTrue(text.startsWith("Your phone can keep going, privately and for free. It needs Hearing, Who spoke and Thinking ("))
+        assertFalse(text.contains("Recordings now finish"))
+    }
+
+    @Test fun `used up with no setup state makes no claim about the phone`() {
+        val out = UsageState.fromHeaders(200, headers(*full))!!.copy(exhausted = true)
+        val text = UsageWarning.body(PaywallTrigger.USAGE_EXHAUSTED, out, paid = false, plansAvailable = false, setup = null)
+        assertEquals("Cloud processing resumes when it resets.", text)
+    }
+
+    @Test fun `nearly used offers the Wi-Fi backup only when the phone is not ready`() {
+        val near = UsageState.fromHeaders(200, headers(*full))!!
+        val notReady = UsageWarning.body(PaywallTrigger.USAGE_NEAR_LIMIT, near, paid = false, plansAvailable = false, setup = setupWith(emptySet()))
+        assertTrue(notReady.contains("Get the offline backup on Wi-Fi now, so nothing stops."))
+        assertFalse(notReady.contains("aren't affected"))
+        val ready = UsageWarning.body(PaywallTrigger.USAGE_NEAR_LIMIT, near, paid = false, plansAvailable = false, setup = setupWith(ModelCatalog.entries.map { it.id }.toSet()))
+        assertTrue(ready.contains("processing on this phone, aren't affected."))
     }
 
     @Test fun `the managed url must be https`() {

@@ -32,7 +32,7 @@ class AppMenuHeaderGuardTest {
         "feature/search/SearchScreen.kt",
         "feature/create/CreateEntry.kt",
         "feature/importing/ImportScreen.kt",
-        "feature/models/ModelManagerScreen.kt",
+        "feature/phoneai/PhoneAiContent.kt",
         "feature/stories/StoriesScreen.kt",
         // Settings and its group pages
         "feature/settings/SettingsScreen.kt",

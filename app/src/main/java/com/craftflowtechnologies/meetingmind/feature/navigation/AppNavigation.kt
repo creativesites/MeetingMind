@@ -19,6 +19,9 @@ object Routes {
     const val MEETING_DETAIL = "meeting_detail/{meetingId}?startAtMs={startAtMs}"
     const val SEARCH = "search"
     const val MODELS = "models"
+    /** Your phone's AI, optionally opened at one job ("HEAR", "SPEAKERS", "THINK"). Registered with this pattern; plain [MODELS] matches it too. */
+    const val PHONE_AI = "models?job={job}"
+    fun phoneAi(job: com.craftflowtechnologies.meetingmind.core.setup.SetupPart? = null) = MODELS + (job?.let { "?job=${it.name}" } ?: "")
     const val SETTINGS = "settings"
     /** Settings opened at one group (from a vertical's menu), e.g. "faith". Plain [SETTINGS] stays the hub. */
     const val SETTINGS_GROUP = "settings_group/{group}"

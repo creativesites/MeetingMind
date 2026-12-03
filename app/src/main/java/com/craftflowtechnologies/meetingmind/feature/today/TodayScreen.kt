@@ -157,12 +157,8 @@ fun TodayScreen(
     onShare: (com.craftflowtechnologies.meetingmind.feature.share.ShareRequest) -> Unit = {},
     onNewNote: () -> Unit = {},
     onImport: () -> Unit = {},
-    /** Offline setup; null hides the card (tests, or before it's known). */
-    setup: com.craftflowtechnologies.meetingmind.core.setup.SetupState? = null,
-    setupSnoozed: Boolean = false,
-    onSetUp: () -> Unit = {},
-    onOpenSetup: () -> Unit = {},
-    onSnoozeSetup: () -> Unit = {},
+    /** The local-AI guide, under the greeting (see PhoneAiGuideHost). */
+    phoneAiGuide: @Composable () -> Unit = {},
     /** Runs the first-run tour when it hasn't been seen. */
     tourEnabled: Boolean = false,
     /** Set for the Personal home: the day's question in the hero and the garden under it. */
@@ -272,8 +268,6 @@ fun TodayScreen(
         onPersonal = onOpenPersonal
     )
 
-    // The setup card nags until setup is done; "thinking only" can't be snoozed — it's a real problem.
-    val showSetup = setup != null && (setup.needsAttention || setup.thinkingOnly || setup.downloading) && (!setupSnoozed || setup.thinkingOnly || setup.downloading)
     var tourReady by remember { mutableStateOf(false) }
     LaunchedEffect(tourEnabled, tourDone) {
         if (tourEnabled && tourDone == false) { listState.scrollToItem(0); kotlinx.coroutines.delay(900); tourReady = true }
@@ -400,12 +394,8 @@ fun TodayScreen(
                     modifier = Modifier.padding(top = 20.dp)
                 )
             }
-            if (showSetup) item(key = "setup") {
-                com.craftflowtechnologies.meetingmind.feature.setup.SetupCard(
-                    setup!!, onSetUp = onSetUp, onDetails = onOpenSetup,
-                    onLater = if (setup.thinkingOnly) null else onSnoozeSetup,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp).coachTarget("setup")
-                )
+            item(key = "phone_ai") {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { phoneAiGuide() }
             }
             start?.takeIf { it.visible && (it.isNew || it.done < 2) }?.let { st ->
                 item(key = "start") {
@@ -472,7 +462,7 @@ fun TodayScreen(
         }.distinctUntilChanged().collect { near -> if (near) viewModel.loadMore() }
     }
     if (tourReady && tourDone == false) {
-        com.craftflowtechnologies.meetingmind.core.ui.CoachMarkOverlay(coachTargets, homeTourSteps(storyKinds.isNotEmpty(), showSetup)) {
+        com.craftflowtechnologies.meetingmind.core.ui.CoachMarkOverlay(coachTargets, homeTourSteps(storyKinds.isNotEmpty())) {
             tourReady = false
             viewModel.finishTour()
         }

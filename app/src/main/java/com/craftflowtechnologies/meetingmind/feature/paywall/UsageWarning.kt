@@ -43,6 +43,9 @@ import com.craftflowtechnologies.meetingmind.ui.theme.PaywallColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.craftflowtechnologies.meetingmind.core.setup.PhoneAiGuide
+import com.craftflowtechnologies.meetingmind.core.setup.SetupGuide
+import com.craftflowtechnologies.meetingmind.core.setup.SetupState
 
 /**
  * A usage heads-up is information, not an upsell: it is shown once for each level (nearly used, used up) in each
@@ -64,22 +67,45 @@ object UsageWarning {
 
     fun tag(usage: UsageState, level: PaywallTrigger): String = "${usage.periodEndMs}:${level.name}"
 
-    /** Never promises a plan this build cannot sell. */
-    fun body(level: PaywallTrigger, usage: UsageState, paid: Boolean, plansAvailable: Boolean = true): String {
+    /** Said once the allowance is used up and the phone is ready: it has already taken over. */
+    fun phoneTakeoverLine(usage: UsageState): String {
+        val date = PhoneAiGuide.resetDate(usage).takeIf { it.isNotBlank() }?.let { " until $it" }.orEmpty()
+        return "Recordings now finish on this phone$date."
+    }
+
+    fun title(level: PaywallTrigger) =
+        if (level == PaywallTrigger.USAGE_EXHAUSTED) "This month's cloud allowance is used up" else "Most of this month's cloud allowance is used"
+
+    /**
+     * What the person is told about the phone follows what the phone can actually do ([setup]), so a
+     * claim is only made when it is true. Never promises a plan this build cannot sell.
+     */
+    fun body(level: PaywallTrigger, usage: UsageState, paid: Boolean, plansAvailable: Boolean = true, setup: SetupState? = null): String {
         val change = when {
             !plansAvailable -> ""
             paid -> " You can switch to a plan with a larger allowance."
             else -> " A plan with a larger allowance is available."
         }
-        return if (level == PaywallTrigger.USAGE_EXHAUSTED)
-            "Cloud processing resumes when it resets.$change Your notes, and processing on this phone, aren't affected."
-        else
-            "You've used ${(usage.fraction * 100).toInt().coerceAtMost(99)}%. You can keep going until it runs out.$change Your notes, and processing on this phone, aren't affected."
+        val exhausted = level == PaywallTrigger.USAGE_EXHAUSTED
+        val phone = if (setup == null) {
+            // The phone's state is unknown: say nothing about it.
+            if (exhausted) "Cloud processing resumes when it resets." else "Your notes are safe."
+        } else if (exhausted) {
+            if (setup.offlineReady) phoneTakeoverLine(usage) else {
+                "Your phone can keep going, privately and for free. It needs ${setup.missingTitles} (${SetupGuide.formatBytes(setup.remainingBytes)})."
+            }
+        } else if (setup.offlineReady) {
+            "Your notes, and processing on this phone, aren't affected."
+        } else {
+            "Get the offline backup on Wi-Fi now, so nothing stops."
+        }
+        return if (exhausted) "$phone$change"
+        else "You've used ${(usage.fraction * 100).toInt().coerceAtMost(99)}%. You can keep going until it runs out. $phone$change"
     }
 }
 
 @Composable
-fun UsageAlertHost(onOpenPlans: (PaywallTrigger) -> Unit, onMakeNotesOnPhone: (() -> Unit)? = null) {
+fun UsageAlertHost(onOpenPlans: (PaywallTrigger) -> Unit, onSetUpPhone: (() -> Unit)? = null) {
     val context: Context = LocalContext.current
     val prefsManager = remember { UserPreferencesManager(context) }
     val prefs by prefsManager.preferencesFlow.collectAsState(initial = null)
@@ -87,6 +113,8 @@ fun UsageAlertHost(onOpenPlans: (PaywallTrigger) -> Unit, onMakeNotesOnPhone: ((
     val billing = Billing.gateway
     val owned by billing.entitlements.collectAsState()
     var exhaustedSheet by remember { mutableStateOf(false) }
+    val setupFlow = remember(context) { SetupGuide.observe(context) }
+    val setup by setupFlow.collectAsState(initial = null)
     val saved = prefs
 
     LaunchedEffect(usage, saved?.usageWarned, saved != null) {
@@ -99,15 +127,17 @@ fun UsageAlertHost(onOpenPlans: (PaywallTrigger) -> Unit, onMakeNotesOnPhone: ((
         if (level == PaywallTrigger.USAGE_EXHAUSTED) exhaustedSheet = true
     }
     if (exhaustedSheet) {
-        val choices = allowanceChoices(plansAvailable = billing.configured, phoneAvailable = onMakeNotesOnPhone != null)
+        val choices = allowanceChoices(plansAvailable = billing.configured, phoneAvailable = onSetUpPhone != null && setup?.offlineReady == false)
         AllowanceSheet(
             usage = usage,
+            // When the phone is ready it has already taken over; say so instead of offering to set it up.
+            phoneLine = if (setup?.offlineReady == true) UsageWarning.phoneTakeoverLine(usage) else null,
             choices = choices,
             onChoose = { choice ->
                 exhaustedSheet = false
                 when (choice) {
                     AllowanceChoice.GET_PRO -> allowanceChoicePaywall(choice)?.let(onOpenPlans)
-                    AllowanceChoice.NOTES_ON_PHONE -> onMakeNotesOnPhone?.invoke()
+                    AllowanceChoice.NOTES_ON_PHONE -> onSetUpPhone?.invoke()
                     AllowanceChoice.WAIT -> Unit
                 }
             },
@@ -121,7 +151,7 @@ fun UsageAlertHost(onOpenPlans: (PaywallTrigger) -> Unit, onMakeNotesOnPhone: ((
  * the ways on as radio cards. Waiting is always there, so the person always has a free way forward.
  */
 @Composable
-fun AllowanceSheet(usage: UsageState, choices: List<AllowanceChoice>, onChoose: (AllowanceChoice) -> Unit, onDismiss: () -> Unit) {
+fun AllowanceSheet(usage: UsageState, choices: List<AllowanceChoice>, onChoose: (AllowanceChoice) -> Unit, onDismiss: () -> Unit, phoneLine: String? = null) {
     var selected by remember(choices) { mutableStateOf(choices.first()) }
     val resetLine = resetDateLabel(usage.periodEndMs)?.let { stringResource(R.string.moment_allowance_resets, it) }
     PaywallSheet(title = stringResource(R.string.moment_allowance_title), onDismiss = onDismiss) {
@@ -134,6 +164,7 @@ fun AllowanceSheet(usage: UsageState, choices: List<AllowanceChoice>, onChoose: 
             modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
         )
         resetLine?.let { Text(it, style = MM.type.caption, color = MM.colors.inkMuted) }
+        phoneLine?.let { Text(it, style = MM.type.secondary, color = MM.colors.inkSecondary, modifier = Modifier.testTag("allowance_phone_line")) }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             choices.forEach { choice ->
                 val on = choice == selected

@@ -50,7 +50,8 @@ import com.craftflowtechnologies.meetingmind.ui.theme.MM
 @Composable
 fun LearnMainHomeHost(
     onNavigateBottomNav: ((BottomNavDestination) -> Unit)?,
-    actions: LearningHomeActions
+    actions: LearningHomeActions,
+    phoneAiGuide: @Composable () -> Unit = {}
 ) {
     val context = LocalContext.current
     val app = context.applicationContext as Application
@@ -149,6 +150,7 @@ fun LearnMainHomeHost(
             state = state,
             callbacks = callbacks,
             modifier = Modifier.fillMaxSize().padding(padding).statusBarsPadding(),
+            phoneAiGuide = phoneAiGuide,
             setup = {
                 val first = state?.firstDay
                 if (first != null) FirstDaySetup(

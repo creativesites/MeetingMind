@@ -28,7 +28,8 @@ class SettingsRegistryTest {
     }
 
     @Test fun `every setting is reachable by searching for its title or any keyword`() {
-        SettingsRegistry.entries.forEach { e ->
+        // A hidden entry is folded into another row (the setup guide is part of "Your phone's AI").
+        SettingsRegistry.entries.filter { it.place != Place.HIDDEN }.forEach { e ->
             assertTrue("${e.key} not found by title", SettingsRegistry.search(e.title).any { it.id == e.id })
             e.keywords.split(" ").filter { it.isNotBlank() }.forEach { word ->
                 assertTrue("${e.key} not found by keyword '$word'", SettingsRegistry.search(word).any { it.id == e.id })
@@ -43,6 +44,14 @@ class SettingsRegistryTest {
         assertTrue(SettingsRegistry.search("   ").isEmpty())
         // Hiding the Faith group never removes its settings from search.
         assertTrue(SettingsRegistry.search("prayer reminders").any { it.group == SettingsGroup.FAITH })
+    }
+
+    @Test fun `the setup guide is one row with the models page, and only that row is searched`() {
+        assertTrue(SettingsRegistry.search("setup guide").any { it.id == SettingId.AI_ENGINE })
+        assertTrue(SettingsRegistry.search("setup guide").none { it.id == SettingId.SETUP_GUIDE })
+        assertTrue(SettingsRegistry.inGroup(SettingsGroup.AI).first().id == SettingId.AI_ENGINE)
+        assertTrue(SettingsRegistry.inGroup(SettingsGroup.AI).none { it.id == SettingId.SETUP_GUIDE })
+        assertTrue(SettingsRegistry.search("whisper hearing").any { it.id == SettingId.AI_ENGINE })
     }
 
     @Test fun `search drops settings that do not exist for this person`() {
