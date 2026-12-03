@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -228,7 +230,7 @@ internal fun AliveWrapDeckArea(
     }
 
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp)) {
+        Box(Modifier.fillMaxWidth().weight(1f).wrapContentHeight(Alignment.CenterVertically).heightIn(max = 480.dp).fillMaxHeight().padding(horizontal = 16.dp)) {
             val visible = queue.take(3)
             // Deepest first, so the top card is drawn last, over the others.
             visible.indices.reversed().forEach { depth ->

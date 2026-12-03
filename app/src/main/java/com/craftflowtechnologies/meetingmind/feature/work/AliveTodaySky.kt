@@ -55,8 +55,10 @@ import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 import com.craftflowtechnologies.meetingmind.ui.theme.WorkAliveColors
 
 /** The sky hero: the day's towers stand on a gradient that follows the time of day. */
-private val SkyHeroHeight = 456.dp
+private val SkyHeroHeight = 404.dp
 private val SkylineBandHeight = 176.dp
+private val SkyHeroHeightQuiet = 300.dp
+private val SkylineBandHeightQuiet = 72.dp
 
 /**
  * The sky behind the Today header. The gradient is [TimeOfDaySky] at the time now; the towers are today's meetings
@@ -80,13 +82,14 @@ internal fun AliveTodaySky(
     val textShadow = Shadow(color = Color.Black.copy(alpha = 0.28f), offset = Offset(0f, 2f), blurRadius = 8f)
 
     Box(
-        modifier.fillMaxWidth().height(SkyHeroHeight)
+        // A day without meetings has no towers, so the sky is shorter and shows only the far city.
+        modifier.fillMaxWidth().height(if (towers.isEmpty()) SkyHeroHeightQuiet else SkyHeroHeight)
             .background(Brush.verticalGradient(listOf(Color(sky.skyTop), Color(sky.skyBottom))))
             .testTag("work_home_sky")
     ) {
         DaySkyline(
             towers = towers, nowMin = nowMin, night = night,
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(SkylineBandHeight),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(if (towers.isEmpty()) SkylineBandHeightQuiet else SkylineBandHeight),
             onTower = { t -> picked = if (picked == t.key) null else t.key }
         )
         if (tower != null) {
@@ -125,10 +128,10 @@ private fun SkyTooltip(t: SkyTower, modifier: Modifier = Modifier) {
             .testTag("work_home_tower_tip"),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(t.title, style = MM.type.caption, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp))
+        Text(t.title, style = MM.type.caption, color = WorkAliveColors.OnScene, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp))
         Text(
             " · " + WorkHomeRules.towerTime(t.startMin, t.endMin) + (if (state.isEmpty()) "" else " · $state"),
-            style = MM.type.caption, color = Color.White, maxLines = 1
+            style = MM.type.caption, color = WorkAliveColors.OnScene, maxLines = 1
         )
     }
 }

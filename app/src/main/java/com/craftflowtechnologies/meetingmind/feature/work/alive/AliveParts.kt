@@ -91,7 +91,7 @@ fun aliveWash(color: Color): Color = if (MM.colors.isDark) color.copy(alpha = 0.
 
 /** Text in [color] that keeps its contrast on the page and on [aliveWash]. */
 @Composable
-fun aliveInk(color: Color): Color = if (MM.colors.isDark) lerp(color, Color.White, 0.45f) else lerp(color, Color.Black, 0.22f)
+fun aliveInk(color: Color): Color = if (MM.colors.isDark) lerp(color, WorkAliveColors.OnScene, 0.45f) else lerp(color, Color.Black, 0.22f)
 
 /**
  * Rises into place once, [index] steps after the first (60 ms apart): fades in from 18 dp below. With reduced motion it

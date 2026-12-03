@@ -108,7 +108,14 @@ class WorkPageScreenshotTest {
         peopleTitle = "People",
         people = if (full) listOf(WorkHomeLink("a", "Priya", "owes you") {}, WorkHomeLink("b", "Sam", "you owe") {}, WorkHomeLink("c", "Alex", null) {}) else emptyList(),
         onAllPeople = {},
-        onAsk = {}
+        onAsk = {},
+        // The day as towers: a recorded stand-up, the review coming up (beacon) and board prep later.
+        towers = if (full) listOf(
+            com.craftflowtechnologies.meetingmind.feature.work.alive.SkyTower("s", 9 * 60, 9 * 60 + 30, "Stand-up", recorded = true),
+            com.craftflowtechnologies.meetingmind.feature.work.alive.SkyTower("r", 11 * 60, 12 * 60, "Acme design review", recorded = false, next = true),
+            com.craftflowtechnologies.meetingmind.feature.work.alive.SkyTower("b", 15 * 60, 16 * 60 + 30, "Board prep", recorded = false)
+        ) else emptyList(),
+        nowMin = 10 * 60 + 35
     )
 
     private val next = WorkNow.Next(

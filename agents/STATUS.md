@@ -2,6 +2,36 @@
 
 Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 53 (`1.0-v53`), Room schema 35.
 
+## Work, alive: the Work vertical redesign (2026-12-03, branch `ccr-105552cf-fosvl8`)
+- **Design:** approved 2026-12-03. Boards and a map to code are in `design/work-alive/` (README). Concept: your day as a skyline. Shared parts are in `feature/work/alive/` (AliveParts, Skyline), and colours in `ui/theme/WorkAliveColors.kt`.
+- **Rebuilt:**
+  - Today: a sky hero with meeting towers, a moment card, promises, swipe-away needs, inbox tray, projects, people, recent, Ask.
+  - Tasks: a ledger header (balance beam, You owe / Owed to you, Late / Due today / This week) over the shared TasksPane, additive only.
+  - Notes: audio cards and pinned paper.
+  - Projects: city, People and Organisations tabs.
+  - Decisions: confirm stamp, in-force timeline.
+  - Project, person and org pages (ContextScreen): building hero, pulse strip, balance.
+  - Prepare: one design for the screen and the sheet.
+  - Wrap-up: a swipe deck, then the done screen.
+  - Inbox and item.
+  - Ask: one design for the screen and the sheet, with numbered sources and "no source, no answer".
+  - Also Brief, Weekly review and Work settings.
+- **Data gaps (left out, not faked):**
+  - Decision "replaced by" links: FindingRow has no supersedes field.
+  - Note length and key moments on Notes cards.
+  - Per-day meeting counts in Weekly review: it uses the recent list.
+  - Week totals on the Friday card: it shows current counts.
+  - A per-event Prepare reminder.
+  - An inline voice recorder in the Inbox: Voice imports a file.
+  - Wrap-up Undo of a dropped change or signal: there is no un-dismiss.
+  - Settings with no store field: nudges, quiet hours, speaker recognition.
+- **Prepare from the Work page:** callers pass no `onRecordInto` or `onOpenNote`, so the sheet there has no Record button and its materials can't be tapped.
+- **Verified:**
+  - `compileDebugKotlin`. Full unit suite: 4893 tests, the 12 known failures, plus `BottomBarTest` and `PersonalHomeStyleTest.personal_home_dark` failing intermittently in the full run; both pass alone and in the run before.
+  - Work screenshot goldens re-recorded and looked at: today, projects, inbox, prepare, wrap-up.
+  - New `SkylineMathTest`.
+- **Not checked on a phone.** The old `ProjectScreen.kt` and `WorkPersonScreen.kt` tab bodies are now only used by a screenshot test. ProfessionalHome (an app home style) is unchanged.
+
 ## Horizon: the new default home (2026-12-02, branch `ccr-105552cf-fosvl8`)
 - **Design:** canvas "MeetingMind: Today home, reimagined". Code: `feature/today/horizon/` (Models, Home, Sky, Cards, Capture); colours in `ui/theme/HorizonColors.kt`.
 - **What:** a living sky for the minute (sun or moon, clouds, stars, tilt parallax), today's events as lanterns on a day path, the companion with tap-through lines, captures as night stars. Below: Up next with a countdown ring (Close the day after dark), Needs you, space portals, stories, Faith (only with Faith on), Circles, recent notes, memory and week, then the five-view calendar. A capture orb: tap for Record, Note, Import, Video; hold to record.

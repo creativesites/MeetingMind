@@ -1,6 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.work
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,7 +90,7 @@ internal fun AliveProjectsCity(
                         attention = t.attention,
                         selected = t.id == selectedId,
                         label = t.label,
-                        modifier = Modifier.fillMaxWidth(0.62f).weight(1f),
+                        modifier = Modifier.fillMaxWidth(0.62f).widthIn(max = 64.dp).weight(1f),
                         onClick = { onSelect(t.id) }
                     )
                     Text(

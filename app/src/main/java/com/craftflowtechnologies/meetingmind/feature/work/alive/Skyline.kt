@@ -292,7 +292,7 @@ fun ProjectBuilding(
             ) {
                 val top = i == 0 && !scaffold
                 drawRoundRect(
-                    brush = Brush.verticalGradient(listOf(lerp(color, Color.White, if (f.fresh) 0.1f else 0.25f), lerp(color, Color.Black, if (f.fresh) 0.1f else 0.2f))),
+                    brush = Brush.verticalGradient(listOf(lerp(color, WorkAliveColors.OnScene, if (f.fresh) 0.1f else 0.25f), lerp(color, Color.Black, if (f.fresh) 0.1f else 0.2f))),
                     cornerRadius = CornerRadius(if (top) 10f else 4f)
                 )
                 if (on) drawRoundRect(WorkAliveColors.OnScene, style = Stroke(5f), cornerRadius = CornerRadius(4f))
@@ -312,7 +312,7 @@ fun ProjectBuilding(
 @Composable
 fun MiniTower(color: Color, modifier: Modifier = Modifier, width: Dp = 34.dp, lit: Float = 1f) {
     Canvas(modifier.size(width, width * 1.35f)) {
-        drawTower(0f, 0f, size.width, size.height, lerp(color, Color.White, 0.2f), lerp(color, Color.Black, 0.15f), lit, WorkAliveColors.SceneGlassStrong, WorkAliveColors.WindowDark, corner = 8f)
+        drawTower(0f, 0f, size.width, size.height, lerp(color, WorkAliveColors.OnScene, 0.2f), lerp(color, Color.Black, 0.15f), lit, WorkAliveColors.SceneGlassStrong, WorkAliveColors.WindowDark, corner = 8f)
     }
 }
 
@@ -331,7 +331,7 @@ fun CityTower(color: Color, activity: Float, open: Int, attention: Boolean, sele
         val h = size.height * (0.35f + activity.coerceIn(0f, 1f) * 0.55f) * build.value * grow
         val top = size.height - h
         val lit = if (open <= 0) 0f else min(1f, 0.25f + open * 0.15f)
-        drawTower(0f, top, size.width, h, lerp(color, Color.White, 0.18f), lerp(color, Color.Black, 0.18f), lit, corner = 8f)
+        drawTower(0f, top, size.width, h, lerp(color, WorkAliveColors.OnScene, 0.18f), lerp(color, Color.Black, 0.18f), lit, corner = 8f)
         if (selected) drawRoundRect(WorkAliveColors.OnScene, Offset(0f, top), Size(size.width, h), CornerRadius(8f), style = Stroke(4f))
         if (attention) {
             val cx = size.width / 2

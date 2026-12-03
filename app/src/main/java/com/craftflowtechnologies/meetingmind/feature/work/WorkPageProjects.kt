@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Text
@@ -269,7 +268,7 @@ private fun ProjectCardRow(p: ProjectCard, status: ProjectStatus, now: Long, sel
         contentPadding = PaddingValues(14.dp)
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            Box(Modifier.padding(top = 2.dp).size(width = 6.dp, height = 40.dp).clip(RoundedCornerShape(3.dp)).background(color))
+            Box(Modifier.padding(top = 2.dp).size(width = 6.dp, height = 40.dp).clip(MM.radius.pill).background(color))
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(p.notebook.name, style = MM.type.heading, color = MM.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 p.org?.takeIf { it.isNotBlank() }?.let {
