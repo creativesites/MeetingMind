@@ -312,6 +312,12 @@ internal fun WorkSettingsContent(s: WorkSettings, onNavigateBack: () -> Unit, se
                         "A reminder to let people know before you record.",
                         s.consentReminder
                     ) { on -> set { it.copy(consentReminder = on) } }
+                    Hairline()
+                    SettingSwitch(
+                        "Recognise voices I have named",
+                        "Stays on this phone. Suggests a name for a voice you named before. Turning it off deletes the voice prints.",
+                        s.recogniseVoices
+                    ) { on -> set { it.copy(recogniseVoices = on) } }
                     Text("Nothing is sent to anyone until you press send.", style = MM.type.caption, color = MM.colors.inkMuted, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                 }
             }
