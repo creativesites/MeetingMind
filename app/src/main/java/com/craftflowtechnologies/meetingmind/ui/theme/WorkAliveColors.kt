@@ -68,4 +68,14 @@ object WorkAliveColors {
     val KindQuestion = Color(0xFF64748B)
     val KindFile = Color(0xFFDC2626)
     val KindRisk = Color(0xFFB45309)
+
+    // AlivePrepare (Prepare, one design for the screen and the sheet): the blue meeting sky behind the hero.
+    val PrepareSkyTop = Color(0xFF4E9FF0)
+    val PrepareSkyMid = Color(0xFF8CC6F6)
+    val PrepareSkyBottom = Color(0xFFDDEFFC)
+    val PrepareSkyTopNight = Color(0xFF0E1A3D)
+    val PrepareSkyMidNight = Color(0xFF1B2B5E)
+    val PrepareSkyBottomNight = Color(0xFF2E3F7C)
+    /** Ink on the blue sky by day. Night uses [OnScene]. */
+    val PrepareSkyInk = Color(0xFF0B1B3A)
 }
