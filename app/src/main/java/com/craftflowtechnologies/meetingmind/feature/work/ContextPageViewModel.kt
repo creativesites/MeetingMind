@@ -117,6 +117,15 @@ class ContextPageViewModel(application: Application) : AndroidViewModel(applicat
     suspend fun meetings(type: ContextType, id: String): List<MeetingRef> =
         context.meetings(type, id).map { MeetingRef(it.id, it.title.ifBlank { "Meeting" }, it.createdAt) }
 
+    /** Takes a remembered fact off a page: its status goes to cancelled. [restoreFact] puts the old status back (Undo). */
+    suspend fun forgetFact(item: ItemEntity) {
+        itemRepo.setStatus(item.id, ItemStatus.CANCELLED)
+    }
+
+    suspend fun restoreFact(item: ItemEntity) {
+        itemRepo.setStatus(item.id, item.itemStatus)
+    }
+
     /** Projects that a person's items are filed under, by id and name. */
     suspend fun projectsTouched(type: ContextType, id: String): List<Pair<String, String>> {
         val ids = context.items(type, id).mapNotNull { it.projectId }.distinct()
