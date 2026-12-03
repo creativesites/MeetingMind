@@ -25,8 +25,9 @@ Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
   - Real week figures: towers per work day in the Weekly review (its figures stay on the last seven days); the Friday card.
   - Inbox: record a voice note in place.
 - **Verified:**
-  - `compileDebugKotlin`. Full unit suite: 4893 tests, the 12 known failures, plus `BottomBarTest` and `PersonalHomeStyleTest.personal_home_dark` failing intermittently in the full run; both pass alone and in the run before.
-  - Work screenshot goldens re-recorded and looked at: today, projects, inbox, prepare, wrap-up.
+  - After the data gaps: full unit suite 4981 tests, only the 12 known failures (Privacy ×2, Gemini ×2, ProcessingScheduler, TranscriptToolEngine, MomentStage, ImportViewModel ×3, NoteEditorUnveilScreenshot, ProcessingScreenshot). A run at 4 workers hit `AppNotIdleException` in 48 unrelated screenshot tests under load; they pass alone and at 2 workers.
+  - New tests: DecisionLinks, WrapUpUndo, WeekTotals, NoteLength, NoteLengthLine, VoicePrints, VoiceNote, QuietHoursAndPrepSwitch.
+  - Work screenshot goldens re-recorded and looked at: today, projects, inbox, prepare, wrap-up; notes again for length and key moments.
   - New `SkylineMathTest`.
 - **Not checked on a phone.** The old `ProjectScreen.kt` and `WorkPersonScreen.kt` tab bodies are now only used by a screenshot test. ProfessionalHome (an app home style) is unchanged.
 
