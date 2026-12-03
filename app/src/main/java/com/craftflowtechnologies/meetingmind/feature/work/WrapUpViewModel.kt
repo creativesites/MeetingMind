@@ -61,6 +61,16 @@ class WrapUpViewModel(
         internal const val KEY_CONFIRMED = "wrapup_confirmed"
         internal const val KEY_ADDED = "wrapup_added"
         internal const val KEY_SETTLED = "wrapup_settled"
+        internal const val KEY_DECIDED = "wrapup_decided"
+
+        internal fun encodeDecided(m: Map<String, Boolean>): String = JSONObject().also { o ->
+            m.forEach { (id, keep) -> o.put(id, keep) }
+        }.toString()
+
+        internal fun decodeDecided(json: String?): Map<String, Boolean> = runCatching {
+            val o = JSONObject(json ?: return emptyMap())
+            o.keys().asSequence().associateWith { o.getBoolean(it) }
+        }.getOrDefault(emptyMap())
 
         /** The route's `meetingId` argument arrives in the [SavedStateHandle]. */
         val Factory: ViewModelProvider.Factory = viewModelFactory {
@@ -129,6 +139,9 @@ class WrapUpViewModel(
     val added: StateFlow<Set<String>> = _added
     private val _settled = MutableStateFlow<Map<String, Settlement>>(decodeSettled(savedState.get<String>(KEY_SETTLED)))
     val settled: StateFlow<Map<String, com.craftflowtechnologies.meetingmind.core.work.Settlement>> = _settled
+    /** The deck's choices, card by card: true kept, false dropped. Kept across a rotation. */
+    private val _decided = MutableStateFlow<Map<String, Boolean>>(decodeDecided(savedState.get<String>(KEY_DECIDED)))
+    val decided: StateFlow<Map<String, Boolean>> = _decided
 
     private fun dismissedIds() = com.craftflowtechnologies.meetingmind.core.work.WrapUpSignals.dismissed(getApplication(), meetingId)
 
@@ -148,6 +161,10 @@ class WrapUpViewModel(
     fun addSignal(id: String) { _added.value = _added.value + id; savedState[KEY_ADDED] = ArrayList(_added.value) }
     fun dismissSignal(id: String) = act { com.craftflowtechnologies.meetingmind.core.work.WrapUpSignals.dismiss(getApplication(), meetingId, id) }
     fun settle(id: String, s: com.craftflowtechnologies.meetingmind.core.work.Settlement) { _settled.value = _settled.value + (id to s); savedState[KEY_SETTLED] = encodeSettled(_settled.value) }
+    /** Takes an extra signal back out of the kept set, for the deck's undo. */
+    fun removeSignal(id: String) { _added.value = _added.value - id; savedState[KEY_ADDED] = ArrayList(_added.value) }
+    fun decide(id: String, keep: Boolean) { _decided.value = _decided.value + (id to keep); savedState[KEY_DECIDED] = encodeDecided(_decided.value) }
+    fun undecide(id: String) { _decided.value = _decided.value - id; savedState[KEY_DECIDED] = encodeDecided(_decided.value) }
 
     private fun choices() = com.craftflowtechnologies.meetingmind.core.work.WrapUpChoices(
         changes = _confirmed.value, add = _added.value, dismissed = dismissedIds(), settled = _settled.value
