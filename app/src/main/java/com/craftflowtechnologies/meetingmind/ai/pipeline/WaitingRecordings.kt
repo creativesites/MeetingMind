@@ -36,7 +36,10 @@ object WaitingRecordings {
         val database = MeetMindDatabase.getInstance(app)
         val waiting = database.meetingDao().getMeetingsWithStatus(MeetingStatus.MODEL_REQUIRED.name)
         if (waiting.isEmpty()) return
-        val installed = AsrModelResolver.installedIds(LocalModelStorage(app))
+        val storage = LocalModelStorage(app)
+        // Hearing needs both pieces: retrying with one of them still missing would only fail again.
+        if (!storage.isInstalled(ModelCatalog.sileroVad.id)) return
+        val installed = AsrModelResolver.installedIds(storage)
         val ramMb = AsrModelResolver.ramMbOf(DeviceCapabilityDetector.detect(app).totalRamGb)
         toRetry(waiting) { language -> AsrModelResolver.resolve(installed, null, language, ramMb) != null }.forEach { meeting ->
             ProcessingScheduler.enqueue(app, meeting.id, meeting.audioFilePath, meeting.durationMs.takeIf { it > 0 })

@@ -88,7 +88,8 @@ fun UsageAlertHost(onOpenPlans: (PaywallTrigger) -> Unit, onSetUpPhone: () -> Un
     val usage by UsageMeter.state.collectAsState()
     val billing = Billing.gateway
     val owned by billing.entitlements.collectAsState()
-    val setup by SetupGuide.observe(context).collectAsState(initial = null)
+    val setupFlow = remember(context) { SetupGuide.observe(context) }
+    val setup by setupFlow.collectAsState(initial = null)
     var showing by remember { mutableStateOf<PaywallTrigger?>(null) }
     val saved = prefs
 
