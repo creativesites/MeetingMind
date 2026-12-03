@@ -48,13 +48,16 @@ object ProcessingScheduler {
     /**
      * Queues processing for [meetingId] unless it is already queued or running, and returns the
      * work id either way. Settings (engines, models, Internet mode) are read now, at queue time.
+     * [processingProfile] overrides the Internet-mode setting for this run only (a redo the person
+     * asked to run on the phone or with internet AI); the worker still keeps confidential work local.
      */
     suspend fun enqueue(
         context: Context,
         meetingId: String,
         audioPath: String? = null,
         durationMs: Long? = null,
-        expectedSpeakerCount: Int? = null
+        expectedSpeakerCount: Int? = null,
+        processingProfile: com.craftflowtechnologies.meetingmind.core.model.ProcessingProfile? = null
     ): UUID? {
         activeWork(context, meetingId)?.let { return it.id }
 
@@ -100,7 +103,7 @@ object ProcessingScheduler {
             MeetingProcessingWorker.KEY_RECORDING_TITLE to meeting.title,
             MeetingProcessingWorker.KEY_CLEANUP_MODE to prefs.transcriptCleanupMode.name,
             MeetingProcessingWorker.KEY_DIARIZATION_STRATEGY to prefs.diarizationStrategy.name,
-            MeetingProcessingWorker.KEY_PROCESSING_PROFILE to prefs.processingProfile.name
+            MeetingProcessingWorker.KEY_PROCESSING_PROFILE to (processingProfile ?: prefs.processingProfile).name
         )
         val request = OneTimeWorkRequestBuilder<MeetingProcessingWorker>()
             .setInputData(input)
