@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.faith
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.craftflowtechnologies.meetingmind.ui.theme.forTheme
 import com.craftflowtechnologies.meetingmind.ui.theme.OnInk
 import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceBase
@@ -133,7 +134,8 @@ fun FaithScreen(
     onOpenFellowship: () -> Unit = {}
 ) {
     var assistantOpen by remember { mutableStateOf(false) }
-    var noteToDelete by remember { mutableStateOf<Note?>(null) }
+    // By id, so the question survives rotation and a note deleted elsewhere closes it.
+    var noteToDeleteId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val create = com.craftflowtechnologies.meetingmind.feature.create.rememberCreateController()
     com.craftflowtechnologies.meetingmind.feature.create.CreateHost(create)
     if (assistantOpen) {
@@ -143,26 +145,28 @@ fun FaithScreen(
     val extras: FaithExtrasViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val bibleVm: com.craftflowtechnologies.meetingmind.feature.bible.BibleHomeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { extras.refresh(); bibleVm.refresh() }
-    val bible by bibleVm.state.collectAsState()
-    val plans by extras.plans.collectAsState()
-    val people by extras.people.collectAsState()
-    val votd by viewModel.verseOfTheDay.collectAsState()
-    val devotional by viewModel.todayDevotional.collectAsState()
-    val devotionalProfile by viewModel.devotionalProfile.collectAsState()
+    val bible by bibleVm.state.collectAsStateWithLifecycle()
+    val plans by extras.plans.collectAsStateWithLifecycle()
+    val people by extras.people.collectAsStateWithLifecycle()
+    val votd by viewModel.verseOfTheDay.collectAsStateWithLifecycle()
+    val devotional by viewModel.todayDevotional.collectAsStateWithLifecycle()
+    val devotionalProfile by viewModel.devotionalProfile.collectAsStateWithLifecycle()
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    val requests by viewModel.openRequests.collectAsState()
-    val answered by viewModel.answeredCount.collectAsState()
-    val onThisDay by viewModel.onThisDay.collectAsState()
-    val journey by viewModel.journey.collectAsState()
-    val themes by viewModel.themes.collectAsState()
-    val notes by viewModel.faithNotes.collectAsState()
-    val allScripture by viewModel.allScripture.collectAsState()
-    val collections by viewModel.collections.collectAsState()
-    val media by viewModel.media.collectAsState()
-    val memory by viewModel.memoryVerse.collectAsState()
+    val requests by viewModel.openRequests.collectAsStateWithLifecycle()
+    val answered by viewModel.answeredCount.collectAsStateWithLifecycle()
+    val onThisDay by viewModel.onThisDay.collectAsStateWithLifecycle()
+    val journey by viewModel.journey.collectAsStateWithLifecycle()
+    val themes by viewModel.themes.collectAsStateWithLifecycle()
+    val notes by viewModel.faithNotes.collectAsStateWithLifecycle()
+    val allScripture by viewModel.allScripture.collectAsStateWithLifecycle()
+    val collections by viewModel.collections.collectAsStateWithLifecycle()
+    val media by viewModel.media.collectAsStateWithLifecycle()
+    val memory by viewModel.memoryVerse.collectAsStateWithLifecycle()
     var themeSheet by remember { mutableStateOf<String?>(null) }
 
-    val startOfToday = remember { java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }
+    // Keyed by the date, so "prayed today" resets at midnight on a page left open.
+    val todayDate = com.craftflowtechnologies.meetingmind.core.ui.rememberToday()
+    val startOfToday = remember(todayDate) { todayDate.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }
     val state = FaithHomeState(
         place = bible.place, start = bible.start, today = bible.today,
         devotional = devotional?.devotional?.let { t ->
@@ -229,7 +233,7 @@ fun FaithScreen(
         onPrayed = { extras.prayed(it) },
         onAnswered = { viewModel.markAnswered(it, onOpenNote) },
         onOpenNote = onOpenNote,
-        onDeleteNote = { noteToDelete = it },
+        onDeleteNote = { noteToDeleteId = it.id },
         onOpenPlans = onOpenPlans,
         onMarkPlanRead = { plans.firstOrNull { !it.finished }?.let { p -> extras.setDone(p.plan, p.nextUnread ?: p.dayFor(extras.today), true) } }
     )
@@ -309,9 +313,9 @@ fun FaithScreen(
         }
     )
 
-    noteToDelete?.let { note ->
+    noteToDeleteId?.let { id -> notes.firstOrNull { it.id == id } ?: state.recent.firstOrNull { it.id == id } }?.let { note ->
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { noteToDelete = null },
+            onDismissRequest = { noteToDeleteId = null },
             containerColor = SurfaceBase,
             title = { Text("Delete ${note.workflow.displayName}?") },
             text = { Text("“${note.title.ifBlank { note.workflow.displayName }}” will be moved to Trash. You can restore it anytime.", color = InkSecondary) },
@@ -319,12 +323,12 @@ fun FaithScreen(
                 androidx.compose.material3.TextButton(
                     onClick = {
                         viewModel.trashNote(note.id)
-                        noteToDelete = null
+                        noteToDeleteId = null
                     }
                 ) { Text("Move to Trash", color = Danger, fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { noteToDelete = null }) { Text("Cancel", color = InkSecondary) }
+                androidx.compose.material3.TextButton(onClick = { noteToDeleteId = null }) { Text("Cancel", color = InkSecondary) }
             }
         )
     }
@@ -376,8 +380,8 @@ private fun FaithNoteRow(note: Note, showYear: Boolean = false, onDelete: (() ->
             )
         }
         if (onDelete != null) {
-            IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Filled.DeleteOutline, contentDescription = "Delete", tint = InkMuted, modifier = Modifier.size(18.dp))
+            IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
+                Icon(Icons.Filled.DeleteOutline, contentDescription = "Delete ${note.title.ifBlank { note.workflow.displayName }}", tint = InkMuted, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.width(4.dp))
         }

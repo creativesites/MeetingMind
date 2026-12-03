@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
@@ -177,25 +176,15 @@ data class ChatBubbleColors(
 fun chatBubbleColors(mine: Boolean): ChatBubbleColors {
     val c = MM.colors
     return if (mine) {
-        if (c.isDark) {
-            ChatBubbleColors(
-                container = lerp(c.surfaceRaised, c.ink, 0.12f),
-                content = c.ink,
-                secondary = c.inkSecondary,
-                quoteFill = c.ink.copy(alpha = 0.08f),
-                quoteBar = c.inkSecondary,
-                link = c.ink
-            )
-        } else {
-            ChatBubbleColors(
-                container = lerp(c.canvas, c.ink, 0.92f),
-                content = c.onInk,
-                secondary = c.onInk.copy(alpha = 0.72f),
-                quoteFill = c.onInk.copy(alpha = 0.12f),
-                quoteBar = c.onInk.copy(alpha = 0.72f),
-                link = c.onInk
-            )
-        }
+        // Mine wear the accent in both themes (light text on indigo by day, dark text on periwinkle by night).
+        ChatBubbleColors(
+            container = c.accent,
+            content = c.onAccent,
+            secondary = c.onAccent.copy(alpha = 0.72f),
+            quoteFill = c.onAccent.copy(alpha = 0.12f),
+            quoteBar = c.onAccent.copy(alpha = 0.72f),
+            link = c.onAccent
+        )
     } else {
         ChatBubbleColors(
             container = if (c.isDark) c.surfaceRaised else c.surface,

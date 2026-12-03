@@ -18,6 +18,7 @@ import com.craftflowtechnologies.meetingmind.core.model.RecordingType
 import com.craftflowtechnologies.meetingmind.core.scripture.ScriptureReferenceParser
 import com.craftflowtechnologies.meetingmind.core.ui.EntryPoints
 import com.craftflowtechnologies.meetingmind.core.ui.EntryKind
+import com.craftflowtechnologies.meetingmind.ui.theme.FaithPhase
 import com.craftflowtechnologies.meetingmind.ui.theme.MeetMindTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
@@ -51,7 +52,10 @@ class FaithScreenshotTest {
         eventDate = null, pinned = false, isPrivate = false, status = status, answeredAt = null, metadata = emptyMap(), plainText = ""
     )
 
+    private val week = (6 downTo 0).map { WeekDay(java.time.LocalDate.of(2026, 12, 3).minusDays(it.toLong()), kept = it in setOf(0, 1, 3, 5)) }
+
     private val populated = FaithHomeState(
+        week = week,
         place = ref("John 3:16"),
         today = TodayReading(ref("Psalm 23"), listOf("A psalm of trust, short enough to read slowly.", "Good for a day that feels full.")),
         devotional = FaithDevotionalLine("Rest in the middle of the work", "Matthew 11:28-30", written = true),
@@ -69,15 +73,15 @@ class FaithScreenshotTest {
     )
     private val firstTime = FaithHomeState(start = ref("John 1"), today = populated.today)
 
-    private fun shot(name: String, state: FaithHomeState, dark: Boolean = false) {
-        compose.setContent { MeetMindTheme(darkTheme = dark) { FaithHomeContent(state, FaithHomeActions()) } }
+    private fun shot(name: String, state: FaithHomeState, dark: Boolean = false, phase: FaithPhase = FaithPhase.DAWN) {
+        compose.setContent { MeetMindTheme(darkTheme = dark) { FaithHomeContent(state, FaithHomeActions(), phase = phase, animate = false) } }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/faith_home_$name.png")
     }
 
     @Test fun `the reading line sits under Today's devotional and writes one with AI`() {
         var wrote = 0
-        compose.setContent { MeetMindTheme { FaithHomeContent(populated, FaithHomeActions(onWriteDevotionalWithAi = { wrote++ })) } }
+        compose.setContent { MeetMindTheme { FaithHomeContent(populated, FaithHomeActions(onWriteDevotionalWithAi = { wrote++ }), phase = FaithPhase.DAWN, animate = false) } }
         compose.onNodeWithTag("faith_reading_line").assertExists()
         compose.onNodeWithText("Reading: Morning and Evening").assertExists()
         compose.onNodeWithTag("faith_write_ai").performClick()
@@ -88,12 +92,15 @@ class FaithScreenshotTest {
     @Test fun `populated light`() = shot("populated_light", populated)
     @Test fun `populated dark`() = shot("populated_dark", populated, dark = true)
     @Test fun `first time light`() = shot("first_time_light", firstTime)
+    @Test fun `night light`() = shot("night_light", populated, phase = FaithPhase.NIGHT)
+    @Test fun `night dark`() = shot("night_dark", populated, dark = true, phase = FaithPhase.NIGHT)
+    @Test fun `dusk light`() = shot("dusk_light", populated, phase = FaithPhase.DUSK)
 
     /** Every Faith entry the registry lists as shown here is on screen under its registry label. */
     @Test fun `the home shows the registry labels and the writing tiles open notes`() {
         val written = mutableListOf<RecordingType>()
         val state = mutableStateOf(populated)
-        compose.setContent { MeetMindTheme { FaithHomeContent(state.value, FaithHomeActions(onWrite = { written += it })) } }
+        compose.setContent { MeetMindTheme { FaithHomeContent(state.value, FaithHomeActions(onWrite = { written += it }), phase = FaithPhase.DAY, animate = false) } }
         compose.waitForIdle()
         val shown = listOf(
             EntryPoints.faithBible, EntryPoints.faithGuideMe, EntryPoints.faithJustRead, EntryPoints.faithDevotional, EntryPoints.faithPray,
