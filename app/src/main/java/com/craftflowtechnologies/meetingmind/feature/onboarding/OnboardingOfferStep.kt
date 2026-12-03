@@ -142,7 +142,7 @@ internal fun OnboardingOfferStep(
                 onStartFree, Modifier.padding(top = MM.space.s)
             )
             Text(
-                fine, style = MM.type.secondary, color = PaywallColors.OnSkySoft, textAlign = TextAlign.Center,
+                fine, style = MM.type.secondary, color = PaywallColors.TowerBase, textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = MM.space.s)
             )
         }
