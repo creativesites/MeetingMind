@@ -1,6 +1,13 @@
 # Status
 
-Updated: 2026-12-02. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 53 (`1.0-v53`), Room schema 35.
+Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 53 (`1.0-v53`), Room schema 35.
+
+## Your phone's AI: local model guidance (2026-12-03, branch `ccr-1bf922a7-c023v3`)
+- **Approved design:** canvas "MeetingMind — Local AI setup redesign" (artifact `1aaea407-2a01-4d10-ae68-9eaf041c6947`). Founder approved the picks: Hearing also fetches Who spoke; when the allowance runs out and the phone is ready, recordings finish on the phone and it's said once; the page is called "Your phone's AI"; the person's own companion speaks.
+- **One brain (`core/setup`):** `SetupGuide` counts all three jobs (Hearing, Who spoke, Thinking); one speech model is "1 of 3 ready", not ready. Hearing counts only with a model that hears the recording language; one that can't is named (`PartStatus.notForLanguage`), kept, and another is suggested. Each job knows the model doing it (`inUse`), so any model counts. `ModelWords` gives every model plain words. `PhoneAiGuide` decides the home guide: nothing when ready, card when something's missing, quiet chip in Internet mode, card at 80% of the allowance, takeover when it's used up, a one-time notice when the phone has taken over.
+- **Page (`feature/phoneai`):** "Your phone's AI" replaces Setup guide and AI Engine (`Routes.PHONE_AI`, `Routes.phoneAi(job)`; old `models` and `setup` routes land here). Companion line, three job cards, Get what's missing, choose sheet per job (language fit, phone fit, Use this / Get), On this phone with Remove, Internet mode, For the curious.
+- **Everywhere else:** `PhoneAiGuideHost` sits under the greeting on all seven home styles; Settings › AI starts with one "Your phone's AI" row with live status. The usage warning only claims the phone can carry on when it can, and offers "Set up my phone". Recordings waiting for Hearing re-run on their own when a speech model finishes (`WaitingRecordings`). Model-needed messages name Hearing.
+- **Open:** not checked on a phone. The "can't hear <language>" wording is on the page, home and record banner, not yet on stopped notes. Notes already made without Thinking or Who spoke are not rewritten after those arrive. `SetupCard` in `SetupUi.kt` is unused.
 
 ## Notes redesign N1–N7 (2026-12-02, branch `ccr-1bf922a7-c023v3`)
 - **Approved design:** canvas "MeetingMind: Notes redesign" (artifact `0e61b0dd-3ef7-4d6c-9a81-e1e3de666570`). Founder approved the defaults: keep the chosen companion; open on Notes (Transcript for Dictation and Journal, then the person's own choice per type); copy "as said"; offer Tidy.
