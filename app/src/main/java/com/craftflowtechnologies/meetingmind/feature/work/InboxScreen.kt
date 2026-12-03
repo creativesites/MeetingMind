@@ -1,6 +1,8 @@
 package com.craftflowtechnologies.meetingmind.feature.work
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -10,6 +12,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -136,6 +139,7 @@ import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveTitle
 import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveTopBar
 import com.craftflowtechnologies.meetingmind.feature.work.alive.MiniTower
 import com.craftflowtechnologies.meetingmind.feature.work.alive.aliveInitials
+import com.craftflowtechnologies.meetingmind.core.audio.VoiceNoteRecorder
 import com.craftflowtechnologies.meetingmind.feature.work.inbox.InboxCaptureTiles
 import com.craftflowtechnologies.meetingmind.feature.work.inbox.InboxEmptyState
 import com.craftflowtechnologies.meetingmind.feature.work.inbox.InboxFiledRow
@@ -144,6 +148,10 @@ import com.craftflowtechnologies.meetingmind.feature.work.inbox.InboxItemScreen
 import com.craftflowtechnologies.meetingmind.feature.work.inbox.InboxRules
 import com.craftflowtechnologies.meetingmind.feature.work.inbox.InboxUndo
 import com.craftflowtechnologies.meetingmind.feature.work.inbox.InboxUndoKind
+import com.craftflowtechnologies.meetingmind.feature.work.inbox.VoiceNoteMachine
+import com.craftflowtechnologies.meetingmind.feature.work.inbox.VoiceNoteRules
+import com.craftflowtechnologies.meetingmind.feature.work.inbox.VoiceNoteState
+import com.craftflowtechnologies.meetingmind.feature.work.inbox.VoiceNoteStrip
 
 /**
  * Filter categories for the Work Inbox: All · Files · Voice · Links · No match yet · Filed. [NEEDS_ACTION] is kept for
@@ -202,6 +210,9 @@ fun InboxScreen(
     var showCaptureTextSheet by remember { mutableStateOf(false) }
     var undo by remember { mutableStateOf<InboxUndo?>(null) }
     val companionShown = rememberCompanionVisible(CompanionPage.HOME)
+    val voiceRecorder = remember(context) { VoiceNoteRecorder(context.applicationContext) }
+    var voice by remember { mutableStateOf<VoiceNoteState>(VoiceNoteState.Idle) }
+    val voiceRecording = voice is VoiceNoteState.Recording
 
     // Files picked from the device. Voice notes and video are transcribed; PDFs and images are read on the phone.
     val filePicker = rememberLauncherForActivityResult(
@@ -215,6 +226,82 @@ fun InboxScreen(
                     Toast.LENGTH_SHORT
                 ).show()
             }
+        }
+    }
+
+    // A voice note is kept in the inbox with one Undo. It goes through the same add path as an imported audio file.
+    fun startVoice() {
+        val target = voiceRecorder.newClipFile()
+        if (voiceRecorder.start(target)) {
+            voice = VoiceNoteMachine.start(voice)
+        } else {
+            Toast.makeText(context, "Couldn't start the microphone", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Stops the note and keeps it. [atLimit] only changes the Undo line: the note ended itself at ten minutes.
+    fun stopVoice(atLimit: Boolean) {
+        val clip = voiceRecorder.stop()
+        voice = VoiceNoteMachine.stop(voice, clip?.file?.absolutePath, clip?.durationMs ?: 0L)
+        if (clip == null) {
+            Toast.makeText(context, "Nothing was recorded", Toast.LENGTH_SHORT).show()
+        } else {
+            viewModel.addVoiceNoteToInbox(clip) { id ->
+                if (id != null) {
+                    undo = InboxUndo(id, InboxUndoKind.VOICE, if (atLimit) "Voice note added at 10 minutes" else "Voice note added")
+                } else {
+                    Toast.makeText(context, "Couldn't add the voice note", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        voice = VoiceNoteMachine.reset(voice)
+    }
+
+    fun cancelVoice() {
+        voiceRecorder.cancel()
+        voice = VoiceNoteMachine.reset(VoiceNoteMachine.cancel(voice))
+    }
+
+    // Microphone permission is asked only when the person taps Voice note. Denied, the old import path is offered.
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            startVoice()
+        } else {
+            Toast.makeText(context, "Microphone is off. Pick a voice file instead.", Toast.LENGTH_LONG).show()
+            filePicker.launch(arrayOf("audio/*", "video/*"))
+        }
+    }
+
+    fun onVoiceTap() {
+        if (voiceRecording) return
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            startVoice()
+        } else {
+            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    // The timer moves on while a note records, and stops it on its own at the ten-minute limit.
+    LaunchedEffect(voiceRecording) {
+        while (voiceRecording) {
+            val elapsed = voiceRecorder.elapsedMs()
+            voice = VoiceNoteMachine.tick(voice, elapsed)
+            if (VoiceNoteRules.isAtLimit(elapsed)) {
+                stopVoice(atLimit = true)
+                break
+            }
+            delay(250)
+        }
+    }
+
+    // Leaving the screen while recording keeps what was recorded: it is saved to the inbox, never thrown away.
+    DisposableEffect(Unit) {
+        onDispose {
+            if (voiceRecorder.isRecording) {
+                val clip = voiceRecorder.stop()
+                if (clip != null) viewModel.addVoiceNoteToInbox(clip)
+            }
+            voiceRecorder.release()
         }
     }
 
@@ -273,6 +360,7 @@ fun InboxScreen(
             when (current.kind) {
                 InboxUndoKind.DISMISS -> viewModel.restoreInbox(current.itemId)
                 InboxUndoKind.FILE -> viewModel.unfileInbox(current.itemId)
+                InboxUndoKind.VOICE -> viewModel.undoVoiceNote(current.itemId)
             }
         }
         if (undo == current) undo = null
@@ -360,7 +448,14 @@ fun InboxScreen(
             onFilter = { activeFilter = it },
             companionSlot = if (companionShown) ({ ZuriSlot(CompanionPage.HOME, 36.dp) }) else null,
             onNavigateBack = onNavigateBack,
-            onVoice = { filePicker.launch(arrayOf("audio/*", "video/*")) },
+            onVoice = { onVoiceTap() },
+            voiceSlot = if (voiceRecording) ({
+                VoiceNoteStrip(
+                    elapsedMs = (voice as? VoiceNoteState.Recording)?.elapsedMs ?: 0L,
+                    onStop = { stopVoice(atLimit = false) },
+                    onCancel = { cancelVoice() }
+                )
+            }) else null,
             onScan = { scan() },
             onPaste = { showCaptureTextSheet = true },
             onFile = { filePicker.launch(arrayOf("*/*")) },
@@ -779,7 +874,8 @@ internal fun InboxListContent(
     onFileItem: (InboxItemEntity, Filing) -> Unit,
     onChange: (InboxItemEntity) -> Unit,
     onDismiss: (InboxItemEntity) -> Unit,
-    transcribeFor: (InboxItemEntity) -> (() -> Unit)?
+    transcribeFor: (InboxItemEntity) -> (() -> Unit)?,
+    voiceSlot: (@Composable () -> Unit)? = null
 ) {
     val visibleOpen = remember(openItems, activeFilter) {
         if (activeFilter == InboxFilter.FILED) emptyList() else openItems.filter { InboxRules.chipMatches(activeFilter, it) }
@@ -831,6 +927,12 @@ internal fun InboxListContent(
                     onPaste = onPaste,
                     onFile = onFile
                 )
+            }
+
+            if (voiceSlot != null) {
+                item(key = "voice-recording") {
+                    Box(Modifier.padding(top = 12.dp)) { voiceSlot() }
+                }
             }
 
             item(key = "filters") {

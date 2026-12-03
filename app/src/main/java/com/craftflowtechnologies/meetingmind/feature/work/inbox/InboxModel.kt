@@ -16,7 +16,7 @@ import com.craftflowtechnologies.meetingmind.feature.work.InboxLinkedMeeting
 data class InboxStateLine(val text: String, val problem: Boolean = false)
 
 /** Something the person can undo right after it happened. */
-enum class InboxUndoKind { DISMISS, FILE }
+enum class InboxUndoKind { DISMISS, FILE, VOICE }
 
 data class InboxUndo(val itemId: String, val kind: InboxUndoKind, val message: String)
 

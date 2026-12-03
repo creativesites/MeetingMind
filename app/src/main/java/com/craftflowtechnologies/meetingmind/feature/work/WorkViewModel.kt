@@ -326,6 +326,30 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
         val added = runCatching { inbox.add(parts) { com.craftflowtechnologies.meetingmind.core.work.ShareIn.copy(getApplication(), it) } }.getOrDefault(emptyList())
         added.forEach { runCatching { proposeInbox(it) } }
     }
+    /**
+     * Adds a voice note the inbox recorder saved. It takes the same path as an audio file imported from the picker: an
+     * AUDIO item, then one proposal. The clip is already in the inbox folder, so it is not copied again. [onAdded] gets
+     * the new item's id, or null when it could not be added.
+     */
+    fun addVoiceNoteToInbox(clip: com.craftflowtechnologies.meetingmind.core.audio.VoiceClip, onAdded: (String?) -> Unit = {}) = viewModelScope.launch {
+        val part = com.craftflowtechnologies.meetingmind.core.work.SharedPart(
+            kind = com.craftflowtechnologies.meetingmind.core.work.InboxKind.AUDIO,
+            uri = android.net.Uri.fromFile(clip.file).toString(),
+            title = "Voice note",
+            mime = "audio/mp4",
+            source = "Voice note",
+            durationMs = clip.durationMs
+        )
+        val added = runCatching {
+            inbox.add(listOf(part)) {
+                com.craftflowtechnologies.meetingmind.core.work.CopiedFile(clip.file.absolutePath, clip.file.name, durationMs = clip.durationMs)
+            }
+        }.getOrDefault(emptyList())
+        added.forEach { runCatching { proposeInbox(it) } }
+        onAdded(added.firstOrNull()?.id)
+    }
+    /** Undoes [addVoiceNoteToInbox]: removes the item and its file. */
+    fun undoVoiceNote(itemId: String) = viewModelScope.launch { inbox.removeAdded(itemId) }
     /** Imports a single file URI (e.g. a WhatsApp voice note, video, or PDF) directly into the Work Inbox. */
     fun importUriToInbox(uri: android.net.Uri, sourceHint: String? = null, onAdded: (Int) -> Unit = {}) = viewModelScope.launch {
         // A file the picker handed over can become unreadable (permission revoked, provider gone): add nothing, don't crash.
