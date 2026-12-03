@@ -83,7 +83,9 @@ fun CalmHome(
     onOpenStories: (StoryKind?) -> Unit,
     onOpenLearn: () -> Unit = {},
     onCustomize: () -> Unit,
-    onNavigateBottomNav: (com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination) -> Unit
+    onNavigateBottomNav: (com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination) -> Unit,
+    /** The local-AI guide, under the header. */
+    phoneAiGuide: @Composable () -> Unit = {}
 ) {
     val create = rememberCreateController()
     CreateHost(create)
@@ -132,6 +134,9 @@ fun CalmHome(
                     today = today, home = ModeHome.CALM, tile = tile, listState = listState, inboxCount = 0,
                     onSearch = onSearch, onInbox = onOpenInbox, onOpenDevotional = onOpenDevotional
                 )
+            }
+            item(key = "phone_ai") {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) { phoneAiGuide() }
             }
 
             // The quick-access row: every home-level feature, in every mode.

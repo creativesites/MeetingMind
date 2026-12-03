@@ -3,6 +3,7 @@ package com.craftflowtechnologies.meetingmind.feature.today
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -12,7 +13,10 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
 import com.craftflowtechnologies.meetingmind.core.datastore.UserPreferencesManager
+import com.craftflowtechnologies.meetingmind.core.setup.GuideLevel
 import com.craftflowtechnologies.meetingmind.core.setup.SetupGuide
+import com.craftflowtechnologies.meetingmind.ai.cloud.UsageState
+import com.craftflowtechnologies.meetingmind.feature.phoneai.PhoneAiGuideView
 import com.craftflowtechnologies.meetingmind.ui.theme.MeetMindTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.flow.first
@@ -28,7 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Home on day one: record up front, the setup card, getting started, and the tour. */
+/** Home on day one: record up front, the local-AI guide under the greeting, getting started, and the tour. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi", sdk = [34])
@@ -56,15 +60,23 @@ class HomeStartTest {
         compose.setContent {
             MeetMindTheme { androidx.compose.runtime.CompositionLocalProvider(com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionForceCanvas provides true, com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionReducedMotion provides true) {
                 TodayScreen(vm, onOpenNote = {}, onOpenProcessing = {}, onRecord = { recorded++ }, onRecordType = {}, onRecordEvent = { _, _, _, _ -> },
-                    onSearch = {}, onNavigateBottomNav = {}, setup = thinkingOnly, onSetUp = { setUp++ })
+                    onSearch = {}, onNavigateBottomNav = {},
+                    phoneAiGuide = {
+                        PhoneAiGuideView(
+                            level = GuideLevel.CARD, setup = thinkingOnly, usage = UsageState(),
+                            onOpen = {}, onGet = { setUp++ }, onLater = {}, onHideChip = {}, onOk = {}
+                        )
+                    })
             }}
         }
         settle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/home_new_user.png")
         compose.onNodeWithTag("home_record").performClick()
-        // YouTube notes and the spaces row sit above the setup card, so it starts below the fold.
-        compose.onNodeWithTag("today_list").performScrollToNode(hasTestTag("setup_one_tap"))
-        compose.onNodeWithTag("setup_one_tap").performClick()
+        // The guide says what this phone still needs (Hearing is missing: recordings have no transcript yet).
+        compose.onNodeWithText("Get Hearing so recordings", substring = true)
+        // YouTube notes and the spaces row sit above the guide, so it can start below the fold.
+        compose.onNodeWithTag("today_list").performScrollToNode(hasTestTag("phone_ai_get"))
+        compose.onNodeWithTag("phone_ai_get").performClick()
         assertEquals(1, recorded); assertEquals(1, setUp)
         assertTrue(vm.gettingStarted.value?.isNew == true)
     }
@@ -74,7 +86,7 @@ class HomeStartTest {
         compose.setContent {
             MeetMindTheme { androidx.compose.runtime.CompositionLocalProvider(com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionForceCanvas provides true, com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionReducedMotion provides true) {
                 TodayScreen(vm, onOpenNote = {}, onOpenProcessing = {}, onRecord = {}, onRecordType = {}, onRecordEvent = { _, _, _, _ -> },
-                    onSearch = {}, onNavigateBottomNav = {}, setup = SetupGuide.compute(8f, { false }), tourEnabled = true)
+                    onSearch = {}, onNavigateBottomNav = {}, tourEnabled = true)
             }}
         }
         settle()

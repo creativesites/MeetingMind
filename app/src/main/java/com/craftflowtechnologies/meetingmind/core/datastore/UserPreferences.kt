@@ -114,7 +114,15 @@ data class AppPreferencesState(
     val paywallDismissals: Int = 0,
     val firstResultOfferShown: Boolean = false,
     /** The last usage warning shown ("<period end>:<level>"), so each level is shown once a period. */
-    val usageWarned: String? = null
+    val usageWarned: String? = null,
+    /** The home guide's Internet-mode chip was closed for good (until the allowance nears its limit). */
+    val phoneAiChipHidden: Boolean = false,
+    /** The period tag ("<period end>") the near-limit card was closed in. */
+    val phoneAiNearLimitSeen: String? = null,
+    /** The period tag the "allowance used up, phone took over" notice was OK'd in. */
+    val phoneAiSwitchedSeen: String? = null,
+    /** The takeover card is a small chip until this time (epoch ms), after "Later". */
+    val phoneAiTakeoverShrunkUntil: Long = 0L
 )
 
 enum class HomeHeroDisplayMode {
@@ -194,6 +202,10 @@ class UserPreferencesManager(private val context: Context) {
     private val PAYWALL_DISMISSALS = intPreferencesKey("paywall_dismissals")
     private val FIRST_RESULT_OFFER_SHOWN = booleanPreferencesKey("first_result_offer_shown")
     private val USAGE_WARNED = stringPreferencesKey("usage_warned")
+    private val PHONE_AI_CHIP_HIDDEN = booleanPreferencesKey("phone_ai_chip_hidden")
+    private val PHONE_AI_NEAR_LIMIT_SEEN = stringPreferencesKey("phone_ai_near_limit_seen")
+    private val PHONE_AI_SWITCHED_SEEN = stringPreferencesKey("phone_ai_switched_seen")
+    private val PHONE_AI_TAKEOVER_SHRUNK_UNTIL = androidx.datastore.preferences.core.longPreferencesKey("phone_ai_takeover_shrunk_until")
     private val WORK_SETTINGS = stringPreferencesKey("work_settings")
     private val PULSE_SEEN_AT = androidx.datastore.preferences.core.longPreferencesKey("pulse_seen_at")
 
@@ -332,7 +344,11 @@ class UserPreferencesManager(private val context: Context) {
             paywallLastShownAt = prefs[PAYWALL_LAST_SHOWN] ?: 0L,
             paywallDismissals = prefs[PAYWALL_DISMISSALS] ?: 0,
             firstResultOfferShown = prefs[FIRST_RESULT_OFFER_SHOWN] ?: false,
-            usageWarned = prefs[USAGE_WARNED]
+            usageWarned = prefs[USAGE_WARNED],
+            phoneAiChipHidden = prefs[PHONE_AI_CHIP_HIDDEN] ?: false,
+            phoneAiNearLimitSeen = prefs[PHONE_AI_NEAR_LIMIT_SEEN],
+            phoneAiSwitchedSeen = prefs[PHONE_AI_SWITCHED_SEEN],
+            phoneAiTakeoverShrunkUntil = prefs[PHONE_AI_TAKEOVER_SHRUNK_UNTIL] ?: 0L
         )
     }
 
@@ -357,6 +373,26 @@ class UserPreferencesManager(private val context: Context) {
 
     suspend fun markUsageWarned(tag: String) {
         context.dataStore.edit { it[USAGE_WARNED] = tag }
+    }
+
+    /** The home guide's chip: closed for good (true), or back (false). */
+    suspend fun setPhoneAiChipHidden(hidden: Boolean) {
+        context.dataStore.edit { it[PHONE_AI_CHIP_HIDDEN] = hidden }
+    }
+
+    /** "Later" on the near-limit card, for this period tag. */
+    suspend fun setPhoneAiNearLimitSeen(tag: String) {
+        context.dataStore.edit { it[PHONE_AI_NEAR_LIMIT_SEEN] = tag }
+    }
+
+    /** OK on the switched notice, for this period tag. */
+    suspend fun setPhoneAiSwitchedSeen(tag: String) {
+        context.dataStore.edit { it[PHONE_AI_SWITCHED_SEEN] = tag }
+    }
+
+    /** "Later" on the takeover: it shrinks to the chip until this time. */
+    suspend fun setPhoneAiTakeoverShrunkUntil(epochMs: Long) {
+        context.dataStore.edit { it[PHONE_AI_TAKEOVER_SHRUNK_UNTIL] = epochMs }
     }
 
     suspend fun recordPaywallDismissed() {

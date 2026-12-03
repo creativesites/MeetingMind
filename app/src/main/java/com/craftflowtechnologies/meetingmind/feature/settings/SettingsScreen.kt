@@ -826,8 +826,9 @@ private fun SettingBody(id: SettingId, env: SettingsEnv) {
         SettingId.RECIPES -> SettingsNavRow("Recipes & automation", "Post-meeting actions, tasks and review triggers", a.onOpenRecipes)
 
         SettingId.PLAN_USAGE -> PlanAndUsageRow(a.onOpenSubscription)
-        SettingId.SETUP_GUIDE -> SettingsNavRow("Setup guide", "What the app needs to transcribe and summarise, and one tap to get it", a.onOpenSetup)
-        SettingId.AI_ENGINE -> SettingsNavRow("AI Engine", "On-device models: download, pause, resume or remove", a.onNavigateToModels)
+        // Folded into the "Your phone's AI" row below; the registry keeps the key, nothing is drawn for it.
+        SettingId.SETUP_GUIDE -> Unit
+        SettingId.AI_ENGINE -> PhoneAiSettingsRow(a.onNavigateToModels)
         SettingId.GEMINI_KEY -> {
             val tierMode by com.craftflowtechnologies.meetingmind.core.billing.TieringModeStore.mode.collectAsState()
             val owned by com.craftflowtechnologies.meetingmind.core.billing.Billing.gateway.entitlements.collectAsState()
@@ -1465,6 +1466,15 @@ internal object GeminiKeyProbe {
 }
 
 /** The plan, this month's managed-cloud use, and (debug only) the closed-testing switch. */
+/** "Your phone's AI": the one row for offline setup, its subtitle live from the setup state. */
+@Composable
+private fun PhoneAiSettingsRow(onOpen: () -> Unit) {
+    val setupVm: com.craftflowtechnologies.meetingmind.feature.setup.SetupViewModel =
+        androidx.lifecycle.viewmodel.compose.viewModel(viewModelStoreOwner = LocalContext.current as androidx.activity.ComponentActivity)
+    val setup by setupVm.state.collectAsState()
+    SettingsNavRow("Your phone's AI", com.craftflowtechnologies.meetingmind.core.setup.PhoneAiGuide.settingsSubtitle(setup), onOpen)
+}
+
 @Composable
 private fun PlanAndUsageRow(onOpen: () -> Unit) {
     val context = LocalContext.current
