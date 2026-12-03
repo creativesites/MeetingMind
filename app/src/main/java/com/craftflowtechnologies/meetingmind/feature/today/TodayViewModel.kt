@@ -117,6 +117,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     val activeJobs: StateFlow<List<ProcessingJobEntity>> = database.processingJobDao().getActiveJobs()
+        .catch { emit(emptyList()) } // a closed or failing database must not crash Home
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** The latest notes, newest first, for the Everyday home's "Recent notes". */

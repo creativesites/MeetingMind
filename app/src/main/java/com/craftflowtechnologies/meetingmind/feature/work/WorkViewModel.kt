@@ -128,7 +128,7 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
      */
     val recentWork: StateFlow<List<WorkRecent.Row>> = combine(
         database.workDao().observeRecentWorkMeetings(WorkRecent.types, System.currentTimeMillis() - WorkRecent.DAYS * 86_400_000L, WorkRecent.READ),
-        database.processingJobDao().getActiveJobs(),
+        database.processingJobDao().getActiveJobs().catch { emit(emptyList()) },
         toReview
     ) { meetings, jobs, review ->
         WorkRecent.rows(meetings, jobs.associate { it.meetingId to it.progressPercent }, review.map { it.meetingId }.toSet(), System.currentTimeMillis())
