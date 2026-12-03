@@ -266,7 +266,7 @@ class ProcessingViewModel(application: Application) : AndroidViewModel(applicati
                             currentStageIndex = 1,
                             isComplete = true,
                             modelRequired = true,
-                            modelRequiredMessage = "Download the offline speech recognition model to transcribe this recording on your device."
+                            modelRequiredMessage = "Waiting for Hearing. Add it and this recording finishes on its own."
                         )
                     } else if (status == MeetingStatus.ERROR.name) {
                         // The work finishes "successfully" even when the recording failed (so the
@@ -640,11 +640,11 @@ internal fun ProcessingRunning(
             when {
                 state.modelRequired -> OutcomeCard(
                     title = "The recording is saved",
-                    message = state.modelRequiredMessage ?: "Transcribing on this phone needs the offline speech model. Download it, or switch to Internet mode in Settings.",
+                    message = state.modelRequiredMessage ?: "Waiting for Hearing. Add it, or use Internet mode in Settings.",
                     // Always a way to run it again (Internet mode may be on, or a model may have landed).
                     // Shown even when the companion's line carries a fix: that fix is the download, never the retry.
                     primary = "Try again" to onRetry,
-                    secondary = "Get a speech model" to onGetModel
+                    secondary = "Get Hearing" to onGetModel
                 )
                 state.error != null -> OutcomeCard(
                     title = "The recording is saved",

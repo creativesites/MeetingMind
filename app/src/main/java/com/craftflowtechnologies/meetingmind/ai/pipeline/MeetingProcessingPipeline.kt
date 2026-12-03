@@ -495,14 +495,19 @@ class MeetingProcessingPipeline(
                     val needsPhoneModel = phoneModelMissing && youtubeParsed == null
                     val cloudFailed = (cloudReady || youtubeParsed != null) && cloudWords == null && !needsPhoneModel
                     val message = if (needsPhoneModel) {
-                        "Google's AI couldn't finish this recording${cloudDegradedReason?.let { " ($it)" } ?: ""}. " +
-                            "Download an offline speech model to transcribe it on this phone."
+                        // Used up is the common reason: say so, rather than a bare "couldn't finish".
+                        if (com.craftflowtechnologies.meetingmind.ai.cloud.UsageMeter.state.value.atLimit) {
+                            "Your cloud allowance ran out before this one finished. Add Hearing and your phone will finish it."
+                        } else {
+                            "Google's AI couldn't finish this recording${cloudDegradedReason?.let { " ($it)" } ?: ""}. " +
+                                "Add Hearing and your phone will finish it."
+                        }
                     } else if (cloudFailed) {
                         "Google's AI couldn't transcribe this ${if (youtubeParsed != null) "YouTube video" else "recording"}. ${cloudDegradedReason ?: "No reason was given."}"
                     } else asrResult.describeFailure() ?: "Local speech recognition is unavailable."
                     val isCrash = !needsPhoneModel && (asrResult is AiResult.Failed || cloudFailed)
                     updateJob(
-                        step = if (isCrash) "Failed" else "Speech recognition model required",
+                        step = if (isCrash) "Failed" else "Waiting for Hearing",
                         percent = 100,
                         stage = ProcessingStage.FAILED,
                         failed = isCrash,

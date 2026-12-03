@@ -70,7 +70,7 @@ object WorkRecent {
             Kind.SAVED -> "Notes not made yet · tap to make them"
             Kind.TO_REVIEW -> "Ready · check its tasks and decisions"
             Kind.READY -> listOfNotNull(dayLabel(m.createdAt, now), minutes(m.durationMs)).joinToString(" · ")
-            Kind.NEEDS_YOU -> if (m.status == MeetingStatus.MODEL_REQUIRED.name) "Needs a model to make notes · the audio is safe" else "Didn't finish · tap to try again"
+            Kind.NEEDS_YOU -> if (m.status == MeetingStatus.MODEL_REQUIRED.name) "Waiting for Hearing · the audio is safe" else "Didn't finish · tap to try again"
         }
         return Row(m.id, m.noteId, m.title.ifBlank { "Untitled recording" }, kind, line)
     }

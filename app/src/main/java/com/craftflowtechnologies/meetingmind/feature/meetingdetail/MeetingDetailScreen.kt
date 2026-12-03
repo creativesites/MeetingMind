@@ -1348,7 +1348,7 @@ fun MeetingDetailScreen(
                         com.craftflowtechnologies.meetingmind.feature.moments.FailureCompanion(modelsMissing = true)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Speech recognition model required",
+                                text = "Waiting for Hearing",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = WarningAmber
@@ -1357,7 +1357,7 @@ fun MeetingDetailScreen(
                                 text = if (asrModelInstalled) {
                                     "A speech model is installed now. Transcribe this meeting on your device."
                                 } else {
-                                    "Get a speech model, or switch to Internet mode, then try again. The audio is safe."
+                                    "Add Hearing and this recording becomes a note on its own. Or switch to Internet mode. The audio is safe."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -1388,7 +1388,7 @@ fun MeetingDetailScreen(
                                     },
                                     modifier = Modifier.testTag("meeting_model_retry")
                                 ) { Text("Try again") }
-                                TextButton(onClick = onNavigateToModels) { Text("Models") }
+                                TextButton(onClick = onNavigateToModels) { Text("Get Hearing") }
                             }
                         }
                     }

@@ -379,7 +379,7 @@ object AppNotifications {
     fun processingFinished(context: Context, meetingId: String, title: String, outcome: Outcome, detail: String? = null) {
         val (heading, text, link) = when (outcome) {
             Outcome.READY -> Triple("$title is ready.", null, DeepLink.Recording(meetingId))
-            Outcome.NEEDS_MODEL -> Triple("Recording saved", "Install the speech model to transcribe “$title”.", DeepLink.Models)
+            Outcome.NEEDS_MODEL -> Triple("Recording saved", "Waiting for Hearing. Tap to get it; the recording finishes on its own.", DeepLink.Models)
             Outcome.NEEDS_LANGUAGE_MODEL -> Triple(
                 "Transcript ready",
                 "“$title” has its words, but no summary or action items. Download a language model to get them.",

@@ -1569,7 +1569,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                         }
                     }
                 },
-                onNavigateToModels = { navController.navigate(Routes.MODELS) }
+                onNavigateToModels = { navController.navigate(Routes.phoneAi(com.craftflowtechnologies.meetingmind.core.setup.SetupPart.HEAR)) }
             )
         }
 
@@ -1589,7 +1589,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             MeetingDetailScreen(
                 viewModel = vm,
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateToModels = { navController.navigate(Routes.MODELS) },
+                onNavigateToModels = { navController.navigate(Routes.phoneAi(com.craftflowtechnologies.meetingmind.core.setup.SetupPart.HEAR)) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                 onTranscribe = { transcribeMeetingId, audioPath, durationMs ->
                     navController.navigate(Routes.processingRoute(transcribeMeetingId, audioPath, durationMs))
@@ -1719,7 +1719,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
 
     // A once-a-period heads-up when the managed cloud allowance is nearly or fully used.
     com.craftflowtechnologies.meetingmind.feature.paywall.UsageAlertHost(
-        onOpenPlans = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) { launchSingleTop = true } }
+        onOpenPlans = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) { launchSingleTop = true } },
+        onSetUpPhone = { navController.navigate(Routes.phoneAi()) { launchSingleTop = true } }
     )
 
     // The minimised processing screen, on the main tabs and in the notes library.
