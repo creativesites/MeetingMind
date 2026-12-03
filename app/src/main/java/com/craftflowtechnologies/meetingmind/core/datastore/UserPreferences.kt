@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -113,8 +114,16 @@ data class AppPreferencesState(
     val paywallLastShownAt: Long = 0,
     val paywallDismissals: Int = 0,
     val firstResultOfferShown: Boolean = false,
+    /** Uninvited triggers that may be shown only once ever (PaywallTrigger names), see PaywallPolicy. */
+    val paywallOnceShown: Set<String> = emptySet(),
+    /** When each uninvited offer was shown (epoch ms), for the weekly limit and the 30-day cap. */
+    val paywallUninvitedShownAt: List<Long> = emptyList(),
+    /** Uninvited offers are paused until this time (epoch ms) after three dismissals in a row. Zero means not paused. */
+    val paywallPausedUntil: Long = 0,
     /** The last usage warning shown ("<period end>:<level>"), so each level is shown once a period. */
-    val usageWarned: String? = null
+    val usageWarned: String? = null,
+    /** The end (epoch ms) of the free trial whose in-app card the person kept on "Keep Pro"; 0 when none. */
+    val trialCardDismissedFor: Long = 0
 )
 
 enum class HomeHeroDisplayMode {
@@ -193,7 +202,11 @@ class UserPreferencesManager(private val context: Context) {
     private val PAYWALL_LAST_SHOWN = androidx.datastore.preferences.core.longPreferencesKey("paywall_last_shown_at")
     private val PAYWALL_DISMISSALS = intPreferencesKey("paywall_dismissals")
     private val FIRST_RESULT_OFFER_SHOWN = booleanPreferencesKey("first_result_offer_shown")
+    private val PAYWALL_ONCE_SHOWN = stringSetPreferencesKey("paywall_once_shown")
+    private val PAYWALL_UNINVITED_SHOWN = stringSetPreferencesKey("paywall_uninvited_shown_at")
+    private val PAYWALL_PAUSED_UNTIL = androidx.datastore.preferences.core.longPreferencesKey("paywall_paused_until")
     private val USAGE_WARNED = stringPreferencesKey("usage_warned")
+    private val TRIAL_CARD_DISMISSED_FOR = longPreferencesKey("trial_card_dismissed_for")
     private val WORK_SETTINGS = stringPreferencesKey("work_settings")
     private val PULSE_SEEN_AT = androidx.datastore.preferences.core.longPreferencesKey("pulse_seen_at")
 
@@ -334,7 +347,11 @@ class UserPreferencesManager(private val context: Context) {
             paywallLastShownAt = prefs[PAYWALL_LAST_SHOWN] ?: 0L,
             paywallDismissals = prefs[PAYWALL_DISMISSALS] ?: 0,
             firstResultOfferShown = prefs[FIRST_RESULT_OFFER_SHOWN] ?: false,
-            usageWarned = prefs[USAGE_WARNED]
+            paywallOnceShown = prefs[PAYWALL_ONCE_SHOWN] ?: emptySet(),
+            paywallUninvitedShownAt = (prefs[PAYWALL_UNINVITED_SHOWN] ?: emptySet()).mapNotNull { it.toLongOrNull() }.sorted(),
+            paywallPausedUntil = prefs[PAYWALL_PAUSED_UNTIL] ?: 0L,
+            usageWarned = prefs[USAGE_WARNED],
+            trialCardDismissedFor = prefs[TRIAL_CARD_DISMISSED_FOR] ?: 0L
         )
     }
 
@@ -349,20 +366,50 @@ class UserPreferencesManager(private val context: Context) {
         }
     }
 
-    /** An unasked paywall was shown now. [firstResult] marks the one-time first-result offer as used. */
-    suspend fun markPaywallShown(nowMs: Long, firstResult: Boolean) {
+    /**
+     * An offer for [trigger] was put in front of the person at [nowMs]. Uninvited triggers are also added to the
+     * history the caps read, and once-ever triggers are marked used. Use [PaywallGate.markShown] rather than this.
+     */
+    suspend fun markPaywallShown(nowMs: Long, trigger: com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger) {
         context.dataStore.edit {
             it[PAYWALL_LAST_SHOWN] = nowMs
-            if (firstResult) it[FIRST_RESULT_OFFER_SHOWN] = true
+            if (trigger == com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger.FIRST_RESULT) it[FIRST_RESULT_OFFER_SHOWN] = true
+            if (trigger in com.craftflowtechnologies.meetingmind.core.billing.PaywallPolicy.ONCE_EVER) {
+                it[PAYWALL_ONCE_SHOWN] = (it[PAYWALL_ONCE_SHOWN] ?: emptySet()) + trigger.name
+            }
+            if (trigger.uninvited) {
+                it[PAYWALL_UNINVITED_SHOWN] = (it[PAYWALL_UNINVITED_SHOWN] ?: emptySet()) + nowMs.toString()
+            }
         }
+    }
+
+    /** "Keep Pro" on the trial card: that trial's card stays hidden (a later trial shows its own card). */
+    suspend fun dismissTrialCard(trialEndsAtMs: Long) {
+        context.dataStore.edit { it[TRIAL_CARD_DISMISSED_FOR] = trialEndsAtMs }
     }
 
     suspend fun markUsageWarned(tag: String) {
         context.dataStore.edit { it[USAGE_WARNED] = tag }
     }
 
-    suspend fun recordPaywallDismissed() {
-        context.dataStore.edit { it[PAYWALL_DISMISSALS] = (it[PAYWALL_DISMISSALS] ?: 0) + 1 }
+    /**
+     * An offer was closed without buying. Dismissals count in a row; the third pauses uninvited offers for
+     * [com.craftflowtechnologies.meetingmind.core.billing.PaywallPolicy.PAUSE_MS] and starts the count again.
+     */
+    suspend fun recordPaywallDismissed(nowMs: Long = System.currentTimeMillis()) {
+        context.dataStore.edit {
+            val outcome = com.craftflowtechnologies.meetingmind.core.billing.PaywallPolicy.afterDismissal(it[PAYWALL_DISMISSALS] ?: 0, nowMs)
+            it[PAYWALL_DISMISSALS] = outcome.consecutive
+            outcome.pausedUntilMs?.let { until -> it[PAYWALL_PAUSED_UNTIL] = until }
+        }
+    }
+
+    /** The person opened an offer and tapped buy, or bought: dismissals in a row and any pause are cleared. */
+    suspend fun markPaywallEngaged() {
+        context.dataStore.edit {
+            it[PAYWALL_DISMISSALS] = 0
+            it.remove(PAYWALL_PAUSED_UNTIL)
+        }
     }
 
     suspend fun setSampleViewed(viewed: Boolean) {

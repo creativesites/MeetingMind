@@ -5,6 +5,18 @@ Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
 ## v59 (2026-12-03): launch fixes on v58
 - v58 plus the S20+ review fixes (`fb693c51`: tiers on, 70% resume loop ends, proxy errors named, Faith/Work tiles, status bar icons, Create sheet) and the proxy fix (`494bd63c`: online AI works again). Version 59 (`1.0-v59`).
 
+## Paywall redesign, timing and the 14-day trial (2026-12-03, branch `ccr-105552cf-fosvl8`)
+- **Design:** approved 2026-12-03, boards in `design/paywall/` (README). Concept: your own skyline, one tower per recording kept.
+- **Decided:** a 14-day free trial on the yearly Pro plan at launch (the old "no trial at launch" is struck out in `docs/ONBOARDING_PAYWALL_SPEC.md`), with our own reminder 2 days before it ends. Play setup steps in `docs/RELEASE_BILLING_SETUP.md`.
+- **Built:**
+  - Paywall (`feature/paywall/`: PaywallScreen, PaywallSheets, PaywallSky, PaywallProof, PaywallCopy): dusk sky with the person's real recordings as towers, a proof line from real counts, three honest outcomes per space, yearly and monthly side by side, the trial path, More plans sheet, exit sheet, Welcome screen, and a feature preview first when opened from a Pro feature (`PaywallFeature` on the route).
+  - Moments (`PaywallMoments.kt`, `UsageWarning.kt`, `WeeklyReviewOffer.kt`): first-notes card after ~10 s of reading, allowance-used sheet with free paths (no pop-up at 80 % any more), weekly-review line, church trigger, second look on Home, feature ids at every Pro call site.
+  - Onboarding offer (`feature/onboarding/OnboardingOffer*.kt`): Free and Pro side by side at the end of onboarding.
+  - Trial card and payment-problem banner on the Horizon home (`HorizonBillingCard.kt`); trial reminder notification (`core/billing/TrialReminder.kt`).
+  - Timing caps in `PaywallPolicy` / `PaywallGate` / `PaywallSession` (rules in `docs/PAYWALL_TIMING.md`).
+- **Not done:** the Play `free-trial` offer is not created in the console. The Work Today has no trial card (Horizon only). The Learning and Personal extras are sold through `PREMIUM_ACTION` call sites, not `Capability` gates. **Not checked on a phone.**
+
+
 ## v58 (2026-12-03): Faith and Circles refresh + Work, alive merged
 - **Merged:** ccr-4eced482-bn5f1l (Faith sky home, Bible card, praying-for candles, reading-plan path, Circles list/home/covers refresh; see its section below) and ccr-105552cf-fosvl8 (Work, alive: Today sky, Inbox voice notes, Wrap-up card deck, context pages, Brief, Weekly review figures, Prepare reminders, named voices off by default).
 - **Conflicts:** Brief, Context, Work settings and Wrap-up took the Work redesign. The app menu button is now drawn by Work's shared `AliveTopBar` (`showMenu`, default on) and added to the redesigned Brief, Context, Wrap-up and Today sky headers; AppMenuHeaderGuardTest accepts `AliveTopBar`.

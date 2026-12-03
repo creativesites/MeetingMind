@@ -164,6 +164,7 @@ fun HorizonHome(
     val layers by viewModel.layers.collectAsState()
     val calendarOn by viewModel.calendarOn.collectAsState()
     val now by viewModel.now.collectAsState()
+    val entitlements by com.craftflowtechnologies.meetingmind.core.billing.Billing.gateway.entitlements.collectAsState()
     val todayItems by viewModel.today.collectAsState()
     val recentNotes by viewModel.recentNotes.collectAsState()
     val tasksVm: TasksViewModel = viewModel()
@@ -473,6 +474,11 @@ fun HorizonHome(
                         }
                     }; index++
                 }
+
+                // A free trial in its last two days, or a payment to fix: shown under the sky, above the rest of Home.
+                item(key = "billing") {
+                    HorizonBillingCard(entitlements, now, companionSettings.form, Modifier.padding(horizontal = 16.dp).padding(top = 12.dp))
+                }; index++
 
                 if (showSetup) {
                     item(key = "setup") {

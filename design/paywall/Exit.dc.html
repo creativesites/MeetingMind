@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Closing the paywall</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+@keyframes exUp{from{transform:translateY(80px);opacity:0}to{transform:none;opacity:1}}
+.ex-up{animation:exUp .45s cubic-bezier(.2,.8,.2,1) both}
+.ex-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;border-radius:27px;cursor:pointer;font:700 16px Outfit,sans-serif;text-decoration:none;box-sizing:border-box}
+@media (prefers-reduced-motion: reduce){.ex-up{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: #F4F6FB; font-family: Inter, system-ui, sans-serif; color: #0F172A">
+  <!-- the app underneath: the notes the person just made -->
+  <div aria-hidden="true" style="padding: 20px 18px; opacity: .55">
+    <div style="font: 700 24px Outfit, sans-serif">Design review</div>
+    <div style="margin-top: 6px; font: 500 13px Inter, sans-serif; color: #475569">Today · 32 min · 4 people</div>
+    <div style="margin-top: 18px; height: 88px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E2E8F0"></div>
+    <div style="margin-top: 10px; height: 140px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E2E8F0"></div>
+    <div style="margin-top: 10px; height: 110px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E2E8F0"></div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(10,14,40,.45)"></div>
+
+  <section class="ex-up" role="dialog" aria-label="Before you go" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 26px 26px 0 0; padding: 10px 20px 18px">
+    <div aria-hidden="true" style="width: 40px; height: 4px; border-radius: 2px; background: #CBD5E1; margin: 0 auto 14px"></div>
+    <div style="display: flex; align-items: center; gap: 12px">
+      <dc-import name="Zuri" size="{{ 52 }}" accent="#7C5CE0" mood="idle" badge="{{ false }}" hint-size="52px,52px"></dc-import>
+      <h1 style="margin: 0; flex: 1; font: 700 22px/1.2 Outfit, sans-serif">No problem. Here's what stays free.</h1>
+    </div>
+    <ul style="list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+      <sc-for list="{{free}}" as="f" hint-placeholder-count="3">
+        <li style="display: flex; align-items: center; gap: 10px; font: 500 14px Inter, sans-serif"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0E7A4E" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>{{f}}</li>
+      </sc-for>
+    </ul>
+
+    <div style="margin-top: 16px; padding: 14px; border-radius: 18px; background: #F5F3FF; border: 1px solid #DDD6FE">
+      <div style="font: 700 14.5px Inter, sans-serif">{{offerTitle}}</div>
+      <div style="margin-top: 3px; font: 500 13px/1.4 Inter, sans-serif; color: #475569">{{offerSub}}</div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px">
+      <a href="Welcome.dc.html" class="ex-btn" style="background: #4F46E5; color: #FFFFFF; border: 0">{{offerCta}}</a>
+      <a href="Paywall.dc.html" class="ex-btn" style="background: #FFFFFF; color: #0F172A; border: 2px solid #CBD5E1">Keep using free</a>
+    </div>
+    <p style="margin: 10px 0 0; text-align: center; font: 500 12px Inter, sans-serif; color: #475569">{{fine}}</p>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"trial":{"editor":"boolean","default":false},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const trial = !!this.props.trial;
+    return {
+      free: ['Recording and notes on this phone, no limit', 'Your monthly cloud allowance', 'Everything you have already made'],
+      offerTitle: trial ? 'Or try Pro for 7 days, free' : 'Or try a month first',
+      offerSub: trial ? 'We remind you on day 5. Cancel before day 7 and you pay nothing.' : 'One month of Pro for $12.99. Keep it or cancel, no yearly commitment.',
+      offerCta: trial ? 'Start 7 free days' : 'Try one month, $12.99',
+      fine: trial ? 'Then $99.99 a year. Cancel any time in Google Play.' : 'Renews monthly until you cancel in Google Play.'
+    };
+  }
+}
+</script>
+</body>
+</html>

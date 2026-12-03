@@ -74,6 +74,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.craftflowtechnologies.meetingmind.R
+import com.craftflowtechnologies.meetingmind.core.billing.PaywallGate
+import com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger
 import com.craftflowtechnologies.meetingmind.core.common.DeviceCapabilityDetector
 import com.craftflowtechnologies.meetingmind.core.companion.CompanionForm
 import com.craftflowtechnologies.meetingmind.core.companion.CompanionRoster
@@ -177,7 +179,8 @@ class OnboardingViewModel(
     private fun goTo(step: OnboardingStep) { moved = true; _step.value = step; persist() }
 
     private fun persist() {
-        val step = _step.value.name
+        // The offer is not a step a restart can return to: a killed app resumes at the step before it.
+        val step = (if (_step.value == OnboardingStep.OFFER) stepsFor(_route.value).last() else _step.value).name
         val route = _route.value.name
         val spaces = _spaces.value.map { it.name }.toSet()
         viewModelScope.launch { runCatching { prefs.saveOnboardingProgress(ONBOARDING_VERSION, step, route, spaces, emptySet()) } }
@@ -269,6 +272,49 @@ class OnboardingViewModel(
         goTo(step)
     }
 
+    /** The end-of-onboarding offer, once the gate allowed it at the finish. Null when it is not shown. */
+    private val _offer = MutableStateFlow<OnboardingOffer?>(null)
+    val offer: StateFlow<OnboardingOffer?> = _offer.asStateFlow()
+    /** Where the finish was going when the offer appeared: its buttons carry on there. */
+    private var offerDestination: (() -> Unit)? = null
+    /** True once the finish has started, so a second tap (or a second way out of the last step) does nothing. */
+    private var finishing = false
+
+    /**
+     * The finish of onboarding, for every route and every way out of the last step. The end-of-onboarding offer comes
+     * first when the paywall gate allows it; otherwise this is [completeOnboarding] straight away.
+     */
+    fun finishOnboarding(onCompleted: () -> Unit) {
+        if (finishing) return
+        finishing = true
+        viewModelScope.launch {
+            val offer = loadOnboardingOffer(getApplication())
+            if (offer == null) {
+                completeOnboarding(onCompleted)
+            } else {
+                PaywallGate.markShown(getApplication(), PaywallTrigger.ONBOARDING)
+                offerDestination = onCompleted
+                _offer.value = offer
+                goTo(OnboardingStep.OFFER)
+            }
+        }
+    }
+
+    /** "Start N free days of Pro" (or "Start with Pro"): finish, then the paywall opens over the destination. */
+    fun chooseOfferPro(openPaywall: () -> Unit) {
+        val destination = offerDestination ?: return
+        offerDestination = null
+        completeOnboarding { destination(); openPaywall() }
+    }
+
+    /** "Start free": the offer is closed without buying, and onboarding finishes as it always did. */
+    fun chooseOfferFree() {
+        val destination = offerDestination ?: return
+        offerDestination = null
+        viewModelScope.launch { PaywallGate.markDismissed(getApplication()) }
+        completeOnboarding(destination)
+    }
+
     fun next(steps: List<OnboardingStep>, finish: () -> Unit) {
         if (_step.value == OnboardingStep.COMPANION) commitCompanion()
         returnTo?.let { target ->
@@ -277,7 +323,7 @@ class OnboardingViewModel(
         }
         val advance = {
             val i = steps.indexOf(_step.value)
-            if (i < 0 || i >= steps.lastIndex) completeOnboarding(finish) else goTo(steps[i + 1])
+            if (i < 0 || i >= steps.lastIndex) finishOnboarding(finish) else goTo(steps[i + 1])
         }
         // Zuri's first reveal is part of onboarding: leaving the example before its notes appeared still plays it.
         if (_step.value == OnboardingStep.SAMPLE && !helloPlanned) playHello(_sampleKind.value, then = advance) else advance()
@@ -416,9 +462,11 @@ fun OnboardingScreen(
     onFinishOnboarding: () -> Unit,
     onRecordNow: () -> Unit = onFinishOnboarding,
     /** Picked "On this phone": onboarding ends on the guided on-device setup instead of Home. */
-    onSetUpOnDevice: () -> Unit = onFinishOnboarding
+    onSetUpOnDevice: () -> Unit = onFinishOnboarding,
+    /** Opens the paywall for [PaywallTrigger.ONBOARDING]: the end-of-onboarding offer's Pro button. */
+    onOpenPaywall: (PaywallTrigger) -> Unit = {}
 ) {
-    AlwaysLight { OnboardingContent(viewModel, onFinishOnboarding, onRecordNow, onSetUpOnDevice) }
+    AlwaysLight { OnboardingContent(viewModel, onFinishOnboarding, onRecordNow, onSetUpOnDevice, onOpenPaywall) }
 }
 
 @Composable
@@ -426,7 +474,8 @@ private fun OnboardingContent(
     viewModel: OnboardingViewModel,
     onFinishOnboarding: () -> Unit,
     onRecordNow: () -> Unit,
-    onSetUpOnDevice: () -> Unit
+    onSetUpOnDevice: () -> Unit,
+    onOpenPaywall: (PaywallTrigger) -> Unit
 ) {
     val step by viewModel.step.collectAsState()
     val route by viewModel.route.collectAsState()
@@ -438,7 +487,8 @@ private fun OnboardingContent(
     val companion by viewModel.companion.collectAsState()
     val pack by viewModel.phonePack.collectAsState()
     val youTube = com.craftflowtechnologies.meetingmind.feature.importing.LocalYouTubeSheet.current
-    val steps = stepsFor(route)
+    val offer by viewModel.offer.collectAsState()
+    val steps = stepsWithOffer(stepsFor(route), offer != null)
     val index = steps.indexOf(step).coerceAtLeast(0)
     val finish = when {
         route == EntryRoute.RECORD -> onRecordNow
@@ -451,118 +501,131 @@ private fun OnboardingContent(
     val motion = MM.motion
 
     Box(Modifier.fillMaxSize().testTag("onboarding")) {
-        // Paper, with the accent's soft light at the top; it runs under the transparent system bars.
-        LightBackdrop()
+        val shownOffer = offer
+        if (step == OnboardingStep.OFFER && shownOffer != null) {
+            OnboardingOfferStep(
+                companion = companion,
+                offer = shownOffer,
+                total = steps.size - 1,
+                onStartPro = { viewModel.chooseOfferPro { onOpenPaywall(PaywallTrigger.ONBOARDING) } },
+                onStartFree = viewModel::chooseOfferFree
+            )
+        } else {
+            // Paper, with the accent's soft light at the top; it runs under the transparent system bars.
+            LightBackdrop()
 
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
-            if (step == OnboardingStep.WELCOME) {
-                var showLanguagePicker by rememberSaveable { mutableStateOf(false) }
-                val currentLanguageTag by viewModel.appLanguage.collectAsState()
-                val activeLang = AppLanguage.fromTag(currentLanguageTag)
-                val displayLabel = activeLang?.nativeName ?: stringResource(R.string.settings_language_follow_system)
-
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = MM.space.l, vertical = MM.space.s),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    LanguagePill(displayLabel) { showLanguagePicker = true }
-                }
-
-                if (showLanguagePicker) {
-                    OnboardingLanguageDialog(
-                        currentTag = currentLanguageTag,
-                        onSelect = { tag ->
-                            viewModel.setAppLanguage(tag)
-                            showLanguagePicker = false
-                        },
-                        onDismiss = { showLanguagePicker = false }
-                    )
-                }
-            } else {
-                // Back, then the progress through the steps after the welcome.
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = MM.space.xs, vertical = MM.space.xs),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = { back() }, modifier = Modifier.testTag("onboarding_back_btn")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back), tint = c.ink)
-                    }
-                    val total = (steps.size - 1).coerceAtLeast(1)
-                    PathProgress(
-                        index = (index - 1).coerceIn(0, total - 1), total = total, form = companion,
-                        description = stringResource(R.string.onboarding_progress_step, index.coerceIn(1, total), total),
-                        modifier = Modifier.weight(1f).padding(horizontal = MM.space.m)
-                    )
-                    // Balances the back button, so the path sits in the middle.
-                    Spacer(Modifier.width(MMSize.minTouch))
-                }
-            }
-            AnimatedContent(
-                targetState = step,
-                transitionSpec = {
-                    // A short slide in the direction of travel; a cut when animations are off (the motion tokens snap).
-                    val dir = if (forward) 1 else -1
-                    (slideInHorizontally(motion.enter()) { it / 6 * dir } + fadeIn(motion.enter())) togetherWith
-                        (slideOutHorizontally(motion.standard()) { -it / 6 * dir } + fadeOut(motion.quick()))
-                },
-                label = "step", modifier = Modifier.weight(1f)
-            ) { s ->
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = MM.space.xl)) {
-                    when (s) {
-                        OnboardingStep.WELCOME -> Welcome(companion)
-                        OnboardingStep.COMPANION -> {
-                            CompanionPickStep(companion, viewModel::setCompanion, userName = userName)
-                            CompanionNameField(companion, userName, viewModel::setUserName)
-                        }
-                        OnboardingStep.SPACES -> SpacesStep(spaces, viewModel::toggleSpace, form = companion, userName = userName)
-                        OnboardingStep.SAMPLE -> SampleStep(
-                            kind = sampleKind, onKind = viewModel::setSampleKind,
-                            onViewed = { viewModel.playHello(sampleKind) },
-                            onRecordInstead = { forward = true; viewModel.startRecordNow() },
-                            form = companion
-                        )
-                        OnboardingStep.SETUP -> SetupStep(pack, setup, viewModel::setSetup)
-                        OnboardingStep.READY -> ReadyStepWithAccount(companion, userName, spaces, setup, pack) { forward = false; viewModel.edit(it) }
-                    }
-                }
-            }
-            // One main action per step, pinned above the navigation bar.
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = MM.space.xl).padding(top = MM.space.m, bottom = MM.space.l),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
                 if (step == OnboardingStep.WELCOME) {
-                    GlowButton(stringResource(R.string.onboarding_button_get_started), "onboarding_next_btn", Modifier.fillMaxWidth()) {
-                        forward = true; viewModel.startSample()
+                    var showLanguagePicker by rememberSaveable { mutableStateOf(false) }
+                    val currentLanguageTag by viewModel.appLanguage.collectAsState()
+                    val activeLang = AppLanguage.fromTag(currentLanguageTag)
+                    val displayLabel = activeLang?.nativeName ?: stringResource(R.string.settings_language_follow_system)
+
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = MM.space.l, vertical = MM.space.s),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        LanguagePill(displayLabel) { showLanguagePicker = true }
                     }
-                    com.craftflowtechnologies.meetingmind.core.ui.mm.TextAction(
-                        stringResource(R.string.onboarding_button_record_now),
-                        onClick = { forward = true; viewModel.startRecordNow() },
-                        modifier = Modifier.padding(top = MM.space.s).testTag("onboarding_record_now_btn")
-                    )
-                } else if (step == OnboardingStep.READY) {
-                    ReadyActions(readyActionsFor(setup, phoneReady = pack.ready)) { action ->
-                        when (action) {
-                            ReadyAction.RECORD -> viewModel.completeOnboarding(onRecordNow)
-                            // Home first, then the sheet over it: it lives above the navigation, so it survives the move.
-                            ReadyAction.YOUTUBE -> viewModel.completeOnboarding { onFinishOnboarding(); youTube.open() }
-                            ReadyAction.SET_UP_PHONE -> viewModel.completeOnboarding(onSetUpOnDevice)
-                            ReadyAction.LOOK_AROUND -> viewModel.completeOnboarding(onFinishOnboarding)
-                        }
+
+                    if (showLanguagePicker) {
+                        OnboardingLanguageDialog(
+                            currentTag = currentLanguageTag,
+                            onSelect = { tag ->
+                                viewModel.setAppLanguage(tag)
+                                showLanguagePicker = false
+                            },
+                            onDismiss = { showLanguagePicker = false }
+                        )
                     }
                 } else {
-                    val last = index >= steps.lastIndex
-                    GlowButton(
-                        when {
-                            step == OnboardingStep.SAMPLE -> stringResource(R.string.onboarding_button_make_it_mine)
-                            last && route == EntryRoute.RECORD -> stringResource(R.string.onboarding_button_start_recording)
-                            last && setup == SetupChoice.ON_DEVICE -> stringResource(R.string.onboarding_button_set_up_phone)
-                            last -> stringResource(R.string.onboarding_button_start_using)
-                            else -> stringResource(R.string.onboarding_button_continue)
-                        },
-                        "onboarding_next_btn",
-                        Modifier.fillMaxWidth()
-                    ) { next() }
+                    // Back, then the progress through the steps after the welcome.
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = MM.space.xs, vertical = MM.space.xs),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { back() }, modifier = Modifier.testTag("onboarding_back_btn")) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back), tint = c.ink)
+                        }
+                        val total = (steps.size - 1).coerceAtLeast(1)
+                        PathProgress(
+                            index = (index - 1).coerceIn(0, total - 1), total = total, form = companion,
+                            description = stringResource(R.string.onboarding_progress_step, index.coerceIn(1, total), total),
+                            modifier = Modifier.weight(1f).padding(horizontal = MM.space.m)
+                        )
+                        // Balances the back button, so the path sits in the middle.
+                        Spacer(Modifier.width(MMSize.minTouch))
+                    }
+                }
+                AnimatedContent(
+                    targetState = step,
+                    transitionSpec = {
+                        // A short slide in the direction of travel; a cut when animations are off (the motion tokens snap).
+                        val dir = if (forward) 1 else -1
+                        (slideInHorizontally(motion.enter()) { it / 6 * dir } + fadeIn(motion.enter())) togetherWith
+                            (slideOutHorizontally(motion.standard()) { -it / 6 * dir } + fadeOut(motion.quick()))
+                    },
+                    label = "step", modifier = Modifier.weight(1f)
+                ) { s ->
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = MM.space.xl)) {
+                        when (s) {
+                            OnboardingStep.WELCOME -> Welcome(companion)
+                            OnboardingStep.COMPANION -> {
+                                CompanionPickStep(companion, viewModel::setCompanion, userName = userName)
+                                CompanionNameField(companion, userName, viewModel::setUserName)
+                            }
+                            OnboardingStep.SPACES -> SpacesStep(spaces, viewModel::toggleSpace, form = companion, userName = userName)
+                            OnboardingStep.SAMPLE -> SampleStep(
+                                kind = sampleKind, onKind = viewModel::setSampleKind,
+                                onViewed = { viewModel.playHello(sampleKind) },
+                                onRecordInstead = { forward = true; viewModel.startRecordNow() },
+                                form = companion
+                            )
+                            OnboardingStep.SETUP -> SetupStep(pack, setup, viewModel::setSetup)
+                            OnboardingStep.READY -> ReadyStepWithAccount(companion, userName, spaces, setup, pack) { forward = false; viewModel.edit(it) }
+                            // Shown full screen above (see OnboardingOfferStep), never inside the flow column.
+                            OnboardingStep.OFFER -> Unit
+                        }
+                    }
+                }
+                // One main action per step, pinned above the navigation bar.
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = MM.space.xl).padding(top = MM.space.m, bottom = MM.space.l),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (step == OnboardingStep.WELCOME) {
+                        GlowButton(stringResource(R.string.onboarding_button_get_started), "onboarding_next_btn", Modifier.fillMaxWidth()) {
+                            forward = true; viewModel.startSample()
+                        }
+                        com.craftflowtechnologies.meetingmind.core.ui.mm.TextAction(
+                            stringResource(R.string.onboarding_button_record_now),
+                            onClick = { forward = true; viewModel.startRecordNow() },
+                            modifier = Modifier.padding(top = MM.space.s).testTag("onboarding_record_now_btn")
+                        )
+                    } else if (step == OnboardingStep.READY) {
+                        ReadyActions(readyActionsFor(setup, phoneReady = pack.ready)) { action ->
+                            when (action) {
+                                ReadyAction.RECORD -> viewModel.finishOnboarding(onRecordNow)
+                                // Home first, then the sheet over it: it lives above the navigation, so it survives the move.
+                                ReadyAction.YOUTUBE -> viewModel.finishOnboarding { onFinishOnboarding(); youTube.open() }
+                                ReadyAction.SET_UP_PHONE -> viewModel.finishOnboarding(onSetUpOnDevice)
+                                ReadyAction.LOOK_AROUND -> viewModel.finishOnboarding(onFinishOnboarding)
+                            }
+                        }
+                    } else {
+                        val last = index >= steps.lastIndex
+                        GlowButton(
+                            when {
+                                step == OnboardingStep.SAMPLE -> stringResource(R.string.onboarding_button_make_it_mine)
+                                last && route == EntryRoute.RECORD -> stringResource(R.string.onboarding_button_start_recording)
+                                last && setup == SetupChoice.ON_DEVICE -> stringResource(R.string.onboarding_button_set_up_phone)
+                                last -> stringResource(R.string.onboarding_button_start_using)
+                                else -> stringResource(R.string.onboarding_button_continue)
+                            },
+                            "onboarding_next_btn",
+                            Modifier.fillMaxWidth()
+                        ) { next() }
+                    }
                 }
             }
         }

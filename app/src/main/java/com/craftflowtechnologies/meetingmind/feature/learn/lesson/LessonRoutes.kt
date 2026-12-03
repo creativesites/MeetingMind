@@ -14,6 +14,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.runtime.collectAsState
 import com.craftflowtechnologies.meetingmind.core.billing.Billing
 import com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger
+import com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature
 import com.craftflowtechnologies.meetingmind.core.learning.plansAction
 import com.craftflowtechnologies.meetingmind.feature.learn.ListenViewModel
 import com.craftflowtechnologies.meetingmind.feature.learn.ListenVoice
@@ -56,7 +57,7 @@ data class LessonActions(
     /** Renames the lecture (and its note). The default does nothing until the main session wires it. */
     val onRename: () -> Unit = {},
     /** Opens Plans from the allowance panel (the trigger says why). The default does nothing. */
-    val onOpenPlans: (PaywallTrigger) -> Unit = {},
+    val onOpenPlans: (PaywallTrigger, PaywallFeature?) -> Unit = { _, _ -> },
     /** "Explain it aloud" for one concept of this lecture. */
     val onExplainAloud: (sessionId: String, conceptId: String) -> Unit = { _, _ -> }
 )
@@ -107,7 +108,7 @@ fun LessonHost(noteId: String, actions: LessonActions) {
         explain = explain,
         openConceptId = openConcept,
         onBack = actions.onBack,
-        onSeePlans = plansAction(Billing.gateway.configured) { actions.onOpenPlans(PaywallTrigger.USAGE_EXHAUSTED) },
+        onSeePlans = plansAction(Billing.gateway.configured) { actions.onOpenPlans(PaywallTrigger.USAGE_EXHAUSTED, null) },
         onPlayFrom = vm::playFrom,
         onTogglePlay = vm::togglePlay,
         onHearSummary = { readAloud = true },
@@ -136,7 +137,7 @@ fun LessonHost(noteId: String, actions: LessonActions) {
             autoPackOn = on
             AutopilotPreferences.setStudyPackAfterLectureEnabled(context, on)
         },
-        onOpenPremiumPlans = { actions.onOpenPlans(PaywallTrigger.PREMIUM_ACTION) },
+        onOpenPremiumPlans = { actions.onOpenPlans(PaywallTrigger.PREMIUM_ACTION, PaywallFeature.STUDY_PACK) },
         onToggleConceptHidden = { id -> vm.toggleConceptHidden(id) },
         onRenameConcept = vm::renameConcept,
         onRename = { renameOpen = true; actions.onRename() },
@@ -161,7 +162,7 @@ fun LessonHost(noteId: String, actions: LessonActions) {
                 android.widget.Toast.makeText(context, "Shared to $circleName", android.widget.Toast.LENGTH_SHORT).show()
             },
             onNavigateCreateCircle = actions.onCreateCircle,
-            onSeePlans = { actions.onOpenPlans(PaywallTrigger.PREMIUM_ACTION) }
+            onSeePlans = { actions.onOpenPlans(PaywallTrigger.PREMIUM_ACTION, PaywallFeature.CIRCLES_SHARING) }
         )
     }
     if (readAloud) ReadToMeSheet(noteId, onDismiss = { readAloud = false })

@@ -41,6 +41,8 @@ sealed interface DeepLink {
     data object Learn : DeepLink
     /** The Personal vertical (Sanctuary Home & Routines). */
     data object PersonalSpace : DeepLink
+    /** The paywall's plans, opened from Settings (the trial reminder's tap target). */
+    data object Paywall : DeepLink
 }
 
 /**
@@ -77,6 +79,7 @@ object DeepLinks {
             "work" -> DeepLink.WorkSpace
             "learn" -> DeepLink.Learn
             "personal" -> DeepLink.PersonalSpace
+            "paywall" -> DeepLink.Paywall
             "review" -> DeepLink.WeeklyReview
             "prepare" -> DeepLink.Prepare(intent.getStringExtra("k").orEmpty(), intent.getStringExtra("t").orEmpty(), intent.getLongExtra("b", 0), intent.getLongExtra("e", 0), intent.getStringExtra("p").orEmpty(), intent.getStringExtra("m").orEmpty())
             "record_event" -> DeepLink.RecordEvent(intent.getStringExtra("k").orEmpty(), intent.getStringExtra("t").orEmpty(), intent.getStringExtra("w").orEmpty())
@@ -101,6 +104,7 @@ object DeepLinks {
             DeepLink.WorkSpace -> "work" to null
             DeepLink.Learn -> "learn" to null
             DeepLink.PersonalSpace -> "personal" to null
+            DeepLink.Paywall -> "paywall" to null
             DeepLink.WeeklyReview -> "review" to null
             is DeepLink.Prepare -> "prepare" to link.eventKey
             is DeepLink.RecordEvent -> "record_event" to link.eventKey
@@ -135,6 +139,8 @@ object AppNotifications {
     const val CHANNEL_WORK = "meetmind_processing_channel"
     const val CHANNEL_DOWNLOADS = "meetmind_downloads"
     const val CHANNEL_DONE = "meetmind_finished"
+    const val CHANNEL_TRIAL = "meetmind_trial"
+    private const val ID_TRIAL = 6001
     const val CHANNEL_DEVOTIONAL = "meetmind_devotional"
     private const val ID_DEVOTIONAL = 5001
     const val ID_DEVOTIONAL_WORK = 5002
@@ -174,6 +180,36 @@ object AppNotifications {
             NotificationChannel(CHANNEL_DONE, "Finished", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Tells you when a transcript is ready or a download has finished"
             }
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_TRIAL, "Free trial", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Tells you before a free trial of Pro ends and is charged"
+            }
+        )
+    }
+
+    /**
+     * The free trial ends in two days and then charges. Tapping it opens the plans; the action opens the
+     * store's subscriptions page, where the person can cancel. Only the wording and dates are shown.
+     */
+    fun trialEnding(context: Context, title: String, text: String) {
+        val manage = android.app.PendingIntent.getActivity(
+            context, ID_TRIAL + 1,
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse(com.craftflowtechnologies.meetingmind.core.billing.TrialReminder.PLAY_SUBSCRIPTIONS_URL)),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        post(
+            context, ID_TRIAL,
+            NotificationCompat.Builder(context, CHANNEL_TRIAL)
+                .setSmallIcon(android.R.drawable.ic_menu_day)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setAutoCancel(true)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setContentIntent(DeepLinks.pendingIntent(context, DeepLink.Paywall))
+                .addAction(android.R.drawable.ic_menu_manage, context.getString(com.craftflowtechnologies.meetingmind.R.string.trial_reminder_action_manage), manage)
+                .build()
         )
     }
 

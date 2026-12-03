@@ -438,6 +438,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.WorkSpace -> navController.navigate(Routes.WORK) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Learn -> navController.navigate(Routes.LEARN) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.PersonalSpace -> navController.navigate(Routes.PERSONAL) { launchSingleTop = true }
+            com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Paywall -> navController.navigate(Routes.paywallRoute("SETTINGS")) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.WeeklyReview -> navController.navigate(Routes.WEEKLY_REVIEW) { launchSingleTop = true }
             // Prepare opens the sheet on Work, over the space that owns it; the sheet reads the event from the link.
             is com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Prepare -> {
@@ -548,7 +549,9 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                         popUpTo(Routes.ONBOARDING) { inclusive = true }
                     }
                     navController.navigate(Routes.SETUP) { launchSingleTop = true }
-                }
+                },
+                // The end-of-onboarding offer's Pro button: the paywall opens over the destination the person chose.
+                onOpenPaywall = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) }
             )
         }
 
@@ -975,7 +978,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         ) { entry ->
             com.craftflowtechnologies.meetingmind.feature.circles2.CircleHomeScreen(
                 circleId = entry.arguments?.getString("circleId").orEmpty(),
-                onBack = { navController.popBackStack() }
+                onBack = { navController.popBackStack() },
+                onOpenChurchPlans = { navController.navigate(Routes.paywallRoute("CHURCH", "CHURCH")) { launchSingleTop = true } }
             )
         }
         composable(
@@ -1254,7 +1258,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenWork = { navController.navigate(Routes.WORK) },
                 onOpenTrash = { navController.navigate(Routes.NOTES_TRASH) },
                 onRecord = { navController.navigate(Routes.RECORDING) },
-                onOpenPaywall = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) }
+                onOpenPaywall = { trigger, feature -> navController.navigate(Routes.paywallRoute(trigger.name, feature?.name)) }
             )
         }
 
@@ -1280,7 +1284,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenPlace = { navController.navigate(it.route) { launchSingleTop = true } },
                 onBack = { navController.popBackStack() },
                 onHome = { navigateToPrimary(com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.HOME) },
-                onOpenPaywall = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) }
+                onOpenPaywall = { trigger, feature -> navController.navigate(Routes.paywallRoute(trigger.name, feature?.name)) }
             )
         }
         composable(
@@ -1331,7 +1335,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenCircle = { navController.navigate(Routes.circleDetailRoute(it)) },
                 onOpenCircles = { navController.navigate(Routes.FELLOWSHIP) },
                 onStartCircle = { navController.navigate(Routes.circleCreateRoute("work")) },
-                onOpenPaywall = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) },
+                onOpenPaywall = { trigger, feature -> navController.navigate(Routes.paywallRoute(trigger.name, feature?.name)) },
                 onHome = { navigateToPrimary(com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.HOME) },
                 onOpenTaskPage = { navController.navigate(Routes.tasksOpenRoute(taskId = it)) },
                 onOpenTaskList = { navController.navigate(Routes.tasksOpenRoute(listId = it)) }
@@ -1342,7 +1346,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             com.craftflowtechnologies.meetingmind.feature.work.WeeklyReviewScreen(
                 viewModel = vm, onNavigateBack = { navController.popBackStack() },
                 onOpenContext = { t, id -> navController.navigate(Routes.context(t, id)) },
-                onOpenBrief = { navController.navigate(Routes.brief(it.kind, it.scope.cacheKey.second)) }
+                onOpenBrief = { navController.navigate(Routes.brief(it.kind, it.scope.cacheKey.second)) },
+                onOpenPro = { navController.navigate(Routes.paywallRoute("WEEKLY_REVIEW")) { launchSingleTop = true } }
             )
         }
         composable(Routes.WORK_INBOX) {
@@ -1522,7 +1527,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenRecording = { navController.navigate(Routes.meetingDetailRoute(it)) },
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateBottomNav = navigateToPrimary,
-                onOpenPaywall = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) }
+                onOpenPaywall = { trigger, feature -> navController.navigate(Routes.paywallRoute(trigger.name, feature?.name)) }
             )
         }
         composable(Routes.NOTES_ARCHIVE) {
@@ -1573,7 +1578,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 initialView = initialView,
                 onCreateCircle = { navController.navigate(Routes.circleCreateRoute("faith")) },
                 onOpenStudyStudio = { id -> navController.navigate(Routes.learningSessionRoute(id)) },
-                onOpenPaywall = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) },
+                onOpenPaywall = { trigger, feature -> navController.navigate(Routes.paywallRoute(trigger.name, feature?.name)) },
                 onOpenLesson = { navController.navigate(Routes.learningSessionRoute(it)) }
             )
         }
@@ -1676,7 +1681,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 },
                 onStudy = { noteId, mId -> navController.navigate(Routes.studyRoute(noteId, meetingId = mId)) },
                 onCreateBrief = { mId -> navController.navigate(Routes.brief(com.craftflowtechnologies.meetingmind.core.work.BriefKind.MEETING, mId)) },
-                onOpenPaywall = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) },
+                onOpenPaywall = { trigger, feature -> navController.navigate(Routes.paywallRoute(trigger.name, feature?.name)) },
                 onOpenLesson = { navController.navigate(Routes.learningSessionRoute(it)) }
             )
         }
@@ -1710,10 +1715,14 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         // SETTINGS
         composable(
             Routes.PAYWALL,
-            arguments = listOf(navArgument("trigger") { type = NavType.StringType; defaultValue = "SETTINGS" })
+            arguments = listOf(
+                navArgument("trigger") { type = NavType.StringType; defaultValue = "SETTINGS" },
+                navArgument("feature") { type = NavType.StringType; nullable = true; defaultValue = null }
+            )
         ) { entry ->
             com.craftflowtechnologies.meetingmind.feature.paywall.PaywallScreen(
                 trigger = com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger.parse(entry.arguments?.getString("trigger")),
+                feature = com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature.parse(entry.arguments?.getString("feature")),
                 onClose = { navController.popBackStack() }
             )
         }
@@ -1770,7 +1779,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             com.craftflowtechnologies.meetingmind.feature.settings.IntegrationsScreen(
                 viewModel = vm,
                 onNavigateBack = { navController.popBackStack() },
-                onNavigatePaywall = { navController.navigate(Routes.paywallRoute("SETTINGS")) { launchSingleTop = true } }
+                onNavigatePaywall = { navController.navigate(Routes.paywallRoute("PREMIUM_ACTION", "INTEGRATIONS")) { launchSingleTop = true } }
             )
         }
 
@@ -1791,9 +1800,16 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         onOpenPlans = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) { launchSingleTop = true } }
     )
 
+    // A later second look at the plans, on Home only, under every cap in PaywallPolicy.
+    com.craftflowtechnologies.meetingmind.feature.paywall.SecondLookHost(
+        onHome = currentRoute == Routes.HOME,
+        onOpenPlans = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) { launchSingleTop = true } }
+    )
+
     // A once-a-period heads-up when the managed cloud allowance is nearly or fully used.
     com.craftflowtechnologies.meetingmind.feature.paywall.UsageAlertHost(
-        onOpenPlans = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) { launchSingleTop = true } }
+        onOpenPlans = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) { launchSingleTop = true } },
+        onMakeNotesOnPhone = { navController.navigate(Routes.MODELS) { launchSingleTop = true } }
     )
 
     // The minimised processing screen, on the main tabs and in the notes library.

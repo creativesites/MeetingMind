@@ -174,7 +174,7 @@ fun NotesScreen(
     @Suppress("UNUSED_PARAMETER") onOpenWork: (() -> Unit)? = null,
     onOpenTrash: () -> Unit = {},
     onRecord: (() -> Unit)? = null,
-    onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger) -> Unit = {},
+    onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger, com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature?) -> Unit = { _, _ -> },
     /** Opens a note on a given view (a recording's Notes, Transcript or Ask). */
     onOpenNoteIn: (noteId: String, view: NoteOpenView) -> Unit = { id, _ -> onOpenNote(id) },
     /** Opens a recording's own page, from a row's menu. */
@@ -567,9 +567,9 @@ fun NotesScreen(
             com.craftflowtechnologies.meetingmind.feature.synthesis.DeepSynthesisSheet(
                 target = com.craftflowtechnologies.meetingmind.feature.synthesis.DeepSynthesisTarget.Notebook(nb.id),
                 onDismiss = { showDeepSynthesis = false },
-                onOpenPaywall = { trigger ->
+                onOpenPaywall = { trigger, feature ->
                     showDeepSynthesis = false
-                    onOpenPaywall(trigger)
+                    onOpenPaywall(trigger, feature)
                 },
                 onOpenNote = { nId ->
                     showDeepSynthesis = false

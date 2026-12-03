@@ -14,6 +14,9 @@ import com.craftflowtechnologies.meetingmind.core.billing.Billing
 import com.craftflowtechnologies.meetingmind.core.billing.DisabledBillingGateway
 import com.craftflowtechnologies.meetingmind.core.billing.RevenueCatBillingGateway
 import com.craftflowtechnologies.meetingmind.core.billing.SimulatedBillingGateway
+import com.craftflowtechnologies.meetingmind.core.billing.PaywallGate
+import com.craftflowtechnologies.meetingmind.core.billing.PaywallSession
+import com.craftflowtechnologies.meetingmind.core.billing.TrialReminder
 
 /**
  * Installs the crash log before anything else runs, so a crash in a reminder, a widget, a worker
@@ -23,6 +26,7 @@ class MeetingMindApp : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this, BuildConfig.VERSION_NAME)
+        PaywallSession.start()
         Breadcrumbs.init(this)
         Breadcrumbs.log("app", "start ${BuildConfig.VERSION_NAME}")
         // The app runs in more than one process (speaker separation has its own). Only the main
@@ -53,6 +57,20 @@ class MeetingMindApp : Application() {
                 .getOrDefault(DisabledBillingGateway)
             BuildConfig.DEBUG -> SimulatedBillingGateway(this)
             else -> DisabledBillingGateway
+        }
+        if (isMainProcess()) observeEntitlements()
+    }
+
+    /**
+     * The store's entitlements drive two things: the paywall's dismissal history (a paid person starts clean) and
+     * the trial reminder, scheduled for the running trial and refreshed on every change.
+     */
+    private fun observeEntitlements() {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            Billing.gateway.entitlements.collect { entitlements ->
+                runCatching { PaywallGate.onEntitlementsChanged(this@MeetingMindApp, entitlements) }
+                runCatching { TrialReminder.sync(this@MeetingMindApp, entitlements) }
+            }
         }
     }
 

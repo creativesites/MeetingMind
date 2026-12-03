@@ -148,6 +148,10 @@ class CircleHomeViewModel(val circleId: String, private val repo: CirclesReposit
     /** One-line notices for a snackbar. */
     val messages: SharedFlow<String> = _messages
 
+    private val _churchSecondLeader = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Fires once, when a church circle (a faith space) gets its second leader: the uninvited Church moment. */
+    val churchSecondLeader: SharedFlow<Unit> = _churchSecondLeader
+
     val composer = MutableStateFlow(ComposerState())
     val savedDraft = MutableStateFlow(repo.store.composerDraft(circleId)?.takeIf { it.hasContent() })
     val invite = MutableStateFlow(InviteUiState())
@@ -691,7 +695,20 @@ class CircleHomeViewModel(val circleId: String, private val repo: CirclesReposit
         }
     }
 
-    fun setRole(m: Member, role: Role) { viewModelScope.launch { repo.api.setRole(circleId, m.uid, role).fold(onOk = { say("${m.displayName} is now ${role.label.lowercase()}.") }, onErr = ::fail) } }
+    fun setRole(m: Member, role: Role) {
+        viewModelScope.launch {
+            val before = state.value.members.count { it.role.canModerate }
+            repo.api.setRole(circleId, m.uid, role).fold(
+                onOk = {
+                    say("${m.displayName} is now ${role.label.lowercase()}.")
+                    val after = state.value.members.map { if (it.uid == m.uid) it.copy(role = role) else it }.count { it.role.canModerate }
+                    // Faith circles are the church spaces: the second leader is the moment the Church plan is offered.
+                    if (before == 1 && after == 2 && state.value.circle?.space == "faith") _churchSecondLeader.tryEmit(Unit)
+                },
+                onErr = ::fail
+            )
+        }
+    }
     /** A display title such as "Pastor". Blank clears it. The title never changes what the person can do. */
     fun setTitle(m: Member, title: String) {
         viewModelScope.launch {

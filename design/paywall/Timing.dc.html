@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Timing plan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.tp-h{margin:0 0 14px;font:700 13px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#475569}
+.tp-card{padding:26px;border-radius:22px;background:#FFFFFF;border:1px solid #E2E8F0}
+.tp-t{width:100%;border-collapse:collapse;font:500 14px/1.45 Inter,sans-serif}
+.tp-t th{text-align:left;font:700 12.5px Inter,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#475569;padding:0 14px 10px 0;border-bottom:2px solid #E2E8F0}
+.tp-t td{vertical-align:top;padding:12px 14px 12px 0;border-bottom:1px solid #EEF2F7;color:#334155}
+</style>
+</helmet>
+<div style="width: 1400px; height: 2300px; box-sizing: border-box; padding: 48px; background: #FAFAF7; color: #0F172A; font-family: Inter, system-ui, sans-serif">
+  <div style="font: 700 13px Inter, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #4338CA">Timing plan</div>
+  <h1 style="margin: 8px 0 0; font: 700 40px/1.1 Outfit, sans-serif; max-width: 1050px">Ask on the first day, right after something good happens, and never twice in a row</h1>
+  <p style="margin: 14px 0 0; font: 500 17px/1.55 Inter, sans-serif; color: #334155; max-width: 1020px">Most purchases in subscription apps happen on install day. So the first offer has to arrive on day 0, attached to a real result. After that, the person asks for the paywall: by reaching for a Pro feature or using up the allowance. Offers we start ourselves are capped hard.</p>
+
+  <!-- the journey -->
+  <section class="tp-card" style="margin-top: 32px">
+    <h2 class="tp-h">The first 30 days</h2>
+    <div style="position: relative; height: 300px">
+      <div style="position: absolute; left: 0; right: 0; top: 64px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #4F46E5 0%, #7C3AED 30%, #E2E8F0 30.1%)"></div>
+      <sc-for list="{{marks}}" as="m" hint-placeholder-count="5"><span style="{{m.style}}">{{m.label}}</span></sc-for>
+      <sc-for list="{{moments}}" as="m" hint-placeholder-count="8">
+        <div style="{{m.pos}}">
+          <span style="{{m.dot}}"></span>
+          <div style="margin-top: 14px; font: 700 14px/1.3 Inter, sans-serif">{{m.title}}</div>
+          <div style="margin-top: 4px; font: 500 12.5px/1.4 Inter, sans-serif; color: #475569">{{m.sub}}</div>
+          <div style="{{m.tagStyle}}">{{m.tag}}</div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display: flex; gap: 22px; margin-top: 6px; font: 600 13px Inter, sans-serif; color: #334155">
+      <span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 6px; background: #4F46E5"></span>We start it (capped)</span>
+      <span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 6px; background: #0E7A4E"></span>The person asks for it (always allowed)</span>
+      <span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 6px; border: 2px dashed #B4530A; box-sizing: border-box"></span>Test arm, measured before shipping</span>
+    </div>
+  </section>
+
+  <!-- current against proposed -->
+  <section class="tp-card" style="margin-top: 24px">
+    <h2 class="tp-h">Each moment, now and proposed</h2>
+    <table class="tp-t">
+      <thead><tr><th style="width: 190px">Moment</th><th style="width: 360px">Today</th><th>Proposed</th><th style="width: 130px">Board</th></tr></thead>
+      <tbody>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="9"><tr><td style="font-weight: 700; color: #0F172A">{{r.m}}</td><td>{{r.now}}</td><td>{{r.next}}</td><td style="font-weight: 600; color: #4338CA">{{r.board}}</td></tr></sc-for>
+      </tbody>
+    </table>
+  </section>
+
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px">
+    <section class="tp-card">
+      <h2 class="tp-h">Rules that stop it nagging</h2>
+      <ol style="margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 11px">
+        <sc-for list="{{rules}}" as="r" hint-placeholder-count="8"><li style="font: 500 14.5px/1.5 Inter, sans-serif; color: #334155"><b style="color: #0F172A">{{r.t}}</b> {{r.d}}</li></sc-for>
+      </ol>
+    </section>
+    <section class="tp-card">
+      <h2 class="tp-h">Tests, in this order</h2>
+      <ol style="margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 11px">
+        <sc-for list="{{tests}}" as="r" hint-placeholder-count="5"><li style="font: 500 14.5px/1.5 Inter, sans-serif; color: #334155"><b style="color: #0F172A">{{r.t}}</b> {{r.d}}</li></sc-for>
+      </ol>
+      <p style="margin: 16px 0 0; padding: 14px; border-radius: 14px; background: #F5F3FF; font: 500 14px/1.5 Inter, sans-serif; color: #334155"><b style="color: #0F172A">Judge every test on revenue per install at day 35,</b> not on conversion alone. Count refunds and cancellations. Run tests through RevenueCat offerings, so each one needs no new app release.</p>
+    </section>
+  </div>
+
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px">
+    <section class="tp-card">
+      <h2 class="tp-h">Android and Google Play</h2>
+      <ol style="margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 11px">
+        <sc-for list="{{android}}" as="r" hint-placeholder-count="5"><li style="font: 500 14.5px/1.5 Inter, sans-serif; color: #334155"><b style="color: #0F172A">{{r.t}}</b> {{r.d}}</li></sc-for>
+      </ol>
+    </section>
+    <section class="tp-card">
+      <h2 class="tp-h">What the research says</h2>
+      <ul style="margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 11px">
+        <sc-for list="{{facts}}" as="r" hint-placeholder-count="7"><li style="font: 500 14.5px/1.5 Inter, sans-serif; color: #334155">{{r.t}} <a href="{{r.href}}" style="font-weight: 600">{{r.src}}</a></li></sc-for>
+      </ul>
+      <p style="margin: 14px 0 0; font: 500 13px/1.5 Inter, sans-serif; color: #475569">These are vendors' published benchmarks across many apps, not measurements of MeetingMind. Treat them as direction, then let our own tests decide.</p>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1400,"height":2300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const W = 1304;
+    const x = (day) => Math.round(day <= 1 ? day * 0.3 * W : (0.3 + (day - 1) / 29 * 0.7) * W);
+    const KIND = { ours: '#4F46E5', asked: '#0E7A4E', test: '#B4530A' };
+    const M = [
+      [0, 'End of onboarding', 'Free and Pro side by side, after the sample notes', 'test', 'Test arm'],
+      [0.45, 'First notes ready', 'A card, once, after the first real recording', 'ours', 'Day 0'],
+      [0.8, 'Tap a Pro feature', 'Ask, exam plan, autopilot. Any day', 'asked', 'Any time'],
+      [5, 'Trial reminder', 'Only if they started a trial', 'asked', 'Day 5'],
+      [7, 'First weekly review', 'A soft line under the review, once', 'ours', 'Day 5–7'],
+      [14, 'Allowance used up', 'Three ways on: Pro, phone, or wait', 'asked', 'When it happens'],
+      [21, 'Second look', 'Only if 3+ recordings and no offer seen for 14 days', 'ours', 'Day 14+'],
+      [30, 'Payment problem', 'Grace-period banner for subscribers', 'asked', 'Any time']
+    ];
+    const marks = [0, 1, 7, 14, 30].map((d) => ({ label: d === 0 ? 'Install' : 'Day ' + d,
+      style: 'position:absolute;top:24px;left:' + Math.min(W - 60, x(d)) + 'px;font:700 12.5px Inter,sans-serif;color:#475569' }));
+    const lane = [0, 1, 0, 1, 0, 1, 0, 1];
+    const moments = M.map(([d, title, sub, kind, tag], i) => {
+      const left = Math.min(W - 160, Math.max(0, x(d) - (i === 0 ? 0 : 10)));
+      const col = KIND[kind];
+      return { title, sub, tag,
+        pos: 'position:absolute;width:150px;left:' + left + 'px;top:' + (lane[i] ? 160 : 56) + 'px',
+        dot: 'display:block;width:18px;height:18px;border-radius:9px;box-sizing:border-box;' + (kind === 'test' ? 'border:3px dashed ' + col + ';background:#FFFFFF' : 'background:' + col + ';border:3px solid #FFFFFF;box-shadow:0 0 0 2px ' + col),
+        tagStyle: 'display:inline-block;margin-top:6px;padding:2px 8px;border-radius:8px;font:700 11px Inter,sans-serif;background:' + (kind === 'test' ? '#FFF1E6' : kind === 'asked' ? '#E8F7EF' : '#EEF0FF') + ';color:' + col };
+    });
+    const r = (m, now, next, board) => ({ m, now, next, board });
+    const t = (a, b) => ({ t: a, d: b });
+    return {
+      marks, moments,
+      rows: [
+        r('First notes ready', 'Once, 2.5 s after the moment overlay, as a system dialog over the notes.', 'Once, as a card that rises over half the screen when the person leaves the notes or after 10 s of reading. Leads with what was found, offers the paywall or the notes.', '1 · First notes'),
+        r('End of onboarding', 'No offer.', 'Test arm: Free and Pro side by side with equal buttons, after the sample notes. Ship only if revenue per install improves without hurting day-7 retention.', '4 · Onboarding'),
+        r('Tap a Pro feature', 'A plain dialog with two buttons, every time.', 'A sheet with a live preview built from their own recordings. Always allowed, since they asked. Opens the full paywall on the button.', '2 · Feature'),
+        r('Allowance nearly used (80%)', 'An information-only dialog, once per level per period.', 'No pop-up. A quiet line on the usage meter in Today and Settings.', '—'),
+        r('Allowance used up', 'An information-only dialog.', 'A sheet with three ways on: Pro now, notes on this phone, or wait for the reset. The person always has a free path.', '3 · Allowance'),
+        r('First weekly review', 'No offer.', 'Once, a single line under the review: what Pro would have added that week. Counts against the cap.', 'Plan only'),
+        r('Second look', 'Any uninvited trigger after the 7-day cooldown.', 'Only after 3+ recordings, 14 days without an offer, and no 3 straight dismissals.', 'Main paywall'),
+        r('Closing the paywall', 'A monthly offer, once, after engagement.', 'Same rule, now a sheet that first lists what stays free, then offers a month or the trial. Never a fake discount.', 'Closing it'),
+        r('Church', 'Settings only. The trigger has no call site.', 'When a church space adds its second leader or opens a service plan. Opens straight on the Church plan.', 'More plans'),
+        r('Settings', 'Always available.', 'Unchanged. Plus a "Your plan" row showing allowance used and renewal date.', 'Main paywall')
+      ],
+      rules: [
+        t('One uninvited offer a week.', 'Keep the 7-day cooldown we have.'),
+        t('At most three uninvited offers in the first 30 days.', 'After that, only the person opens it.'),
+        t('Never twice in one session.', 'And never in the first 60 s after opening the app.'),
+        t('Never during a recording or a live meeting,', 'within 30 s of an error, while offline, or in quiet hours.'),
+        t('Three dismissals in a row pause it for 30 days.', 'Someone saying no three times has answered.'),
+        t('Invited moments are always allowed.', 'Tapping a Pro feature, Settings, and the allowance running out.'),
+        t('Every sheet keeps a free way forward', 'that looks like a button, not small print.'),
+        t('Paying people never see an offer.', 'Lapsed people see a win-back, not the first-day paywall.')
+      ],
+      tests: [
+        t('Trial or no trial.', '7 days free on yearly only, against direct purchase. Our spec chose no trial at launch, so this runs after launch, with the day-5 reminder built first.'),
+        t('Onboarding offer or none.', 'Board 4 against the current flow, where the first offer comes with the first notes.'),
+        t('Personal skyline or a generic hero.', 'Tests whether showing their own recordings lifts purchases.'),
+        t('Two plans or three.', 'Adding lifetime next to yearly and monthly, once its price is decided.'),
+        t('Price, last.', 'Only once the earlier tests have settled. Localised prices first.')
+      ],
+      android: [
+        t('Send our own trial reminder.', 'Google Play doesn’t remind people before a trial charges. One notification on day 5, plus the card in Today.'),
+        t('Turn on grace period and account hold.', 'Billing failures are a large share of Play cancellations. Show a "payment problem" banner with a Fix button while in grace.'),
+        t('State everything next to the button.', 'Trial length, price, billing period, that it renews, and how to cancel. Play requires it.'),
+        t('Easy to close.', 'The close button is visible from the first frame, and "Continue free" stays on screen. Don’t lean on the word "free" more than the price.'),
+        t('Restore, Terms and Privacy stay reachable', 'from the paywall itself.')
+      ],
+      facts: [
+        { t: 'About 9 in 10 trial starts happen on install day.', src: 'RevenueCat, Android paywall gap', href: 'https://www.revenuecat.com/blog/engineering/android-paywall-gap/' },
+        { t: 'Android trails iOS on download-to-paid by about a third, so the first session matters even more on Play.', src: 'RevenueCat, Android paywall gap', href: 'https://www.revenuecat.com/blog/engineering/android-paywall-gap/' },
+        { t: 'Onboarding paywalls with a trial convert better than in-app ones; without a trial the gap is small.', src: 'Adapty, high-performing paywalls', href: 'https://adapty.io/blog/high-performing-paywall-2026/' },
+        { t: 'Hard paywalls convert far more, with similar 12-month retention; we stay freemium because free is a promise.', src: 'RevenueCat, benchmarks 2026', href: 'https://www.revenuecat.com/blog/growth/subscription-app-trends-benchmarks-2026/' },
+        { t: 'Showing the paywall to more of the people who would benefit can raise revenue; personalised paywalls tested better.', src: 'Superwall, growth lever framework', href: 'https://superwall.com/blog/the-paywall-growth-lever-framework-how-to-build-smarter-experiments-faster' },
+        { t: 'Plan structure, trial length and number of plans win tests more often than visual changes alone.', src: 'RevenueCat, state of subscription apps', href: 'https://www.revenuecat.com/state-of-subscription-apps-2025/' },
+        { t: 'Play’s subscription rules: clear terms, easy dismissal, no over-emphasis on free.', src: 'Google Play policy', href: 'https://support.google.com/googleplay/android-developer/answer/9900533' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
