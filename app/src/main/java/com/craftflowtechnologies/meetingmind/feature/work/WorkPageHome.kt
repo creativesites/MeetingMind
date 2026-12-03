@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.craftflowtechnologies.meetingmind.core.ui.work.RibbonBlock
+import com.craftflowtechnologies.meetingmind.core.work.WeekTotals
 import com.craftflowtechnologies.meetingmind.core.work.WorkTask
 import com.craftflowtechnologies.meetingmind.feature.work.alive.SkyTower
 import com.craftflowtechnologies.meetingmind.feature.work.alive.aliveRise
@@ -59,8 +60,8 @@ internal class WorkHomeModel(
     /** Owed to you: tasks other people owe, late ones first. */
     val owed: List<WorkHomeTask> = emptyList(),
     val owedTotal: Int = 0,
-    /** Open tasks in total, for the Friday figures. */
-    val openTaskCount: Int = 0,
+    /** The work week in figures (meetings, promises kept, decisions), for the Friday card; null until read. */
+    val week: WeekTotals? = null,
     val inboxCount: Int = 0,
     val onInbox: () -> Unit = {},
     /** Recordings whose tasks and decisions nobody has checked, and the Wrap-up of the first of them. */
@@ -232,7 +233,7 @@ internal fun WorkHomePane(
                 AliveTodayMoment(
                     moment = moment, now = model.now,
                     toReviewCount = model.toReviewCount, onReview = model.onReview,
-                    openTaskCount = model.openTaskCount, owedCount = model.owedTotal,
+                    week = model.week,
                     onWeeklyReview = model.onWeeklyReview
                 )
             }

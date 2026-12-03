@@ -136,6 +136,7 @@ fun WorkPageScreen(
     val now by today.now.collectAsState()
     val todayItems by today.today.collectAsState()
     val myTasks by viewModel.myTasks.collectAsState()
+    val weekTotals by viewModel.weekTotals.collectAsState()
     val waitingOn by viewModel.waitingOn.collectAsState()
     val followUps by viewModel.followUps.collectAsState()
     val titles by viewModel.titles.collectAsState()
@@ -386,7 +387,7 @@ fun WorkPageScreen(
         },
         owed = owedTasks,
         owedTotal = waitingOn.size,
-        openTaskCount = myTasks.size,
+        week = weekTotals,
         towers = towers,
         nowMin = nowMin,
         inboxCount = inboxCount,

@@ -257,13 +257,20 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
     private val _review = MutableStateFlow<com.craftflowtechnologies.meetingmind.core.work.WeeklyReviewData?>(null)
     val review: StateFlow<com.craftflowtechnologies.meetingmind.core.work.WeeklyReviewData?> = _review
 
-    fun loadReview() { viewModelScope.launch { _review.value = runCatching { weeklyReviews.build() }.getOrNull() } }
+    fun loadReview() { viewModelScope.launch { _review.value = runCatching { weeklyReviews.build(settings = settings.value) }.getOrNull() } }
+
+    /** This work week in figures (meetings per day, promises kept, decisions made), read again when recordings, items or work days change. */
+    val weekTotals: StateFlow<com.craftflowtechnologies.meetingmind.core.work.WeekTotals?> = combine(
+        database.meetingDao().getAllMeetings(), database.itemDao().observeVersion(), settings
+    ) { _, _, s -> s }
+        .mapLatest<WorkSettings, com.craftflowtechnologies.meetingmind.core.work.WeekTotals?> { s -> weeklyReviews.weekTotals(s) }
+        .state(null)
 
     /** Next week's plan, in one pass; the review is read again afterwards, so what's left is what's still open. */
     fun applyPlan(decisions: List<com.craftflowtechnologies.meetingmind.core.work.PlanDecision>, done: (Int) -> Unit) {
         viewModelScope.launch {
             val n = runCatching { weeklyReviews.applyPlan(decisions) }.getOrDefault(0)
-            _review.value = runCatching { weeklyReviews.build() }.getOrNull()
+            _review.value = runCatching { weeklyReviews.build(settings = settings.value) }.getOrNull()
             done(n)
         }
     }

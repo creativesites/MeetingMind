@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.craftflowtechnologies.meetingmind.core.work.WeekTotals
 import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveCard
 import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveEyebrow
 import com.craftflowtechnologies.meetingmind.feature.work.alive.AlivePrimaryButton
@@ -47,15 +48,15 @@ internal fun AliveTodayMoment(
     now: WorkNow,
     toReviewCount: Int,
     onReview: () -> Unit,
-    openTaskCount: Int,
-    owedCount: Int,
+    /** The work week in figures, for the Friday card; null until they are read. */
+    week: WeekTotals? = null,
     onWeeklyReview: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     when (moment) {
         HomeMoment.LIVE, HomeMoment.UP_NEXT -> (now as? WorkNow.Next)?.let { UpNextMoment(it, live = moment == HomeMoment.LIVE, modifier = modifier) }
         HomeMoment.REVIEW -> ReviewMoment(toReviewCount, onReview, modifier)
-        HomeMoment.FRIDAY -> FridayMoment(openTaskCount, owedCount, onWeeklyReview, modifier)
+        HomeMoment.FRIDAY -> FridayMoment(week, onWeeklyReview, modifier)
         HomeMoment.START -> (now as? WorkNow.Free)?.let { StartMoment(it.onRecord, it.onWrite, modifier) }
         HomeMoment.FREE -> (now as? WorkNow.Free)?.let { FreeMoment(it.doneLine, it.onRecord, it.onWrite, modifier) }
     }
@@ -137,7 +138,7 @@ private fun ReviewMoment(count: Int, onReview: () -> Unit, modifier: Modifier) {
 }
 
 @Composable
-private fun FridayMoment(openTaskCount: Int, owedCount: Int, onWeeklyReview: () -> Unit, modifier: Modifier) {
+private fun FridayMoment(week: WeekTotals?, onWeeklyReview: () -> Unit, modifier: Modifier) {
     val c = MM.colors
     AliveCard(modifier.testTag("work_home_friday"), contentPadding = PaddingValues(18.dp)) {
         AliveEyebrow("Friday afternoon", color = c.accent)
@@ -145,10 +146,13 @@ private fun FridayMoment(openTaskCount: Int, owedCount: Int, onWeeklyReview: () 
             "Your week is ready to review", style = MM.type.title, color = c.ink,
             modifier = Modifier.padding(top = MM.space.xs)
         )
-        Text(
-            "${WorkHomeCopy.plural(openTaskCount, "open task")} · $owedCount waiting on others",
-            style = MM.type.secondary, color = c.inkSecondary, modifier = Modifier.padding(top = MM.space.xs)
-        )
+        week?.let {
+            Text(
+                "${WorkHomeCopy.plural(it.meetings, "meeting")} · ${WorkHomeCopy.plural(it.promisesKept, "promise")} kept · " +
+                    WorkHomeCopy.plural(it.decisions, "decision"),
+                style = MM.type.secondary, color = c.inkSecondary, modifier = Modifier.padding(top = MM.space.xs)
+            )
+        }
         Row(Modifier.padding(top = MM.space.m)) { AlivePrimaryButton("Weekly review", onWeeklyReview) }
     }
 }

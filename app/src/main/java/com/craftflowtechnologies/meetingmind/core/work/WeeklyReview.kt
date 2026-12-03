@@ -2,6 +2,7 @@ package com.craftflowtechnologies.meetingmind.core.work
 
 import com.craftflowtechnologies.meetingmind.core.database.ItemEntity
 import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
+import com.craftflowtechnologies.meetingmind.core.database.MeetingEntity
 import com.craftflowtechnologies.meetingmind.core.timeline.WeekReview
 import com.craftflowtechnologies.meetingmind.core.timeline.WorkWeek
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +32,9 @@ data class WeeklyReviewData(
     val waitingOnThem: List<ItemEntity>,
     val projects: List<ProjectAttention>,
     /** Open questions, to carry or drop with everything else. */
-    val questions: List<ItemEntity>
+    val questions: List<ItemEntity>,
+    /** The work week in figures: meetings per day, promises kept, decisions made (the skyline and the stats row). */
+    val totals: WeekTotals
 ) {
     /** Everything the plan for next week goes through once: slipped first, then what I owe, then what's owed to me. */
     val planItems: List<ItemEntity> get() = slipped + waitingOnMe + waitingOnThem + questions
@@ -50,9 +53,13 @@ class WeeklyReviews(
     private val dao = database.itemDao()
     private val work = WorkRepository(database)
 
-    /** The last seven days up to [now], and everything open at it. */
-    suspend fun build(now: Long = clock()): WeeklyReviewData = withContext(Dispatchers.IO) {
+    /**
+     * The review of [now]: the figures for the work week (see [WorkWeeks]), and everything open at [now]. The
+     * "changed" list still reads the last seven days.
+     */
+    suspend fun build(now: Long = clock(), settings: WorkSettings = WorkSettings()): WeeklyReviewData = withContext(Dispatchers.IO) {
         val from = DueDates.startOfDay(now) - 6 * DAY
+        val bounds = WorkWeeks.of(now, settings.workDays)
         val live = dao.allLive().filter { it.reviewed }
         val open = live.filter { !it.itemStatus.isEnd }
         val commitments = open.filter { it.kind == ItemKind.COMMITMENT.name }
@@ -61,17 +68,17 @@ class WeeklyReviews(
         val mine = commitments.filter { it.itemDirection != Direction.THEIRS && it.id !in slippedIds }.sortedWith(compareBy({ it.dueAt == null }, { it.dueAt }))
         val theirs = commitments.filter { it.itemDirection == Direction.THEIRS && it.id !in slippedIds }.sortedWith(compareBy({ it.dueAt == null }, { it.dueAt }))
         val questions = open.filter { it.kind == ItemKind.QUESTION.name && it.id !in slippedIds }
-        val finished = live.filter { it.kind == ItemKind.COMMITMENT.name && it.itemStatus == ItemStatus.COMPLETED && (it.closedAt ?: it.updatedAt) in from..now }
-            .sortedByDescending { it.closedAt ?: it.updatedAt }
-        val meetings = database.workDao().readyMeetingsBetween(from, now).filter { (work.isWork(it.recordingType) || it.recordingType == "GENERAL") }
+        val finished = WeekTotals.promisesKeptIn(bounds, live)
+        val meetings = meetingsIn(bounds)
+        val totals = WeekTotals.of(bounds, meetings, live)
         val week = WeekReview(
-            recordings = meetings.size, notes = 0, faith = 0, answered = live.count { it.kind == ItemKind.QUESTION.name && it.itemStatus == ItemStatus.ANSWERED && (it.answeredAt ?: 0) in from..now },
+            recordings = totals.meetings, notes = 0, faith = 0, answered = live.count { it.kind == ItemKind.QUESTION.name && it.itemStatus == ItemStatus.ANSWERED && (it.answeredAt ?: 0) in bounds },
             minutesRecorded = (meetings.sumOf { it.durationMs } / 60_000).toInt(),
             work = WorkWeek(
-                meetings = meetings.size,
-                decisions = live.count { it.kind == ItemKind.DECISION.name && it.createdAt in from..now },
-                commitmentsMade = live.count { it.kind == ItemKind.COMMITMENT.name && it.createdAt in from..now },
-                commitmentsDone = finished.size,
+                meetings = totals.meetings,
+                decisions = totals.decisions,
+                commitmentsMade = live.count { it.kind == ItemKind.COMMITMENT.name && it.createdAt in bounds },
+                commitmentsDone = totals.promisesKept,
                 openQuestions = questions.size + slipped.count { it.kind == ItemKind.QUESTION.name },
                 slipped = slipped.size
             )
@@ -84,8 +91,19 @@ class WeeklyReviews(
             if (overdue + proposed + risks == 0) null else ProjectAttention(id, names[id] ?: "Project", overdue, proposed, risks)
         }.sortedByDescending { it.overdue * 3 + it.proposedDecisions * 2 + it.openRisks }
         val changed = Pulse(database, clock).changesSince(from)
-        WeeklyReviewData(from, now, week, changed, finished, slipped, mine, theirs, projects, questions)
+        WeeklyReviewData(from, now, week, changed, finished, slipped, mine, theirs, projects, questions, totals)
     }
+
+    /** This work week in figures, for the Today Friday card and the review's skyline. */
+    suspend fun weekTotals(settings: WorkSettings = WorkSettings(), now: Long = clock()): WeekTotals = withContext(Dispatchers.IO) {
+        val bounds = WorkWeeks.of(now, settings.workDays)
+        WeekTotals.of(bounds, meetingsIn(bounds), dao.allLive())
+    }
+
+    /** The finished recordings of the week that count as meetings: work types and general recordings. */
+    private suspend fun meetingsIn(bounds: WeekBounds): List<MeetingEntity> =
+        database.workDao().readyMeetingsBetween(bounds.startMs, bounds.endMs - 1)
+            .filter { work.isWork(it.recordingType) || it.recordingType == "GENERAL" }
 
     /** Monday of the coming week, at the start of the day (the review's default "carry to"). */
     fun nextMonday(now: Long = clock()): Long {
