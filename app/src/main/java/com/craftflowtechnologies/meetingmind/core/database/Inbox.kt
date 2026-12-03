@@ -93,6 +93,10 @@ interface InboxDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(item: InboxItemEntity)
     @Update suspend fun update(item: InboxItemEntity)
 
+    /** Removes an item outright. Only used to undo an item that was just added (a voice note). */
+    @Query("DELETE FROM inbox_items WHERE id = :id")
+    suspend fun delete(id: String)
+
     @Query("SELECT * FROM inbox_items WHERE id = :id")
     suspend fun get(id: String): InboxItemEntity?
 
