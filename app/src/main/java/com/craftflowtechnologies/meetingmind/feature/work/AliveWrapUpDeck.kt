@@ -96,8 +96,11 @@ internal data class WrapCard(
     val change: ChangeProposal? = null,
     val signal: SignalView? = null
 ) {
-    /** A dropped finding can come back (the ViewModel's undo). The others are dismissed for good in the saved preferences. */
-    val undoableDrop: Boolean get() = finding != null
+    /**
+     * A dropped card can come back: a finding (the ViewModel's undo restores the row), a change or a signal (the saved
+     * dismissed set gives the id back). Every card the deck shows is one of these.
+     */
+    val undoableDrop: Boolean get() = finding != null || change != null || signal != null
 }
 
 /** The last choice in the deck, so Undo can take it back. [index] is where the card sat in the deck. */

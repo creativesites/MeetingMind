@@ -36,7 +36,9 @@ data class FindingRow(
     val meetingTitle: String,
     val createdAt: Long,
     val noteId: String?,
-    val recordingType: String
+    val recordingType: String,
+    /** The id of the older item this one replaced (items.supersedesId), when it is a replacing decision. */
+    val supersedesId: String? = null
 )
 
 /** A meeting's id and title only, for lines like "from Acme review". */
@@ -110,7 +112,7 @@ interface WorkDao {
 
     @Query(
         """SELECT d.id, d.meetingId, d.text, d.type AS detail, NULL AS answer, 0 AS resolved, d.sourceSegmentIdsJson,
-                  m.title AS meetingTitle, m.createdAt, m.noteId, m.recordingType
+                  m.title AS meetingTitle, m.createdAt, m.noteId, m.recordingType, NULL AS supersedesId
            FROM decisions d JOIN meetings m ON m.id = d.meetingId
            WHERE m.recordingType IN (:types) AND d.type = 'DECISION'
            ORDER BY m.createdAt DESC LIMIT :limit"""
@@ -119,7 +121,7 @@ interface WorkDao {
 
     @Query(
         """SELECT q.id, q.meetingId, q.text, NULL AS detail, q.answer, q.resolved, q.sourceSegmentIdsJson,
-                  m.title AS meetingTitle, m.createdAt, m.noteId, m.recordingType
+                  m.title AS meetingTitle, m.createdAt, m.noteId, m.recordingType, NULL AS supersedesId
            FROM questions q JOIN meetings m ON m.id = q.meetingId
            WHERE m.recordingType IN (:types) AND q.resolved = 0 AND m.reviewedAt IS NOT NULL
            ORDER BY m.createdAt DESC LIMIT :limit"""

@@ -171,12 +171,15 @@ internal fun WorkDecisionsPane(
                     AliveLabel("In force", trailing = active.size.toString())
                 }
                 itemsIndexed(active, key = { _, d -> "f-" + d.id }) { i, d ->
+                    val replaces = replacedDecisionOf(d, decisions)
                     TimelineEntry(
                         d = d,
                         expanded = expanded == d.id,
                         last = i == active.lastIndex,
                         onToggle = { expanded = if (expanded == d.id) null else d.id },
-                        onOpen = { openMoment(d.id) }
+                        onOpen = { openMoment(d.id) },
+                        replaces = replaces,
+                        onOpenReplaces = { replaces?.let { openMoment(it.id) } }
                     )
                 }
                 if (replaced.isNotEmpty()) item(key = "h-replaced") {
@@ -186,9 +189,11 @@ internal fun WorkDecisionsPane(
                     AliveCard(contentPadding = PaddingValues(14.dp)) {
                         replaced.forEachIndexed { i, d ->
                             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(MM.colors.lineSoft))
+                            val replacer = replacingDecisionOf(d, decisions)
                             Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { openMoment(d.id) }.padding(vertical = 8.dp)) {
                                 Text(d.text, style = MM.type.bodyStrong, color = MM.colors.inkMuted, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                 Text(sourceLine(d), style = MM.type.secondary, color = MM.colors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (replacer != null) ReplacementLine("Replaced by ${replacer.text}", onClick = { openMoment(replacer.id) })
                             }
                         }
                     }
@@ -314,7 +319,15 @@ private fun DecidedStamp(modifier: Modifier = Modifier) {
  * expands to its source and the play action.
  */
 @Composable
-private fun TimelineEntry(d: FindingRow, expanded: Boolean, last: Boolean, onToggle: () -> Unit, onOpen: () -> Unit) {
+private fun TimelineEntry(
+    d: FindingRow,
+    expanded: Boolean,
+    last: Boolean,
+    onToggle: () -> Unit,
+    onOpen: () -> Unit,
+    replaces: FindingRow? = null,
+    onOpenReplaces: () -> Unit = {}
+) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Box(Modifier.width(22.dp).fillMaxHeight()) {
             if (!last) Box(
@@ -341,6 +354,10 @@ private fun TimelineEntry(d: FindingRow, expanded: Boolean, last: Boolean, onTog
                     d.text, style = MM.type.bodyStrong, color = MM.colors.ink,
                     maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis
                 )
+                if (replaces != null) ReplacementLine(
+                    "Replaced ${replaces.text} · ${dayLabel(replaces.createdAt)}",
+                    onClick = onOpenReplaces
+                )
                 Box(
                     Modifier
                         .heightIn(min = 44.dp)
@@ -361,6 +378,17 @@ private fun TimelineEntry(d: FindingRow, expanded: Boolean, last: Boolean, onTog
                 }
             }
         }
+    }
+}
+
+/** A replaced-by line: its words, tappable to open the other decision's moment. The tap target is 44 dp tall. */
+@Composable
+private fun ReplacementLine(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Text(text, style = MM.type.secondary, color = MM.colors.inkSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

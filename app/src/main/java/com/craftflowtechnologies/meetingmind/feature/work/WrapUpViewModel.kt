@@ -160,6 +160,8 @@ class WrapUpViewModel(
     }
     fun addSignal(id: String) { _added.value = _added.value + id; savedState[KEY_ADDED] = ArrayList(_added.value) }
     fun dismissSignal(id: String) = act { com.craftflowtechnologies.meetingmind.core.work.WrapUpSignals.dismiss(getApplication(), meetingId, id) }
+    /** The deck's Undo after dropping a signal or a change: the id comes back into the Wrap-up, and the extras reload. */
+    fun undoDismissSignal(id: String) = act { com.craftflowtechnologies.meetingmind.core.work.WrapUpSignals.undismiss(getApplication(), meetingId, id) }
     fun settle(id: String, s: com.craftflowtechnologies.meetingmind.core.work.Settlement) { _settled.value = _settled.value + (id to s); savedState[KEY_SETTLED] = encodeSettled(_settled.value) }
     /** Takes an extra signal back out of the kept set, for the deck's undo. */
     fun removeSignal(id: String) { _added.value = _added.value - id; savedState[KEY_ADDED] = ArrayList(_added.value) }
@@ -203,7 +205,7 @@ class WrapUpViewModel(
 
     private var lastDismissed: Finding? = null
     fun dismiss(f: Finding) = act { work.dismiss(f); lastDismissed = f }
-    fun undoDismiss() = act { lastDismissed?.let { work.addFinding(meetingId, it.text, it.kind) }; lastDismissed = null }
+    fun undoDismiss() = act { lastDismissed?.let { work.restoreFinding(it) }; lastDismissed = null }
 
     /** Names a speaker. Their name then shows in every finding, the summary and the note (§5.5). */
     fun renameSpeaker(speaker: Speaker, name: String) = act { if (name.isNotBlank()) transcripts.renameSpeaker(meetingId, speaker.id, name.trim()) }

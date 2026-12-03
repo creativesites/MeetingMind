@@ -246,6 +246,8 @@ fun WrapUpScreen(
         onUndoDrop = { card ->
             viewModel.undecide(card.id)
             if (card.finding != null) viewModel.undoDismiss()
+            card.change?.let { viewModel.undoDismissSignal(it.id) }
+            card.signal?.let { viewModel.undoDismissSignal(it.id) }
         }
     )
 
@@ -434,6 +436,7 @@ internal fun WrapUpContent(
     var lastChoice by remember { mutableStateOf<WrapChoice?>(null) }
     var settling by remember { mutableStateOf<WrapCard?>(null) }
     var adding by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
 
     // New cards join the end of the deck, or where an undone drop sat.
     LaunchedEffect(cards) {
@@ -470,11 +473,6 @@ internal fun WrapUpContent(
         else -> ""
     }
 
-    fun decide(card: WrapCard, keep: Boolean) {
-        lastChoice = WrapChoice(card, keep, deckOrder.indexOf(card.id).coerceAtLeast(0))
-        if (keep) actions.onKeepCard(card) else actions.onDropCard(card)
-    }
-
     fun undo() {
         val choice = lastChoice ?: return
         lastChoice = null
@@ -484,6 +482,15 @@ internal fun WrapUpContent(
             deckOrder.remove(choice.card.id)
             restoreAt = choice.index
             actions.onUndoDrop(choice.card)
+        }
+    }
+
+    fun decide(card: WrapCard, keep: Boolean) {
+        lastChoice = WrapChoice(card, keep, deckOrder.indexOf(card.id).coerceAtLeast(0))
+        if (keep) actions.onKeepCard(card) else actions.onDropCard(card)
+        // A dropped change or signal offers Undo in the snackbar. Only the latest choice can be undone from here.
+        if (!keep && (card.change != null || card.signal != null)) scope.launch {
+            if (snackbar.showSnackbar("Removed", "Undo") == SnackbarResult.ActionPerformed && lastChoice?.card?.id == card.id) undo()
         }
     }
 
