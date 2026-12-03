@@ -5,6 +5,7 @@ Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
 ## v60 (2026-12-03): every launch piece in, for the founder's combined test
 - **Merged:** ccr-82a8bf7e-2m3b8h (Retry), ccr-4eced482-bn5f1l (new onboarding), ccr-105552cf-fosvl8 (paywall, 14-day yearly trial), ccr-1bf922a7-c023v3 (Your phone's AI).
 - **Conflicts:** the allowance-used sheet stays the paywall design; its "Make notes on this phone" choice opens Your phone's AI and shows only while the phone is not ready (when it is ready, the sheet says recordings now finish on the phone). Horizon home shows the phone-AI guide in place of its old setup card. The new page has the app menu button. Paywall dismissal pausing kept.
+- **Tests:** full run 5,398 tests; only the 12 older failures (list in v56 below). Dev APK key scan clean.
 - **Next:** founder tests the v60 dev APK; the production AAB follows on the founder's word (docs/BUILD_PRODUCTION_AAB.md).
 
 ## v59 (2026-12-03): launch fixes on v58
