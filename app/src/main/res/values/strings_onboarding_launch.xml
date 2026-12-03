@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launch onboarding (design canvas "MeetingMind: Launch onboarding", 2026-12-03). -->
+<resources>
+    <!-- Welcome: the companion is asleep until tapped, so the first thing the person does is the one gesture that matters. -->
+    <string name="onboarding_wake_hint">Tap %1$s to say hello</string>
+    <string name="onboarding_wake_hello">Hi! Tap me any time and I\'ll start listening.</string>
+    <string name="onboarding_wake_action">Say hello to %1$s</string>
+
+    <!-- Who keeps you company. -->
+    <string name="onboarding_pick_title">Who keeps you company?</string>
+    <string name="onboarding_pick_body">They listen while you record and cheer when your note is ready. Never inside your notes.</string>
+    <string name="onboarding_pick_hello_zuri">Hi, I\'m %1$s.</string>
+    <string name="onboarding_pick_line_zuri">Tap me any time and I\'ll listen.</string>
+    <string name="onboarding_pick_hello_nas">Woof! I\'m %1$s.</string>
+    <string name="onboarding_pick_line_nas">I\'ll fetch every word.</string>
+    <string name="onboarding_pick_hello_wren">I\'m %1$s.</string>
+    <string name="onboarding_pick_line_wren">I\'ll sing out when your notes are ready.</string>
+    <string name="onboarding_pick_hello_page">I\'m %1$s.</string>
+    <string name="onboarding_pick_line_page">Quiet, tidy, always on the right line.</string>
+    <string name="onboarding_pick_none">Just a calm record button. You can pick a companion later.</string>
+    <string name="onboarding_pick_named">Nice to meet you, %1$s!</string>
+    <string name="onboarding_pick_footnote">Stays on this phone. Change your companion any time in Settings.</string>
+
+    <!-- What it's for: the Home the choices build. -->
+    <string name="onboarding_spaces_preview_all">Your Home will have all four spaces.</string>
+    <string name="onboarding_spaces_preview_all_named">Nice to meet you, %1$s. Your Home will have all four spaces.</string>
+    <plurals name="onboarding_spaces_preview_some">
+        <item quantity="one">Your Home will have %1$d space. Change it any time in Settings.</item>
+        <item quantity="other">Your Home will have %1$d spaces. Change it any time in Settings.</item>
+    </plurals>
+
+    <!-- How it thinks: the picture above the choice. -->
+    <string name="onboarding_setup_pic_internet_up">Your audio goes to Google\'s Gemini</string>
+    <string name="onboarding_setup_pic_internet_back">Notes come back and stay on this phone</string>
+    <string name="onboarding_setup_pic_device_up">Nothing leaves</string>
+    <string name="onboarding_setup_pic_device_back">Your phone does all the work</string>
+    <string name="onboarding_setup_choice_group">Where it thinks</string>
+
+    <!-- You're all set: a preview of the Home, with three numbered dots in place of a tour. -->
+    <string name="onboarding_ready_home_line">This is your Home. Tap the numbers for what\'s worth knowing.</string>
+    <string name="onboarding_ready_home_empty">Nothing recorded yet</string>
+    <string name="onboarding_ready_home_notes">Your notes will appear here</string>
+    <string name="onboarding_ready_tip_1_title">Tap your companion to record</string>
+    <string name="onboarding_ready_tip_1_line">Meetings, classes, sermons, voice notes. It keeps going with the screen off.</string>
+    <string name="onboarding_ready_tip_1_title_plain">Tap the button to record</string>
+    <string name="onboarding_ready_tip_2_title">Find and ask anything</string>
+    <string name="onboarding_ready_tip_2_line">Search every word ever spoken, or ask a question across all your notes.</string>
+    <string name="onboarding_ready_tip_3_title">Each space has its own home</string>
+    <string name="onboarding_ready_tip_3_line">Each space keeps its own tools. Switch between them from Home.</string>
+    <string name="onboarding_ready_tip_label">Tip %1$d: %2$s</string>
+    <string name="onboarding_ready_chosen">What you chose</string>
+    <string name="onboarding_ready_chip_all_spaces">All four spaces</string>
+    <string name="onboarding_ready_chip_edit">Change: %1$s</string>
+    <string name="onboarding_ready_greeting_morning">Good morning</string>
+    <string name="onboarding_ready_greeting_afternoon">Good afternoon</string>
+    <string name="onboarding_ready_greeting_evening">Good evening</string>
+    <string name="onboarding_ready_greeting_late">Hello</string>
+    <string name="onboarding_ready_greeting_named">%1$s, %2$s</string>
+    <string name="onboarding_ready_circles_optional">optional</string>
+</resources>

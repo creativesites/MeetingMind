@@ -100,6 +100,19 @@ class OnboardingTest {
                 compose.onNodeWithTag("onboarding_ready_google").assertExists()
                 compose.onNodeWithTag("onboarding_ready_record").assertExists()
                 compose.onNodeWithTag("onboarding_ready_youtube").assertExists()
+                // A chip goes back to that answer, and Continue there comes straight back here.
+                compose.onNodeWithTag("onboarding_ready_edit_spaces").performScrollTo().performClick()
+                waitFor { vm.step.value == OnboardingStep.SPACES }
+                assertEquals(OnboardingStep.SPACES, vm.step.value)
+                compose.mainClock.advanceTimeBy(600)
+                compose.onNodeWithTag("onboarding_next_btn").performClick()
+                waitFor { vm.step.value == OnboardingStep.READY }
+                assertEquals(OnboardingStep.READY, vm.step.value)
+                compose.mainClock.advanceTimeBy(600)
+                // The numbered dots on the Home preview stand in for the tour: the first opens how to record.
+                compose.onNodeWithTag("onboarding_ready_tip_1").performScrollTo().performClick()
+                compose.onNodeWithText("Tap your companion to record").assertExists()
+                compose.onNodeWithTag("onboarding_ready_title").performScrollTo()
             }
             compose.onRoot().captureRoboImage("build/outputs/roborazzi/onboarding_${i}_$name.png")
             compose.onNodeWithTag(if (name == "ready") "onboarding_ready_look_around" else "onboarding_next_btn").performClick()
@@ -121,6 +134,27 @@ class OnboardingTest {
             assertEquals(ProcessingProfile.INTERNET, prefs.processingProfile)
             assertEquals(OnboardingSpaces.toSet() - com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.PERSONAL, prefs.identity.spaces)
         }
+    }
+
+    @Test fun `the last space can't be turned off, and the step says why`() {
+        var toggled: com.craftflowtechnologies.meetingmind.core.model.NotebookSpace? = null
+        compose.setContent {
+            MeetMindTheme {
+                AlwaysLight {
+                    androidx.compose.foundation.layout.Column {
+                        SpacesStep(setOf(com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK), { toggled = it })
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Keep at least one. You can change this any time in Settings.").assertDoesNotExist()
+        compose.onNodeWithTag("space_WORK").performClick()
+        compose.waitForIdle()
+        assertEquals(null, toggled)
+        compose.onNodeWithText("Keep at least one. You can change this any time in Settings.").assertExists()
+        // Another space still turns on.
+        compose.onNodeWithTag("space_FAITH").performClick()
+        assertEquals(com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.FAITH, toggled)
     }
 
     @Test fun `on this phone is always saved, with large downloads waiting for Wi-Fi`() {
