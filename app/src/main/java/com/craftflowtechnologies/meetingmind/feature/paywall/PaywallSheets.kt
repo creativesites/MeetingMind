@@ -362,6 +362,12 @@ internal fun PaywallWelcome(state: PaywallUiState, owned: Entitlements, onDone: 
                 .navigationBarsPadding()
                 .padding(horizontal = MM.space.l).padding(top = MM.space.l, bottom = MM.space.l)
         ) {
+            // What they bought and when it renews, first: no one should have to scroll to find it.
+            Text(
+                status,
+                style = MM.type.caption, color = c.inkSecondary, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = MM.space.m).testTag("paywall_welcome_status")
+            )
             if (state.replacedSubscription) CancelOldSubscriptionCard(Modifier.padding(bottom = MM.space.m))
             UnlockedList(unlocked, Modifier.padding(bottom = MM.space.m))
             Text("Where to start", style = MM.type.bodyStrong, color = c.ink, modifier = Modifier.padding(bottom = MM.space.s))
@@ -400,11 +406,6 @@ internal fun PaywallWelcome(state: PaywallUiState, owned: Entitlements, onDone: 
             ) {
                 Text(stringResource(R.string.paywall_welcome_back), style = MM.type.bodyStrong, color = PaywallColors.OnSky)
             }
-            Text(
-                status,
-                style = MM.type.caption, color = c.inkMuted, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = MM.space.m).testTag("paywall_welcome_status")
-            )
         }
     }
     // Over everything, once: sparks thrown up from the sunrise. Takes no touches.

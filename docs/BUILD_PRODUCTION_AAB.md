@@ -68,6 +68,9 @@ unzip -p "$AAB" 'base/dex/*' | strings | grep -E 'AIzaSy[0-9A-Za-z_-]{33}|AQ\.[0
 jarsigner -verify -verbose:summary "$AAB" | tail -3
 # 3. Right version.
 unzip -p "$AAB" base/manifest/AndroidManifest.xml | strings | grep -i -m2 version || true
+# 4. Google sign-in for Circles is in (the shrinker removed it from every bundle up to v60; app/src/main/res/raw/keep.xml
+#    keeps it now). Expect a number of 1 or more. 0 means Circles says "Google sign-in isn't set up": do not upload.
+unzip -p "$AAB" base/resources.pb | grep -ac default_web_client_id
 ```
 Name it `MeetingMind-v59.aab`.
 
