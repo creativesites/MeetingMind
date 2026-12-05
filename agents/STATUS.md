@@ -8,7 +8,8 @@ Updated: 2026-12-05. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8
 - **Tests:** full run 5,398 tests; only the 12 older failures (list in v56 below). Dev APK key scan clean.
 - **Play bundle built 2026-12-04** from `16bbc3cb`: `bundleRelease`, signed with the upload key (SHA256 9C:52…08:B5), no raw Google key, proxy URL and RevenueCat `goog_` key in, handed to the founder. Keystore and passwords deleted from the session.
 - **Legal site deployed 2026-12-05** from `1e1b1499`: `meetingmind-legal` Worker version `041d45fe` live at `https://meetingmind-legal.meetingmind.workers.dev` (`/delete-account`, `/privacy` linking to `/delete-account`, `/terms`, `/legal.css` verified HTTP 200).
-- **Before production:** set the Gemini proxy's `free` plan back to the launch allowance; rotate the Gemini API key on the proxy; create the Play `free-trial` offer on the yearly plan; Data safety form (Device IDs + delete-account URL); internal-track check (paywall, purchase, online AI, Circles after reinstall).
+- **Gemini proxy allowances reset to launch limits 2026-12-05:** `PLAN_ALLOWANCES` updated on `meetingmind-gemini` (`free`: 1800 s / 30 actions, `byok`: 0/0, `pro`/`pro_plus`: 72000/1200, `church`: 216000/4000); verified `GET /usage` returns HTTP `200` with `free` limits `1800` / `30`.
+- **Before production:** rotate the Gemini API key on the proxy; create the Play `free-trial` offer on the yearly plan; Data safety form (Device IDs + delete-account URL); internal-track check (paywall, purchase, online AI, Circles after reinstall).
 
 ## v59 (2026-12-03): launch fixes on v58
 - v58 plus the S20+ review fixes (`fb693c51`: tiers on, 70% resume loop ends, proxy errors named, Faith/Work tiles, status bar icons, Create sheet) and the proxy fix (`494bd63c`: online AI works again). Version 59 (`1.0-v59`).
