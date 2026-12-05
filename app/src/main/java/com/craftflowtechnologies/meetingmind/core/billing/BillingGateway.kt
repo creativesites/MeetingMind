@@ -19,6 +19,8 @@ data class PlanOffer(
     val isLifetime: Boolean get() = kind == OfferKind.LIFETIME
     /** "month", "year" or "one-time payment". */
     val period: String get() = kind.period
+    /** True when someone with [owned] can move up to this offer from inside the app. */
+    fun isUpgradeFor(owned: Entitlements): Boolean = PlanUpgrade.isUpgrade(owned, plan, kind)
 }
 
 sealed interface PurchaseResult {

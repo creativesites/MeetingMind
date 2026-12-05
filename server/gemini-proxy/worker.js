@@ -55,9 +55,11 @@ const call = (ns, name, path, body) =>
   ns.get(ns.idFromName(name)).fetch(`https://do${path}`, { method: 'POST', body: JSON.stringify(body) }).then((r) => r.json());
 
 /** The person's best active plan according to RevenueCat; cached for five minutes. Throws if RevenueCat can't be asked. */
-async function rcPlan(rcUser, env, fetchImpl, now) {
+async function rcPlan(rcUser, env, fetchImpl, now, fresh = false) {
   const cacheKey = `rc:${rcUser}`;
-  const cached = env.CACHE ? await env.CACHE.get(cacheKey) : null;
+  // fresh: the app just bought or restored a plan, so the cached answer may say "free". Ask RevenueCat now
+  // and overwrite the cache, so every later call sees the new plan at once (only the /usage route asks).
+  const cached = env.CACHE && !fresh ? await env.CACHE.get(cacheKey) : null;
   if (cached) return cached;
   const res = await fetchImpl(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(rcUser)}`, {
     // No X-Platform header: RevenueCat treats it as an app request and refuses a secret key (403, code 7243).
@@ -88,7 +90,8 @@ export async function handle(request, env, deps = {}) {
   let plan = 'free';
   if (rcUser && env.RC_SECRET_KEY) {
     // If RevenueCat can't be asked, say so. Treating a paying person as free during an outage would be wrong.
-    try { plan = await rcPlan(rcUser, env, fetchImpl, now); }
+    const fresh = route.name === 'usage' && request.headers.get('X-Plan-Refresh') === '1';
+    try { plan = await rcPlan(rcUser, env, fetchImpl, now, fresh); }
     catch (e) {
       // Log why (e.g. "revenuecat 401": a wrong or v2-only RC_SECRET_KEY), so `wrangler tail` shows the cause.
       console.error(`entitlement_check_failed: ${e && e.message ? e.message : e}`);

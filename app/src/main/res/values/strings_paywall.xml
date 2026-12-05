@@ -13,6 +13,11 @@
     <string name="paywall_change_any_time">Change or cancel any time in Google Play.</string>
     <string name="paywall_continue_free">Continue free</string>
     <string name="paywall_restore">Restore purchases</string>
+    <string name="paywall_redeem_code">Redeem a code</string>
+    <string name="paywall_your_plan">Your plan</string>
+    <string name="paywall_card_lifetime">Lifetime</string>
+    <string name="paywall_pay_once">Pay once</string>
+    <string name="paywall_lifetime_line">Yours for good. No renewals, ever.</string>
     <string name="paywall_manage">Manage</string>
     <string name="paywall_terms">Terms</string>
     <string name="paywall_privacy">Privacy</string>
@@ -122,6 +127,6 @@
     <string name="paywall_row_per">a %1$s</string>
     <string name="paywall_row_once">once</string>
     <string name="paywall_welcome_badge">You\'re on Pro</string>
-    <string name="paywall_welcome_title">Welcome in. Here\'s where to start.</string>
+    <string name="paywall_welcome_title">Thank you! Pro is yours now.</string>
     <string name="paywall_welcome_back">Back to my notes</string>
 </resources>

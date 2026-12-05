@@ -99,12 +99,26 @@ object PaywallCopy {
 
     /** The one button. Someone who already pays is never offered the same plan again; a pending purchase becomes a retry. */
     fun cta(owned: Entitlements, offer: PlanOffer?, busy: Boolean, pending: Boolean): PaywallCta = when {
-        owned.isPaid -> PaywallCta("Manage subscription", PaywallCtaKind.MANAGE, enabled = true)
+        // A paying person picking a bigger plan (monthly to yearly, or lifetime) gets an upgrade button.
+        owned.isPaid && offer?.isUpgradeFor(owned) != true -> PaywallCta("Manage subscription", PaywallCtaKind.MANAGE, enabled = true)
         busy -> PaywallCta("One moment…", PaywallCtaKind.UNAVAILABLE, enabled = false)
         pending -> PaywallCta("Check purchase status", PaywallCtaKind.RETRY, enabled = true)
         offer == null -> PaywallCta("Plans unavailable", PaywallCtaKind.UNAVAILABLE, enabled = false)
+        owned.isPaid -> PaywallCta(upgradeLabel(offer), PaywallCtaKind.BUY, enabled = true)
         else -> PaywallCta(buyLabel(offer), PaywallCtaKind.BUY, enabled = true)
     }
+
+    /** The button for someone who already pays and is moving up. */
+    fun upgradeLabel(offer: PlanOffer): String = when {
+        offer.isLifetime -> "Upgrade to Lifetime"
+        offer.isYearly -> "Switch to yearly"
+        else -> "Upgrade to ${offer.plan.label}"
+    }
+
+    /** Under the upgrade button: what happens to the plan they have now. */
+    fun upgradeTermsLine(offer: PlanOffer): String =
+        if (offer.isLifetime) "${offer.priceText} once, yours for good. Then cancel your subscription in Google Play so it isn't charged again. We'll show you where."
+        else "${offer.priceText} a ${offer.period}. Google Play switches your plan now and credits the time you've already paid for."
 
     /** "Start my 14 free days" with a trial, otherwise what the plan is. Days come from the store's offer. */
     fun buyLabel(offer: PlanOffer): String {

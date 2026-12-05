@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.phoneai
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -64,8 +66,15 @@ fun ChooseModelSheet(
     onDismiss: () -> Unit
 ) {
     val languageName = SetupGuide.languageName(language)
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceBase) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
+    // Opens fully and scrolls: a job can offer five models, more than fit on a phone screen.
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = SurfaceBase) {
+        Column(
+            Modifier.fillMaxWidth()
+                .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding()
+                .testTag("choose_model_sheet")
+        ) {
             Text(chooseTitle(part), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink, letterSpacing = (-0.3).sp)
             Text(
                 "One is enough. Get another only if you record in other languages, or want faster or more accurate.",

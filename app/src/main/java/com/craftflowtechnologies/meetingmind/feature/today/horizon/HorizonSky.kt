@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.today.horizon
 
+import androidx.compose.ui.zIndex
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -490,9 +491,11 @@ fun HorizonSky(
             drawPath(frontHill(), frontColor)
         }
 
-        // 10. Top row: date pill, search, avatar. Fades as the page scrolls.
+        // 10. Top row: date pill, search, Glow, menu. Fades as the page scrolls. Drawn above the companion and the
+        // bubble (zIndex) so Zuri's cloud, which bobs up under it, never takes a tap meant for these buttons.
         Row(
             Modifier
+                .zIndex(2f)
                 .fillMaxWidth()
                 .padding(start = 16.dp, top = 12.dp, end = 8.dp)
                 .graphicsLayer { alpha = scrollFade(scrollOffset, fadePx) },

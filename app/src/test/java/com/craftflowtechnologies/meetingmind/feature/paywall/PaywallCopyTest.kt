@@ -233,4 +233,37 @@ class PaywallCopyTest {
         val failed = PaywallCopy.plansUnavailableLine(configured = true)
         assertFalse(failed.contains("connection", ignoreCase = true))
     }
+
+    private val lifetime = PlanOffer("lifetime", Plan.PRO, "\$149.99", OfferKind.LIFETIME)
+
+    @Test fun `a monthly payer can switch to yearly or lifetime, and never buy monthly again`() {
+        val onMonthly = ownedPro.copy(ownedKind = OfferKind.MONTHLY)
+        assertEquals(PaywallCtaKind.BUY, PaywallCopy.cta(onMonthly, yearly, busy = false, pending = false).kind)
+        assertEquals("Switch to yearly", PaywallCopy.cta(onMonthly, yearly, busy = false, pending = false).label)
+        assertEquals("Upgrade to Lifetime", PaywallCopy.cta(onMonthly, lifetime, busy = false, pending = false).label)
+        assertEquals(PaywallCtaKind.MANAGE, PaywallCopy.cta(onMonthly, monthly, busy = false, pending = false).kind)
+        assertEquals(yearly, upgradeOffer(listOf(monthly, yearly, lifetime), onMonthly))
+    }
+
+    @Test fun `a yearly payer can only move up to lifetime, and a lifetime owner is never sold anything`() {
+        val onYearly = ownedPro.copy(ownedKind = OfferKind.YEARLY)
+        assertEquals(PaywallCtaKind.MANAGE, PaywallCopy.cta(onYearly, yearly, busy = false, pending = false).kind)
+        assertEquals(PaywallCtaKind.MANAGE, PaywallCopy.cta(onYearly, monthly, busy = false, pending = false).kind)
+        assertEquals(PaywallCtaKind.BUY, PaywallCopy.cta(onYearly, lifetime, busy = false, pending = false).kind)
+        assertEquals(lifetime, upgradeOffer(listOf(monthly, yearly, lifetime), onYearly))
+
+        val onLifetime = Entitlements(Plan.PRO, EntitlementState.ACTIVE, null, willRenew = false, verifiedAtMs = now, ownedKind = OfferKind.LIFETIME)
+        listOf(monthly, yearly, lifetime).forEach { assertEquals(PaywallCtaKind.MANAGE, PaywallCopy.cta(onLifetime, it, busy = false, pending = false).kind) }
+        assertNull(upgradeOffer(listOf(monthly, yearly, lifetime), onLifetime))
+    }
+
+    @Test fun `when the store hasn't said which plan is owned, only lifetime is offered as a step up`() {
+        assertEquals(PaywallCtaKind.MANAGE, PaywallCopy.cta(ownedPro, yearly, busy = false, pending = false).kind)
+        assertEquals(PaywallCtaKind.BUY, PaywallCopy.cta(ownedPro, lifetime, busy = false, pending = false).kind)
+    }
+
+    @Test fun `the upgrade terms say what happens to the plan they have`() {
+        assertTrue(PaywallCopy.upgradeTermsLine(lifetime).contains("cancel your subscription in Google Play"))
+        assertTrue(PaywallCopy.upgradeTermsLine(yearly).contains("credits the time"))
+    }
 }

@@ -37,7 +37,7 @@ fun GlowHeaderButton(
     val sheet = LocalAiTimeSheet.current
     var peekOpen by remember { mutableStateOf(false) }
     Box(modifier.wrapContentSize()) {
-        GlowButton(time = aiTime, working = job != null, onClick = {
+        com.craftflowtechnologies.meetingmind.core.ui.mm.glow.GlowChip(time = aiTime, working = job != null, onClick = {
             if (aiTime.mood == GlowMood.RESTING && sheet != null) sheet.orbTapped(aiTime) else peekOpen = !peekOpen
         })
         if (peekOpen) Popup(

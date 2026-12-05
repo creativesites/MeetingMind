@@ -238,7 +238,7 @@ private fun MainPlans(
                     .padding(horizontal = MM.space.l).padding(top = MM.space.l, bottom = MM.space.l)
             ) {
                 OutcomeRows(state.outcome.rows)
-                PlansBlock(state, onSelect = { id -> onEngaged(); vm.select(id) })
+                PlansBlock(state, owned, onSelect = { id -> onEngaged(); vm.select(id) })
                 TextAction(
                     stringResource(R.string.paywall_more_plans),
                     onClick = onMore,
@@ -324,7 +324,7 @@ internal fun OutcomeIcon.vector(): ImageVector = when (this) {
 
 /** The two plans side by side: yearly (with its saving) and monthly. Only the store's individual Pro offers. */
 @Composable
-private fun PlansBlock(state: PaywallUiState, onSelect: (String) -> Unit) {
+private fun PlansBlock(state: PaywallUiState, owned: Entitlements, onSelect: (String) -> Unit) {
     val c = MM.colors
     Text(
         stringResource(R.string.paywall_choose_plan),
@@ -347,7 +347,7 @@ private fun PlansBlock(state: PaywallUiState, onSelect: (String) -> Unit) {
                     name = stringResource(R.string.paywall_card_yearly),
                     big = PaywallCopy.perMonth(offer.priceText)?.let { stringResource(R.string.paywall_price_per_mo, it) }
                         ?: stringResource(R.string.paywall_price_per_period, offer.priceText, offer.period),
-                    badge = saving?.let { stringResource(R.string.paywall_save_percent, it) },
+                    badge = if (owns(owned, offer)) stringResource(R.string.paywall_your_plan) else saving?.let { stringResource(R.string.paywall_save_percent, it) },
                     small = PaywallCopy.planCardLine(offer),
                     selected = offer.id == state.selectedId,
                     onClick = { onSelect(offer.id) }
@@ -358,7 +358,7 @@ private fun PlansBlock(state: PaywallUiState, onSelect: (String) -> Unit) {
                     Modifier.weight(1f), offer,
                     name = stringResource(R.string.paywall_card_monthly),
                     big = stringResource(R.string.paywall_price_per_mo, offer.priceText),
-                    badge = null,
+                    badge = if (owns(owned, offer)) stringResource(R.string.paywall_your_plan) else null,
                     small = PaywallCopy.planCardLine(offer),
                     selected = offer.id == state.selectedId,
                     onClick = { onSelect(offer.id) }
@@ -366,7 +366,23 @@ private fun PlansBlock(state: PaywallUiState, onSelect: (String) -> Unit) {
             }
         }
     }
+    // Someone who already pays sees the step up to Lifetime here too, not only under "View all plans".
+    val lifetime = pro.firstOrNull { it.isLifetime }?.takeIf { owned.isPaid && it.isUpgradeFor(owned) }
+    if (!state.loading && lifetime != null) {
+        PlanCard(
+            Modifier.fillMaxWidth().padding(top = MM.space.s), lifetime,
+            name = stringResource(R.string.paywall_card_lifetime),
+            big = lifetime.priceText,
+            badge = stringResource(R.string.paywall_pay_once),
+            small = stringResource(R.string.paywall_lifetime_line),
+            selected = lifetime.id == state.selectedId,
+            onClick = { onSelect(lifetime.id) }
+        )
+    }
 }
+
+/** True when [offer] is the product the person pays for now. */
+private fun owns(owned: Entitlements, offer: PlanOffer): Boolean = owned.isPaid && owned.plan == offer.plan && owned.ownedKind == offer.kind
 
 /** One plan card. [badge] is the saving pill; it is only passed when the store's prices show a saving. */
 @Composable
@@ -449,6 +465,7 @@ private fun TrialSteps(offer: PlanOffer) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PinnedFooter(state: PaywallUiState, owned: Entitlements, activity: Activity?, vm: PaywallViewModel, onClose: () -> Unit) {
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.returnedFromRedeem() }
     val c = MM.colors
     Box(Modifier.fillMaxWidth().height(MMSize.hairline).background(c.lineSoft))
     Column(
@@ -478,7 +495,11 @@ private fun PinnedFooter(state: PaywallUiState, owned: Entitlements, activity: A
             }
         }
         val selected = state.selected
-        val terms = if (cta.kind == PaywallCtaKind.BUY && selected != null) PaywallCopy.termsLine(selected) else null
+        val terms = when {
+            cta.kind != PaywallCtaKind.BUY || selected == null -> null
+            owned.isPaid -> PaywallCopy.upgradeTermsLine(selected)
+            else -> PaywallCopy.termsLine(selected)
+        }
         Text(
             terms ?: stringResource(R.string.paywall_change_any_time),
             style = MM.type.caption, color = c.inkMuted, textAlign = TextAlign.Center,
@@ -490,6 +511,8 @@ private fun PinnedFooter(state: PaywallUiState, owned: Entitlements, activity: A
             // so the plans themselves carry nothing that says "test".
             SmallLink(stringResource(R.string.paywall_restore), "paywall_restore", onLongClick = if (vm.isTestStore) ({ vm.resetTestStore() }) else null) { vm.restore() }
             if (owned.isPaid) SmallLink(stringResource(R.string.paywall_manage), "paywall_manage") { manageSubscription(activity) }
+            // A promo code is redeemed in the Play Store; coming back here checks for the plan it gave.
+            else if (vm.configured && !vm.isTestStore) SmallLink(stringResource(R.string.paywall_redeem_code), "paywall_redeem_code") { vm.redeemCode(activity) }
             // Google Play requires these for subscriptions; they appear once the URLs are configured.
             if (BuildConfig.TERMS_OF_USE_URL.isNotBlank()) SmallLink(stringResource(R.string.paywall_terms), "paywall_terms") { openLink(activity, BuildConfig.TERMS_OF_USE_URL) }
             if (BuildConfig.PRIVACY_POLICY_URL.isNotBlank()) SmallLink(stringResource(R.string.paywall_privacy), "paywall_privacy") { openLink(activity, BuildConfig.PRIVACY_POLICY_URL) }

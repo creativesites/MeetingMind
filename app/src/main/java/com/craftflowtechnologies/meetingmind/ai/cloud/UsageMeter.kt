@@ -75,15 +75,33 @@ object UsageMeter {
     }
 
     /** Asks the service where the person stands, for Settings. Quietly does nothing without a managed route or a connection. */
-    suspend fun refresh(context: Context, managedUrl: String = com.craftflowtechnologies.meetingmind.BuildConfig.GEMINI_PROXY_URL) {
+    suspend fun refresh(
+        context: Context,
+        managedUrl: String = com.craftflowtechnologies.meetingmind.BuildConfig.GEMINI_PROXY_URL,
+        /** Just bought or restored: ask the service to re-check the plan instead of its 5-minute cache. */
+        fresh: Boolean = false
+    ) {
         val base = GeminiRoutes.managedBase(managedUrl) ?: return
         withContext(Dispatchers.IO) {
             runCatching {
                 val route = GeminiRoute(base, null, mapOf("X-Install-Id" to InstallId.get(context)) +
-                    (com.craftflowtechnologies.meetingmind.core.billing.Billing.gateway.appUserId()?.let { mapOf("X-RC-User" to it) } ?: emptyMap()))
+                    (com.craftflowtechnologies.meetingmind.core.billing.Billing.gateway.appUserId()?.let { mapOf("X-RC-User" to it) } ?: emptyMap()) +
+                    (if (fresh) mapOf("X-Plan-Refresh" to "1") else emptyMap()))
                 val client = OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build()
                 client.newCall(route.builder("/usage").get().build()).execute().use { observe(it.code, it.headers) }
             }
+        }
+    }
+
+    /**
+     * Right after a purchase, trial start or restore: show the new plan at once. Asks the service for a fresh plan,
+     * then again a few times while it still says free (the store can take a moment to tell RevenueCat).
+     */
+    suspend fun refreshAfterPurchase(context: Context, delaysMs: List<Long> = listOf(0L, 2_000L, 5_000L, 10_000L)) {
+        for (wait in delaysMs) {
+            if (wait > 0) kotlinx.coroutines.delay(wait)
+            refresh(context, fresh = true)
+            if (state.value.plan != "free") return
         }
     }
 }

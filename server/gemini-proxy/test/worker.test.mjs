@@ -224,3 +224,26 @@ test('usage resets with the calendar month', async () => {
   const nextMonth = await handle(generate(textBody), env, { now: Date.UTC(2026, 10, 2), fetch: f });
   assert.equal(nextMonth.status, 200);
 });
+
+test('right after a purchase, /usage with X-Plan-Refresh skips the five-minute plan cache', async () => {
+  const kv = new Map();
+  const CACHE = { get: async (k) => kv.get(k) ?? null, put: async (k, v) => { kv.set(k, v); } };
+  const env = makeEnv({ CACHE });
+  let entitlements = {};
+  const f = upstream({ 'https://api.revenuecat.com': () => rcAnswer(entitlements) });
+  const usage = (headers) => handle(req('https://proxy.test/usage', {}, { 'X-RC-User': '$RCAnonymousID:abc', ...headers }), env, { now: NOW, fetch: f }).then((r) => r.json());
+  assert.equal((await usage()).plan, 'free');
+  entitlements = proEnt; // the person buys Pro
+  assert.equal((await usage()).plan, 'free', 'a plain call still reads the cache');
+  assert.equal((await usage({ 'X-Plan-Refresh': '1' })).plan, 'pro');
+  assert.equal((await usage()).plan, 'pro', 'the fresh answer replaced the cache');
+});
+
+test('X-Plan-Refresh is ignored outside /usage, so generate calls keep using the cache', async () => {
+  const kv = new Map([['rc:$RCAnonymousID:abc', 'free']]);
+  const CACHE = { get: async (k) => kv.get(k) ?? null, put: async (k, v) => { kv.set(k, v); } };
+  const f = upstream({ 'https://api.revenuecat.com': () => rcAnswer(proEnt), 'https://generativelanguage.googleapis.com/v1beta/models': new Response('{"candidates":[]}', { status: 200 }) });
+  const res = await handle(generate(textBody, { 'X-RC-User': '$RCAnonymousID:abc', 'X-Plan-Refresh': '1' }), makeEnv({ CACHE }), { now: NOW, fetch: f });
+  assert.equal(res.headers.get('X-Plan'), 'free');
+  assert.equal(f.calls.filter((c) => c.url.startsWith('https://api.revenuecat.com')).length, 0);
+});

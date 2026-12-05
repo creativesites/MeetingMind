@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.paywall
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -331,13 +332,21 @@ internal fun PaywallWelcome(state: PaywallUiState, owned: Entitlements, onDone: 
         trialEndsText = trialEnd?.let(::longDate),
         renewsText = if (trialEnd == null) owned.expiresAtMs?.let(::longDate) else null
     )
+    val animate = !com.craftflowtechnologies.meetingmind.core.ui.mm.glow.rememberGlowReducedMotion()
+    // The plan as the AI service sees it: refreshed right after the purchase (PaywallViewModel.showPlanEverywhere).
+    val usage by com.craftflowtechnologies.meetingmind.ai.cloud.UsageMeter.state.collectAsState()
+    val unlocked = unlockedLines(
+        outcomeRows = state.outcome.rows.map { it.title },
+        audioLimitSeconds = usage.audioLimitSeconds.takeIf { usage.known && usage.plan != "free" }
+    )
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().testTag("paywall_welcome")) {
         PaywallSky(PaywallProof.towerHeightsDp(state.proof.durationsMs), dawn = true, height = skyHeight()) {
             Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = MM.space.xl, end = MM.space.xl, top = MM.space.l)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ZuriSlot(page = CompanionPage.HOME, size = 46.dp)
                     Spacer(Modifier.width(MM.space.s))
-                    Text(stringResource(R.string.paywall_welcome_badge).uppercase(), style = MM.type.overline, color = PaywallColors.OnSky)
+                    ProSeal(stringResource(R.string.paywall_welcome_badge), animate = animate)
                 }
                 Text(
                     stringResource(R.string.paywall_welcome_title),
@@ -353,6 +362,9 @@ internal fun PaywallWelcome(state: PaywallUiState, owned: Entitlements, onDone: 
                 .navigationBarsPadding()
                 .padding(horizontal = MM.space.l).padding(top = MM.space.l, bottom = MM.space.l)
         ) {
+            if (state.replacedSubscription) CancelOldSubscriptionCard(Modifier.padding(bottom = MM.space.m))
+            UnlockedList(unlocked, Modifier.padding(bottom = MM.space.m))
+            Text("Where to start", style = MM.type.bodyStrong, color = c.ink, modifier = Modifier.padding(bottom = MM.space.s))
             PaywallCopy.welcomeStarts(state.proof.recordings).forEachIndexed { i, card ->
                 val (tint, ink) = when (i) {
                     0 -> PaywallColors.AccentSoft to PaywallColors.AccentInk
@@ -393,6 +405,35 @@ internal fun PaywallWelcome(state: PaywallUiState, owned: Entitlements, onDone: 
                 style = MM.type.caption, color = c.inkMuted, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = MM.space.m).testTag("paywall_welcome_status")
             )
+        }
+    }
+    // Over everything, once: sparks thrown up from the sunrise. Takes no touches.
+    CelebrationBurst(Modifier.fillMaxWidth().height(skyHeight() + 80.dp), animate = animate)
+    }
+}
+
+/**
+ * Lifetime bought over a subscription that still renews: Google Play doesn't stop the subscription by itself,
+ * so say so plainly and take them straight to it.
+ */
+@Composable
+private fun CancelOldSubscriptionCard(modifier: Modifier = Modifier) {
+    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    androidx.compose.foundation.layout.Column(
+        modifier.fillMaxWidth()
+            .clip(MM.radius.card)
+            .background(PaywallColors.AccentSoft)
+            .padding(MM.space.m)
+            .testTag("paywall_welcome_cancel_old"),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(MM.space.s)
+    ) {
+        Text("One last step", style = MM.type.bodyStrong, color = PaywallColors.AccentInk)
+        Text(
+            "Lifetime is yours. Your old subscription still renews until you cancel it, so cancel it in Google Play now and you won't be charged again.",
+            style = MM.type.secondary, color = MM.colors.ink
+        )
+        androidx.compose.material3.TextButton(onClick = { manageSubscription(activity) }, modifier = Modifier.testTag("paywall_welcome_cancel_old_open")) {
+            Text("Open my Google Play subscriptions", color = PaywallColors.AccentInk)
         }
     }
 }

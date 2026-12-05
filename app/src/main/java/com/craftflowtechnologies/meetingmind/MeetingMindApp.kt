@@ -9,6 +9,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.io.File
 import com.craftflowtechnologies.meetingmind.core.billing.Billing
 import com.craftflowtechnologies.meetingmind.core.billing.DisabledBillingGateway
@@ -71,6 +73,17 @@ class MeetingMindApp : Application() {
                 runCatching { PaywallGate.onEntitlementsChanged(this@MeetingMindApp, entitlements) }
                 runCatching { TrialReminder.sync(this@MeetingMindApp, entitlements) }
             }
+        }
+        // A plan can arrive from outside the paywall: a promo code redeemed in the Play Store, a restore, a renewal
+        // on another phone. Whenever the paid plan changes, the AI service is asked afresh (it caches plans for
+        // 5 minutes otherwise), so Glow and the cloud allowance show it at once.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            Billing.gateway.entitlements
+                .map { it.effective(System.currentTimeMillis()).let { e -> if (e.isPaid) e.plan else null } }
+                .distinctUntilChanged()
+                .collect { plan ->
+                    if (plan != null) runCatching { com.craftflowtechnologies.meetingmind.ai.cloud.UsageMeter.refreshAfterPurchase(this@MeetingMindApp) }
+                }
         }
     }
 

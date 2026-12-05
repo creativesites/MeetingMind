@@ -1,6 +1,7 @@
 package com.craftflowtechnologies.meetingmind.core.ui.mm.glow
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,50 @@ fun GlowButton(time: AiTime, working: Boolean, onClick: () -> Unit, modifier: Mo
     ) {
         GlowOrb(time = time, size = 36.dp, working = working, showLabel = false)
     }
+}
+
+/**
+ * Glow as a chip for a header with room: the orb and what is left, in one wide, easy target (48 dp tall, the whole
+ * chip takes the tap). On a paid plan it turns gold and says PRO, so the plan shows at a glance.
+ */
+@Composable
+fun GlowChip(time: AiTime, working: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val pro = time.isPaid && time.mood != GlowMood.TESTING
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .heightIn(min = MMSize.minTouch)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = if (pro) "${time.planLabel}. ${time.spoken}" else time.spoken }
+            .testTag("home_glow_button")
+            .padding(horizontal = 2.dp)
+    ) {
+        Row(
+            Modifier
+                .clip(CircleShape)
+                .background(if (pro) androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(com.craftflowtechnologies.meetingmind.ui.theme.PaywallColors.Sun, com.craftflowtechnologies.meetingmind.ui.theme.PaywallColors.Beacon)) else androidx.compose.ui.graphics.SolidColor(MM.colors.surface.copy(alpha = 0.72f)))
+                .padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            GlowOrb(time = time, size = 28.dp, working = working, showLabel = false)
+            if (pro) {
+                Text("PRO", style = MM.type.caption, color = com.craftflowtechnologies.meetingmind.ui.theme.PaywallColors.TowerBase, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.testTag("home_glow_pro"))
+                if (time.known) Text("${time.listeningLeftSeconds / 3600}h", style = MM.type.caption, color = com.craftflowtechnologies.meetingmind.ui.theme.PaywallColors.TowerBase)
+            } else {
+                Text(glowChipLabel(time), style = MM.type.caption, color = MM.colors.ink, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** The chip's words on a free plan: "18 min", "Resting", "AI". */
+internal fun glowChipLabel(t: AiTime): String = when (t.mood) {
+    GlowMood.UNKNOWN -> "AI"
+    GlowMood.TESTING -> "AI"
+    GlowMood.RESTING -> "Resting"
+    else -> "${t.minutesLeft} min"
 }
 
 /**
