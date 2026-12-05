@@ -1,13 +1,14 @@
 # Status
 
-Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 60 (`1.0-v60`), Room schema 35.
+Updated: 2026-12-05. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 60 (`1.0-v60`), Room schema 35.
 
 ## v60 (2026-12-03): every launch piece in, for the founder's combined test
 - **Merged:** ccr-82a8bf7e-2m3b8h (Retry), ccr-4eced482-bn5f1l (new onboarding), ccr-105552cf-fosvl8 (paywall, 14-day yearly trial), ccr-1bf922a7-c023v3 (Your phone's AI).
 - **Conflicts:** the allowance-used sheet stays the paywall design; its "Make notes on this phone" choice opens Your phone's AI and shows only while the phone is not ready (when it is ready, the sheet says recordings now finish on the phone). Horizon home shows the phone-AI guide in place of its old setup card. The new page has the app menu button. Paywall dismissal pausing kept.
 - **Tests:** full run 5,398 tests; only the 12 older failures (list in v56 below). Dev APK key scan clean.
 - **Play bundle built 2026-12-04** from `16bbc3cb`: `bundleRelease`, signed with the upload key (SHA256 9C:52…08:B5), no raw Google key, proxy URL and RevenueCat `goog_` key in, handed to the founder. Keystore and passwords deleted from the session.
-- **Before production:** set the Gemini proxy's `free` plan back to the launch allowance; create the Play `free-trial` offer on the yearly plan; Data safety form (Device IDs); internal-track check (paywall, purchase, online AI, Circles after reinstall).
+- **Legal site deployed 2026-12-05** from `1e1b1499`: `meetingmind-legal` Worker version `041d45fe` live at `https://meetingmind-legal.meetingmind.workers.dev` (`/delete-account`, `/privacy` linking to `/delete-account`, `/terms`, `/legal.css` verified HTTP 200).
+- **Before production:** set the Gemini proxy's `free` plan back to the launch allowance; rotate the Gemini API key on the proxy; create the Play `free-trial` offer on the yearly plan; Data safety form (Device IDs + delete-account URL); internal-track check (paywall, purchase, online AI, Circles after reinstall).
 
 ## v59 (2026-12-03): launch fixes on v58
 - v58 plus the S20+ review fixes (`fb693c51`: tiers on, 70% resume loop ends, proxy errors named, Faith/Work tiles, status bar icons, Create sheet) and the proxy fix (`494bd63c`: online AI works again). Version 59 (`1.0-v59`).
