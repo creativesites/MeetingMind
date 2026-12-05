@@ -1,6 +1,15 @@
 # Status
 
-Updated: 2026-12-05. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 60 (`1.0-v60`), Room schema 35.
+Updated: 2026-12-05. **Live on Google Play: v60.** Next: **v61** (`1.0-v61`) on `ccr-193c8c6b-bozoxb`, fast-forwarded to `main` once tested. Room schema 35.
+
+## v61 (2026-12-05): fixes from the first day on Play
+- **Circles Google sign-in** said "isn't set up in this version": the release shrinker removed `default_web_client_id` from every bundle since 15 Nov (debug builds don't shrink). `res/raw/keep.xml` keeps it; a release bundle built here has it. Bundle check added to `docs/BUILD_PRODUCTION_AAB.md` (step 4). Firebase may also need the Play app-signing SHA-1 (local agent).
+- **Pro shows at once:** the proxy answers `/usage` with `X-Plan-Refresh: 1` straight from RevenueCat (no 5-minute cache); the app asks that way after a purchase and whenever Google Play's paid plan changes (`MeetingMindApp.observeEntitlements`); Glow trusts Play's entitlement meanwhile (`withStorePlan`). **Proxy change needs `npx wrangler deploy`.**
+- **Welcome page:** "Thank you! Pro is yours now.", gold seal, spark burst, plan line on top, "Unlocked now" list (`WelcomeCelebration.kt`).
+- **Upgrades:** monthly to yearly (Play swaps the subscription, credits unused time: `oldProductId` + `WITH_TIME_PRORATION`), any subscription to Lifetime (then a card asks to cancel the old subscription). "Your plan" on the owned card; Lifetime card shown to payers. Rules: `PlanUpgrade` in `core/billing/Plan.kt`. `Entitlements.ownedKind` says which product is owned.
+- **Promo codes:** "Redeem a code" on the paywall opens Play's redeem page; coming back restores purchases.
+- **UI:** model chooser sheet scrolls; the AI usage chip (`GlowChip`) is tappable everywhere (the companion overlapped it) and shows PRO for payers.
+- **Not fixed yet: Internet transcription in production.** Live proxy checked 2026-12-05: usage, upload, file and `gemini-3.5-transcribe` all work. The fault is app-side; waiting for the phone's Settings > Gemini log.
 
 ## v60 (2026-12-03): every launch piece in, for the founder's combined test
 - **Merged:** ccr-82a8bf7e-2m3b8h (Retry), ccr-4eced482-bn5f1l (new onboarding), ccr-105552cf-fosvl8 (paywall, 14-day yearly trial), ccr-1bf922a7-c023v3 (Your phone's AI).
