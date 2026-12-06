@@ -7,6 +7,14 @@ import androidx.compose.ui.graphics.Color
  * Personal's journal: a cloth-bound book on a desk. The book and its paper are objects, so they keep
  * their colours in both themes; only the desk and the lamp change (linen by day, walnut at night).
  */
+/** The journal's everyday screens (home, page, book, ask, helpers), light and dark. */
+@Immutable
+data class JournalUi(
+    val desk: Color, val card: Color, val paper: Color, val paperInk: Color, val paperInkSoft: Color, val paperRule: Color,
+    val ink: Color, val inkSoft: Color, val line: Color, val accent: Color, val onAccent: Color, val accentSoft: Color,
+    val chip: Color, val gold: Color, val onGold: Color, val danger: Color, val isDark: Boolean
+)
+
 @Immutable
 data class JournalDesk(val top: Color, val bottom: Color, val lamp: Color, val mote: Color, val ink: Color, val inkSoft: Color, val line: Color)
 
@@ -44,4 +52,25 @@ object JournalColors {
         top = Color(0xFFF1EBE1), bottom = Color(0xFFE3D9CA), lamp = Color(0x66FFE6B0), mote = Color(0xFFFFF6DE),
         ink = Color(0xFF2A2420), inkSoft = Color(0xFF5E544A), line = Color(0x262A2420)
     )
+
+    fun ui(dark: Boolean): JournalUi = if (dark) JournalUi(
+        desk = Color(0xFF1A1813), card = Color(0xFF25221B), paper = Color(0xFF2B2720), paperInk = Color(0xFFF1ECE2),
+        paperInkSoft = Color(0xFFB9AFA0), paperRule = Color(0x1FF1ECE2), ink = Color(0xFFF1ECE2), inkSoft = Color(0xFFB9AFA0),
+        line = Color(0x1FF1ECE2), accent = Color(0xFFC9C3F2), onAccent = Color(0xFF1C1A3A), accentSoft = Color(0x2EC9C3F2),
+        chip = Color(0xFF332F27), gold = Color(0xFFF5C86B), onGold = Color(0xFF2A1F0E), danger = Color(0xFFE79A8C), isDark = true
+    ) else JournalUi(
+        desk = Color(0xFFF4EDE0), card = Color(0xFFFFFFFF), paper = Color(0xFFFBF7EE), paperInk = Color(0xFF211D18),
+        paperInkSoft = Color(0xFF6B6256), paperRule = Color(0x2B465A82), ink = Color(0xFF211D18), inkSoft = Color(0xFF6B6256),
+        line = Color(0x17211D18), accent = Color(0xFF4A4FA8), onAccent = Color(0xFFFFFFFF), accentSoft = Color(0x214A4FA8),
+        chip = Color(0xFFEFE7D8), gold = Color(0xFFF5C86B), onGold = Color(0xFF2A1F0E), danger = Color(0xFFB4473A), isDark = false
+    )
+
+    /** Mood ink: the dot on the calendar, the bar in the year, the circle on a page. Keyed by mood name. */
+    fun moodInk(mood: String?, dark: Boolean): Color = when (mood) {
+        "HEAVY" -> if (dark) Color(0xFF8FA0D6) else Color(0xFF51618F)
+        "TIRED" -> if (dark) Color(0xFFC1B3E6) else Color(0xFF8C7DB5)
+        "OKAY" -> if (dark) Color(0xFFE6C77A) else Color(0xFFB88E2E)
+        "LIGHT" -> if (dark) Color(0xFF93D1A5) else Color(0xFF4E9467)
+        else -> if (dark) Color(0x66F1ECE2) else Color(0x66211D18)
+    }
 }

@@ -1,0 +1,241 @@
+package com.craftflowtechnologies.meetingmind.feature.personal.journal
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.craftflowtechnologies.meetingmind.core.audio.PlaybackController
+import com.craftflowtechnologies.meetingmind.core.audio.PlaybackPhase
+import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
+import com.craftflowtechnologies.meetingmind.ui.theme.CaveatFamily
+import com.craftflowtechnologies.meetingmind.ui.theme.FrauncesFamily
+import com.craftflowtechnologies.meetingmind.ui.theme.InterFamily
+import com.craftflowtechnologies.meetingmind.ui.theme.JournalColors
+import com.craftflowtechnologies.meetingmind.ui.theme.JournalUi
+import com.craftflowtechnologies.meetingmind.ui.theme.MM
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import java.io.File
+
+/** What the audio row shows: whether this page's recording is the one playing, and where it is. */
+data class PageAudioUi(val available: Boolean, val playing: Boolean, val positionMs: Long, val durationMs: Long)
+
+/** One page of the journal, for the nav graph: the page, its recording and what Zuri found in it. */
+@Composable
+fun JournalPageHost(noteId: String, journal: JournalViewModel, onBack: () -> Unit, onOpenNote: (String) -> Unit) {
+    val context = LocalContext.current
+    val state by journal.state.collectAsStateWithLifecycle()
+    val entry = state.entries.firstOrNull { it.id == noteId }
+    val db = remember { MeetMindDatabase.getInstance(context) }
+    val transcript by remember(entry?.audio?.meetingId) {
+        entry?.audio?.meetingId?.let { id -> db.transcriptDao().getSegmentsForMeeting(id).map { segs -> segs.sortedBy { it.startMs }.map { it.cleanedText ?: it.text } } } ?: flowOf(emptyList())
+    }.collectAsState(initial = emptyList())
+    val playback by PlaybackController.state.collectAsState()
+    val file = entry?.audio?.path?.let(::File)?.takeIf { it.exists() }
+    val mine = playback.recordingId == entry?.audio?.meetingId && entry?.audio != null
+    val audio = PageAudioUi(
+        available = file != null,
+        playing = mine && playback.phase == PlaybackPhase.PLAYING,
+        positionMs = if (mine) playback.positionMs else 0L,
+        durationMs = if (mine && playback.durationMs > 0) playback.durationMs else entry?.audio?.durationMs ?: 0L
+    )
+    var sent by rememberSaveable(noteId) { mutableStateOf(listOf<String>()) }
+    if (entry == null) {
+        Box(Modifier.fillMaxSize().background(JournalColors.ui(MM.colors.isDark).desk))
+        return
+    }
+    JournalPageScreen(
+        entry = entry, transcript = transcript, audio = audio, sentTodos = sent, dark = MM.colors.isDark,
+        onBack = onBack,
+        onPlay = {
+            val f = file ?: return@JournalPageScreen
+            val id = entry.audio?.meetingId ?: return@JournalPageScreen
+            PlaybackController.ensureConnected(context)
+            if (mine && playback.phase != PlaybackPhase.COMPLETED && playback.phase != PlaybackPhase.IDLE) PlaybackController.togglePlayPause()
+            else PlaybackController.play(context, id, entry.title, f)
+        },
+        onMood = { journal.setMood(entry.id, it) },
+        onSendTodo = { t -> journal.sendToTasks(entry.id, t); sent = sent + t },
+        onAnswer = { q, a -> journal.answerWonder(entry.id, q, a) },
+        onEditInNotes = { onOpenNote(entry.id) }
+    )
+}
+
+/** The page as drawn. Stateless apart from the tab and the answer being typed, so it is screenshot-tested. */
+@Composable
+fun JournalPageScreen(
+    entry: JournalEntry,
+    transcript: List<String>,
+    audio: PageAudioUi,
+    sentTodos: List<String>,
+    dark: Boolean,
+    onBack: () -> Unit,
+    onPlay: () -> Unit,
+    onMood: (JournalMood?) -> Unit,
+    onSendTodo: (String) -> Unit,
+    onAnswer: (String, String) -> Unit,
+    onEditInNotes: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val c = JournalColors.ui(dark)
+    var exact by rememberSaveable(entry.id) { mutableStateOf(false) }
+    Column(modifier.fillMaxSize().background(c.desk).statusBarsPadding().navigationBarsPadding().testTag("journal_page")) {
+        JournalTopBar(entry.date.format(DayLong), c, onBack) {
+            JournalIconAction(Icons.Outlined.EditNote, "Edit in notes", c, "journal_page_edit", onEditInNotes)
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.paper).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(entry.title.ifBlank { entry.date.format(DayLong) }, color = c.paperInk, fontFamily = FrauncesFamily, fontWeight = FontWeight.Medium, fontSize = 26.sp, lineHeight = 32.sp, modifier = Modifier.testTag("journal_page_title"))
+                entry.prompt?.let { Text(it, color = if (c.isDark) c.paperInkSoft else JournalColors.Pencil, fontFamily = CaveatFamily, fontSize = 22.sp) }
+                if (entry.fromVoice && audio.available) AudioRow(audio, c, onPlay)
+                if (entry.fromVoice && transcript.isNotEmpty()) Tabs(exact, c) { exact = it }
+                if (entry.writing) Text("Zuri is writing this page…", color = c.accent, fontFamily = InterFamily, fontSize = 15.sp)
+                val paras = if (exact) listOf(transcript.joinToString(" ")) else entry.paragraphs
+                paras.forEach { p ->
+                    Text(
+                        p, color = c.paperInk, fontFamily = if (entry.hand && !exact) CaveatFamily else FrauncesFamily,
+                        fontSize = if (entry.hand && !exact) 22.sp else 17.sp, lineHeight = if (entry.hand && !exact) 26.sp else 27.sp,
+                        fontStyle = if (exact) FontStyle.Italic else FontStyle.Normal
+                    )
+                }
+                if (entry.byZuri && !exact) Text("Written up by Zuri from what you said.", color = c.paperInkSoft, fontFamily = InterFamily, fontSize = 12.sp)
+            }
+            JournalLabel("How it felt", c)
+            MoodChips(entry.mood, entry.suggestedMood, c, "journal_page_mood", onMood)
+            entry.day?.takeUnless { it.isEmpty }?.let { d -> DayDrawnOut(d, sentTodos, c, onSendTodo) }
+            entry.wonder?.takeIf { entry.marginQuestion != it }?.let { q -> Wonder(q, c) { a -> onAnswer(q, a) } }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun AudioRow(a: PageAudioUi, c: JournalUi, onPlay: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.chip).padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(
+            Modifier.size(44.dp).clip(CircleShape).background(c.accent).clickable(role = Role.Button, onClickLabel = if (a.playing) "Pause" else "Play what you said", onClick = onPlay).testTag("journal_page_play"),
+            contentAlignment = Alignment.Center
+        ) { Icon(if (a.playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, contentDescription = null, tint = c.onAccent) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LinearProgressIndicator(
+                progress = { if (a.durationMs > 0) (a.positionMs.toFloat() / a.durationMs).coerceIn(0f, 1f) else 0f },
+                modifier = Modifier.fillMaxWidth(), color = c.accent, trackColor = c.line
+            )
+            Text("${JournalViewModel.clock(a.positionMs)} / ${JournalViewModel.clock(a.durationMs)}", color = c.inkSoft, fontFamily = InterFamily, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun Tabs(exact: Boolean, c: JournalUi, onExact: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.chip).padding(4.dp).selectableGroup()) {
+        listOf(false to "Your page", true to "Exactly what you said").forEach { (value, label) ->
+            val on = exact == value
+            Box(
+                Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(18.dp)).background(if (on) c.card else c.chip)
+                    .selectable(selected = on, role = Role.Tab) { onExact(value) }.testTag(if (value) "journal_tab_exact" else "journal_tab_page"),
+                contentAlignment = Alignment.Center
+            ) { Text(label, color = if (on) c.ink else c.inkSoft, fontFamily = InterFamily, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, fontSize = 13.5.sp) }
+        }
+    }
+}
+
+@Composable
+private fun DayDrawnOut(d: JournalDay, sent: List<String>, c: JournalUi, onSendTodo: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.card).padding(16.dp).testTag("journal_page_day"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        JournalLabel("The day, drawn out", c)
+        if (d.grateful.isNotEmpty()) MomentLine("Grateful", d.grateful, c)
+        if (d.onMind.isNotEmpty()) MomentLine("On your mind", d.onMind, c)
+        if (d.people.isNotEmpty()) MomentLine("People", d.people, c)
+        if (d.todos.isNotEmpty()) {
+            Text("To do", color = c.inkSoft, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            d.todos.forEachIndexed { i, t ->
+                val done = t in sent
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(t, color = c.ink, fontFamily = InterFamily, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Row(
+                        Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp))
+                            .border(1.dp, if (done) c.accent else c.line, RoundedCornerShape(22.dp))
+                            .clickable(enabled = !done, role = Role.Button, onClickLabel = "Send $t to Tasks") { onSendTodo(t) }
+                            .testTag("journal_todo_send_$i").padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (done) Icon(Icons.Outlined.Check, contentDescription = null, tint = c.accent, modifier = Modifier.size(16.dp))
+                        Text(if (done) "In Tasks" else "Send to Tasks", color = if (done) c.accent else c.ink, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Wonder(question: String, c: JournalUi, onAnswer: (String) -> Unit) {
+    var open by rememberSaveable(question) { mutableStateOf(false) }
+    var text by rememberSaveable(question) { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.accentSoft).padding(16.dp).testTag("journal_page_wonder"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
+            JournalLabel("Zuri wonders", c)
+        }
+        Text(question, color = c.ink, fontFamily = CaveatFamily, fontSize = 24.sp, lineHeight = 27.sp)
+        if (open) {
+            OutlinedTextField(
+                value = text, onValueChange = { text = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp).testTag("journal_wonder_field"),
+                placeholder = { Text("Write a little more…") }, textStyle = MM.type.body.copy(color = c.ink),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, unfocusedBorderColor = c.line)
+            )
+            JournalPill("Add to the page", c, "journal_wonder_save", PillKind.ACCENT, enabled = text.isNotBlank()) { onAnswer(text); open = false; text = "" }
+        } else JournalPill("Answer it", c, "journal_wonder_answer", PillKind.QUIET) { open = true }
+    }
+}

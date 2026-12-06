@@ -130,6 +130,19 @@ class JournalViewModel(
         }
     }
 
+    /**
+     * Sends a finished recording to be transcribed and written into a page by the processing
+     * worker ([JournalPageStep]); [onError] hears if it could not be started.
+     */
+    fun startWriting(meetingId: String, audioPath: String, durationMs: Long, onError: (String) -> Unit) {
+        viewModelScope.launch {
+            val id = runCatching {
+                com.craftflowtechnologies.meetingmind.ai.pipeline.ProcessingScheduler.enqueue(getApplication(), meetingId, audioPath, durationMs, 1)
+            }.getOrNull()
+            if (id == null) onError("This recording's audio could not be found.")
+        }
+    }
+
     /** The person circles a mood; tapping the circled one again clears it. */
     fun setMood(noteId: String, mood: JournalMood?) = write {
         notes.setMetadata(noteId, JournalKeys.MOOD, mood?.name.orEmpty())
