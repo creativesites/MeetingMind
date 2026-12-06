@@ -70,3 +70,10 @@ Questions or ideas? Use the contact email on this page.
 - No "best", "#1", "top", "free" or "no ads" in the title or short description; no ALL CAPS, emoji runs or keyword lists.
 - Don't copy the short description into the full description.
 - Don't name YouTube import (trademark and download-policy risk).
+
+## Large-screen screenshots
+Play asks for at least one unfolded 1:1, one unfolded 4:3 and one folded portrait 10:16 screenshot.
+Real renders of the Work Today and Notes panes, 24-bit PNG, are in `docs/images/play/`:
+1:1 1680 x 1680, 4:3 2048 x 1536, 10:16 1200 x 1920.
+To redo them: `./gradlew :app:recordRoborazziDebug --tests '*PlayLargeScreenShots*'`, then convert
+`app/build/outputs/play/*.png` to RGB (Play refuses an alpha channel).
