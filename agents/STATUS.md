@@ -2,6 +2,9 @@
 
 Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 53 (`1.0-v53`), Room schema 35.
 
+## Play listing copy (2026-12-06)
+- Search-led title, short and full description in `docs/PLAY_LISTING.md`. Not yet entered in Play Console.
+
 ## Your phone's AI: local model guidance (2026-12-03, branch `ccr-1bf922a7-c023v3`)
 - **Approved design:** canvas "MeetingMind — Local AI setup redesign" (artifact `1aaea407-2a01-4d10-ae68-9eaf041c6947`). Founder approved the picks: Hearing also fetches Who spoke; when the allowance runs out and the phone is ready, recordings finish on the phone and it's said once; the page is called "Your phone's AI"; the person's own companion speaks.
 - **One brain (`core/setup`):** `SetupGuide` counts all three jobs (Hearing, Who spoke, Thinking); one speech model is "1 of 3 ready", not ready. Hearing counts only with a model that hears the recording language; one that can't is named (`PartStatus.notForLanguage`), kept, and another is suggested. Each job knows the model doing it (`inUse`), so any model counts. `ModelWords` gives every model plain words. `PhoneAiGuide` decides the home guide: nothing when ready, card when something's missing, quiet chip in Internet mode, card at 80% of the allowance, takeover when it's used up, a one-time notice when the phone has taken over.

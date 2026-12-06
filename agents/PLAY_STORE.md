@@ -51,6 +51,7 @@ then 2 months at 62% off), `pro_yearly:yearly:launch-first-year-30off` (first ye
 3. **Delete the draft release afterwards.** The bundle contains the built-in API keys. Do not leave it published or downloadable.
 
 ## Store listing and data safety
+- Listing copy (title, short and full description, rules for edits): `docs/PLAY_LISTING.md` (2026-12-06).
 - Data safety declarations: `docs/DATA_SAFETY.md`.
 - Learning is in the MVP (founder decision, 2026-11-16). The store listing may describe it.
 
