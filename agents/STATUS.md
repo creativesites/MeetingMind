@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-06. **Live on Google Play: v60.** Next: **v61** (`1.0-v61`) on `main`. The Personal fixes and the new Journal are merged into `main` (2026-12-06); the founder approved the merge. The v61 bundle is not built yet, and the Journal has not been tried on a phone. Room schema 35.
+Updated: 2026-12-06. **Live on Google Play: v60.** **v61 Play bundle built 2026-12-06** from `709db362` (Personal fixes and new Journal included): signed with the upload key (SHA256 9C:52…08:B5), version 61 / `1.0-v61`, no raw Google key, `default_web_client_id` present, proxy URL and RevenueCat `goog_` key in. Handed to the founder; keystore and passwords deleted from the session. Full suite on `709db362`: 5,458 tests, only the 11 older failures. Room schema 35.
 
 ## Personal: Sky crash, Sky insights, the new Journal (2026-12-06, branch `ccr-4eced482-bn5f1l`)
 - **Zuri's read crash fixed** (4249e473): the read sent more text than the small on-device model holds (1,280 tokens) and the engine crashed. The read now fits the reflections to the model's budget (`SkyReadInput.fit`). (`main` separately made the engine refuse a prompt that does not fit: `PromptTooLongException`, `OutputBudget`.)
