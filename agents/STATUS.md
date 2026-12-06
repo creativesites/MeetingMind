@@ -26,7 +26,7 @@ Updated: 2026-12-06. **Live on Google Play: v60.** Next: **v61** (`1.0-v61`) on 
   - **Book** (`personal/journal_book`): search, filters, the year in mood ink, a page-turning reader. **Ask** (`personal/journal_ask`): Zuri's weekly letter and answers from the pages, with the dates it read. **Helpers** (`personal/journal_helpers`): where Zuri thinks (like your notes, or this phone only), each helper on its own switch, keep the recording or not.
   - Writing by hand still opens the old book (`personal/journal?q=`, boards 6 and 7), and its pages browser (`personal/journal_pages`, board 8) is still reached from there.
   - Moods: the journal reads the Living journal's vibes too. The Living journal page (main's Sanctuary, `garden/journal`) is still there, unchanged.
-  - Tests: `JournalLogicTest` (26), `JournalScreensScreenshotTest` (16, light and dark). Personal, menu and colour guards: 263 run, 0 failed. **Not tried on a phone yet.**
+  - Tests: `JournalLogicTest` (26), `JournalScreensScreenshotTest` (16, light and dark). Personal, menu and colour guards: 263 run, 0 failed. Full suite: 5,458 run; the 10 that fail (notes editor unveil, transcript tools, moment stage, translation fallback, import, privacy, processing scheduler, processing screen) fail on main too. **Not tried on a phone yet.**
 - Known: `PrivacyNoCloudPathTest` fails since 548f7331 (expects `SherpaSpeakerDiarizer`, gets `IsolatedSpeakerDiarizer`); not from this work.
 
 ## v61 (2026-12-05): fixes from the first day on Play
