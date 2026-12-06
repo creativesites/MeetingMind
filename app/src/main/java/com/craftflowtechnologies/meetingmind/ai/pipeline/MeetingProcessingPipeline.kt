@@ -979,7 +979,14 @@ class MeetingProcessingPipeline(
                 com.craftflowtechnologies.meetingmind.core.datastore.UserPreferencesManager(context)
                     .preferencesFlow.first().notePolishMode
             }.getOrDefault(com.craftflowtechnologies.meetingmind.core.model.NotePolishMode.DEEP)
-            if (!noSpeech) {
+            if (!noSpeech && recordingType == com.craftflowtechnologies.meetingmind.core.model.RecordingType.JOURNAL) {
+                // A spoken journal page: the words become the page (feature/personal/journal/JournalPageStep).
+                runCatching {
+                    com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalPageStep.run(
+                        context, database, languageModelFactory, meetingId, diarizedSegments, route.writing
+                    ) { step, percent -> updateJob(step, percent, ProcessingStage.SAVING_RESULTS) }
+                }.onFailure { Log.w(PERF_TAG, "Journal page skipped: ${it.message}") }
+            } else if (!noSpeech) {
                 runCatching {
                     writeStructuredNoteSections(
                         meetingId = meetingId,
