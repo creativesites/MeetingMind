@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-06. **Live on Google Play: v60.** Next: **v61** (`1.0-v61`) on `main`. **Do not build the v61 bundle yet:** the founder wants the Personal fixes and the Journal redo in it first. Room schema 35.
+Updated: 2026-12-06. **Live on Google Play: v60.** Next: **v61** (`1.0-v61`) on `main`. The Personal fixes and the new Journal are merged into `main` (2026-12-06); the founder approved the merge. The v61 bundle is not built yet, and the Journal has not been tried on a phone. Room schema 35.
 
 ## Personal: Sky crash, Sky insights, the new Journal (2026-12-06, branch `ccr-4eced482-bn5f1l`)
 - **Zuri's read crash fixed** (4249e473): the read sent more text than the small on-device model holds (1,280 tokens) and the engine crashed. The read now fits the reflections to the model's budget (`SkyReadInput.fit`). (`main` separately made the engine refuse a prompt that does not fit: `PromptTooLongException`, `OutputBudget`.)
@@ -19,7 +19,7 @@ Updated: 2026-12-06. **Live on Google Play: v60.** Next: **v61** (`1.0-v61`) on 
   - Garden and seed jar writes catch database errors instead of crashing.
   - Left as is: planting from the New sheet has no planting animation; rotating with the Plant sheet open closes it (by design); unused `startWrittenAnswer`/`startJournal`.
 - **Journal:** the menu "Journal" opens the journal (your pages), not a new recording, and sits under the garden.
-- **The new Journal: built, not yet on main.** From the approved canvas "MeetingMind: The Journal" (artifact `549aa61e…`). Code in `feature/personal/journal/`:
+- **The new Journal: built and merged into `main` for v61.** From the approved canvas "MeetingMind: The Journal" (artifact `549aa61e…`). Code in `feature/personal/journal/`:
   - **Home** (`JournalHomeScreen`, route `personal/journal_home`, a fifth place on Personal's bar): today's page, Speak it / Write, the month in mood ink, on this day, recent pages, Ask.
   - **Speak** (`JournalSpeakScreen`, `personal/journal_speak?q=`): records a one-speaker JOURNAL recording; the processing worker writes the page (`JournalPageStep`, in `MeetingProcessingPipeline`), so leaving the screen loses nothing and the whole page is always kept. Zuri tidies, titles, suggests a mood, draws out the day (grateful, on your mind, people, to-dos) and asks one margin question, each only if its helper is on. Without a model, the simple tidy (`JournalTidy`) still makes paragraphs.
   - **Page** (`personal/journal_page/{noteId}`): play the recording, "Your page" or "Exactly what you said", mood, send to-dos to Tasks, answer the margin question.
