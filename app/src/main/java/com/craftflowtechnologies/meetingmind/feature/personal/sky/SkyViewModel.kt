@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
 import com.craftflowtechnologies.meetingmind.core.repository.NoteRepository
 import com.craftflowtechnologies.meetingmind.feature.personal.PersonalViewModel
+import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalNote
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,7 +41,8 @@ class RoomReflectionSource(app: Application) : ReflectionSource {
                     id = note.id,
                     text = listOf(note.title, note.plainText).filter { it.isNotBlank() }.joinToString(" "),
                     createdAt = note.createdAt,
-                    tags = tags[note.id].orEmpty()
+                    tags = tags[note.id].orEmpty(),
+                    mood = JournalNote.mood(note.metadata)?.label
                 )
             }
         }
@@ -69,6 +71,12 @@ data class SkyUiState(
     /** The selected constellation's reflections, oldest first. */
     val selectedEntries: List<ReflectionEntry> = emptyList(),
     val patternLines: List<String> = emptyList(),
+    /** More about the selected theme: since last month, the moods circled, what it comes up with. */
+    val insightLines: List<String> = emptyList(),
+    /** The person's own sentences about the selected theme, newest first. */
+    val quotes: List<SkyQuote> = emptyList(),
+    /** The month at a glance: "9 reflections on 7 days. Mostly Okay." */
+    val monthSummary: String? = null,
     val zuri: ZuriState = ZuriState(),
     /** Whether Zuri's read can run on this phone. NONE means the on-device model is not installed. */
     val route: SkyRoute = SkyRoute.NONE,
@@ -130,7 +138,7 @@ class SkyViewModel(
         if (!allowedNow || constellation == null) return false
         if (zuri.value.phase == ZuriPhase.READING) return true
 
-        val texts = SkyReadInput.select(current.selectedEntries)
+        val texts = SkyReadInput.select(current.selectedEntries, constellation.name)
         zuri.value = ZuriState(name = constellation.name, phase = ZuriPhase.READING)
         viewModelScope.launch {
             zuri.value = when (val outcome = reader.read(constellation.name, texts)) {
@@ -149,9 +157,10 @@ class SkyViewModel(
         z: ZuriState,
         s: Side
     ): SkyUiState {
-        val inMonth = all
-            .filter { YearMonth.from(Instant.ofEpochMilli(it.createdAt).atZone(zone)) == ym }
-            .sortedBy { it.createdAt }
+        fun monthOf(e: ReflectionEntry) = YearMonth.from(Instant.ofEpochMilli(e.createdAt).atZone(zone))
+        val inMonth = all.filter { monthOf(it) == ym }.sortedBy { it.createdAt }
+        val previous = ym.minusMonths(1)
+        val inPrevious = all.filter { monthOf(it) == previous }
         val constellations = ReflectionThemes.find(inMonth)
         val selected = constellations.firstOrNull { it.name == sel } ?: constellations.firstOrNull()
         val byId = inMonth.associateBy { it.id }
@@ -164,6 +173,15 @@ class SkyViewModel(
             selected = selected,
             selectedEntries = selectedEntries,
             patternLines = selected?.let { SkyPatterns.lines(it.name, selectedEntries.map { e -> e.createdAt }, zone) }.orEmpty(),
+            insightLines = selected?.let {
+                listOfNotNull(
+                    SkyInsights.trend(it.name, selectedEntries.size, inPrevious, SkyPatterns.monthName(previous, YearMonth.now(zone))),
+                    SkyInsights.moods(selectedEntries),
+                    SkyInsights.alongside(it, constellations)
+                )
+            }.orEmpty(),
+            quotes = selected?.let { SkyInsights.quotes(it.name, selectedEntries) }.orEmpty(),
+            monthSummary = SkyInsights.month(inMonth, zone),
             zuri = if (selected != null && z.name == selected.name) z else ZuriState(),
             route = s.route,
             zuriAllowed = s.allowed

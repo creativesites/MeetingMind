@@ -27,6 +27,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
@@ -141,7 +146,7 @@ fun SkyScreen(
             SkySky(state, p, animate, onSelect, Modifier.weight(1f).fillMaxWidth())
             if (state.constellations.isNotEmpty()) ChipRow(state, p, onSelect)
             PatternCard(
-                state, p, onRead = { listing = true }, onRequestZuri = onRequestZuri,
+                state, p, onRead = { listing = true }, onOpenNote = onOpenNote, onRequestZuri = onRequestZuri,
                 onUpgrade = onUpgrade, onOpenSetup = onOpenSetup
             )
         }
@@ -182,9 +187,11 @@ private fun SkyBackdrop(p: GardenPalette, animate: Boolean, modifier: Modifier) 
 private fun SkyHeader(state: SkyUiState, p: GardenPalette, onBack: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit) {
     val context = LocalContext.current
     val count = state.entries.size
-    val monthLine = stringResource(
+    val monthName = SkyPatterns.monthName(state.month, YearMonth.now())
+    // "November · 9 reflections on 7 days. Mostly Okay." when there is a month to sum up.
+    val monthLine = state.monthSummary?.let { "$monthName · ${it.removeSuffix(".")}" } ?: stringResource(
         R.string.sky_month_line,
-        SkyPatterns.monthName(state.month, YearMonth.now()),
+        monthName,
         context.resources.getQuantityString(R.plurals.sky_reflections_count, count, count)
     )
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
@@ -333,6 +340,7 @@ private fun PatternCard(
     state: SkyUiState,
     p: GardenPalette,
     onRead: () -> Unit,
+    onOpenNote: (String) -> Unit,
     onRequestZuri: () -> Unit,
     onUpgrade: () -> Unit,
     onOpenSetup: () -> Unit
@@ -342,10 +350,13 @@ private fun PatternCard(
         Modifier
             .fillMaxWidth()
             .padding(bottom = 16.dp)
+            // Room for the stars above; the card scrolls when a theme has a lot to say.
+            .heightIn(max = 460.dp)
             .clip(shape)
             // Nearly solid, so background stars never sit on the words.
             .background(p.skyMid.copy(alpha = 0.94f))
             .border(1.dp, p.glassLine, shape)
+            .verticalScroll(rememberScrollState())
             .padding(20.dp)
             .testTag("sky_pattern"),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -360,6 +371,17 @@ private fun PatternCard(
                 state.patternLines.joinToString(" "), color = p.ink, fontFamily = GardenSerif,
                 fontSize = 21.sp, lineHeight = 28.sp
             )
+            if (state.insightLines.isNotEmpty()) {
+                Column(Modifier.testTag("sky_insights"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    state.insightLines.forEach { line ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(Modifier.padding(top = 8.dp).size(5.dp).clip(RoundedCornerShape(3.dp)).background(GardenColors.Gold))
+                            Text(line, color = p.ink, fontFamily = InterFamily, fontSize = 14.sp, lineHeight = 20.sp)
+                        }
+                    }
+                }
+            }
+            if (state.quotes.isNotEmpty()) QuotesBlock(state.quotes, p, onOpenNote)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 QuietButton(stringResource(R.string.sky_read_them), p, onClick = onRead, tag = "sky_read")
             }
@@ -373,6 +395,38 @@ private fun PatternCard(
                 stringResource(R.string.sky_no_patterns), color = p.ink, fontFamily = GardenSerif,
                 fontSize = 21.sp, lineHeight = 28.sp
             )
+        }
+    }
+}
+
+/** "In your words": the person's own sentences about the theme, each opening its note. */
+@Composable
+private fun QuotesBlock(quotes: List<SkyQuote>, p: GardenPalette, onOpenNote: (String) -> Unit) {
+    val context = LocalContext.current
+    Column(Modifier.testTag("sky_quotes"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            "IN YOUR WORDS", color = p.inkSoft, fontFamily = InterFamily,
+            fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.2.sp
+        )
+        quotes.forEach { q ->
+            val date = DateUtils.formatDateTime(context, q.createdAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 44.dp)
+                    .height(IntrinsicSize.Min)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button, onClickLabel = "Open the reflection") { onOpenNote(q.entryId) }
+                    .padding(vertical = 8.dp)
+                    .testTag("sky_quote_${q.entryId}"),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(Modifier.width(2.dp).fillMaxHeight().background(p.glassLine))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(q.text, color = p.ink, fontFamily = GardenSerif, fontStyle = FontStyle.Italic, fontSize = 16.sp, lineHeight = 22.sp)
+                    Text(date, color = p.inkSoft, fontFamily = InterFamily, fontSize = 12.sp)
+                }
+            }
         }
     }
 }
@@ -482,7 +536,7 @@ private fun ReadThemSheet(
     val context = LocalContext.current
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("sky_sheet")) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
@@ -507,9 +561,11 @@ private fun ReadThemSheet(
                         .testTag("sky_sheet_entry_${entry.id}")
                 ) {
                     Text(date, fontFamily = InterFamily, fontSize = 12.sp)
+                    // The sentence about the theme, not the note's first line (often a heading).
                     Text(
-                        entry.text, fontFamily = GardenSerif, fontSize = 16.sp, lineHeight = 22.sp,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis
+                        SkyInsights.sentenceAbout(entry.text, SkyInsights.keyOf(name)) ?: entry.text,
+                        fontFamily = GardenSerif, fontSize = 16.sp, lineHeight = 22.sp,
+                        maxLines = 3, overflow = TextOverflow.Ellipsis
                     )
                 }
             }

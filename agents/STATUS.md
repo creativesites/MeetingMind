@@ -1,6 +1,19 @@
 # Status
 
-Updated: 2026-12-03. **Shipping branch: `release/1.0-paid-launch`** (Head: see `git log -1`).
+Updated: 2026-12-06. **Shipping branch: `release/1.0-paid-launch`** (Head: see `git log -1`).
+
+## Personal: Sky crash, Sky insights, journal design (2026-12-06, branch `ccr-4eced482-bn5f1l`)
+- **Zuri's read crash fixed** (4249e473): the read sent more text than the small on-device model holds (1,280 tokens) and the engine crashed. The read now fits the reflections to the model's budget (`SkyReadInput.fit`). `MediaPipeLanguageModel` also measures every prompt first and refuses one that does not fit (`PromptFit`), so no feature can crash the engine that way.
+- **Your Sky shows more** (`sky/SkyInsights.kt`, worked out on the phone, nothing generated):
+  - the month at a glance ("9 reflections on 7 days. Mostly Okay.");
+  - per theme: up or down since last month, the moods circled on those pages, what it comes up with;
+  - "In your words": up to three of the person's own sentences about it, each opening its note.
+  - The card scrolls. "Read them" shows each page's sentence about the theme, and its list scrolls.
+  - Themes drop recording headings ("Key points", "Overview") and more filler words.
+  - Zuri's read gets each page's sentences about the theme first, with the mood it was given.
+- **Journal:** the menu "Journal" opens the journal (your pages), not a new recording, and sits under the garden.
+- **Journal redesign: canvas only, waiting for approval.** "MeetingMind: The Journal" (artifact `549aa61e…`). It covers speak a page and AI writes it up, the page, the book, ask your journal, helpers you can turn off, and where it lives (Personal bar and home card). Not built yet.
+- Known: `PrivacyNoCloudPathTest` fails since 548f7331 (expects `SherpaSpeakerDiarizer`, gets `IsolatedSpeakerDiarizer`); not from this work.
 
 ## Onboarding redesign and Home tour (2026-12-03, branch `ccr-4eced482-bn5f1l`)
 - **Home tour off** (founder decision): it was written for the older Today home. `HomeTourEnabled = false` in `feature/today/HomeStart.kt` turns off the first-run coach marks and hides "Show me around again" in Settings (`Needs.HOME_TOUR`). The tour code and its test stay, for a later redo.

@@ -116,11 +116,28 @@ object SkyReadInput {
     private const val MIN_PART_CHARS = 80
     private const val ENTRY_OVERHEAD_CHARS = 12
 
-    /** The newest reflections first, up to [MAX_ENTRIES], each cut to [MAX_CHARS] characters. */
-    fun select(entries: List<ReflectionEntry>): List<String> = entries
+    /**
+     * The newest reflections first, up to [MAX_ENTRIES], each cut to [MAX_CHARS] characters. With the
+     * theme's [name], each reflection's sentences about it come first, so a cut never drops the part
+     * the read is about; a mood the person circled leads the entry ("Mood: Heavy.").
+     */
+    fun select(entries: List<ReflectionEntry>, name: String? = null): List<String> = entries
         .sortedByDescending { it.createdAt }
         .take(MAX_ENTRIES)
-        .map { it.text.trim().take(MAX_CHARS) }
+        .map { e ->
+            val body = name?.let { aboutFirst(e.text, it) } ?: e.text.trim()
+            val mood = e.mood?.takeIf(String::isNotBlank)?.let { "Mood: $it. " }.orEmpty()
+            (mood + body).take(MAX_CHARS)
+        }
+
+    private val SENTENCE_BREAK = Regex("(?<=[.!?])\\s+|\\n+")
+
+    private fun aboutFirst(text: String, name: String): String {
+        val key = SkyInsights.keyOf(name)
+        val sentences = text.trim().split(SENTENCE_BREAK).map { it.trim() }.filter { it.isNotEmpty() }
+        val (about, rest) = sentences.partition { SkyInsights.sentenceAbout(it, key) != null }
+        return (about + rest).joinToString(" ")
+    }
 }
 
 /** The prompt and the reply check. The model writes a short reflection; it never advises. */
@@ -130,7 +147,8 @@ object SkyReadPrompt {
         append("They all come back to the theme \"").append(name).append("\".\n")
         append("Write a short reflection of two to four sentences, in plain English. ")
         append("Notice what the entries share, using their own words. Do not give advice, diagnosis or judgement. ")
-        append("Do not invent details. Do not use headings, lists or quotation marks. Speak to the person as \"you\".\n\n")
+        append("Do not invent details. Do not use headings, lists or quotation marks. Speak to the person as \"you\". ")
+        append("Where an entry starts with a mood, it is the mood they chose for that day.\n\n")
         entries.forEachIndexed { i, text -> append("Entry ${i + 1}: ").append(text).append('\n') }
     }
 

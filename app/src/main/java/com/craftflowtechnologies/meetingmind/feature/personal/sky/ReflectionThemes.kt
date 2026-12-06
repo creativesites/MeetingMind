@@ -5,7 +5,9 @@ data class ReflectionEntry(
     val id: String,
     val text: String,
     val createdAt: Long,
-    val tags: List<String> = emptyList()
+    val tags: List<String> = emptyList(),
+    /** The mood the person circled on a journal page ("Heavy", "Light"), if any. Never guessed. */
+    val mood: String? = null
 )
 
 /**
@@ -109,6 +111,16 @@ object ReflectionThemes {
         "when", "where", "why", "how", "because", "while", "until", "not", "only", "no", "now", "back", "there",
         "s", "t", "don", "doesn", "didn", "isn", "wasn", "can",
         // time words that say nothing on their own
-        "today", "day", "days", "thing", "things", "time", "times", "week", "weeks", "moment", "moments", "later"
+        "today", "day", "days", "thing", "things", "time", "times", "week", "weeks", "moment", "moments", "later",
+        "yesterday", "tomorrow", "tonight", "always", "never", "sometimes", "every", "around", "another", "enough",
+        "since", "though", "although", "without", "within", "maybe", "actually", "probably", "definitely",
+        "basically", "literally", "pretty", "kind", "sort", "okay", "yeah", "gonna", "wanna", "good", "great",
+        "little", "well", "right", "better", "able", "take", "took", "come", "came", "look", "looked", "keep",
+        "kept", "tell", "told", "seem", "seemed", "trying", "tried", "first", "last", "next", "long", "start",
+        "started", "anyway", "else", "away", "whole", "part",
+        // the headings a processed recording carries, which are not what it is about
+        "overview", "summary", "key", "point", "points", "cleaned", "note", "notes", "transcript", "speaker",
+        "highlight", "highlights", "action", "actions", "item", "items", "takeaway", "takeaways", "journal",
+        "reflection", "reflections", "entry", "page"
     )
 }

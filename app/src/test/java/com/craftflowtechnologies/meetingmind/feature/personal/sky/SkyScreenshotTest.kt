@@ -35,12 +35,17 @@ class SkyScreenshotTest {
     private fun at(day: Int, hour: Int): Long = LocalDateTime.of(2026, 11, day, hour, 0).atZone(zone).toInstant().toEpochMilli()
 
     private val monthEntries = listOf(
-        ReflectionEntry("e1", "Inbox was loud after the call. Cleared half of it.", at(2, 19)),
-        ReflectionEntry("e2", "Mornings were calm before the inbox filled up.", at(3, 8)),
-        ReflectionEntry("e3", "Inbox zero for an hour, then it came back.", at(5, 20)),
+        ReflectionEntry("e1", "Inbox was loud after the call. Cleared half of it.", at(2, 19), mood = "Heavy"),
+        ReflectionEntry("e2", "Mornings were calm before the inbox filled up.", at(3, 8), mood = "Okay"),
+        ReflectionEntry("e3", "Inbox zero for an hour, then it came back.", at(5, 20), mood = "Heavy"),
         ReflectionEntry("e4", "Quiet morning walk, the inbox could wait.", at(7, 7)),
         ReflectionEntry("e5", "Called my sister and felt lighter.", at(9, 18)),
         ReflectionEntry("e6", "Inbox again, but the morning was gentle.", at(11, 19))
+    )
+
+    private val october = listOf(
+        ReflectionEntry("o1", "The inbox was heavy.", LocalDateTime.of(2026, 10, 6, 19, 0).atZone(zone).toInstant().toEpochMilli()),
+        ReflectionEntry("o2", "A long walk.", LocalDateTime.of(2026, 10, 9, 8, 0).atZone(zone).toInstant().toEpochMilli())
     )
 
     /** A populated month built with the same finder and pattern lines the app uses. */
@@ -56,6 +61,13 @@ class SkyScreenshotTest {
             selected = selected,
             selectedEntries = selectedEntries,
             patternLines = SkyPatterns.lines(selected.name, selectedEntries.map { it.createdAt }, zone),
+            insightLines = listOfNotNull(
+                SkyInsights.trend(selected.name, selectedEntries.size, october, "October"),
+                SkyInsights.moods(selectedEntries),
+                SkyInsights.alongside(selected, constellations)
+            ),
+            quotes = SkyInsights.quotes(selected.name, selectedEntries),
+            monthSummary = SkyInsights.month(monthEntries, zone),
             zuri = zuri,
             route = SkyRoute.ON_DEVICE,
             zuriAllowed = zuriAllowed
