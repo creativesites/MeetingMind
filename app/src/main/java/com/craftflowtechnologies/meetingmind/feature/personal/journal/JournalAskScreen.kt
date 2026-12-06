@@ -28,7 +28,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -143,7 +143,7 @@ private fun Answer(ask: JournalAskState, c: JournalUi, onOpen: (String) -> Unit)
             ask.error != null -> Text(ask.error, color = c.danger, fontFamily = InterFamily, fontSize = 14.sp, lineHeight = 20.sp)
             ask.answer != null -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp).padding(top = 2.dp))
+                    Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp).padding(top = 2.dp))
                     Text(ask.answer.text, color = c.ink, fontFamily = InterFamily, fontSize = 15.5.sp, lineHeight = 23.sp)
                 }
                 if (ask.answer.pages.isNotEmpty()) {

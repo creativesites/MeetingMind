@@ -24,7 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Pause
@@ -224,7 +224,7 @@ private fun Wonder(question: String, c: JournalUi, onAnswer: (String) -> Unit) {
     var text by rememberSaveable(question) { mutableStateOf("") }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.accentSoft).padding(16.dp).testTag("journal_page_wonder"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
+            Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
             JournalLabel("Zuri wonders", c)
         }
         Text(question, color = c.ink, fontFamily = CaveatFamily, fontSize = 24.sp, lineHeight = 27.sp)
