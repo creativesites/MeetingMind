@@ -12,7 +12,7 @@ Updated: 2026-12-06. **Live on Google Play: v60.** Next: **v61** (`1.0-v61`) on 
   - **Store audit 2026-12-06:** RevenueCat `meetingmind_pro` has Play `pro_mo…`, `pro_ye…`, and `pro_li…` attached; current offering `default` has `monthly`, `yearly`, `lifetime`. Play Console `pro_li…` is Active; monthly and yearly are two separate subscriptions (`pro_mo…` / `pro_ye…`).
 - **Promo codes:** "Redeem a code" on the paywall opens Play's redeem page; coming back restores purchases.
 - **UI:** model chooser sheet scrolls; the AI usage chip (`GlowChip`) is tappable everywhere (the companion overlapped it) and shows PRO for payers.
-- **Not fixed yet: Internet transcription in production.** Live proxy checked 2026-12-05: usage, upload, file and `gemini-3.5-transcribe` all work. The fault is app-side; waiting for the phone's Settings > Gemini log.
+- **Internet transcription in production verified 2026-12-06 (S20+, live Play v60):** recorded speech on Internet mode with `wrangler tail` + `adb logcat` running; full proxy flow succeeded end-to-end (`/usage`, `/upload/v1beta/files`, `/upload-session`, `/v1beta/files/…`, `gemini-3.5-transcribe:generateContent`, 4× `gemini-3.8-flash:generateContent`, `do/commit` all `Ok`; `MeetingProcessingWorker` returned `SUCCESS`). Earlier failures on this phone were due to the exhausted `free` allowance before Pro took effect.
 
 ## v60 (2026-12-03): every launch piece in, for the founder's combined test
 - **Merged:** ccr-82a8bf7e-2m3b8h (Retry), ccr-4eced482-bn5f1l (new onboarding), ccr-105552cf-fosvl8 (paywall, 14-day yearly trial), ccr-1bf922a7-c023v3 (Your phone's AI).
