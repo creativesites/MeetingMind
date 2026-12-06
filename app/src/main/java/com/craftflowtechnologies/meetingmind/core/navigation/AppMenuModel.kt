@@ -78,7 +78,7 @@ object AppMenuModel {
             "personal", "Personal", listOf(
                 // One list with the garden's places (feature/personal/garden/GardenPlace.kt).
                 go("personal.garden", "Your garden", MenuIcon.GARDEN, Routes.PERSONAL, "Today's question, practices and ideas"),
-                go("personal.journal", "Journal", MenuIcon.JOURNAL, Routes.PERSONAL_JOURNAL_PAGES, "Your pages, and today's"),
+                go("personal.journal", "Journal", MenuIcon.JOURNAL, Routes.PERSONAL_JOURNAL_HOME, "Speak or write today's page"),
                 go("personal.lantern", "Answer today's question", MenuIcon.LANTERN, Routes.lanternRoute(), "Out loud, privately"),
                 go("personal.practices", "Practices", MenuIcon.PRACTICES, Routes.PERSONAL_PRACTICES, "What you're growing"),
                 go("personal.seeds", "Seed jar", MenuIcon.SEED_JAR, Routes.PERSONAL_SEEDS, "Your ideas, and memos to sort"),

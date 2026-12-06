@@ -467,6 +467,18 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
     // The app menu (core/navigation/AppMenu.kt): every space and feature, from any screen.
     val appMenu = com.craftflowtechnologies.meetingmind.core.navigation.rememberAppMenuState()
     val youTubeSheet = com.craftflowtechnologies.meetingmind.feature.importing.rememberYouTubeSheetState()
+    val journalNav = remember(navController) {
+        com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalNav(
+            onBack = { navController.popBackStack() },
+            onSpeak = { q -> navController.navigate(Routes.journalSpeakRoute(q)) },
+            onWrite = { q -> navController.navigate(Routes.journalRoute(q)) },
+            onOpenPage = { id -> navController.navigate(Routes.journalPageRoute(id)) },
+            onBook = { navController.navigate(Routes.PERSONAL_JOURNAL_BOOK) { launchSingleTop = true } },
+            onAsk = { navController.navigate(Routes.PERSONAL_JOURNAL_ASK) { launchSingleTop = true } },
+            onHelpers = { navController.navigate(Routes.PERSONAL_JOURNAL_HELPERS) { launchSingleTop = true } },
+            onOpenNote = { navController.navigate(Routes.noteRoute(it)) }
+        )
+    }
     // Personal ("Your garden"): one set of destinations shared by the garden and its lists.
     val personalNav = remember(navController) {
         com.craftflowtechnologies.meetingmind.feature.personal.PersonalNav(
@@ -487,10 +499,11 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             // The Sanctuary's garden pages (rituals, journeys, living journal, keepsakes, privacy).
             onOpenRoute = { route -> navController.navigate(route) { launchSingleTop = true } },
             onOpenJournal = { question -> navController.navigate(Routes.journalRoute(question)) },
-            onOpenJournalPages = { navController.navigate(Routes.PERSONAL_JOURNAL_PAGES) { launchSingleTop = true } },
+            onOpenJournalHome = { navController.navigate(Routes.PERSONAL_JOURNAL_HOME) { launchSingleTop = true } },
             onPlace = { place ->
                 val route = when (place) {
                     com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.GARDEN -> Routes.PERSONAL
+                    com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.JOURNAL -> Routes.PERSONAL_JOURNAL_HOME
                     com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.PRACTICES -> Routes.PERSONAL_PRACTICES
                     com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.SKY -> Routes.PERSONAL_SKY
                     com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.SEEDS -> Routes.PERSONAL_SEEDS
@@ -880,6 +893,48 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
                 onWrite = { navController.navigate(Routes.journalRoute()) { popUpTo(Routes.PERSONAL_JOURNAL_PAGES) { inclusive = true } } }
             )
+        }
+        // The journal (feature/personal/journal): home sits in Personal's bar; the rest are full screens.
+        composable(Routes.PERSONAL_JOURNAL_HOME) {
+            com.craftflowtechnologies.meetingmind.feature.personal.PersonalSpace(com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.JOURNAL, personalNav) {
+                com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalHomeHost(viewModel(), journalNav)
+            }
+        }
+        composable(
+            route = Routes.PERSONAL_JOURNAL_SPEAK,
+            arguments = listOf(navArgument("q") { type = NavType.StringType; nullable = true; defaultValue = null })
+        ) { entry ->
+            val question = entry.arguments?.getString("q")?.takeIf { it.isNotBlank() }
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalSpeakHost(
+                prompt = question,
+                recorder = viewModel(),
+                journal = viewModel(),
+                onClose = { navController.popBackStack() },
+                onOpenPage = { id ->
+                    navController.navigate(Routes.journalPageRoute(id)) { popUpTo(Routes.PERSONAL_JOURNAL_SPEAK) { inclusive = true } }
+                },
+                onOpenSetup = { navController.navigate(Routes.SETUP) }
+            )
+        }
+        composable(
+            route = Routes.PERSONAL_JOURNAL_PAGE,
+            arguments = listOf(navArgument("noteId") { type = NavType.StringType })
+        ) { entry ->
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalPageHost(
+                noteId = entry.arguments?.getString("noteId").orEmpty(),
+                journal = viewModel(),
+                onBack = { navController.popBackStack() },
+                onOpenNote = { navController.navigate(Routes.noteRoute(it)) }
+            )
+        }
+        composable(Routes.PERSONAL_JOURNAL_BOOK) {
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalBookHost(viewModel(), journalNav)
+        }
+        composable(Routes.PERSONAL_JOURNAL_ASK) {
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalAskHost(viewModel(), journalNav)
+        }
+        composable(Routes.PERSONAL_JOURNAL_HELPERS) {
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalHelpersHost(viewModel(), journalNav)
         }
         composable(
             route = Routes.LANTERN,

@@ -45,6 +45,15 @@ object Routes {
     const val PERSONAL_JOURNAL = "personal/journal?q={q}"
     fun journalRoute(question: String? = null) = "personal/journal" + (question?.let { "?q=" + android.net.Uri.encode(it) } ?: "")
     const val PERSONAL_JOURNAL_PAGES = "personal/journal_pages"
+    // The journal: home, speak a page, one page, the whole book, ask it, and its helpers.
+    const val PERSONAL_JOURNAL_HOME = "personal/journal_home"
+    const val PERSONAL_JOURNAL_SPEAK = "personal/journal_speak?q={q}"
+    fun journalSpeakRoute(question: String? = null) = "personal/journal_speak" + (question?.let { "?q=" + android.net.Uri.encode(it) } ?: "")
+    const val PERSONAL_JOURNAL_PAGE = "personal/journal_page/{noteId}"
+    fun journalPageRoute(noteId: String) = "personal/journal_page/" + android.net.Uri.encode(noteId)
+    const val PERSONAL_JOURNAL_BOOK = "personal/journal_book"
+    const val PERSONAL_JOURNAL_ASK = "personal/journal_ask"
+    const val PERSONAL_JOURNAL_HELPERS = "personal/journal_helpers"
     const val LANTERN = "personal/lantern?q={q}"
     fun lanternRoute(question: String? = null) = "personal/lantern" + (question?.let { "?q=" + android.net.Uri.encode(it) } ?: "")
     const val LEARNING_SESSION = "learning_session/{noteId}"

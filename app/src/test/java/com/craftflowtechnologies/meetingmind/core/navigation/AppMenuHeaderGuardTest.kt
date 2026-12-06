@@ -70,6 +70,7 @@ class AppMenuHeaderGuardTest {
         "feature/personal/seeds/SeedJarScreen.kt",
         "feature/personal/sky/SkyScreen.kt",
         "feature/personal/journal/JournalBook.kt",
+        "feature/personal/journal/JournalHomeScreen.kt",
         // Circles
         "feature/circles2/CirclesListScreen.kt",
         "feature/circles2/CircleHomeScreen.kt",

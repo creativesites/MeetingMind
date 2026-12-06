@@ -99,6 +99,7 @@ fun JournalHomeScreen(
             JournalTopBar("Your journal", c, onBack) {
                 JournalIconAction(Icons.Outlined.MenuBook, "All pages", c, "journal_open_book", onBook)
                 JournalIconAction(Icons.Outlined.Tune, "Journal helpers", c, "journal_open_helpers", onHelpers)
+                com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.PERSONAL, tint = c.ink)
             }
         }
         item(key = "today") { TodayPage(today, todays, JournalEntries.weekLine(entries, today), c, onSpeak, onWrite, onOpen) }

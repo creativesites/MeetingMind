@@ -41,7 +41,7 @@ data class PersonalNav(
     /** Opens the journal on today's page; with a question, straight to writing its answer. */
     val onOpenJournal: (question: String?) -> Unit = {},
     /** The journal's kept pages. */
-    val onOpenJournalPages: () -> Unit = {}
+    val onOpenJournalHome: () -> Unit = {}
 )
 
 /** The Plant sheet's opening: blank, from a note's line, or a practice planted again. */
@@ -80,7 +80,7 @@ fun PersonalHost(nav: PersonalNav, vm: PersonalViewModel = viewModel()) {
         onPlantSeed = { noteId, noteTitle, line -> sheets.plant(line, PlantSource(noteId, noteTitle)) },
         onTalkNotes = { youTube.open(NotebookSpace.PERSONAL) },
         onTend = { id, done -> vm.tend(id, done) },
-        onOpenJournal = nav.onOpenJournalPages,
+        onOpenJournal = nav.onOpenJournalHome,
         menuButton = { tint -> PersonalMenuButton(tint) },
         // The seed jar is Personal's own screen now; the Sanctuary's other pages stay one tap away.
         places = com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenPlace.entries

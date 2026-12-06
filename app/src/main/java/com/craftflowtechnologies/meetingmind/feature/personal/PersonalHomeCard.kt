@@ -92,7 +92,7 @@ fun PersonalHomeCard(modifier: Modifier = Modifier) {
             onAnswer = { nav.onAnswerAloud(state.question) },
             onTend = { id, done -> vm.tend(id, done) },
             onIdea = nav.onCaptureIdea,
-            onJournal = { nav.onOpenJournal(null) },
+            onJournal = nav.onOpenJournalHome,
             onSeedJar = nav.onOpenSeedJar
         ),
         modifier = modifier

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.LocalFlorist
 import androidx.compose.material.icons.rounded.NightsStay
@@ -63,7 +64,7 @@ import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.OutfitFamily
 
 /** Personal's places, in its bar's order. */
-enum class PersonalPlace(val key: String) { GARDEN("garden"), PRACTICES("practices"), SKY("sky"), SEEDS("seeds") }
+enum class PersonalPlace(val key: String) { GARDEN("garden"), JOURNAL("journal"), PRACTICES("practices"), SKY("sky"), SEEDS("seeds") }
 
 /** The New sheet's choices, so the sheet is testable on its own. */
 enum class PersonalNewChoice { ANSWER, PLANT, IDEA, TALK, JOURNAL }
@@ -71,6 +72,7 @@ enum class PersonalNewChoice { ANSWER, PLANT, IDEA, TALK, JOURNAL }
 @Composable
 private fun personalBarItems() = listOf(
     VerticalBarItem(PersonalPlace.GARDEN.key, stringResource(R.string.personal_bar_garden), Icons.Rounded.LocalFlorist),
+    VerticalBarItem(PersonalPlace.JOURNAL.key, stringResource(R.string.personal_bar_journal), Icons.Rounded.AutoStories),
     VerticalBarItem(PersonalPlace.PRACTICES.key, stringResource(R.string.personal_bar_practices), Icons.Rounded.Checklist),
     VerticalBarItem(PersonalPlace.SKY.key, stringResource(R.string.personal_bar_sky), Icons.Rounded.NightsStay),
     VerticalBarItem(PersonalPlace.SEEDS.key, stringResource(R.string.personal_bar_seeds), Icons.Rounded.Spa)
