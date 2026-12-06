@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-06. **Live on Google Play: v60** (v61 tested on S20+). Next: **v62** (`1.0-v62`, versionCode 62 set) on `main`. Room schema 35.
+Updated: 2026-12-06. **Live on Google Play: v60** (v61 tested on S20+). **v62** (`1.0-v62`) bundle built and handed over; replaces v61. Room schema 35.
 
 ## v62 (2026-12-06): Journal crash fix & Redeem a code UX
 - **Journal crash on v61 fixed:** S20+ crash log (`1.0-v61`, `adb logcat -d -b crash`) hit `RuntimeException: Cannot create an instance of class rb7` / `NoSuchMethodException: rb7.<init>(Application)` because commit `b0ab9718` gave `JournalViewModel` a 2-arg default constructor without `@JvmOverloads`, so `AndroidViewModelFactory` could not find `<init>(Application)`.
@@ -20,6 +20,9 @@ Updated: 2026-12-06. **Live on Google Play: v60** (v61 tested on S20+). Next: **
   - Tests: `JournalPageTextTest` (5). Full suite on `03ef589f`: 5,462 tests, only the 11 older failures.
 - **Open product decision:** with the default journal settings (`phoneOnly = false`), Ask and letters send the week's pages through the person's processing choice (internet AI if they chose it). Founder to decide whether the journal should default to this phone only.
 - **Verification note (Mac):** Static checks (diff audit, `Color(0x…)` / `AutoAwesome` guard scan = 0 hits) passed locally; local `:app:compileDebugKotlin` stalled on 8 GB Mac RAM, so **cloud session must compile, run targeted tests (`JournalLogicTest`, `PaywallCopyTest`, `PaywallProofTest`, `PaywallPremiumScreenshotTest`, `ColorLiteralGuardTest`, `DesignSystemGuardTest`), bump to versionCode 62 / `1.0-v62`, and build `MeetingMind-v62.aab`**.
+
+## v62 Play bundle (2026-12-06)
+- Built from `b7546211`: signed with the upload key (SHA256 9C:52…08:B5), version 62 / `1.0-v62`, no raw Google key, `default_web_client_id` present, proxy URL and RevenueCat `goog_` key in, LiteRT-LM classes kept. Sent to the founder as `MeetingMind-v62.aab`; keystore and passwords deleted from the session. Upload to internal testing first and open Journal, Speak a page and the paywall on a phone before production.
 
 ## v61 Play bundle (2026-12-06)
 - Built from `709db362` (Personal fixes and new Journal included): signed with the upload key (SHA256 9C:52…08:B5), version 61 / `1.0-v61`, no raw Google key, `default_web_client_id` present, proxy URL and RevenueCat `goog_` key in. Handed to the founder; keystore and passwords deleted from the session. Full suite on `709db362`: 5,458 tests, only the 11 older failures. Do not ship v61 to production because of the Journal crash above; ship v62 instead.
