@@ -1,12 +1,15 @@
 # Status
 
-Updated: 2026-12-05. **Live on Google Play: v60.** Next: **v61** (`1.0-v61`) on `ccr-193c8c6b-bozoxb`, fast-forwarded to `main` once tested. Room schema 35.
+Updated: 2026-12-06. **Live on Google Play: v60.** Next: **v61** (`1.0-v61`) on `main`. Room schema 35.
 
 ## v61 (2026-12-05): fixes from the first day on Play
-- **Circles Google sign-in** said "isn't set up in this version": the release shrinker removed `default_web_client_id` from every bundle since 15 Nov (debug builds don't shrink). `res/raw/keep.xml` keeps it; a release bundle built here has it. Bundle check added to `docs/BUILD_PRODUCTION_AAB.md` (step 4). Firebase may also need the Play app-signing SHA-1 (local agent).
-- **Pro shows at once:** the proxy answers `/usage` with `X-Plan-Refresh: 1` straight from RevenueCat (no 5-minute cache); the app asks that way after a purchase and whenever Google Play's paid plan changes (`MeetingMindApp.observeEntitlements`); Glow trusts Play's entitlement meanwhile (`withStorePlan`). **Proxy change needs `npx wrangler deploy`.**
+- **Circles Google sign-in** said "isn't set up in this version": the release shrinker removed `default_web_client_id` from every bundle since 15 Nov (debug builds don't shrink). `res/raw/keep.xml` keeps it; a release bundle built here has it. Bundle check added to `docs/BUILD_PRODUCTION_AAB.md` (step 4).
+  - **Firebase SHA-1s updated 2026-12-06:** added the active Play app-signing key (Classical `14:44:97…` and Post-quantum `4e:51:63…`) and Upload key (`a5:dc:ca…`) SHA-1s for `com.craftflowtechnologies.meetingmind` in `meetingmind-mobile`; replaced `app/google-services.json` (3 Android OAuth clients `104547…` added; web client `104547…` and `.dev` entry preserved).
+- **Pro shows at once:** the proxy answers `/usage` with `X-Plan-Refresh: 1` straight from RevenueCat (no 5-minute cache); the app asks that way after a purchase and whenever Google Play's paid plan changes (`MeetingMindApp.observeEntitlements`); Glow trusts Play's entitlement meanwhile (`withStorePlan`).
+  - **Deployed 2026-12-06:** `meetingmind-gemini` Worker version `ee5fe504` (`31/31` tests pass; live `/usage` with `X-Plan-Refresh: 1` verified HTTP `200`, `plan: "free"`).
 - **Welcome page:** "Thank you! Pro is yours now.", gold seal, spark burst, plan line on top, "Unlocked now" list (`WelcomeCelebration.kt`).
 - **Upgrades:** monthly to yearly (Play swaps the subscription, credits unused time: `oldProductId` + `WITH_TIME_PRORATION`), any subscription to Lifetime (then a card asks to cancel the old subscription). "Your plan" on the owned card; Lifetime card shown to payers. Rules: `PlanUpgrade` in `core/billing/Plan.kt`. `Entitlements.ownedKind` says which product is owned.
+  - **Store audit 2026-12-06:** RevenueCat `meetingmind_pro` has Play `pro_mo…`, `pro_ye…`, and `pro_li…` attached; current offering `default` has `monthly`, `yearly`, `lifetime`. Play Console `pro_li…` is Active; monthly and yearly are two separate subscriptions (`pro_mo…` / `pro_ye…`).
 - **Promo codes:** "Redeem a code" on the paywall opens Play's redeem page; coming back restores purchases.
 - **UI:** model chooser sheet scrolls; the AI usage chip (`GlowChip`) is tappable everywhere (the companion overlapped it) and shows PRO for payers.
 - **Not fixed yet: Internet transcription in production.** Live proxy checked 2026-12-05: usage, upload, file and `gemini-3.5-transcribe` all work. The fault is app-side; waiting for the phone's Settings > Gemini log.
