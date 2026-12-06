@@ -57,10 +57,16 @@ object MMSize {
 @Immutable
 class MMRadius internal constructor() {
     val small: Shape = RoundedCornerShape(8.dp)
+    /** A book spine on the Learning shelf: rounded on top, a little less at the foot. */
+    val spine: Shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
     val card: Shape = RoundedCornerShape(16.dp)
     val pill: Shape = CircleShape
     /** Bottom sheets and menus: top corners only. */
     val sheet: Shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+    /** Study's night-sky hero (RoundDone): bottom corners only, 36 dp as in the approved mockup. */
+    val heroBottom: Shape = RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp)
+    /** A speech bubble: round everywhere except the tail corner nearest the speaker (bottom start). */
+    val bubble: Shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 6.dp)
 }
 
 val LocalMMRadius = staticCompositionLocalOf { MMRadius() }

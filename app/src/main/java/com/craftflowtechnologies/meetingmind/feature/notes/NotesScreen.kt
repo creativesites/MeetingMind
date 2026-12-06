@@ -77,6 +77,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
@@ -87,7 +88,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -97,9 +101,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.craftflowtechnologies.meetingmind.core.audio.PlaybackController
+import com.craftflowtechnologies.meetingmind.core.audio.PlaybackPhase
 import com.craftflowtechnologies.meetingmind.core.companion.CompanionPage
 import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.rememberCompanionVisible
+import com.craftflowtechnologies.meetingmind.core.model.Note
 import com.craftflowtechnologies.meetingmind.core.model.Notebook
+import com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton
 import com.craftflowtechnologies.meetingmind.core.model.NotebookSpace
 import com.craftflowtechnologies.meetingmind.core.model.OfferedNotebookSpaces
 import com.craftflowtechnologies.meetingmind.core.model.RecordingType
@@ -108,7 +116,9 @@ import com.craftflowtechnologies.meetingmind.core.notes.LibraryChip
 import com.craftflowtechnologies.meetingmind.core.notes.LibraryItem
 import com.craftflowtechnologies.meetingmind.core.notes.LibraryQuery
 import com.craftflowtechnologies.meetingmind.core.notes.NoteLabels
+import com.craftflowtechnologies.meetingmind.core.notes.NoteOpenView
 import com.craftflowtechnologies.meetingmind.core.notes.NoteSort
+import com.craftflowtechnologies.meetingmind.core.notes.TranscriptText
 import com.craftflowtechnologies.meetingmind.core.repository.NoteRepository
 import com.craftflowtechnologies.meetingmind.core.ui.AppBottomNavigationBar
 import com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination
@@ -164,7 +174,11 @@ fun NotesScreen(
     @Suppress("UNUSED_PARAMETER") onOpenWork: (() -> Unit)? = null,
     onOpenTrash: () -> Unit = {},
     onRecord: (() -> Unit)? = null,
-    onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger) -> Unit = {}
+    onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger, com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature?) -> Unit = { _, _ -> },
+    /** Opens a note on a given view (a recording's Notes, Transcript or Ask). */
+    onOpenNoteIn: (noteId: String, view: NoteOpenView) -> Unit = { id, _ -> onOpenNote(id) },
+    /** Opens a recording's own page, from a row's menu. */
+    onOpenRecording: (meetingId: String) -> Unit = {}
 ) {
     val library = viewModel.library
     val holder = viewModel<NotesStateHolder>(key = "notes-library-" + viewModel.scope.toString())
@@ -236,6 +250,20 @@ fun NotesScreen(
     fun toggleSelect(id: String) { selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id }
     BackHandler(enabled = selecting) { selectedIds = emptySet() }
 
+    // Recordings: what is playing, which meeting each row holds, and the paused recording to pick up.
+    val playback by PlaybackController.state.collectAsState()
+    val context = LocalContext.current
+    val meetingByNote by produceState(emptyMap<String, String>(), state.items) {
+        value = viewModel.meetingIdsFor(state.items.filter { it.hasRecording }.map { it.id })
+    }
+    val resumeMeeting = playback.recordingId.takeIf {
+        isRoot && !folders && !selecting && !query.isSearching && searchText.isBlank() &&
+            playback.phase == PlaybackPhase.PAUSED && playback.positionMs > 0
+    }
+    val resumeNote by produceState<Note?>(null, resumeMeeting) {
+        value = resumeMeeting?.let { viewModel.noteForMeeting(it) }
+    }
+
     val title = when (viewModel.scope) {
         NotesScope.All -> "Notes"
         NotesScope.Archived -> "Archived"
@@ -243,6 +271,33 @@ fun NotesScreen(
         is NotesScope.InNotebook -> currentNotebook?.name ?: "Notebook"
     }
     val startRecording: () -> Unit = onRecord ?: { onNavigateBottomNav(BottomNavDestination.NEW) }
+
+    // A row's recording: play it here, or open the note on its transcript when there is no audio on this phone.
+    val clipboard = LocalClipboardManager.current
+    val playRow: (LibraryItem) -> Unit = { item ->
+        scope.launch {
+            val (meetingId, file) = viewModel.recordingFor(item.id) ?: return@launch
+            when {
+                file == null -> onOpenNoteIn(item.id, NoteOpenView.TRANSCRIPT)
+                PlaybackController.state.value.recordingId == meetingId -> PlaybackController.togglePlayPause()
+                else -> PlaybackController.play(context, meetingId, item.note.title.ifBlank { "Untitled note" }, file)
+            }
+        }
+    }
+    val openRecordingRow: (LibraryItem) -> Unit = { item ->
+        scope.launch { viewModel.recordingFor(item.id)?.first?.let(onOpenRecording) }
+    }
+    val copyRowTranscript: (LibraryItem) -> Unit = { item ->
+        scope.launch {
+            val text = viewModel.recordingFor(item.id)?.first?.let { viewModel.transcriptText(it) }.orEmpty()
+            if (text.isBlank()) {
+                snackbar.showSnackbar("This recording has no transcript yet", duration = SnackbarDuration.Short)
+            } else {
+                clipboard.setText(AnnotatedString(text))
+                snackbar.showSnackbar("Transcript copied · ${TranscriptText.wordCount(text)} words", duration = SnackbarDuration.Short)
+            }
+        }
+    }
     val listState = rememberLazyListState()
     LaunchedEffect(listState, state.items.size) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
@@ -305,6 +360,7 @@ fun NotesScreen(
                     if (isRoot && (archivedCount > 0 || trashCount > 0)) {
                         LibraryMenu(archivedCount, trashCount, onOpenArchive, onOpenTrash)
                     }
+                    AppMenuButton(focus = null)
                 }
             }
             if (!homeMode) {
@@ -406,6 +462,18 @@ fun NotesScreen(
                             )
                         }
                     }
+                    resumeNote?.takeIf { resumeMeeting != null }?.let { note ->
+                        item(key = "continue-" + note.id) {
+                            NotesContinueCard(
+                                title = note.title.ifBlank { "Untitled note" },
+                                typeLabel = note.workflow.displayName,
+                                positionMs = playback.positionMs, durationMs = playback.durationMs,
+                                onOpen = { onOpenNote(note.id) },
+                                onResume = { PlaybackController.togglePlayPause() },
+                                modifier = Modifier.padding(top = MM.space.m)
+                            )
+                        }
+                    }
                     when {
                         state.isLoadingFirst && state.items.isEmpty() -> items(SKELETON_ROWS, key = { "skeleton-$it" }) { SkeletonRow() }
                         state.error != null && state.items.isEmpty() -> item(key = "error") {
@@ -440,7 +508,13 @@ fun NotesScreen(
                                     selecting = selecting, isSelected = item.id in selectedIds,
                                     onClick = { if (selecting) toggleSelect(item.id) else if (isTrash) noteMenu = item else onOpenNote(item.id) },
                                     onLongClick = { if (isTrash && !selecting) noteMenu = item else toggleSelect(item.id) },
-                                    onTogglePin = { viewModel.togglePin(item.note) }
+                                    onTogglePin = { viewModel.togglePin(item.note) },
+                                    playing = playback.phase == PlaybackPhase.PLAYING && playback.recordingId != null &&
+                                        playback.recordingId == meetingByNote[item.id],
+                                    onPlay = { playRow(item) },
+                                    onOpenIn = { view -> onOpenNoteIn(item.id, view) },
+                                    onOpenRecording = { openRecordingRow(item) },
+                                    onCopyTranscript = { copyRowTranscript(item) }
                                 )
                             }
                             pagedFooter(state, if (query.isSearching) "That's every match" else "That's everything", library::retry)
@@ -493,9 +567,9 @@ fun NotesScreen(
             com.craftflowtechnologies.meetingmind.feature.synthesis.DeepSynthesisSheet(
                 target = com.craftflowtechnologies.meetingmind.feature.synthesis.DeepSynthesisTarget.Notebook(nb.id),
                 onDismiss = { showDeepSynthesis = false },
-                onOpenPaywall = { trigger ->
+                onOpenPaywall = { trigger, feature ->
                     showDeepSynthesis = false
-                    onOpenPaywall(trigger)
+                    onOpenPaywall(trigger, feature)
                 },
                 onOpenNote = { nId ->
                     showDeepSynthesis = false
@@ -715,7 +789,9 @@ private fun SelectionBar(
 @Composable
 private fun LibraryRow(
     item: LibraryItem, now: Long, query: LibraryQuery, inTrash: Boolean, notebooks: List<Notebook>,
-    selecting: Boolean, isSelected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onTogglePin: () -> Unit
+    selecting: Boolean, isSelected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onTogglePin: () -> Unit,
+    playing: Boolean, onPlay: () -> Unit, onOpenIn: (NoteOpenView) -> Unit,
+    onOpenRecording: () -> Unit, onCopyTranscript: () -> Unit
 ) {
     val note = item.note
     val c = MM.colors
@@ -755,10 +831,21 @@ private fun LibraryRow(
         if (query.isSearching) {
             NoteRow(model, Modifier.weight(1f).combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick))
         } else {
+            // A recording gets a play button and a "more" menu, but not while selecting or in the Trash.
+            val recordingActions = item.hasRecording && !inTrash && !selecting
             NoteCard(
                 model, tile = marker, selected = isSelected,
                 showPin = !inTrash && !selecting, onTogglePin = onTogglePin,
-                onClick = onClick, onLongClick = onLongClick, modifier = Modifier.weight(1f)
+                onClick = onClick, onLongClick = onLongClick, modifier = Modifier.weight(1f),
+                leadingAction = if (recordingActions) ({ NoteRecordingPlayButton(model.title, playing, onPlay) }) else null,
+                trailingAction = if (recordingActions) ({
+                    NoteRecordingMenu(
+                        title = model.title, onPlay = onPlay,
+                        onOpenNotes = { onOpenIn(NoteOpenView.NOTES) },
+                        onOpenTranscript = { onOpenIn(NoteOpenView.TRANSCRIPT) },
+                        onOpenRecording = onOpenRecording, onCopyTranscript = onCopyTranscript
+                    )
+                }) else null
             )
         }
     }

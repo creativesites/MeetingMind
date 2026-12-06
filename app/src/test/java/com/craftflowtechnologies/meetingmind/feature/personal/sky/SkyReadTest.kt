@@ -69,11 +69,11 @@ class SkyReadTest {
     }
 
     @Test fun `a prompt is only sent when the reply still has room`() {
-        val fit = com.craftflowtechnologies.meetingmind.ai.llm.PromptFit
-        assertTrue(fit.fits(promptTokens = 900, maxOutputTokens = 300, contextTokens = 1280))
-        assertFalse(fit.fits(promptTokens = 1100, maxOutputTokens = 300, contextTokens = 1280))
-        assertFalse(fit.fits(promptTokens = 4000, maxOutputTokens = 300, contextTokens = 4096))
+        val budget = com.craftflowtechnologies.meetingmind.ai.llm.OutputBudget
+        assertEquals(SkyReadInput.REPLY_TOKENS, budget.forPrompt(promptTokens = 900, requested = SkyReadInput.REPLY_TOKENS, contextTokens = 1280))
+        assertEquals(null, budget.forPrompt(promptTokens = 1200, requested = SkyReadInput.REPLY_TOKENS, contextTokens = 1280))
+        assertEquals(null, budget.forPrompt(promptTokens = 4000, requested = SkyReadInput.REPLY_TOKENS, contextTokens = 4096))
         // Even a call asking for a tiny reply keeps some room for it.
-        assertFalse(fit.fits(promptTokens = 1279, maxOutputTokens = 1, contextTokens = 1280))
+        assertEquals(null, budget.forPrompt(promptTokens = 1279, requested = 1, contextTokens = 1280))
     }
 }

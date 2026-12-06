@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work home on Friday</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.mm-scroll::-webkit-scrollbar,.mm-row::-webkit-scrollbar{display:none}
+.mm-scroll,.mm-row{scrollbar-width:none}
+@keyframes mmFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes mmDrift{from{transform:translateX(-24px)}to{transform:translateX(24px)}}
+@keyframes mmBlink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+@keyframes mmSprout{0%,100%{transform:scaleY(.55)}50%{transform:scaleY(1.12)}}
+@keyframes mmRise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes mmZuriIn{0%{opacity:0;transform:translateY(60px) scale(.4)}55%{opacity:1;transform:translateY(-10px) scale(1.07)}75%{transform:translateY(3px) scale(.98)}100%{transform:none}}
+@keyframes mmHop{0%{transform:none}25%{transform:translateY(-24px) scale(1.05,.95) rotate(-6deg)}55%{transform:translateY(0) scale(.93,1.07)}75%{transform:translateY(-6px)}100%{transform:none}}
+@keyframes mmPulse{0%{transform:scale(1);opacity:.6}100%{transform:scale(2.6);opacity:0}}
+@keyframes mmBuild{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes mmBeacon{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes mmFanIn{from{opacity:0;transform:translateY(16px) scale(.6)}to{opacity:1;transform:none}}
+@keyframes mmWave{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+@keyframes mmShimmer{from{background-position:-220px 0}to{background-position:220px 0}}
+@keyframes mmFly{to{opacity:0;transform:translateX(120%) rotate(14deg)}}
+@keyframes mmCrane{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(5deg)}}
+.a-float{animation:mmFloat 5.2s ease-in-out infinite}
+.a-drift{animation:mmDrift 28s ease-in-out infinite alternate}
+.a-drift2{animation:mmDrift 40s ease-in-out infinite alternate-reverse}
+.a-blink{animation:mmBlink 5.5s infinite;transform-box:fill-box;transform-origin:center}
+.a-sprout{animation:mmSprout 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+.a-sprout-rec{animation:mmSprout .42s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+.a-rise{animation:mmRise .7s cubic-bezier(.2,.8,.2,1) both}
+.a-zuri-in{animation:mmZuriIn 1.1s cubic-bezier(.2,.8,.2,1) .45s both}
+.a-hop{animation:mmHop .7s cubic-bezier(.3,.7,.3,1)}
+.a-pulse{animation:mmPulse 2.2s ease-out infinite}
+.a-pulse-fast{animation:mmPulse 1.1s ease-out infinite}
+.a-build{animation:mmBuild 1s cubic-bezier(.2,.8,.2,1) both;transform-origin:50% 100%}
+.a-beacon{animation:mmBeacon 1.4s ease-in-out infinite}
+.a-fan{animation:mmFanIn .32s cubic-bezier(.2,.9,.3,1.3) both}
+.a-wave{animation:mmWave .9s ease-in-out infinite;transform-origin:50% 50%}
+.a-shimmer{background-size:220px 100%!important;animation:mmShimmer 1.6s linear infinite}
+.a-fly{animation:mmFly .38s cubic-bezier(.5,0,.8,.4) both}
+.a-crane{animation:mmCrane 7s ease-in-out infinite;transform-origin:8px 6px}
+.mm-press{transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}
+.mm-press:hover{transform:translateY(-3px)}
+.mm-press:active{transform:scale(.97)}
+.mm-tower{transition:transform .35s cubic-bezier(.2,.8,.2,1),filter .35s}
+.mm-tower:hover{transform:translateY(-4px)}
+.mm-proj{transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.mm-proj:hover{transform:perspective(700px) rotateY(-9deg) rotateX(4deg) translateY(-6px)}
+.mm-btn{font:600 14px Inter,system-ui,sans-serif;border:0;cursor:pointer;min-height:44px;border-radius:22px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-sizing:border-box}
+.mm-icon{width:44px;height:44px;border-radius:22px;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none;position:relative}
+.mm-chip{font:500 13px Inter,system-ui,sans-serif;min-height:36px;border-radius:18px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.mm-strike{text-decoration:line-through}
+@media (prefers-reduced-motion: reduce){.a-float,.a-drift,.a-drift2,.a-sprout,.a-pulse,.a-beacon,.a-wave,.a-shimmer,.a-crane{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; overflow: hidden; font-family: Inter, system-ui, sans-serif">
+<dc-import name="Main" moment="friday" hint-size="412px,892px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

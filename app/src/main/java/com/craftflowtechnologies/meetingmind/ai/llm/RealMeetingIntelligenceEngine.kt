@@ -68,13 +68,28 @@ class RealMeetingIntelligenceEngine(
         val chunkSummaries = mutableListOf<String>()
         var anyChunkSucceeded = false
 
-        for (chunk in chunks) {
-            val validSegmentIds = chunk.segments.map { it.id }.toSet()
-            val prompt = buildExtractionPrompt(chunk.segments, focusGuidance, profile, recordingType, transcript.language)
+        // A chunk too long for the model's real tokenizer (the chunker can only estimate) is split
+        // in half and tried again once, so one oversized section no longer drops out of the notes.
+        suspend fun extract(segments: List<TranscriptSegment>, depth: Int) {
+            // Short line labels instead of segment ids: they cost a few tokens, and a small model
+            // copies "L12" back reliably where it garbles a long id.
+            val labelToId = segments.mapIndexed { i, seg -> "L${i + 1}" to seg.id }.toMap()
+            val validSegmentIds = labelToId.keys + segments.map { it.id }
+            val prompt = buildExtractionPrompt(segments, focusGuidance, profile, recordingType, transcript.language)
             val result = languageModel.generate(prompt, maxOutputTokens = EXTRACTION_OUTPUT_TOKENS)
-            val rawText = (result as? AiResult.Success)?.value ?: continue
+            val rawText = (result as? AiResult.Success)?.value
+            if (rawText == null) {
+                val tooLong = (result as? AiResult.Failed)?.cause is PromptTooLongException
+                if (tooLong && depth < MAX_SPLIT_DEPTH && segments.size >= 2) {
+                    extract(segments.subList(0, segments.size / 2), depth + 1)
+                    extract(segments.subList(segments.size / 2, segments.size), depth + 1)
+                }
+                return
+            }
             anyChunkSucceeded = true
-            val rawExtraction = MeetingIntelligenceJsonParser.parseExtraction(rawText, transcript.meetingId, validSegmentIds, speakerNameToId)
+            val rawExtraction = MeetingIntelligenceJsonParser
+                .parseExtraction(rawText, transcript.meetingId, validSegmentIds, speakerNameToId)
+                .withSegmentIds(labelToId)
             // Defense in depth: the prompt above never asks for a disabled category, but a model
             // that ignores instructions must never be trusted to have actually left it out —
             // dropped here rather than assumed, the same discipline already applied to
@@ -102,6 +117,8 @@ class RealMeetingIntelligenceEngine(
                     ?.let { chunkSummaries += it }
             }
         }
+
+        for (chunk in chunks) extract(chunk.segments, depth = 0)
 
         if (!anyChunkSucceeded) {
             return AiResult.Failed("Local meeting intelligence could not analyze this transcript (the local language model produced no usable output).")
@@ -259,7 +276,7 @@ class RealMeetingIntelligenceEngine(
         } else ""
 
         val sourceIdGuidance = if (schemaFields.size > 1) {
-            "\n            For every item, list the transcript line ids it came from in \"sourceSegmentIds\", copied exactly from the [id] markers below — never invent an id.\n"
+            "\n            For every item, list the transcript line ids it came from in \"sourceSegmentIds\", copied exactly from the [L…] line markers below (for example \"L3\") — never invent one.\n"
         } else ""
 
         return """
@@ -287,10 +304,10 @@ class RealMeetingIntelligenceEngine(
      * model's ability to follow the surrounding instructions. This never touches stored text.
      */
     private fun renderSegments(segments: List<TranscriptSegment>, includeIds: Boolean): String =
-        segments.joinToString("\n") { seg ->
+        segments.withIndex().joinToString("\n") { (i, seg) ->
             val speaker = seg.speakerName ?: "Unknown speaker"
             val text = seg.cleanedText ?: FillerWordCleaner.clean(seg.text)
-            if (includeIds) "[${seg.id}] $speaker: $text" else "$speaker: $text"
+            if (includeIds) "[L${i + 1}] $speaker: $text" else "$speaker: $text"
         }
 
     private fun buildSynthesisPrompt(
@@ -412,6 +429,8 @@ class RealMeetingIntelligenceEngine(
 
     private companion object {
         const val EXTRACTION_OUTPUT_TOKENS = 700
+        /** An over-long chunk is halved at most twice (quarters), never smaller. */
+        const val MAX_SPLIT_DEPTH = 2
         const val SYNTHESIS_OUTPUT_TOKENS = 500
         /** A title is 3–8 words; this is generous slack, not room for an essay. */
         const val TITLE_OUTPUT_TOKENS = 40
@@ -430,4 +449,16 @@ class RealMeetingIntelligenceEngine(
          * produces, which is what the ask prompt shows the model and asks it to copy back. */
         val CITATION_REGEX = Regex("\\[(\\d{1,2}:\\d{2}(?::\\d{2})?)\\]")
     }
+}
+
+/** Turns the short line labels a model cited back into real segment ids; real ids pass through. */
+internal fun ChunkExtraction.withSegmentIds(labelToId: Map<String, String>): ChunkExtraction {
+    fun List<String>.real() = map { labelToId[it] ?: it }.distinct()
+    return copy(
+        decisions = decisions.map { it.copy(sourceSegmentIds = it.sourceSegmentIds.real()) },
+        actionItems = actionItems.map { it.copy(sourceSegmentIds = it.sourceSegmentIds.real()) },
+        questions = questions.map { it.copy(sourceSegmentIds = it.sourceSegmentIds.real()) },
+        followUps = followUps.map { it.copy(sourceSegmentIds = it.sourceSegmentIds.real()) },
+        signals = signals.map { it.copy(sourceSegmentIds = it.sourceSegmentIds.real()) }
+    )
 }

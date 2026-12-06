@@ -6,6 +6,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** What the Circles list shows. */
 sealed interface CirclesListState {
@@ -27,7 +31,9 @@ class CirclesRepository(
     val store: LocalCircleStore,
     val clock: () -> Long = System::currentTimeMillis,
     /** Keeps this phone's push token registered with the Worker. Null in tests that don't care. */
-    val push: PushRegistrar? = null
+    val push: PushRegistrar? = null,
+    /** This phone's ids for coming back to the same account after a reinstall. Null: no device restore. */
+    val device: DeviceProof? = null
 ) {
     val isConfigured: Boolean get() = api.isConfigured
 
@@ -48,6 +54,7 @@ class CirclesRepository(
      */
     suspend fun refresh(activatePush: Boolean = true) {
         if (!api.isConfigured) return
+        checkDevice()
         when (val r = api.myCircles()) {
             is CirclesResult.Ok -> {
                 r.value.forEach { store.addCircle(it); store.clearEarlierCircle(it) }
@@ -58,6 +65,50 @@ class CirclesRepository(
         // Opening Circles (or already being in one) is when pushes become useful.
         if (activatePush || store.circleIds().isNotEmpty()) push?.activate()
     }
+
+    private val deviceLock = Mutex()
+    @Volatile private var deviceChecked = false
+    private val _welcomeBack = MutableStateFlow<WelcomeBack?>(null)
+    /** This phone belonged to a Google account with circles: the screens offer "Continue as …" (see [checkDevice]). */
+    val welcomeBack: StateFlow<WelcomeBack?> = _welcomeBack.asStateFlow()
+
+    /**
+     * Once per launch, before the list loads: makes sure this phone comes back to the account it had
+     * (docs/CIRCLES_ACCOUNT_RECOVERY.md). A guest account is signed back in at once, so its circles, roles and
+     * ownership are simply there again; anything the new guest made in the meantime comes along. A Google account
+     * is offered with [welcomeBack]. Then the phone is registered as the account it ends up on.
+     */
+    suspend fun checkDevice() {
+        val proof = device ?: return
+        if (deviceChecked || !api.isConfigured) return
+        deviceLock.withLock {
+            if (deviceChecked) return
+            val ids = proof.read()
+            if (ids.isEmpty) { deviceChecked = true; return }
+            when (val r = api.registerDevice(ids)) {
+                is CirclesResult.Err -> return // offline or not deployed yet: try again next time
+                is CirclesResult.Ok -> when (val check = r.value) {
+                    DeviceCheck.Registered, DeviceCheck.Kept -> deviceChecked = true
+                    is DeviceCheck.Google -> { _welcomeBack.value = WelcomeBack(check.emailHint); deviceChecked = true }
+                    is DeviceCheck.Restore -> {
+                        val freshGuest = auth.guestToken()
+                        if (!auth.signInWithRestoreToken(check.token)) return
+                        deviceChecked = true
+                        adoptInto(freshGuest)
+                        api.registerDevice(ids)
+                    }
+                }
+            }
+        }
+    }
+
+    /** After a sign-in changed (linked, switched): the phone now belongs to this account. Best effort. */
+    suspend fun registerThisPhone() {
+        val ids = device?.read()?.takeUnless { it.isEmpty } ?: return
+        if (api.registerDevice(ids) is CirclesResult.Ok && !auth.isAnonymous) _welcomeBack.value = null
+    }
+
+    fun dismissWelcomeBack() { _welcomeBack.value = null }
 
     /**
      * Syncs FCM registration on app startup/foreground for users who already belong to a circle,
@@ -258,16 +309,25 @@ class CirclesRepository(
 
     /** After the account changed (switched to an existing Google account): its circles, plus the guest's, make the list. */
     suspend fun onAccountSwitched(guestToken: String? = null) {
+        adoptInto(guestToken)
+        registerThisPhone()
+        refresh()
+    }
+
+    /** The account just changed: the guest's circles ([guestToken]) come along, then the list follows the account. */
+    private suspend fun adoptInto(guestToken: String?) {
         val guestCircles = store.circleIds()
         if (guestToken != null && guestCircles.isNotEmpty()) {
             val carried = api.adoptGuestCircles(guestToken).let { first -> if (first is CirclesResult.Err) api.adoptGuestCircles(guestToken) else first }
             // Still not carried: keep them aside, visible on the list, never dropped quietly.
             if (carried is CirclesResult.Err) guestCircles.forEach(store::addEarlierCircle)
+        } else if (guestCircles.isNotEmpty()) {
+            // No proof to carry them with: keep them aside on the list rather than drop them.
+            guestCircles.forEach(store::addEarlierCircle)
         }
         guestCircles.forEach(store::removeCircle)
         ids.value = store.circleIds(); earlier.value = store.earlierCircleIds().size
         push?.onAccountChanged()
-        refresh()
     }
 
     suspend fun createPost(req: CreatePostRequest): CirclesResult<CreatedPost> {
@@ -336,3 +396,6 @@ internal fun carryOverBlockedLine(f: CirclesFailure): String = when (f.kind) {
     FailureKind.Offline, FailureKind.NotConnected -> "You're offline. Connect, then sign in again so the circles on this phone come with you."
     else -> "The circles you made on this phone can't move to that account yet, so nothing was switched. Try again after the next update."
 }
+
+/** This phone belonged to a Google account that has circles. [emailHint] is masked ("c•••r@gmail.com"), or null. */
+data class WelcomeBack(val emailHint: String?)

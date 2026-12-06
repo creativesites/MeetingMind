@@ -2,6 +2,7 @@ package com.craftflowtechnologies.meetingmind.core.database
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.Upsert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
@@ -9,7 +10,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface LearningSessionDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Upsert, not REPLACE: REPLACE deletes the row first, and the delete cascades to its activities,
+    // attempts and review schedules (a learner's progress).
+    @Upsert
     suspend fun upsert(session: LearningSessionEntity)
 
     @Update
@@ -45,10 +48,14 @@ interface LearningSessionDao {
 
 @Dao
 interface LearningConceptDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Upsert, not REPLACE: REPLACE deletes the row first, and the delete cascades to its activities,
+    // attempts and review schedules (a learner's progress).
+    @Upsert
     suspend fun upsert(concept: LearningConceptEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Upsert, not REPLACE: REPLACE deletes the row first, and the delete cascades to its activities,
+    // attempts and review schedules (a learner's progress).
+    @Upsert
     suspend fun upsertAll(concepts: List<LearningConceptEntity>)
 
     @Update
@@ -84,10 +91,14 @@ interface LearningConceptDao {
 
 @Dao
 interface LearningActivityDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Upsert, not REPLACE: REPLACE deletes the row first, and the delete cascades to its activities,
+    // attempts and review schedules (a learner's progress).
+    @Upsert
     suspend fun upsert(activity: LearningActivityEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Upsert, not REPLACE: REPLACE deletes the row first, and the delete cascades to its activities,
+    // attempts and review schedules (a learner's progress).
+    @Upsert
     suspend fun upsertAll(activities: List<LearningActivityEntity>)
 
     @Update

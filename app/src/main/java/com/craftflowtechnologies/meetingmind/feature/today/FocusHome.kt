@@ -83,7 +83,9 @@ fun FocusHome(
     /** Calm: the same page, with stories and your recent recordings and notes under it. */
     rich: Boolean = false,
     onOpenStories: (com.craftflowtechnologies.meetingmind.feature.stories.StoryKind?) -> Unit = {},
-    onNavigateBottomNav: (com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination) -> Unit
+    onNavigateBottomNav: (com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination) -> Unit,
+    /** The local-AI guide, under the header. */
+    phoneAiGuide: @Composable () -> Unit = {}
 ) {
     val identity by viewModel.identity.collectAsState()
     val upNext by viewModel.upNext.collectAsState()
@@ -129,6 +131,9 @@ fun FocusHome(
                     IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, "Search", tint = Ink) }
                     IconButton(onClick = onCustomize, modifier = Modifier.testTag("focus_customize")) { Icon(Icons.Filled.Tune, "Customize home", tint = InkSecondary) }
                 }
+            }
+            item(key = "phone_ai") {
+                Box(Modifier.fillMaxWidth()) { phoneAiGuide() }
             }
 
             item {

@@ -43,6 +43,8 @@ import com.craftflowtechnologies.meetingmind.core.navigation.BarSlot
 import com.craftflowtechnologies.meetingmind.ui.theme.LocalAppearance
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material.icons.outlined.Work
+import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.runtime.compositionLocalOf
 import com.craftflowtechnologies.meetingmind.core.work.TabSlot
 import androidx.compose.material3.Icon
@@ -129,7 +131,11 @@ private fun navItems(slots: List<BarSlot>) = listOf(
     NavItem(BottomNavDestination.NOTES, stringResource(R.string.nav_notes), Icons.AutoMirrored.Filled.Notes, Icons.AutoMirrored.Outlined.Notes),
     NavItem(BottomNavDestination.NEW, "New", Icons.Filled.Add, Icons.Filled.Add, isAction = true)
 ) + slots.map(::slotItem) +
+    // Settings is always the last place (founder, 2026-12-03), whatever the spaces.
     NavItem(BottomNavDestination.SETTINGS, stringResource(R.string.nav_settings), Icons.Filled.Settings, Icons.Outlined.Settings)
+
+/** More than this many items and the bar goes dense: tighter icons, and the current one shows its icon only. */
+private const val DENSE_ITEMS = 6
 
 /** Below this width the bar's six items do not fit with New's label, so New shows only its icon. */
 private val COMPACT_BAR_WIDTH = 380.dp
@@ -155,33 +161,41 @@ fun AppBottomNavigationBar(
     onNavigate: (BottomNavDestination) -> Unit,
     showNewAction: Boolean = true
 ) {
+    val all = navItems(rememberBarSlots())
+    val items = if (showNewAction) all else all.filterNot { it.isAction }
+    val dense = items.size > DENSE_ITEMS
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = if (dense) 10.dp else 16.dp)
             .padding(top = 4.dp, bottom = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        val compact = maxWidth < COMPACT_BAR_WIDTH
+        val compact = dense || maxWidth < COMPACT_BAR_WIDTH
         Surface(
             shape = RoundedCornerShape(percent = 50),
             color = SurfaceBase,
             border = BorderStroke(1.dp, Line),
             shadowElevation = 8.dp,
-            modifier = Modifier.wrapContentWidth()
+            // A full bar spans the screen and shares it evenly, so every place keeps a good-sized target instead of
+            // the pill shrinking around them.
+            modifier = if (dense) Modifier.fillMaxWidth() else Modifier.wrapContentWidth()
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
+                horizontalArrangement = if (dense) Arrangement.SpaceBetween else Arrangement.spacedBy(2.dp),
+                modifier = (if (dense) Modifier.fillMaxWidth() else Modifier).padding(horizontal = 6.dp, vertical = 6.dp)
             ) {
-                navItems(rememberBarSlots()).forEach { item ->
-                    when {
-                        item.isAction -> if (showNewAction) NewAction(compact) { onNavigate(BottomNavDestination.NEW) }
-                        item.destination == current -> ActiveNavChip(item)
-                        else -> InactiveNavIcon(item, onNavigate)
+                items.forEach { item ->
+                    val cell: @Composable () -> Unit = {
+                        when {
+                            item.isAction -> NewAction(compact) { onNavigate(BottomNavDestination.NEW) }
+                            item.destination == current -> ActiveNavChip(item, showLabel = !dense)
+                            else -> InactiveNavIcon(item, onNavigate, if (dense) 44.dp else 42.dp)
+                        }
                     }
+                    if (dense) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { cell() } else cell()
                 }
             }
         }
@@ -227,7 +241,7 @@ private fun NewAction(compact: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ActiveNavChip(item: NavItem) {
+private fun ActiveNavChip(item: NavItem, showLabel: Boolean = true) {
     val background by animateColorAsState(AccentWash, label = "navChipBackground")
     val height by animateDpAsState(44.dp, spring(), label = "navChipHeight")
     Surface(
@@ -239,7 +253,9 @@ private fun ActiveNavChip(item: NavItem) {
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 13.dp)
+            modifier = Modifier
+                .padding(horizontal = if (showLabel) 13.dp else 11.dp)
+                .semantics(mergeDescendants = true) { contentDescription = "${item.label}, current" }
         ) {
             Icon(
                 imageVector = item.selectedIcon,
@@ -247,24 +263,26 @@ private fun ActiveNavChip(item: NavItem) {
                 tint = Accent,
                 modifier = Modifier.size(18.dp)
             )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = item.label,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.1).sp,
-                color = Ink
-            )
+            if (showLabel) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = item.label,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.1).sp,
+                    color = Ink
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun InactiveNavIcon(item: NavItem, onNavigate: (BottomNavDestination) -> Unit) {
+private fun InactiveNavIcon(item: NavItem, onNavigate: (BottomNavDestination) -> Unit, size: androidx.compose.ui.unit.Dp = 42.dp) {
     IconButton(
         onClick = { onNavigate(item.destination) },
         modifier = Modifier
-            .size(42.dp)
+            .size(size)
             .testTag(item.destination.testTag())
     ) {
         Icon(

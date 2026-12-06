@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.navigation
 
+import com.craftflowtechnologies.meetingmind.core.notes.NoteOpenView
+
 object Routes {
     const val ONBOARDING = "onboarding"
     const val HOME = "home"
@@ -11,21 +13,28 @@ object Routes {
     const val NOTES_ARCHIVE = "notes_archive"
     const val NOTES_TRASH = "notes_trash"
     const val DATA_BACKUP = "data_backup"
-    const val NOTE = "note/{noteId}?media={media}"
+    const val NOTE = "note/{noteId}?media={media}&view={view}"
     const val IMPORT = "import"
     const val PROCESSING = "processing/{meetingId}/{audioPath}/{durationMs}"
     const val MEETING_DETAIL = "meeting_detail/{meetingId}?startAtMs={startAtMs}"
     const val SEARCH = "search"
     const val MODELS = "models"
+    /** Your phone's AI, optionally opened at one job ("HEAR", "SPEAKERS", "THINK"). Registered with this pattern; plain [MODELS] matches it too. */
+    const val PHONE_AI = "models?job={job}"
+    fun phoneAi(job: com.craftflowtechnologies.meetingmind.core.setup.SetupPart? = null) = MODELS + (job?.let { "?job=${it.name}" } ?: "")
     const val SETTINGS = "settings"
     /** Settings opened at one group (from a vertical's menu), e.g. "faith". Plain [SETTINGS] stays the hub. */
     const val SETTINGS_GROUP = "settings_group/{group}"
     fun settingsGroupRoute(group: String) = "settings_group/$group"
     const val INTEGRATIONS = "integrations"
     const val RECIPES = "recipes"
-    /** Plans. [trigger] is a PaywallTrigger name; it only labels where the person came from. */
-    const val PAYWALL = "paywall?trigger={trigger}"
-    fun paywallRoute(trigger: String = "SETTINGS") = "paywall?trigger=$trigger"
+    /**
+     * Plans. [trigger] is a PaywallTrigger name; it labels where the person came from. [feature], a PaywallFeature
+     * name, makes the paywall lead with a preview of the feature they reached for.
+     */
+    const val PAYWALL = "paywall?trigger={trigger}&feature={feature}"
+    fun paywallRoute(trigger: String = "SETTINGS", feature: String? = null) =
+        if (feature == null) "paywall?trigger=$trigger" else "paywall?trigger=$trigger&feature=$feature"
     const val LEARN = "learn"
     /** Personal: "Your garden". */
     const val PERSONAL = "personal"
@@ -40,9 +49,24 @@ object Routes {
     fun lanternRoute(question: String? = null) = "personal/lantern" + (question?.let { "?q=" + android.net.Uri.encode(it) } ?: "")
     const val LEARNING_SESSION = "learning_session/{noteId}"
     fun learningSessionRoute(noteId: String) = "learning_session/$noteId"
-    const val LEARN_PRACTICE = "learn_practice?sessionId={sessionId}&activityId={activityId}"
-    fun learnPracticeRoute(sessionId: String? = null, activityId: String? = null) =
-        "learn_practice" + listOfNotNull(sessionId?.let { "sessionId=$it" }, activityId?.let { "activityId=$it" }).joinToString("&", prefix = "?").takeIf { sessionId != null || activityId != null }.orEmpty()
+    /** A practice round: every due card, one lesson, one course (notebook id) or one concept ("Quiz me on this"). */
+    const val LEARN_PRACTICE = "learn_practice?sessionId={sessionId}&activityId={activityId}&course={course}&concept={concept}&style={style}"
+    /** [style] is a practice style's param (worked, explain, past, recall): a filter on the round's activity type. */
+    fun learnPracticeRoute(
+        sessionId: String? = null, activityId: String? = null, courseId: String? = null, conceptId: String? = null, style: String? = null
+    ) = "learn_practice" + listOfNotNull(
+        sessionId?.let { "sessionId=$it" }, activityId?.let { "activityId=$it" },
+        courseId?.let { "course=$it" }, conceptId?.let { "concept=$it" }, style?.let { "style=$it" }
+    ).joinToString("&", prefix = "?").takeIf { it.length > 1 }.orEmpty()
+    /** One course (a Learning notebook): how well it is known, practise it, its lectures. */
+    const val LEARN_COURSE = "learn_course/{courseId}"
+    fun learnCourseRoute(courseId: String) = "learn_course/$courseId"
+    /** "Explain it aloud" for one concept of a lecture: speak it, then see what was covered. */
+    const val LEARN_EXPLAIN = "learn_explain/{sessionId}/{conceptId}"
+    fun learnExplainRoute(sessionId: String, conceptId: String) = "learn_explain/$sessionId/$conceptId"
+    /** A lecture's replay with read-along. */
+    const val LEARN_LISTEN = "learning_listen/{noteId}"
+    fun learnListenRoute(noteId: String) = "learning_listen/$noteId"
     const val LEARN_EXAM = "learn_exam?goalId={goalId}&courseId={courseId}"
     fun learnExamRoute(goalId: String? = null, courseId: String? = null) =
         "learn_exam" + listOfNotNull(goalId?.let { "goalId=$it" }, courseId?.let { "courseId=$it" }).joinToString("&", prefix = "?").takeIf { goalId != null || courseId != null }.orEmpty()
@@ -85,6 +109,12 @@ object Routes {
     const val SETUP = "setup"
     // Work (docs/PLAN_PROFESSIONAL.md §6–7).
     const val WORK = "work"
+    /** One Personal page per capability (feature/personal/garden/GardenPlace.kt), opened from the garden and the menu. */
+    const val GARDEN_PLACE = "garden/{place}"
+    fun gardenPlaceRoute(place: String) = "garden/$place"
+    const val PERSONAL_ROUTINE_PLAYER = "personal/routine/{routineId}?minEffort={minEffort}"
+    fun personalRoutinePlayerRoute(routineId: String, minEffort: Boolean = false) =
+        "personal/routine/$routineId?minEffort=$minEffort"
     const val WORK_ALL = "work_all?tab={tab}"
     const val WORK_PERSON = "work_person/{personId}"
     const val PROJECT = "project/{projectId}"
@@ -145,8 +175,12 @@ object Routes {
 
     fun notebookRoute(notebookId: String) = "notebook/$notebookId"
 
-    /** [openMediaPicker] opens the photo picker as the note appears (Create → Photo or video). */
-    fun noteRoute(noteId: String, openMediaPicker: Boolean = false) = "note/$noteId?media=$openMediaPicker"
+    /**
+     * [openMediaPicker] opens the photo picker as the note appears (Create → Photo or video). [view] picks the view
+     * the note opens on; null keeps the person's saved choice and leaves the route without a `view` argument.
+     */
+    fun noteRoute(noteId: String, openMediaPicker: Boolean = false, view: NoteOpenView? = null): String =
+        "note/$noteId?media=$openMediaPicker" + (view?.let { "&view=${it.name}" } ?: "")
 
     /**
      * Stands in for a missing or blank audio path. The NavHost can only match a non-empty path

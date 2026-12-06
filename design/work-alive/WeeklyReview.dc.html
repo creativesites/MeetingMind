@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work: weekly review</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.mm-scroll::-webkit-scrollbar,.mm-row::-webkit-scrollbar{display:none}
+.mm-scroll,.mm-row{scrollbar-width:none}
+@keyframes mmRise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes mmBuild{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes mmSheet{from{transform:translateY(100%)}to{transform:none}}
+.a-rise{animation:mmRise .5s cubic-bezier(.2,.8,.2,1) both}
+.a-build{animation:mmBuild .8s cubic-bezier(.2,.9,.3,1.1) both;transform-origin:50% 100%}
+.a-sheet{animation:mmSheet .35s cubic-bezier(.2,.8,.2,1) both}
+.mm-icon{width:44px;height:44px;border-radius:22px;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none}
+.mm-seg{flex:1;min-height:40px;border:0;cursor:pointer;font:600 12.5px Inter,system-ui,sans-serif;border-radius:12px}
+.mm-btn{font:600 15px Inter,system-ui,sans-serif;border:0;cursor:pointer;min-height:54px;border-radius:27px;padding:0 20px;display:flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box}
+@media (prefers-reduced-motion: reduce){.a-build{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <div class="mm-scroll" style="position: absolute; inset: 0; overflow-y: auto">
+    <!-- the week as a skyline: one building per day -->
+    <section style="position: relative; height: 300px; overflow: hidden; background: {{sky}}; color: #FFFFFF">
+      <span aria-hidden="true" style="position: absolute; right: 40px; top: 64px; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle, #FFE7B0, #F6A04D); box-shadow: 0 0 60px 20px rgba(246,160,77,.45)"></span>
+      <div style="position: absolute; left: 8px; right: 8px; top: 8px; display: flex">
+        <a href="Main.dc.html" class="mm-icon" aria-label="Back to Today" style="color: #FFFFFF"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a>
+      </div>
+      <div style="position: absolute; left: 20px; top: 58px">
+        <div style="font: 700 11px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; opacity: .85">Friday · week 49</div>
+        <h1 style="margin: 4px 0 0; font: 700 30px/1.08 Outfit, sans-serif">Your week, built</h1>
+      </div>
+      <div style="position: absolute; left: 20px; right: 20px; bottom: 0; height: 150px; display: flex; gap: 10px; align-items: flex-end">
+        <sc-for list="{{days}}" as="d" hint-placeholder-count="5">
+          <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end">
+            <span style="font: 700 12px Inter, sans-serif; opacity: .9">{{d.n}}</span>
+            <span class="a-build" style="{{d.tower}}"></span>
+            <span style="font: 600 11.5px Inter, sans-serif; opacity: .85; padding-bottom: 6px">{{d.day}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="padding: 0 16px">
+      <section class="a-rise mm-row" style="margin-top: -18px; position: relative; display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 4px; margin-left: -16px; margin-right: -16px">
+        <sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+          <div style="flex: none; min-width: 84px; padding: 12px; border-radius: 18px; background: {{t.card}}; border: 1px solid {{t.line}}; box-shadow: 0 14px 24px -20px rgba(15,23,42,.6)">
+            <div style="font: 700 22px/1 Outfit, sans-serif; color: {{s.ink}}">{{s.v}}</div>
+            <div style="margin-top: 5px; font: 600 12px Inter, sans-serif; color: {{t.muted}}">{{s.k}}</div>
+          </div>
+        </sc-for>
+      </section>
+
+      <section class="a-rise" style="margin-top: 14px; display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+        <dc-import name="Zuri" size="{{ 44 }}" accent="{{accent}}" mood="happy" badge="{{ true }}" hint-size="44px,44px"></dc-import>
+        <p style="margin: 0; font: 500 14px/1.5 Inter, sans-serif">Busy Tuesday, quiet Thursday. You kept 9 promises. <b>{{leftN}} things are still open.</b> Decide where each one goes next week.</p>
+      </section>
+
+      <div style="margin-top: 16px; display: flex; align-items: baseline; justify-content: space-between">
+        <h2 style="margin: 0; font: 700 18px Outfit, sans-serif">Still open</h2>
+        <span style="font: 600 12.5px Inter, sans-serif; color: {{t.muted}}">{{decidedLine}}</span>
+      </div>
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+        <article class="a-rise" style="margin-top: 10px; padding: 14px; border-radius: 20px; background: {{t.card}}; border: 1px solid {{r.border}}">
+          <div style="display: flex; gap: 10px; align-items: flex-start">
+            <span style="{{r.dot}}"></span>
+            <div style="flex: 1; min-width: 0">
+              <div style="font: 600 14.5px/1.4 Inter, sans-serif; text-decoration: {{r.strike}}; opacity: {{r.fade}}">{{r.title}}</div>
+              <div style="margin-top: 2px; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">{{r.meta}}</div>
+            </div>
+          </div>
+          <div role="radiogroup" aria-label="{{r.aria}}" style="margin-top: 10px; display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: {{t.soft}}">
+            <sc-for list="{{r.opts}}" as="o" hint-placeholder-count="3"><button role="radio" aria-checked="{{o.on}}" class="mm-seg" onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button></sc-for>
+          </div>
+        </article>
+      </sc-for>
+      <div style="height: 120px"></div>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px 22px; background: linear-gradient(180deg, transparent, {{t.bg}} 30%)">
+    <button class="mm-btn" onClick="{{commit}}" style="width: 100%; background: {{ctaBg}}; color: {{ctaInk}}">{{ctaLabel}}</button>
+  </div>
+
+  <sc-if value="{{moveFor}}" hint-placeholder-val="{{ false }}">
+    <div onClick="{{closeMove}}" style="position: absolute; inset: 0; background: rgba(11,18,40,.45)"></div>
+    <section class="a-sheet" role="dialog" aria-label="Move to" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px 22px; border-radius: 28px 28px 0 0; background: {{t.card}}">
+      <span aria-hidden="true" style="display: block; width: 40px; height: 4px; border-radius: 2px; margin: 0 auto 12px; background: {{t.line}}"></span>
+      <h2 style="margin: 0 0 8px; font: 700 18px Outfit, sans-serif">Move to…</h2>
+      <sc-for list="{{moveOpts}}" as="m" hint-placeholder-count="4">
+        <button onClick="{{m.pick}}" style="width: 100%; min-height: 54px; display: flex; align-items: center; justify-content: space-between; border: 0; border-top: 1px solid {{t.line}}; background: transparent; color: {{t.ink}}; cursor: pointer; font: 600 15px Inter, sans-serif; padding: 0">{{m.label}}<span style="font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">{{m.hint}}</span></button>
+      </sc-for>
+    </section>
+  </sc-if>
+  <sc-if value="{{done}}" hint-placeholder-val="{{ false }}">
+    <section class="a-rise" style="position: absolute; inset: 0; background: {{t.bg}}; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 34px">
+      <dc-import name="Zuri" size="{{ 110 }}" accent="{{accent}}" mood="happy" badge="{{ true }}" hint-size="110px,110px"></dc-import>
+      <h2 style="margin: 16px 0 0; font: 700 26px/1.15 Outfit, sans-serif">Next week is set</h2>
+      <p style="margin: 8px 0 0; font: 500 14.5px/1.55 Inter, sans-serif; color: {{t.muted}}">{{doneLine}}</p>
+      <a href="Main.dc.html" class="mm-btn" style="margin-top: 20px; width: 100%; background: {{accent}}; color: #FFFFFF; text-decoration: none">Back to Today</a>
+      <a href="Brief.dc.html" style="margin-top: 14px; font: 600 14px Inter, sans-serif; color: {{accentText}}; min-height: 44px; display: flex; align-items: center">Make a brief of this week</a>
+    </section>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0"},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { pick: {}, moveTo: {}, moveFor: null, done: false }; }
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const dark = (this.props.theme ?? 'light') === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const st = this.state;
+    const t = dark
+      ? { bg: '#0F1420', card: '#161E2E', line: '#263247', ink: '#F1F5F9', muted: '#A3B1C6', soft: '#1E293B' }
+      : { bg: '#F4F6FB', card: '#FFFFFF', line: '#E2E8F0', ink: '#0F172A', muted: '#475569', soft: '#EEF2F8' };
+    const accentText = dark ? this.mix(accent, '#FFFFFF', 0.45) : this.mix(accent, '#000000', 0.18);
+    const DAYS = [['Mon', 3], ['Tue', 6], ['Wed', 4], ['Thu', 1], ['Fri', 2]];
+    const days = DAYS.map(([day, n], i) => ({ day, n: String(n),
+      tower: 'display:block;width:100%;height:' + (16 + n * 16) + 'px;border-radius:6px 6px 0 0;animation-delay:' + (0.1 + i * 0.12) + 's;background:repeating-linear-gradient(180deg,transparent 0 6px,rgba(255,214,140,.85) 6px 10px) 22% 10px/56% calc(100% - 14px) no-repeat,linear-gradient(180deg,' + (dark ? '#4A3F78' : '#5D4D9A') + ',' + (dark ? '#2B2450' : '#3A2E6E') + ')' }));
+    const P = { atlas: ['Atlas redesign', '#3E6CF0'], kestrel: ['Kestrel onboarding', '#E0782F'], budget: ['Q1 budget', '#7C5CE0'], hiring: ['Hiring: product designer', '#0E9F8E'] };
+    const ITEMS = [
+      { id: 'a', title: 'Send the revised SOW to Marcus', meta: 'You owe · due today', p: 'kestrel', def: 'carry' },
+      { id: 'b', title: 'Share the Q1 budget draft with Thandi', meta: 'You owe · 1 day late', p: 'budget', def: 'carry' },
+      { id: 'c', title: 'Book three portfolio reviews', meta: 'You owe · no date', p: 'hiring' },
+      { id: 'd', title: 'Final onboarding copy from Thandi', meta: 'Thandi owes · 2 days late', p: 'atlas' },
+      { id: 'e', title: 'Read the competitor pricing deck', meta: 'Your note · 3 weeks old', p: 'atlas' }
+    ];
+    const OPTS = [['carry', 'Carry'], ['move', 'Move to…'], ['drop', 'Drop']];
+    const valueOf = (it) => st.pick[it.id] ?? it.def ?? null;
+    const rows = ITEMS.map((it) => {
+      const v = valueOf(it);
+      const c = P[it.p][1];
+      const moved = st.moveTo[it.id];
+      return {
+        title: it.title, meta: it.meta + (v === 'move' && moved ? ' · moving to ' + moved : ''),
+        aria: 'Next week for: ' + it.title,
+        dot: 'flex:none;margin-top:5px;width:10px;height:10px;border-radius:5px;background:' + c,
+        border: v ? (v === 'drop' ? t.line : this.mix(accent, dark ? '#161E2E' : '#FFFFFF', 0.5)) : t.line,
+        strike: v === 'drop' ? 'line-through' : 'none', fade: v === 'drop' ? '0.5' : '1',
+        opts: OPTS.map(([k, label]) => {
+          const on = v === k;
+          const lbl = k === 'move' && moved && on ? moved : label;
+          return { label: lbl, on: String(on),
+            style: 'background:' + (on ? (k === 'drop' ? t.ink : accent) : 'transparent') + ';color:' + (on ? (k === 'drop' ? t.bg : '#FFFFFF') : t.muted),
+            pick: () => k === 'move' ? this.setState({ moveFor: it.id }) : this.setState({ pick: Object.assign({}, st.pick, { [it.id]: k }) }) };
+        })
+      };
+    });
+    const decided = ITEMS.filter((it) => valueOf(it)).length;
+    const changes = ITEMS.filter((it) => valueOf(it) && valueOf(it) !== 'carry').length + ITEMS.filter((it) => valueOf(it) === 'carry').length;
+    const all = decided === ITEMS.length;
+    const cnt = (k) => ITEMS.filter((it) => valueOf(it) === k).length;
+    return {
+      t, accent, accentText,
+      sky: dark ? 'linear-gradient(180deg,#1B1940,#4A2B5C 70%,#7A3E52)' : 'linear-gradient(180deg,#3B4C9B,#9A5C9C 60%,#F09A6C)',
+      days,
+      stats: [['16', 'meetings', t.ink], ['9', 'promises kept', dark ? '#4ADE80' : '#15803D'], ['6', 'decisions', dark ? '#C4B5FD' : '#5B21B6'], ['3', 'files filed', t.ink]].map(([v, k, ink]) => ({ v, k, ink })),
+      leftN: String(ITEMS.length),
+      decidedLine: decided + ' of ' + ITEMS.length + ' decided',
+      rows,
+      ctaLabel: all ? 'Create next week’s plan · ' + changes + ' changes' : 'Decide ' + (ITEMS.length - decided) + ' more to finish',
+      ctaBg: all ? accent : t.soft, ctaInk: all ? '#FFFFFF' : t.muted,
+      commit: () => { if (all) this.setState({ done: true }); },
+      moveFor: !!st.moveFor, closeMove: () => this.setState({ moveFor: null }),
+      moveOpts: [['Monday', 'start the week with it'], ['Wednesday', 'mid-week'], ['Before the Kestrel call', 'Thu 10:00'], ['Pick a date', '']].map(([label, hint]) => ({ label, hint,
+        pick: () => this.setState({ moveFor: null, pick: Object.assign({}, st.pick, { [st.moveFor]: 'move' }), moveTo: Object.assign({}, st.moveTo, { [st.moveFor]: label }) }) })),
+      done: st.done,
+      doneLine: cnt('carry') + ' carried, ' + cnt('move') + ' moved, ' + cnt('drop') + ' dropped. Monday starts with what matters, and nothing you dropped will come back.'
+    };
+  }
+}
+</script>
+</body>
+</html>

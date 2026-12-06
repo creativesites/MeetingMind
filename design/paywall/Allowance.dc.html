@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Allowance used up</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+@keyframes alUp{from{transform:translateY(100%)}to{transform:none}}
+@keyframes alFill{from{width:0}to{width:100%}}
+@keyframes alPulse{0%,100%{opacity:.5}50%{opacity:1}}
+.al-up{animation:alUp .5s cubic-bezier(.2,.8,.2,1) both}
+.al-fill{animation:alFill 1.1s .3s cubic-bezier(.2,.8,.2,1) both}
+.al-pulse{animation:alPulse 1.6s ease-in-out infinite}
+.al-opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;cursor:pointer;border-radius:18px;padding:12px 14px;min-height:68px;font-family:Inter,sans-serif;color:#0F172A;box-sizing:border-box}
+.al-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;border-radius:27px;cursor:pointer;font:700 16px Outfit,sans-serif;text-decoration:none;border:0;color:#FFFFFF}
+@media (prefers-reduced-motion: reduce){.al-up,.al-fill,.al-pulse{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: #F4F6FB; font-family: Inter, system-ui, sans-serif; color: #0F172A">
+  <div aria-hidden="true" style="padding: 18px; opacity: .5">
+    <div style="font: 700 25px Outfit, sans-serif">Recordings</div>
+    <div style="margin-top: 14px; height: 70px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E2E8F0"></div>
+    <div style="margin-top: 10px; height: 70px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E2E8F0"></div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(10,14,40,.45)"></div>
+
+  <section class="al-up" role="dialog" aria-label="This month's cloud allowance is used" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 26px 26px 0 0; padding: 10px 20px 18px">
+    <div aria-hidden="true" style="width: 40px; height: 4px; border-radius: 2px; background: #CBD5E1; margin: 0 auto 14px"></div>
+    <h1 style="margin: 0; font: 700 23px/1.2 Outfit, sans-serif">You used this month's cloud allowance</h1>
+    <p style="margin: 6px 0 0; font: 500 14px/1.45 Inter, sans-serif; color: #475569">That's a busy month: 14 recordings. Two more are safe on your phone, waiting for notes.</p>
+    <div style="margin-top: 12px; height: 10px; border-radius: 5px; background: #E2E8F0; overflow: hidden"><div class="al-fill" style="height: 100%; border-radius: 5px; background: linear-gradient(90deg, #4F46E5, #7C3AED)"></div></div>
+    <div style="display: flex; justify-content: space-between; margin-top: 6px; font: 600 12px Inter, sans-serif; color: #475569"><span>[PLACEHOLDER: free allowance] used</span><span>Resets 1 January</span></div>
+
+    <div style="display: flex; gap: 8px; margin-top: 12px">
+      <sc-for list="{{waiting}}" as="w" hint-placeholder-count="2"><span style="flex: 1; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; background: #F8FAFC; border: 1px solid #E2E8F0; font: 600 13px Inter, sans-serif"><span class="al-pulse" style="flex: none; width: 8px; height: 8px; border-radius: 4px; background: #B4530A"></span>{{w}}</span></sc-for>
+    </div>
+
+    <div role="radiogroup" aria-label="What to do with them" style="display: flex; flex-direction: column; gap: 8px; margin-top: 14px">
+      <sc-for list="{{opts}}" as="o" hint-placeholder-count="3">
+        <button role="radio" aria-checked="{{o.on}}" class="al-opt" onClick="{{o.pick}}" style="{{o.style}}">
+          <span style="{{o.dot}}"></span>
+          <span style="flex: 1"><span style="display: block; font: 700 14.5px Inter, sans-serif">{{o.title}}</span><span style="display: block; margin-top: 2px; font: 500 12.5px/1.35 Inter, sans-serif; color: #475569">{{o.sub}}</span></span>
+          <sc-if value="{{o.tag}}" hint-placeholder-val="{{ true }}"><span style="padding: 3px 8px; border-radius: 9px; background: #EEF0FF; color: #4338CA; font: 700 11.5px Inter, sans-serif">{{o.tag}}</span></sc-if>
+        </button>
+      </sc-for>
+    </div>
+    <a href="{{href}}" class="al-btn" style="margin-top: 14px; background: {{ctaBg}}">{{cta}}</a>
+    <p style="margin: 8px 0 0; text-align: center; font: 500 12px Inter, sans-serif; color: #475569">{{fine}}</p>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { o: 'pro' }; }
+  renderVals() {
+    const O = [
+      ['pro', 'Get Pro and make notes now', 'A larger allowance every month', 'Fastest', 'Get Pro, from $8.33 a month', 'Billed $99.99 a year. Cancel any time in Google Play.', 'Paywall.dc.html', 'linear-gradient(135deg,#4F46E5,#7C3AED)'],
+      ['phone', 'Make notes on this phone', 'Free. Slower, and summaries are shorter', '', 'Make notes on this phone', 'Free. Works offline.', '#', '#0F172A'],
+      ['wait', 'Wait for 1 January', 'Free. They stay safe until then', '', 'Remind me on 1 January', 'We make the notes when the allowance resets.', '#', '#0F172A']
+    ];
+    const cur = O.find((x) => x[0] === this.state.o);
+    return {
+      waiting: ['Client call · 41 min', 'Standup · 12 min'],
+      opts: O.map(([k, title, sub, tag]) => { const on = this.state.o === k; return { title, sub, tag, on: String(on), pick: () => this.setState({ o: k }),
+        style: 'border:2px solid ' + (on ? '#4F46E5' : '#E2E8F0') + ';background:#FFFFFF',
+        dot: 'flex:none;width:20px;height:20px;border-radius:10px;box-sizing:border-box;border:' + (on ? '6px solid #4F46E5' : '2px solid #94A3B8') }; }),
+      cta: cur[4], fine: cur[5], href: cur[6], ctaBg: cur[7]
+    };
+  }
+}
+</script>
+</body>
+</html>

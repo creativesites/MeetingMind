@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.ui.theme
 
+import androidx.compose.ui.graphics.lerp
+
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
@@ -284,3 +286,4 @@ object GardenColors {
         )
     }
 }
+

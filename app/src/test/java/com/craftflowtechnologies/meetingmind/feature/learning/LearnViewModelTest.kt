@@ -4,8 +4,18 @@ import android.app.Application
 import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.craftflowtechnologies.meetingmind.ai.cloud.GeminiRequest
+import com.craftflowtechnologies.meetingmind.ai.cloud.GeminiTransport
+import com.craftflowtechnologies.meetingmind.ai.common.AiResult
 import com.craftflowtechnologies.meetingmind.ai.learning.LearningAiEngine
+import com.craftflowtechnologies.meetingmind.core.billing.Billing
+import com.craftflowtechnologies.meetingmind.core.billing.BillingGateway
+import com.craftflowtechnologies.meetingmind.core.billing.ClosedTesting
+import com.craftflowtechnologies.meetingmind.core.billing.Entitlements
+import com.craftflowtechnologies.meetingmind.core.billing.PlanOffer
+import com.craftflowtechnologies.meetingmind.core.billing.PurchaseResult
 import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
+import com.craftflowtechnologies.meetingmind.core.learning.LectureQuestions
 import com.craftflowtechnologies.meetingmind.core.learning.SubjectDomain
 import com.craftflowtechnologies.meetingmind.core.model.LearningActivity
 import com.craftflowtechnologies.meetingmind.core.model.LearningActivityType
@@ -14,6 +24,8 @@ import com.craftflowtechnologies.meetingmind.core.model.RecallRating
 import com.craftflowtechnologies.meetingmind.core.repository.LearningRepository
 import com.craftflowtechnologies.meetingmind.core.repository.NoteRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -46,8 +58,24 @@ class LearnViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private val testScope = TestScope(testDispatcher)
 
+    private lateinit var savedGateway: BillingGateway
+    private var savedAllAccess = false
+
+    /** Billing is set up and the learner holds no paid plan. */
+    private object UnpaidGateway : BillingGateway {
+        override val configured: Boolean = true
+        override val entitlements: StateFlow<Entitlements> = MutableStateFlow(Entitlements())
+        override suspend fun offers(): List<PlanOffer> = emptyList()
+        override suspend fun purchase(activity: android.app.Activity, offerId: String): PurchaseResult = PurchaseResult.Failed("test")
+        override suspend fun restore(): PurchaseResult = PurchaseResult.Failed("test")
+        override suspend fun refresh() = Unit
+        override fun appUserId(): String? = null
+    }
+
     @Before
     fun setUp() {
+        savedGateway = Billing.gateway
+        savedAllAccess = ClosedTesting.allAccess
         app = ApplicationProvider.getApplicationContext()
         db = Room.inMemoryDatabaseBuilder(app, MeetMindDatabase::class.java)
             .allowMainThreadQueries()
@@ -69,6 +97,8 @@ class LearnViewModelTest {
 
     @After
     fun tearDown() {
+        Billing.gateway = savedGateway
+        ClosedTesting.allAccess = savedAllAccess
         MeetMindDatabase.setInstanceForTest(null)
         db.close()
     }
@@ -212,6 +242,8 @@ class LearnViewModelTest {
 
     @Test
     fun `generateCramSheet synthesizes markdown with formulas`() = runTest {
+        // The cram sheet is a paid extra; closed testing opens every paid extra.
+        ClosedTesting.allAccess = true
         val note = noteRepo.createNote(title = "Accounting 101")
         val session = learningRepo.ensureSessionForNote(
             noteId = note.id,
@@ -336,20 +368,46 @@ class LearnViewModelTest {
         assertTrue(detail.activities.isNotEmpty())
     }
 
-    @Test
-    fun `generateQuickTopicDeck populates practiceActivities for instant practice`() = runTest {
-        var ready = false
-        viewModel.generateQuickTopicDeck(
-            topic = "Derivatives & Chain Rule",
-            domain = SubjectDomain.MATH_QUANT
-        ) {
-            ready = true
-        }
-        testScheduler.advanceUntilIdle()
-        awaitCondition(timeoutMs = 20_000) { ready && viewModel.practiceActivities.value.isNotEmpty() }
+    /** A transport that always answers with the same JSON, as a cloud model would. */
+    private class FixedAnswerTransport(private val json: String) : GeminiTransport {
+        override suspend fun execute(request: GeminiRequest): AiResult<String> = AiResult.Success(json)
+        override fun isConfigured(): Boolean = true
+    }
 
-        assertTrue(ready)
-        assertTrue(viewModel.practiceActivities.value.isNotEmpty())
+    private val generalTopicJson = """{"summary":"Chain rule","concepts":[],"questions":[{"type":"EXPLAIN_WHY",
+        "prompt":"Why does the chain rule multiply the outer and inner derivatives?","answer":"The change passes through both functions",
+        "marks":2,"rubricPoints":["names the outer derivative","names the inner derivative"]}],"examHints":[],"confusionUnpacks":[]}"""
+
+    @Test
+    fun `quick topic with AI makes questions from general knowledge, labelled as such`() = runTest {
+        val vm = LearnViewModel(
+            application = app,
+            database = db,
+            learningRepo = learningRepo,
+            noteRepo = noteRepo,
+            aiEngine = LearningAiEngine(transport = FixedAnswerTransport(generalTopicJson), clock = { 2_000_000L })
+        )
+        vm.generateQuickTopicDeck(topic = "Derivatives & Chain Rule", domain = SubjectDomain.MATH_QUANT)
+        testScheduler.advanceUntilIdle()
+        awaitCondition { vm.quickTopicNotice.value != null && vm.practiceActivities.value.isNotEmpty() }
+
+        assertEquals(LectureQuestions.GeneralKnowledgeLabel, vm.quickTopicNotice.value)
+        val made = vm.practiceActivities.value
+        assertTrue(made.isNotEmpty())
+        // Each question carries the general-knowledge kind, so practice can label it once at the top.
+        assertTrue(made.all { it.extras.kind == LectureQuestions.GeneralKnowledgeKind })
+        assertTrue(made.none { it.prompt.startsWith("Define") })
+    }
+
+    @Test
+    fun `quick topic without AI says what to do and makes nothing`() = runTest {
+        // The setUp engine has no transport and no local model, so no AI answers.
+        viewModel.generateQuickTopicDeck(topic = "Derivatives & Chain Rule", domain = SubjectDomain.MATH_QUANT)
+        testScheduler.advanceUntilIdle()
+        awaitCondition { viewModel.quickTopicNotice.value != null }
+
+        assertEquals(LectureQuestions.noAiTopicMessage("Derivatives & Chain Rule"), viewModel.quickTopicNotice.value)
+        assertTrue(viewModel.practiceActivities.value.isEmpty())
     }
 
     @Test
@@ -371,5 +429,20 @@ class LearnViewModelTest {
     private fun assertNotNullId(id: String?): String {
         assertNotNull("the cram sheet was not saved", id)
         return id!!
+    }
+
+    @Test
+    fun `generateCramSheet does nothing for a learner without a paid plan`() = runTest {
+        Billing.gateway = UnpaidGateway
+        ClosedTesting.allAccess = false
+        val note = noteRepo.createNote(title = "Accounting 101")
+        val session = learningRepo.ensureSessionForNote(noteId = note.id, title = "Double Entry", domain = SubjectDomain.ACCOUNTING_FINANCE)
+
+        var resultMarkdown: String? = null
+        viewModel.generateCramSheet(listOf(session.id), "Midterm Cram Sheet") { md -> resultMarkdown = md }
+        testScheduler.advanceUntilIdle()
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+
+        assertEquals(null, resultMarkdown)
     }
 }

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work: Notes, the library</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.mm-scroll::-webkit-scrollbar,.mm-row::-webkit-scrollbar{display:none}
+.mm-scroll,.mm-row{scrollbar-width:none}
+@keyframes mmRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes mmShimmer{from{background-position:-220px 0}to{background-position:220px 0}}
+@keyframes mmPlay{from{left:0}to{left:100%}}
+@keyframes mmWave{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1)}}
+.a-rise{animation:mmRise .5s cubic-bezier(.2,.8,.2,1) both}
+.a-shimmer{background-size:220px 100%!important;animation:mmShimmer 1.6s linear infinite}
+.a-play{animation:mmPlay 12s linear infinite}
+.a-wave{animation:mmWave .9s ease-in-out infinite;transform-origin:50% 50%}
+.mm-btn{font:600 14px Inter,system-ui,sans-serif;border:0;cursor:pointer;min-height:44px;border-radius:22px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-sizing:border-box}
+.mm-chip{font:600 13px Inter,system-ui,sans-serif;min-height:36px;border-radius:18px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.mm-card{transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
+.mm-card:hover{transform:translateY(-3px)}
+.mm-paper{transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+.mm-paper:hover{transform:rotate(0deg) translateY(-4px)!important}
+@media (prefers-reduced-motion: reduce){.a-shimmer,.a-play,.a-wave{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <div class="mm-scroll" style="position: absolute; inset: 0; overflow-y: auto">
+    <header style="padding: 18px 20px 0">
+      <div style="font: 700 11px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: {{accentText}}">Work</div>
+      <div style="display: flex; align-items: flex-end; gap: 8px">
+        <h1 style="margin: 2px 0 0; flex: 1; font: 700 30px Outfit, sans-serif">Notes</h1>
+        <button class="mm-chip" onClick="{{cycleSort}}" aria-label="Sort: {{sortLabel}}" style="border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"></path></svg>{{sortLabel}}
+        </button>
+      </div>
+    </header>
+
+    <div style="margin: 14px 16px 0; display: flex; align-items: center; gap: 10px; padding: 0 16px; min-height: 48px; border-radius: 24px; background: {{t.card}}; border: 1px solid {{t.line}}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{t.muted}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <label for="ns" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search notes</label>
+      <input id="ns" value="{{q}}" onInput="{{onQ}}" placeholder="Search notes, people, what was said" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: {{t.ink}}; font: 500 14.5px Inter, sans-serif; min-height: 44px">
+    </div>
+    <div class="mm-row" style="display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px 4px">
+      <sc-for list="{{chips}}" as="c" hint-placeholder-count="6">
+        <button class="mm-chip" aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button>
+      </sc-for>
+    </div>
+
+    <!-- pinned: the notes you keep coming back to -->
+    <sc-if value="{{showPinned}}" hint-placeholder-val="{{ true }}">
+      <section aria-label="Pinned" style="padding: 10px 0 0">
+        <h2 style="margin: 0 20px 8px; font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{t.muted}}">Pinned</h2>
+        <div class="mm-row" style="display: flex; gap: 12px; overflow-x: auto; padding: 4px 16px 10px">
+          <a href="WrapUpDone.dc.html" class="mm-paper" style="flex: none; width: 170px; height: 118px; box-sizing: border-box; padding: 14px; border-radius: 6px 18px 18px 18px; background: {{paper}}; color: #2B2112; text-decoration: none; transform: rotate(-1.5deg); box-shadow: 0 14px 24px -18px rgba(43,33,18,.7)">
+            <div style="font: 700 11px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #8A6A2A">Kestrel · reference</div>
+            <div style="margin-top: 6px; font: 600 14px/1.35 Outfit, sans-serif">How Kestrel likes its weekly updates</div>
+          </a>
+          <a href="Brief.dc.html" class="mm-paper" style="flex: none; width: 170px; height: 118px; box-sizing: border-box; padding: 14px; border-radius: 6px 18px 18px 18px; background: {{paper2}}; color: #12263F; text-decoration: none; transform: rotate(1.2deg); box-shadow: 0 14px 24px -18px rgba(18,38,63,.7)">
+            <div style="font: 700 11px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #2F5BE0">Atlas · decisions</div>
+            <div style="margin-top: 6px; font: 600 14px/1.35 Outfit, sans-serif">Pricing v2: what we agreed, and why</div>
+          </a>
+        </div>
+      </section>
+    </sc-if>
+
+    <div style="padding: 0 16px">
+      <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+        <div style="margin-top: 20px; padding: 24px; border-radius: 22px; border: 1.5px dashed {{t.line}}; text-align: center">
+          <div style="font: 600 15px Inter, sans-serif">Nothing matches “{{q}}”</div>
+          <button class="mm-chip" onClick="{{clear}}" style="margin-top: 12px; border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}">Clear filters</button>
+        </div>
+      </sc-if>
+      <sc-for list="{{days}}" as="d" hint-placeholder-count="3">
+        <section style="margin-top: 16px">
+          <h2 style="margin: 0 4px 10px; font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{t.muted}}">{{d.label}}</h2>
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <sc-for list="{{d.notes}}" as="n" hint-placeholder-count="2">
+              <article class="mm-card a-rise" style="{{n.card}}">
+                <sc-if value="{{n.audio}}" hint-placeholder-val="{{ true }}">
+                  <div aria-hidden="true" style="position: relative; height: 46px; margin: -2px -2px 10px; border-radius: 14px; background: {{n.wash}}; display: flex; align-items: center; gap: 2px; padding: 0 10px; overflow: hidden">
+                    <sc-for list="{{n.bars}}" as="b" hint-placeholder-count="30"><span style="{{b}}"></span></sc-for>
+                    <sc-if value="{{n.playing}}" hint-placeholder-val="{{ false }}"><span class="a-play" style="position: absolute; top: 6px; bottom: 6px; width: 2px; border-radius: 1px; background: {{t.ink}}"></span></sc-if>
+                    <sc-for list="{{n.marks}}" as="mk" hint-placeholder-count="2"><span style="{{mk}}"></span></sc-for>
+                  </div>
+                </sc-if>
+                <div style="display: flex; gap: 10px; align-items: flex-start">
+                  <div style="flex: 1; min-width: 0">
+                    <div style="display: flex; align-items: center; gap: 6px; font: 600 11.5px Inter, sans-serif; color: {{n.kindInk}}"><span style="width: 7px; height: 7px; border-radius: 4px; background: {{n.dot}}"></span>{{n.kind}}</div>
+                    <a href="{{n.href}}" style="display: block; margin-top: 4px; font: 700 16px/1.3 Outfit, sans-serif; color: {{t.ink}}; text-decoration: none">{{n.title}}</a>
+                    <p style="margin: 4px 0 0; font: 500 13px/1.45 Inter, sans-serif; color: {{t.muted}}">{{n.preview}}</p>
+                  </div>
+                  <sc-if value="{{n.audio}}" hint-placeholder-val="{{ true }}">
+                    <button aria-label="{{n.playLabel}}" onClick="{{n.play}}" style="width: 44px; height: 44px; flex: none; border-radius: 22px; border: 0; cursor: pointer; background: {{n.playBg}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="{{n.playIcon}}"></path></svg>
+                    </button>
+                  </sc-if>
+                </div>
+                <sc-if value="{{n.processing}}" hint-placeholder-val="{{ false }}">
+                  <div style="margin-top: 10px; height: 6px; border-radius: 3px; background: {{t.soft}}; overflow: hidden"><div class="a-shimmer" style="height: 100%; width: 42%; border-radius: 3px; background: linear-gradient(90deg, {{accent}}, {{accentWash}}, {{accent}})"></div></div>
+                </sc-if>
+                <div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+                  <sc-for list="{{n.pills}}" as="pl" hint-placeholder-count="2"><span style="{{pl.style}}">{{pl.label}}</span></sc-for>
+                  <span style="flex: 1"></span>
+                  <span style="font: 500 12px Inter, sans-serif; color: {{t.muted}}">{{n.meta}}</span>
+                </div>
+                <sc-if value="{{n.failed}}" hint-placeholder-val="{{ false }}">
+                  <button class="mm-btn" onClick="{{n.retry}}" style="margin-top: 10px; min-height: 40px; height: 40px; background: {{t.ink}}; color: {{t.bg}}">Try again</button>
+                </sc-if>
+              </article>
+            </sc-for>
+          </div>
+        </section>
+      </sc-for>
+      <p style="margin: 22px 0 0; text-align: center; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">That's everything from the last two weeks. Older notes load as you scroll.</p>
+    </div>
+    <div style="height: 140px"></div>
+  </div>
+
+  <sc-if value="{{toastShown}}" hint-placeholder-val="{{ false }}">
+    <div class="a-rise" role="status" style="position: absolute; left: 20px; right: 20px; bottom: 104px; padding: 12px 14px; border-radius: 18px; background: #151827; color: #FFFFFF; font: 500 13.5px/1.4 Inter, sans-serif">{{toast}}</div>
+  </sc-if>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0">
+    <dc-import name="WorkBar" active="Notes" theme="{{themeName}}" accent="{{accent}}" transparent="{{ true }}" hint-size="412px,110px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0"},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { chip: 'all', q: '', playing: null, sort: 0, retried: false, toast: null }; }
+  componentWillUnmount() { clearTimeout(this.toastT); clearTimeout(this.retryT); }
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const themeName = this.props.theme ?? 'light';
+    const dark = themeName === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const st = this.state;
+    const t = dark
+      ? { bg: '#0F1420', card: '#161E2E', line: '#263247', ink: '#F1F5F9', muted: '#A3B1C6', soft: '#1E293B' }
+      : { bg: '#F4F6FB', card: '#FFFFFF', line: '#E2E8F0', ink: '#0F172A', muted: '#475569', soft: '#EEF2F8' };
+    const accentText = dark ? this.mix(accent, '#FFFFFF', 0.45) : this.mix(accent, '#000000', 0.18);
+    const accentWash = dark ? this.mix(accent, '#0F1420', 0.72) : this.mix(accent, '#FFFFFF', 0.86);
+    const rnd = (i, n) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+    const NOTES = [
+      { id: 'kc', day: 'Today', kind: 'Client call · Kestrel onboarding', c: '#E0782F', title: 'Client call · Kestrel Foods', preview: 'Writing your notes from 58 minutes. Decisions and promises appear as they’re found.', meta: '14:00 · 58 min', audio: true, processing: true, tags: ['meeting', 'week'], href: 'WrapUp.dc.html' },
+      { id: 'js', day: 'Today', kind: '1:1 · Hiring: product designer', c: '#0E9F8E', title: '1:1 with Joel', preview: 'Two finalists. Joel prefers the portfolio task over a whiteboard round.', meta: '11:00 · written', audio: false, tags: ['mine', 'week', 'tasks'], counts: [0, 1], href: 'Person.dc.html' },
+      { id: 'ds', day: 'Yesterday · Mon', kind: 'Meeting · Atlas redesign', c: '#3E6CF0', title: 'Design sync', preview: 'Pricing v2 is likely 1 March. Thandi owns the deck; you owe her the Q1 numbers.', meta: '9:30 · 46 min', audio: true, tags: ['meeting', 'week', 'tasks', 'atlas'], counts: [2, 4], marks: [0.22, 0.61], href: 'WrapUpDone.dc.html' },
+      { id: 'su', day: 'Yesterday · Mon', kind: 'Standup · Atlas redesign', c: '#64748B', title: 'Standup', preview: 'The audio is safe. Making the notes stopped at 60%.', meta: '9:00 · 12 min', audio: true, failed: true, tags: ['meeting', 'week', 'atlas'], href: 'Notes.dc.html' },
+      { id: 'bud', day: 'Last week', kind: 'Meeting · Q1 budget', c: '#7C5CE0', title: 'Budget review', preview: 'Contractor spend capped at 40k. Tom to re-forecast by the 9th.', meta: 'Thu 27 Nov · 38 min', audio: true, tags: ['meeting', 'tasks'], counts: [1, 2], marks: [0.4], href: 'Project.dc.html' }
+    ];
+    const qq = st.q.trim().toLowerCase();
+    const list = NOTES.filter((n) => (st.chip === 'all' || (st.chip === 'meeting' && n.tags.includes('meeting')) || (st.chip === 'mine' && n.tags.includes('mine')) || (st.chip === 'tasks' && n.tags.includes('tasks')) || (st.chip === 'week' && n.tags.includes('week')) || (st.chip === 'atlas' && n.tags.includes('atlas')))
+      && (!qq || (n.title + ' ' + n.preview + ' ' + n.kind).toLowerCase().includes(qq)));
+    const pill = (label, bg, ink) => ({ label, style: 'display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:12px;font:600 11.5px Inter,sans-serif;background:' + bg + ';color:' + ink });
+    const toNote = (n, idx) => {
+      const failed = n.failed && !st.retried;
+      const processing = n.processing || (n.failed && st.retried);
+      const playing = st.playing === n.id;
+      const pills = [];
+      if (n.counts) {
+        if (n.counts[0]) pills.push(pill(n.counts[0] + ' decisions', dark ? '#2A2350' : '#EDE9FE', dark ? '#C4B5FD' : '#5B21B6'));
+        if (n.counts[1]) pills.push(pill(n.counts[1] + (n.counts[1] === 1 ? ' promise' : ' promises'), accentWash, accentText));
+      }
+      if (processing) pills.push(pill('Writing your notes · 42%', t.soft, t.muted));
+      if (failed) pills.push(pill('Didn’t finish', dark ? '#3B1219' : '#FDE2E2', dark ? '#F87171' : '#B91C1C'));
+      return {
+        title: n.title, kind: n.kind, preview: failed ? n.preview : (processing && n.failed ? 'Trying again on this phone. It keeps going if you leave.' : n.preview), meta: n.meta, href: n.href,
+        dot: n.c, kindInk: dark ? this.mix(n.c, '#FFFFFF', 0.4) : this.mix(n.c, '#000000', 0.25),
+        audio: n.audio, processing, failed, pills, playing,
+        wash: dark ? this.mix(n.c, '#161E2E', 0.7) : this.mix(n.c, '#FFFFFF', 0.88),
+        bars: Array.from({ length: 34 }, (_, i) => 'flex:1;border-radius:2px;background:' + n.c + ';opacity:' + (playing ? 0.95 : 0.6) + ';height:' + (6 + Math.round(rnd(idx * 40 + i, 3) * 28)) + 'px' + (playing ? ';animation:mmWave ' + (0.7 + rnd(i, 4) * 0.6).toFixed(2) + 's ease-in-out infinite' : '')),
+        marks: (n.marks || []).map((m) => 'position:absolute;top:2px;left:calc(' + (m * 100) + '% + 6px);width:10px;height:10px;border-radius:5px;background:#F59E0B;border:2px solid ' + t.card + ';box-sizing:border-box'),
+        playLabel: (playing ? 'Pause ' : 'Play ') + n.title, playBg: playing ? '#E11D48' : n.c,
+        playIcon: playing ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5v14l11-7z',
+        play: () => this.setState({ playing: playing ? null : n.id }),
+        retry: () => { this.setState({ retried: true }); },
+        card: 'padding:14px;border-radius:22px;background:' + t.card + ';border:1px solid ' + t.line + ';box-shadow:0 12px 24px -22px rgba(15,23,42,.6);animation-delay:' + (idx * 0.05) + 's'
+      };
+    };
+    const order = ['Today', 'Yesterday · Mon', 'Last week'];
+    const SORTS = ['Recent', 'Meeting date', 'Title'];
+    const days = order.map((d) => ({ label: d, notes: list.filter((n) => n.day === d).map((n) => toNote(n, NOTES.indexOf(n))) })).filter((d) => d.notes.length);
+    if (st.sort === 2) days.forEach((d) => d.notes.sort((a, b) => a.title.localeCompare(b.title)));
+    const chips = [['all', 'All'], ['meeting', 'Meetings'], ['mine', 'My notes'], ['tasks', 'Has tasks'], ['week', 'This week'], ['atlas', 'Atlas redesign ▾']].map(([k, label]) => {
+      const on = st.chip === k;
+      return { label, on: String(on), pick: () => this.setState({ chip: k }), style: 'border:1px solid ' + (on ? t.ink : t.line) + ';background:' + (on ? t.ink : t.card) + ';color:' + (on ? t.bg : t.ink) };
+    });
+    return {
+      t, accent, accentText, accentWash, themeName,
+      paper: dark ? '#E9D9B4' : '#FFF4DC', paper2: dark ? '#C9D8F5' : '#E6EEFF',
+      q: st.q, onQ: (e) => this.setState({ q: e.target.value }),
+      chips, days, empty: days.length === 0, showPinned: !qq && st.chip === 'all',
+      clear: () => this.setState({ q: '', chip: 'all' }),
+      sortLabel: SORTS[st.sort], cycleSort: () => this.setState({ sort: (st.sort + 1) % 3 }),
+      toastShown: !!st.toast, toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

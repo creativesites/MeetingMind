@@ -54,6 +54,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -133,6 +134,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.craftflowtechnologies.meetingmind.core.audio.PlaybackController
+import com.craftflowtechnologies.meetingmind.core.notes.NoteOpenView
+import com.craftflowtechnologies.meetingmind.ai.notes.NoteAiTool
+import com.craftflowtechnologies.meetingmind.feature.notes.ai.ZuriAction
+import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.displayName
 import com.craftflowtechnologies.meetingmind.core.common.Formatters
 import com.craftflowtechnologies.meetingmind.core.export.ExportFormat
 import com.craftflowtechnologies.meetingmind.core.model.Attachment
@@ -163,7 +168,11 @@ fun NoteEditorScreen(
     onOpenTasks: () -> Unit = {},
     onCreateCircle: () -> Unit = {},
     onOpenStudyStudio: (noteId: String) -> Unit = {},
-    onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger) -> Unit = {}
+    onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger, com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature?) -> Unit = { _, _ -> },
+    /** Opens the Study lesson for a Lecture or Research note (docs/mvp/STUDY_AUDIT.md §3.1). */
+    onOpenLesson: ((noteId: String) -> Unit)? = null,
+    /** Where the note opens, when the caller chose (Notes home's "Open transcript"); null follows the person's choice per type. */
+    initialView: com.craftflowtechnologies.meetingmind.core.notes.NoteOpenView? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -294,6 +303,125 @@ fun NoteEditorScreen(
     var exporting by remember { mutableStateOf(false) }
     var pendingCapture by remember { mutableStateOf<Pair<File, Boolean>?>(null) }
 
+    // A note, three ways in (Notes redesign N2): its recording docked under the title, then
+    // Notes · Transcript · Ask. Only a recording with words to show is docked; one still being
+    // made keeps its card in the note, where its progress and retry live.
+    val playback by PlaybackController.state.collectAsState()
+    val dockCard = remember(blocks, recordings) {
+        blocks.firstOrNull { it.type == NoteBlockType.RECORDING }
+            ?.payload?.get(NoteBlock.PAYLOAD_MEETING_ID)?.let { recordings[it] }
+            ?.takeIf { it.status == "READY" || it.status == "COMPLETED" }
+    }
+    val openViews = remember { com.craftflowtechnologies.meetingmind.core.notes.NoteOpenViewStore.from(context) }
+    var chosenView by rememberSaveable { mutableStateOf(initialView) }
+    var switchedEarly by rememberSaveable { mutableStateOf(initialView != null) }
+    var viewSuggestion by remember { mutableStateOf<NoteOpenView?>(null) }
+    val openedAt = remember { android.os.SystemClock.elapsedRealtime() }
+    LaunchedEffect(dockCard != null, note?.workflow) {
+        val type = note?.workflow ?: return@LaunchedEffect
+        if (dockCard == null) return@LaunchedEffect
+        if (chosenView == null) chosenView = openViews.preferred(type)
+        viewSuggestion = openViews.suggestion(type)
+        // Staying where the note opened, past the first moments, ends any streak toward a new default.
+        kotlinx.coroutines.delay(OPEN_VIEW_SETTLE_MS)
+        if (!switchedEarly) openViews.recordStayed(type)
+    }
+    val currentView = if (dockCard == null) NoteOpenView.NOTES else chosenView ?: NoteOpenView.NOTES
+    val selectView: (NoteOpenView) -> Unit = { next ->
+        val type = note?.workflow
+        if (type != null && next != currentView && !switchedEarly &&
+            android.os.SystemClock.elapsedRealtime() - openedAt < OPEN_VIEW_SETTLE_MS
+        ) {
+            switchedEarly = true
+            openViews.recordSwitch(type, next)
+        }
+        chosenView = next
+    }
+    var transcript by remember(dockCard?.meetingId) {
+        mutableStateOf<Pair<List<com.craftflowtechnologies.meetingmind.core.model.TranscriptSegment>, List<com.craftflowtechnologies.meetingmind.core.model.Speaker>>?>(null)
+    }
+    val transcriptView = remember { TranscriptViewState() }
+    var transcriptCopied by remember { mutableStateOf(false) }
+    suspend fun loadTranscript(card: RecordingCard) = transcript ?: viewModel.transcriptWithSpeakers(card.meetingId).also {
+        transcript = it
+        PlaybackController.setSegments(card.meetingId, it.first)
+    }
+    LaunchedEffect(dockCard?.meetingId, currentView) {
+        val card = dockCard ?: return@LaunchedEffect
+        if (currentView == NoteOpenView.TRANSCRIPT || playback.isFor(card)) loadTranscript(card)
+    }
+    // One tap, the words as said; the options only when the person chose them.
+    val copyTranscript: (com.craftflowtechnologies.meetingmind.core.notes.TranscriptCopyOptions) -> Unit = { options ->
+        dockCard?.let { card ->
+            scope.launch {
+                val (segments, speakers) = loadTranscript(card)
+                val text = com.craftflowtechnologies.meetingmind.core.notes.TranscriptText.format(segments, speakers, options)
+                if (text.isBlank()) { snackbar.showSnackbar("There's no transcript to copy yet"); return@launch }
+                val clip = android.content.ClipData.newPlainText(card.title.ifBlank { "Transcript" }, text)
+                // A private note's words stay out of clipboard previews.
+                if (note?.isPrivate == true && android.os.Build.VERSION.SDK_INT >= 24) {
+                    clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+                }
+                context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(clip)
+                transcriptCopied = true
+                snackbar.showSnackbar("Transcript copied · ${com.craftflowtechnologies.meetingmind.core.notes.TranscriptText.wordCount(text)} words")
+                transcriptCopied = false
+            }
+        }
+    }
+    val playDock: () -> Unit = {
+        dockCard?.let { card ->
+            val video = card.youtube
+            val path = card.audioPath
+            when {
+                video != null -> if (!com.craftflowtechnologies.meetingmind.core.youtube.YouTubeSource.open(context, video, null)) onOpenRecording(card.meetingId, null)
+                playback.isActiveFor(card) -> PlaybackController.togglePlayPause()
+                path != null -> PlaybackController.play(context, card.meetingId, card.title, File(path))
+                else -> onOpenRecording(card.meetingId, null)
+            }
+        }
+    }
+    // A line of the transcript plays from where it was said, right here in the note.
+    val playDockAt: (Long) -> Unit = { ms ->
+        dockCard?.let { card ->
+            val video = card.youtube
+            val path = card.audioPath
+            when {
+                video != null -> if (!com.craftflowtechnologies.meetingmind.core.youtube.YouTubeSource.open(context, video, ms)) onOpenRecording(card.meetingId, ms)
+                path != null -> PlaybackController.playAt(context, card.meetingId, card.title, File(path), ms)
+                else -> onOpenRecording(card.meetingId, ms)
+            }
+        }
+    }
+    // A picture of the note to share (also Zuri's "A verse card").
+    val sharePicture: () -> Unit = {
+        note?.let { n ->
+            val body = n.plainText.lineSequence().map { it.trim() }
+                .filter { it.isNotEmpty() && it != n.title.trim() && it !in com.craftflowtechnologies.meetingmind.core.model.Workflows.template(n.workflow).sections.map { s -> s.title } }
+                .joinToString(" ").take(300).ifBlank { n.title }
+            val eyebrow = when (n.workflow) {
+                com.craftflowtechnologies.meetingmind.core.model.RecordingType.TESTIMONY -> "TESTIMONY"
+                com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER_REQUEST -> "PRAYER REQUEST"
+                com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER -> "PRAYER"
+                com.craftflowtechnologies.meetingmind.core.model.RecordingType.SERMON -> "SERMON NOTE"
+                else -> n.workflow.displayName
+            }
+            val theme = when (n.workflow) {
+                com.craftflowtechnologies.meetingmind.core.model.RecordingType.TESTIMONY -> "praise report, celebration and answered prayer: ${n.title.ifBlank { body.take(120) }}"
+                com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER_REQUEST -> "prayer request, hope, faith and trust: ${n.title.ifBlank { body.take(120) }}"
+                com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER -> "prayer, quiet reflection and peace: ${n.title.ifBlank { body.take(120) }}"
+                com.craftflowtechnologies.meetingmind.core.model.RecordingType.SERMON -> "sermon, reverence, scripture and worship: ${n.title.ifBlank { body.take(120) }}"
+                else -> n.title.ifBlank { body.take(120) }
+            }
+            onShareCard(com.craftflowtechnologies.meetingmind.feature.share.ShareRequest(
+                com.craftflowtechnologies.meetingmind.core.share.ShareCardContent(eyebrow, body, n.title.takeIf { it.isNotBlank() && it != body }, null, quoted = false),
+                theme = theme
+            ))
+        }
+    }
+    val companionSettings = com.craftflowtechnologies.meetingmind.core.ui.mm.companion.rememberCompanionSettings().value
+    val companionName = companionSettings.displayName(companionSettings.form ?: com.craftflowtechnologies.meetingmind.core.companion.CompanionForm.ZURI)
+
     LaunchedEffect(gone) { if (gone) onNavigateBack() }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); viewModel.consumeMessage() } }
 
@@ -382,16 +510,32 @@ fun NoteEditorScreen(
     // Bring a block into view when something asks for it (a citation, a new block) and it's off screen.
     LaunchedEffect(focus?.serial) {
         val target = focus?.target?.blockId ?: return@LaunchedEffect
+        if (currentView != NoteOpenView.NOTES) { chosenView = NoteOpenView.NOTES; kotlinx.coroutines.yield() }
         if (listState.layoutInfo.visibleItemsInfo.any { it.key == target }) return@LaunchedEffect
         val index = blocks.indexOfFirst { it.id == target }.takeIf { it >= 0 } ?: return@LaunchedEffect
         val leading = 2 + (if (aiJobs.isNotEmpty() && !aiSheetOpen) 1 else 0) +
-            (if (note?.workflow == com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER_REQUEST) 1 else 0)
+            (if (note?.workflow == com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER_REQUEST) 1 else 0) +
+            (if (dockCard != null) 2 + (if (viewSuggestion != null) 1 else 0) else 0)
         runCatching { listState.animateScrollToItem(leading + index) }
     }
     val drag = remember { BlockDragState() }
     val titleFocus = remember { FocusRequester() }
     var titleFocused by remember { mutableStateOf(false) }
     // A brand-new, empty note opens with the caret in the title.
+    // Take it with you (Notes redesign N6): one sheet for copying, documents, subtitles, audio and a picture.
+    var takeIt by remember { mutableStateOf<TakeWhat?>(null) }
+    val saveTakeIt = rememberLauncherForActivityResult(object : androidx.activity.result.contract.ActivityResultContract<Pair<String, String>, Uri?>() {
+        override fun createIntent(context: android.content.Context, input: Pair<String, String>) =
+            android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT).addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                .setType(input.second).putExtra(android.content.Intent.EXTRA_TITLE, input.first)
+        override fun parseResult(resultCode: Int, intent: android.content.Intent?): Uri? = intent?.data.takeIf { resultCode == android.app.Activity.RESULT_OK }
+    }) { uri: Uri? ->
+        val file = viewModel.pendingTakeFile
+        viewModel.pendingTakeFile = null
+        takeIt = null
+        if (uri != null && file != null) viewModel.saveFileTo(uri, file)
+    }
+
     LaunchedEffect(loaded) {
         if (loaded && note?.title.isNullOrBlank() && blocks.all { it.type == NoteBlockType.PARAGRAPH && it.content.isEmpty } && !startWithMediaPicker) {
             runCatching { titleFocus.requestFocus() }
@@ -447,7 +591,7 @@ fun NoteEditorScreen(
                     IconButton(onClick = { viewModel.setPinned(!(note?.pinned ?: false)) }) {
                         Icon(if (note?.pinned == true) Icons.Filled.PushPin else Icons.Outlined.PushPin, contentDescription = if (note?.pinned == true) "Unpin" else "Pin", tint = if (note?.pinned == true) Accent else Ink)
                     }
-                    IconButton(onClick = { showExport = true }) { Icon(Icons.Filled.IosShare, contentDescription = "Export and share", tint = Ink) }
+                    IconButton(onClick = { takeIt = if (currentView == NoteOpenView.TRANSCRIPT) TakeWhat.TRANSCRIPT else TakeWhat.NOTE }) { Icon(Icons.Filled.IosShare, contentDescription = "Take it with you", tint = Ink) }
                 }
                 Box {
                     IconButton(onClick = { showMenu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Note options", tint = Ink) }
@@ -457,39 +601,17 @@ fun NoteEditorScreen(
                             coverPicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
                         })
                         DropdownMenuItem(text = { Text("Assistant") }, leadingIcon = { Icon(com.craftflowtechnologies.meetingmind.ui.icons.AiMark, null, tint = Accent) }, onClick = { showMenu = false; showAssistant = true })
-                        DropdownMenuItem(text = { Text("AI tools") }, leadingIcon = { Icon(com.craftflowtechnologies.meetingmind.ui.icons.AiMark, null, tint = Accent) }, onClick = { showMenu = false; showAiMenu = true })
+                        DropdownMenuItem(text = { Text(companionName) }, leadingIcon = { Icon(com.craftflowtechnologies.meetingmind.ui.icons.AiMark, null, tint = Accent) }, onClick = { showMenu = false; showAiMenu = true })
                         if (note?.plainText?.isNotBlank() == true && com.craftflowtechnologies.meetingmind.ai.voice.read.ReadToMeFlags.enabled(androidx.compose.ui.platform.LocalContext.current)) {
                             DropdownMenuItem(text = { Text("Read to me") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.GraphicEq, null) }, onClick = { showMenu = false; showReadToMe = true })
                         }
                         DropdownMenuItem(text = { Text("Share as a picture") }, leadingIcon = { Icon(Icons.Filled.Image, null) }, onClick = {
                             showMenu = false
-                            note?.let { n ->
-                                val body = n.plainText.lineSequence().map { it.trim() }
-                                    .filter { it.isNotEmpty() && it != n.title.trim() && it !in com.craftflowtechnologies.meetingmind.core.model.Workflows.template(n.workflow).sections.map { s -> s.title } }
-                                    .joinToString(" ").take(300).ifBlank { n.title }
-                                val eyebrow = when (n.workflow) {
-                                    com.craftflowtechnologies.meetingmind.core.model.RecordingType.TESTIMONY -> "TESTIMONY"
-                                    com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER_REQUEST -> "PRAYER REQUEST"
-                                    com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER -> "PRAYER"
-                                    com.craftflowtechnologies.meetingmind.core.model.RecordingType.SERMON -> "SERMON NOTE"
-                                    else -> n.workflow.displayName
-                                }
-                                val theme = when (n.workflow) {
-                                    com.craftflowtechnologies.meetingmind.core.model.RecordingType.TESTIMONY -> "praise report, celebration and answered prayer: ${n.title.ifBlank { body.take(120) }}"
-                                    com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER_REQUEST -> "prayer request, hope, faith and trust: ${n.title.ifBlank { body.take(120) }}"
-                                    com.craftflowtechnologies.meetingmind.core.model.RecordingType.PRAYER -> "prayer, quiet reflection and peace: ${n.title.ifBlank { body.take(120) }}"
-                                    com.craftflowtechnologies.meetingmind.core.model.RecordingType.SERMON -> "sermon, reverence, scripture and worship: ${n.title.ifBlank { body.take(120) }}"
-                                    else -> n.title.ifBlank { body.take(120) }
-                                }
-                                onShareCard(com.craftflowtechnologies.meetingmind.feature.share.ShareRequest(
-                                    com.craftflowtechnologies.meetingmind.core.share.ShareCardContent(eyebrow, body, n.title.takeIf { it.isNotBlank() && it != body }, null, quoted = false),
-                                    theme = theme
-                                ))
-                            }
+                            sharePicture()
                         })
                         DropdownMenuItem(text = { Text("Tidy into fewer blocks") }, leadingIcon = { Icon(Icons.Filled.ViewAgenda, null) }, onClick = { showMenu = false; viewModel.combineTextIntoMarkdown() })
                         DropdownMenuItem(text = { Text("Copy as…") }, leadingIcon = { Icon(Icons.Filled.ContentCopy, null) }, onClick = { showMenu = false; showCopyAs = true })
-                        DropdownMenuItem(text = { Text("Export & share") }, leadingIcon = { Icon(Icons.Filled.IosShare, null) }, onClick = { showMenu = false; showExport = true })
+                        DropdownMenuItem(text = { Text("Take it with you") }, leadingIcon = { Icon(Icons.Filled.IosShare, null) }, onClick = { showMenu = false; takeIt = TakeWhat.NOTE })
                         val canShareToFaithCircle = note?.let { n ->
                             !n.isPrivate && !noteStayOnDevice &&
                                 com.craftflowtechnologies.meetingmind.core.model.Workflows.space(n.workflow) != com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK
@@ -509,20 +631,28 @@ fun NoteEditorScreen(
                             )
                         }
                         DropdownMenuItem(text = { Text("Move to notebook") }, leadingIcon = { Icon(Icons.Filled.Folder, null) }, onClick = { showMenu = false; showNotebooks = true })
+                        if (note?.workflow != com.craftflowtechnologies.meetingmind.core.model.RecordingType.JOURNAL) {
+                            val editorContext = androidx.compose.ui.platform.LocalContext.current
+                            DropdownMenuItem(
+                                text = { Text("Reflect in Personal Journal") },
+                                leadingIcon = { Icon(Icons.Filled.EditNote, null, tint = Accent) },
+                                onClick = {
+                                    showMenu = false
+                                    val srcId = note?.id ?: return@DropdownMenuItem
+                                    scope.launch {
+                                        val created = com.craftflowtechnologies.meetingmind.core.personal.PersonalRepository(editorContext)
+                                            .createPrivateReflectionForNote(srcId)
+                                        if (created != null) onOpenNote(created.id)
+                                    }
+                                }
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text("Create course from note") },
                             leadingIcon = { Icon(Icons.Rounded.School, null, tint = Accent) },
                             onClick = {
                                 showMenu = false
                                 viewModel.createCourseFromNote()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Open in Study Studio") },
-                            leadingIcon = { Icon(Icons.Rounded.School, null) },
-                            onClick = {
-                                showMenu = false
-                                note?.id?.let(onOpenStudyStudio)
                             }
                         )
                         DropdownMenuItem(text = { Text("Tags") }, leadingIcon = { Icon(Icons.Outlined.Tag, null) }, onClick = { showMenu = false; showTags = true })
@@ -576,10 +706,15 @@ fun NoteEditorScreen(
         val showLessonFilter = remember(currentNote.workflow, blocks) {
             shouldShowLessonFilterBar(currentNote.workflow, null, blocks)
         }
-        val visible = remember(visibleRaw, lessonFilter, showLessonFilter) {
-            if (showLessonFilter) lessonFilter.apply(visibleRaw) else visibleRaw
+        val visible = remember(visibleRaw, lessonFilter, showLessonFilter, dockCard?.meetingId) {
+            val shown = if (showLessonFilter) lessonFilter.apply(visibleRaw) else visibleRaw
+            // The docked recording sits under the title; its card isn't repeated in the body.
+            val docked = dockCard?.meetingId
+            if (docked == null) shown
+            else shown.filterNot { it.type == NoteBlockType.RECORDING && it.payload[NoteBlock.PAYLOAD_MEETING_ID] == docked }
         }
         val indexOf = remember(blocks) { blocks.withIndex().associate { (i, b) -> b.id to i } }
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -587,6 +722,21 @@ fun NoteEditorScreen(
                 .padding(padding),
             contentPadding = PaddingValues(start = 14.dp, end = 20.dp, bottom = 120.dp)
         ) {
+            // The lecture's view switch, at the top of its note: Notes is selected, Study opens the lesson.
+            if (onOpenLesson != null && com.craftflowtechnologies.meetingmind.feature.learn.LessonEntry.shows(
+                    currentNote.workflow,
+                    notebooks.firstOrNull { it.id == currentNote.notebookId }?.space
+                )
+            ) item(key = "lesson_tabs") {
+                com.craftflowtechnologies.meetingmind.feature.learn.ui.common.LectureTabs(
+                    selected = com.craftflowtechnologies.meetingmind.feature.learn.ui.common.LectureTab.NOTES,
+                    onSelect = { tab ->
+                        if (tab == com.craftflowtechnologies.meetingmind.feature.learn.ui.common.LectureTab.STUDY) onOpenLesson(currentNote.id)
+                    },
+                    showPractice = false,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)
+                )
+            }
             if (showLessonFilter) {
                 item(key = "lesson_filter") {
                     LessonNoteFilterBar(
@@ -668,82 +818,41 @@ fun NoteEditorScreen(
                     onDetails = { if (currentNote.workflow == com.craftflowtechnologies.meetingmind.core.model.RecordingType.SERMON) showDetails = true }
                 )
             }
-            val currentNotebook = notebooks.firstOrNull { it.id == currentNote.notebookId }
-            val isLearningNote = currentNote.workflow in setOf(
-                com.craftflowtechnologies.meetingmind.core.model.RecordingType.LECTURE,
-                com.craftflowtechnologies.meetingmind.core.model.RecordingType.RESEARCH
-            ) || currentNotebook?.space == com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.LEARNING
-            if (isLearningNote) {
-                item(key = "learning-course-strip") {
-                    val hasCourse = currentNotebook?.space == com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.LEARNING
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Accent.copy(alpha = 0.08f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .padding(top = 8.dp)
-                            .testTag("note_learning_studio_strip")
-                    ) {
-                        // Text on its own line, actions below: side by side, the buttons squeezed the text to
-                        // one word per line on a phone.
-                        Column(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(Icons.Rounded.School, contentDescription = null, tint = Accent, modifier = Modifier.size(18.dp))
-                                Text(
-                                    text = if (hasCourse) "Course: ${currentNotebook?.name}" else "Turn this lesson into a Course, or study it",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Ink,
-                                    maxLines = 2,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                )
-                            }
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                if (!hasCourse) {
-                                    Surface(
-                                        onClick = { viewModel.createCourseFromNote() },
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = Accent.copy(alpha = 0.16f),
-                                        modifier = Modifier.testTag("note_create_course_button")
-                                    ) {
-                                        Text(
-                                            "+ Create Course",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Accent,
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
-                                        )
-                                    }
-                                }
-                                Surface(
-                                    onClick = { onOpenStudyStudio(currentNote.id) },
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = Accent,
-                                    modifier = Modifier.testTag("note_open_study_studio_button")
-                                ) {
-                                    Text(
-                                        "Study Studio",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = com.craftflowtechnologies.meetingmind.ui.theme.MM.colors.onAccent,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
-                                    )
-                                }
-                            }
-                        }
+            dockCard?.let { card ->
+                item(key = "dock") {
+                    NoteRecordingDock(
+                        card = card,
+                        playback = playback,
+                        copied = transcriptCopied,
+                        onPlayPause = playDock,
+                        onOpenRecording = { onOpenRecording(card.meetingId, if (playback.isFor(card)) playback.positionMs else null) },
+                        onTranscript = { selectView(NoteOpenView.TRANSCRIPT) },
+                        onCopyTranscript = { copyTranscript(com.craftflowtechnologies.meetingmind.core.notes.TranscriptCopyOptions()) },
+                        modifier = Modifier.padding(start = 8.dp, top = 14.dp)
+                    )
+                }
+                item(key = "view_tabs") {
+                    NoteViewTabs(currentView, selectView, Modifier.padding(start = 8.dp, top = 12.dp))
+                }
+                viewSuggestion?.let { suggested ->
+                    item(key = "view_suggestion") {
+                        OpenViewSuggestion(
+                            typeLabel = currentNote.workflow.displayName,
+                            view = suggested,
+                            onAccept = { openViews.setPreferred(currentNote.workflow, suggested); chosenView = suggested; viewSuggestion = null },
+                            onDecline = { openViews.decline(currentNote.workflow); viewSuggestion = null },
+                            modifier = Modifier.padding(start = 8.dp, top = 12.dp)
+                        )
                     }
                 }
+            }
+            val currentNotebook = notebooks.firstOrNull { it.id == currentNote.notebookId }
+            // The one lesson entry: Lecture and Research notes, and notes in a Learning notebook.
+            if (onOpenLesson != null && com.craftflowtechnologies.meetingmind.feature.learn.LessonEntry.shows(currentNote.workflow, currentNotebook?.space)) item(key = "lesson") {
+                com.craftflowtechnologies.meetingmind.feature.learn.LessonEntryBanner(
+                    onOpenLesson = { onOpenLesson(currentNote.id) },
+                    modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp)
+                )
             }
             // A work meeting made from a calendar event: prepare for it from what's on record.
             if (currentNote.metadata[com.craftflowtechnologies.meetingmind.core.repository.NoteRepository.CALENDAR_EVENT_KEY] != null &&
@@ -832,6 +941,20 @@ fun NoteEditorScreen(
                     }
                 }
             }
+            if (currentView == NoteOpenView.TRANSCRIPT) noteTranscriptItems(
+                segments = transcript?.first,
+                speakers = transcript?.second.orEmpty(),
+                state = transcriptView,
+                currentSegmentId = playback.currentSegmentId.takeIf { dockCard?.let(playback::isFor) == true },
+                copied = transcriptCopied,
+                onCopyAll = { copyTranscript(transcriptView.options) },
+                onPlayAt = playDockAt
+            ) else if (currentView == NoteOpenView.ASK) noteAskItems(
+                companionName = companionName,
+                hint = "Ask about this recording",
+                suggestions = askSuggestions(com.craftflowtechnologies.meetingmind.core.model.Workflows.space(currentNote.workflow)),
+                onAsk = { q -> viewModel.runAi(com.craftflowtechnologies.meetingmind.ai.notes.NoteAiTool.ASK, q); aiSheetOpen = true }
+            ) else {
             itemsIndexed(visible, key = { _, b -> b.id }) { _, block ->
                 val index = indexOf[block.id] ?: 0
                 val dragging = drag.draggingId == block.id
@@ -925,6 +1048,30 @@ fun NoteEditorScreen(
                     }
                 )
             }
+            }
+        }
+        // While this note's recording plays, a small player stays in reach at the bottom.
+        val miniCard = dockCard
+        androidx.compose.animation.AnimatedVisibility(
+            visible = miniCard != null && playback.isActiveFor(miniCard) && !textFocused && !titleFocused,
+            enter = fadeIn() + androidx.compose.animation.slideInVertically { it },
+            exit = fadeOut() + androidx.compose.animation.slideOutVertically { it },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(padding).padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            NoteMiniPlayer(
+                playback = playback,
+                speakerLine = transcript?.let { (segments, speakers) ->
+                    segments.firstOrNull { it.id == playback.currentSegmentId }
+                        ?.let { com.craftflowtechnologies.meetingmind.core.notes.TranscriptBlocks.speakerLabel(it, speakers) }
+                } ?: miniCard?.title,
+                askLabel = "Ask",
+                onToggle = { PlaybackController.togglePlayPause() },
+                onAsk = {
+                    selectView(NoteOpenView.ASK)
+                    scope.launch { runCatching { listState.animateScrollToItem(0) } }
+                }
+            )
+        }
         }
     }
     }
@@ -952,6 +1099,12 @@ fun NoteEditorScreen(
                 .take(3)
         },
         actionCount = remember(blocks) { blocks.count { it.type == NoteBlockType.CHECKLIST } },
+        // The opening reveal shows what this kind of note holds, then offers its three ways in.
+        cards = remember(blocks, note?.workflow, note?.title) {
+            note?.let { n -> com.craftflowtechnologies.meetingmind.feature.moments.RevealCards.from(blocks, n.workflow, n.title) }.orEmpty()
+        },
+        onTranscript = dockCard?.let { { selectView(NoteOpenView.TRANSCRIPT) } },
+        onListen = dockCard?.takeIf { it.audioPath != null || it.youtube != null }?.let { { playDock() } },
         onShare = {
             createController.open(
                 com.craftflowtechnologies.meetingmind.core.create.CreateSeed(
@@ -1015,6 +1168,55 @@ fun NoteEditorScreen(
         },
         onDismiss = { showCopyAs = false }
     )
+    takeIt?.let { initial ->
+        TakeItSheet(
+            title = note?.title?.ifBlank { null } ?: "Untitled note",
+            hasRecording = dockCard != null,
+            hasAudioFile = dockCard?.audioPath?.let { File(it).isFile } == true,
+            isPrivate = note?.isPrivate == true || noteStayOnDevice,
+            busy = exporting,
+            initialWhat = initial,
+            onCopy = { what ->
+                scope.launch {
+                    val text = viewModel.takeItText(what)
+                    if (text.isBlank()) { snackbar.showSnackbar("Nothing to copy yet"); return@launch }
+                    val clip = android.content.ClipData.newPlainText(note?.title ?: "Note", text)
+                    if (note?.isPrivate == true && android.os.Build.VERSION.SDK_INT >= 24) {
+                        clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+                    }
+                    context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(clip)
+                    takeIt = null
+                    snackbar.showSnackbar("Copied · ${com.craftflowtechnologies.meetingmind.core.notes.TranscriptText.wordCount(text)} words")
+                }
+            },
+            onSave = { what, how ->
+                if (how == TakeHow.PICTURE) { takeIt = null; sharePicture() } else scope.launch {
+                    exporting = true
+                    val file = viewModel.takeItFile(what, how)
+                    exporting = false
+                    if (file == null) { snackbar.showSnackbar("Couldn't make that file"); return@launch }
+                    viewModel.pendingTakeFile = file
+                    saveTakeIt.launch(file.name to takeItMime(file, viewModel.mimeFor(how)))
+                }
+            },
+            onShare = { what, how ->
+                if (how == TakeHow.PICTURE) { takeIt = null; sharePicture() } else scope.launch {
+                    exporting = true
+                    val file = viewModel.takeItFile(what, how)
+                    exporting = false
+                    if (file == null) { snackbar.showSnackbar("Couldn't make that file"); return@launch }
+                    takeIt = null
+                    val send = Intent(Intent.ACTION_SEND)
+                        .setType(takeItMime(file, viewModel.mimeFor(how)))
+                        .putExtra(Intent.EXTRA_STREAM, viewModel.shareableUri(file))
+                        .putExtra(Intent.EXTRA_SUBJECT, note?.title?.ifBlank { null } ?: "Note")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    context.startActivity(Intent.createChooser(send, "Send to an app"))
+                }
+            },
+            onDismiss = { takeIt = null }
+        )
+    }
     if (showExport) ExportSheet(
         isPrivate = note?.isPrivate == true,
         busy = exporting,
@@ -1079,30 +1281,55 @@ fun NoteEditorScreen(
         onOpenBible = { search -> showScriptureEntry = false; bibleDialog = search }
     )
     if (showReadToMe) com.craftflowtechnologies.meetingmind.feature.readtome.ReadToMeSheet(viewModel.noteId, onDismiss = { showReadToMe = false })
-    if (showAiMenu) com.craftflowtechnologies.meetingmind.feature.notes.ai.NoteAiMenu(
-        forNotebook = false,
-        isFaithOrSermon = note?.let { it.workflow in com.craftflowtechnologies.meetingmind.core.model.Workflows.faith } == true,
-        isPolishing = polishingNote,
-        onPick = { tool ->
-            showAiMenu = false
-            if (tool == com.craftflowtechnologies.meetingmind.ai.notes.NoteAiTool.ASK) showAsk = true else { viewModel.runAi(tool); aiSheetOpen = true }
-        },
-        onRelated = {
-            showAiMenu = false; showRelated = true; related = null
-            scope.launch { related = viewModel.relatedNotes() }
-        },
-        onPolishNote = { showAiMenu = false; viewModel.polishWholeNote() },
-        onDeepSynthesis = { showAiMenu = false; showDeepSynthesis = true },
-        onAutopilot = { showAiMenu = false; showAutopilot = true },
-        onDismiss = { showAiMenu = false }
-    )
+    // Zuri in a note (Notes redesign N5): what this kind of note needs first, then changes, then work across notes.
+    if (showAiMenu) note?.let { n ->
+        val space = notebooks.firstOrNull { it.id == n.notebookId }?.space ?: com.craftflowtechnologies.meetingmind.core.model.Workflows.space(n.workflow)
+        fun run(tool: com.craftflowtechnologies.meetingmind.ai.notes.NoteAiTool, question: String? = null) {
+            viewModel.runAi(tool, question); aiSheetOpen = true
+        }
+        fun firstLine(): String = blocks.firstOrNull { (it.type == NoteBlockType.CHECKLIST || it.type == NoteBlockType.BULLET) && it.content.text.isNotBlank() }
+            ?.content?.text?.trim() ?: n.title
+        com.craftflowtechnologies.meetingmind.feature.notes.ai.NoteZuriSheet(
+            menu = remember(n.workflow, space, dockCard != null) {
+                com.craftflowtechnologies.meetingmind.feature.notes.ai.NoteZuriMenus.forNote(n.workflow, space, dockCard != null)
+            },
+            companionName = companionName,
+            contextLine = if (dockCard != null) "Reads this note and its recording" else "Reads this note",
+            onThisPhone = n.isPrivate || noteStayOnDevice,
+            busyAction = if (polishingNote) com.craftflowtechnologies.meetingmind.feature.notes.ai.ZuriAction.POLISH_NOTE else null,
+            onAsk = { q -> showAiMenu = false; run(com.craftflowtechnologies.meetingmind.ai.notes.NoteAiTool.ASK, q) },
+            onAction = { action ->
+                showAiMenu = false
+                when (action) {
+                    ZuriAction.FOLLOW_UP -> run(NoteAiTool.FOLLOW_UP_BRIEF)
+                    ZuriAction.ACTIONS_TO_TASKS -> run(NoteAiTool.EXTRACT_ACTIONS)
+                    ZuriAction.OPEN_QUESTIONS, ZuriAction.FILL_GAPS -> run(NoteAiTool.UNRESOLVED_GAPS)
+                    ZuriAction.SUMMARIZE -> run(NoteAiTool.SUMMARIZE)
+                    ZuriAction.ORGANIZE -> run(NoteAiTool.ORGANIZE)
+                    ZuriAction.SMALL_GROUP_GUIDE -> run(NoteAiTool.STUDY_GUIDE)
+                    ZuriAction.QUESTION_BACK -> run(NoteAiTool.ASK, "From what I said here, what is one gentle question I could sit with?")
+                    ZuriAction.POLISH_NOTE, ZuriAction.TIDY_WORDS -> viewModel.polishWholeNote()
+                    ZuriAction.READ_PASSAGES -> bibleDialog = false
+                    ZuriAction.PLANT_STEP, ZuriAction.KEEP_SEED -> plantDraft = firstLine()
+                    ZuriAction.SHARE_CARD -> sharePicture()
+                    ZuriAction.PRACTISE, ZuriAction.EXPLAIN_BACK, ZuriAction.CRAM_SHEET ->
+                        onOpenLesson?.invoke(n.id) ?: onOpenStudyStudio(n.id)
+                    ZuriAction.DEEP_SYNTHESIS -> showDeepSynthesis = true
+                    ZuriAction.AUTOPILOT -> showAutopilot = true
+                    ZuriAction.RELATED_NOTES -> { showRelated = true; related = null; scope.launch { related = viewModel.relatedNotes() } }
+                    ZuriAction.READ_TO_ME -> showReadToMe = true
+                }
+            },
+            onDismiss = { showAiMenu = false }
+        )
+    }
     if (showAutopilot) {
         com.craftflowtechnologies.meetingmind.feature.automation.AutopilotSheet(
             target = com.craftflowtechnologies.meetingmind.feature.automation.AutopilotTarget.Note(viewModel.noteId),
             onDismiss = { showAutopilot = false },
-            onOpenPaywall = { trigger ->
+            onOpenPaywall = { trigger, feature ->
                 showAutopilot = false
-                onOpenPaywall(trigger)
+                onOpenPaywall(trigger, feature)
             },
             onOpenNote = { nId ->
                 showAutopilot = false
@@ -1114,9 +1341,9 @@ fun NoteEditorScreen(
         com.craftflowtechnologies.meetingmind.feature.synthesis.DeepSynthesisSheet(
             target = com.craftflowtechnologies.meetingmind.feature.synthesis.DeepSynthesisTarget.Note(viewModel.noteId),
             onDismiss = { showDeepSynthesis = false },
-            onOpenPaywall = { trigger ->
+            onOpenPaywall = { trigger, feature ->
                 showDeepSynthesis = false
-                onOpenPaywall(trigger)
+                onOpenPaywall(trigger, feature)
             },
             onOpenNote = { nId ->
                 showDeepSynthesis = false
@@ -1652,6 +1879,20 @@ private fun NoteEditorSkeleton(modifier: Modifier = Modifier) {
 
 /** How many separate lines of your own text before the editor offers to make them one block. */
 private const val TIDY_SUGGEST_AT = 25
+
+/** The type to send [file] as: what its extension says, else [fallback]. */
+private fun takeItMime(file: File, fallback: String): String = when (file.extension.lowercase()) {
+    "txt" -> "text/plain"
+    "md" -> "text/markdown"
+    "pdf" -> "application/pdf"
+    "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    "srt" -> "application/x-subrip"
+    "vtt" -> "text/vtt"
+    else -> android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: fallback
+}
+
+/** A switch of view this soon after opening counts toward the person's own default for the type. */
+private const val OPEN_VIEW_SETTLE_MS = 15_000L
 
 @Composable
 private fun PendingDiffsBanner(count: Int, onAcceptAll: () -> Unit, onDiscardAll: () -> Unit) {

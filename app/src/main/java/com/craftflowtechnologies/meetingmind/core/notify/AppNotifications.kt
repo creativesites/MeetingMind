@@ -39,6 +39,10 @@ sealed interface DeepLink {
     data object WeeklyReview : DeepLink
     /** The Learning vertical. */
     data object Learn : DeepLink
+    /** The Personal vertical (Sanctuary Home & Routines). */
+    data object PersonalSpace : DeepLink
+    /** The paywall's plans, opened from Settings (the trial reminder's tap target). */
+    data object Paywall : DeepLink
 }
 
 /**
@@ -74,6 +78,8 @@ object DeepLinks {
             "inbox" -> DeepLink.Inbox
             "work" -> DeepLink.WorkSpace
             "learn" -> DeepLink.Learn
+            "personal" -> DeepLink.PersonalSpace
+            "paywall" -> DeepLink.Paywall
             "review" -> DeepLink.WeeklyReview
             "prepare" -> DeepLink.Prepare(intent.getStringExtra("k").orEmpty(), intent.getStringExtra("t").orEmpty(), intent.getLongExtra("b", 0), intent.getLongExtra("e", 0), intent.getStringExtra("p").orEmpty(), intent.getStringExtra("m").orEmpty())
             "record_event" -> DeepLink.RecordEvent(intent.getStringExtra("k").orEmpty(), intent.getStringExtra("t").orEmpty(), intent.getStringExtra("w").orEmpty())
@@ -97,6 +103,8 @@ object DeepLinks {
             DeepLink.Inbox -> "inbox" to null
             DeepLink.WorkSpace -> "work" to null
             DeepLink.Learn -> "learn" to null
+            DeepLink.PersonalSpace -> "personal" to null
+            DeepLink.Paywall -> "paywall" to null
             DeepLink.WeeklyReview -> "review" to null
             is DeepLink.Prepare -> "prepare" to link.eventKey
             is DeepLink.RecordEvent -> "record_event" to link.eventKey
@@ -131,6 +139,8 @@ object AppNotifications {
     const val CHANNEL_WORK = "meetmind_processing_channel"
     const val CHANNEL_DOWNLOADS = "meetmind_downloads"
     const val CHANNEL_DONE = "meetmind_finished"
+    const val CHANNEL_TRIAL = "meetmind_trial"
+    private const val ID_TRIAL = 6001
     const val CHANNEL_DEVOTIONAL = "meetmind_devotional"
     private const val ID_DEVOTIONAL = 5001
     const val ID_DEVOTIONAL_WORK = 5002
@@ -170,6 +180,36 @@ object AppNotifications {
             NotificationChannel(CHANNEL_DONE, "Finished", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Tells you when a transcript is ready or a download has finished"
             }
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_TRIAL, "Free trial", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Tells you before a free trial of Pro ends and is charged"
+            }
+        )
+    }
+
+    /**
+     * The free trial ends in two days and then charges. Tapping it opens the plans; the action opens the
+     * store's subscriptions page, where the person can cancel. Only the wording and dates are shown.
+     */
+    fun trialEnding(context: Context, title: String, text: String) {
+        val manage = android.app.PendingIntent.getActivity(
+            context, ID_TRIAL + 1,
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse(com.craftflowtechnologies.meetingmind.core.billing.TrialReminder.PLAY_SUBSCRIPTIONS_URL)),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        post(
+            context, ID_TRIAL,
+            NotificationCompat.Builder(context, CHANNEL_TRIAL)
+                .setSmallIcon(android.R.drawable.ic_menu_day)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setAutoCancel(true)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setContentIntent(DeepLinks.pendingIntent(context, DeepLink.Paywall))
+                .addAction(android.R.drawable.ic_menu_manage, context.getString(com.craftflowtechnologies.meetingmind.R.string.trial_reminder_action_manage), manage)
+                .build()
         )
     }
 
@@ -250,6 +290,33 @@ object AppNotifications {
 
     const val CHANNEL_REMINDERS = "meetmind_reminders"
     const val CHANNEL_WORK_RHYTHM = "meetmind_work_rhythm"
+    const val CHANNEL_PERSONAL_RHYTHM = "meetmind_personal_rhythm"
+
+    /**
+     * A calm Personal reminder (opt-in daily routines, unlocked time capsules).
+     * Dedicated channel so users can configure Personal notifications independently of Faith or Work.
+     */
+    fun personalReminder(context: Context, id: Int, title: String, text: String, link: DeepLink = DeepLink.PersonalSpace) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+                NotificationChannel(CHANNEL_PERSONAL_RHYTHM, "Personal routines & capsules", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "Gentle opt-in routine invitations and unlocked time capsules"
+                }
+            )
+        }
+        post(
+            context, 7000 + (id and 0x3FF),
+            NotificationCompat.Builder(context, CHANNEL_PERSONAL_RHYTHM)
+                .setSmallIcon(com.craftflowtechnologies.meetingmind.R.drawable.ic_zuri_glyph)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setAutoCancel(true)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setContentIntent(DeepLinks.pendingIntent(context, link))
+                .build()
+        )
+    }
 
     /**
      * A Work nudge: the morning line, Prep, "Starting now" or the weekly review. The words come
@@ -348,7 +415,7 @@ object AppNotifications {
     fun processingFinished(context: Context, meetingId: String, title: String, outcome: Outcome, detail: String? = null) {
         val (heading, text, link) = when (outcome) {
             Outcome.READY -> Triple("$title is ready.", null, DeepLink.Recording(meetingId))
-            Outcome.NEEDS_MODEL -> Triple("Recording saved", "Install the speech model to transcribe “$title”.", DeepLink.Models)
+            Outcome.NEEDS_MODEL -> Triple("Recording saved", "Waiting for Hearing. Tap to get it; the recording finishes on its own.", DeepLink.Models)
             Outcome.NEEDS_LANGUAGE_MODEL -> Triple(
                 "Transcript ready",
                 "“$title” has its words, but no summary or action items. Download a language model to get them.",

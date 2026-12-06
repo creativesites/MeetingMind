@@ -37,7 +37,10 @@ interface CirclesAuth {
     suspend fun idToken(): CirclesResult<String>
     /** The uid if already signed in (no network). */
     val currentUid: String?
-    /** True when the account is anonymous: a reinstall would lose membership. */
+    /**
+     * True when the account isn't tied to Google: a guest, or a guest this phone brought back (registerDevice).
+     * Such an account is kept by this phone; Google sign-in keeps it on any phone.
+     */
     val isAnonymous: Boolean
     /** The Google account's email when linked, else null. */
     val linkedEmail: String?
@@ -50,6 +53,8 @@ interface CirclesAuth {
      * switching accounts: it is the proof the Worker needs to carry this phone's circles over to the signed-in account.
      */
     suspend fun guestToken(): String? = null
+    /** Signs in as the account this phone belonged to, with the Worker's token (registerDevice). True when it worked. */
+    suspend fun signInWithRestoreToken(token: String): Boolean = false
 }
 
 class FirebaseCirclesAuth(private val context: Context) : CirclesAuth {
@@ -64,7 +69,10 @@ class FirebaseCirclesAuth(private val context: Context) : CirclesAuth {
     }
 
     override val currentUid: String? get() = auth?.currentUser?.uid
-    override val isAnonymous: Boolean get() = auth?.currentUser?.isAnonymous ?: true
+    override val isAnonymous: Boolean get() = auth?.currentUser?.let { !it.isGoogle() } ?: true
+
+    private fun com.google.firebase.auth.FirebaseUser.isGoogle(): Boolean =
+        providerData.any { it.providerId == GoogleAuthProvider.PROVIDER_ID }
 
     /** One anonymous sign-in at a time: two screens asking at once must not create two accounts. */
     private val signInLock = kotlinx.coroutines.sync.Mutex()
@@ -92,7 +100,7 @@ class FirebaseCirclesAuth(private val context: Context) : CirclesAuth {
     }
 
     override val linkedEmail: String? get() {
-        val user = auth?.currentUser?.takeIf { !it.isAnonymous } ?: return null
+        val user = auth?.currentUser?.takeIf { it.isGoogle() } ?: return null
         return user.email ?: user.providerData.firstNotNullOfOrNull { it.email }
     }
 
@@ -107,7 +115,7 @@ class FirebaseCirclesAuth(private val context: Context) : CirclesAuth {
         }
         if (ensureSignedIn() is CirclesResult.Err) return LinkResult.Failed(CirclesFailure.signedOut.message)
         val user = a.currentUser ?: return LinkResult.Failed(CirclesFailure.signedOut.message)
-        if (!user.isAnonymous) return LinkResult.Linked(linkedEmail)
+        if (user.isGoogle()) return LinkResult.Linked(linkedEmail)
         val idToken = googleSignIn.requestGoogleIdToken(activityContext).getOrElse { e ->
             return when (e) {
                 is GetCredentialCancellationException -> LinkResult.Cancelled
@@ -147,13 +155,25 @@ class FirebaseCirclesAuth(private val context: Context) : CirclesAuth {
     }
 
     override suspend fun guestToken(): String? {
-        val user = auth?.currentUser?.takeIf { it.isAnonymous } ?: return null
+        val user = auth?.currentUser?.takeIf { !it.isGoogle() } ?: return null
         return try {
             user.getIdToken(true).await()?.token?.takeIf { it.isNotBlank() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             null
+        }
+    }
+
+    override suspend fun signInWithRestoreToken(token: String): Boolean {
+        val a = auth ?: return false
+        return try {
+            signInLock.withLock { a.signInWithCustomToken(token).await().user != null }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Restoring this phone's account failed, code=${(e as? FirebaseAuthException)?.errorCode ?: e.javaClass.simpleName}")
+            false
         }
     }
 

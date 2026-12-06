@@ -35,3 +35,12 @@ change to the detector is judged against the previous one on the same recordings
 
 Scene *labels* (sermon, prayer, song title) come from the AI step and are judged by reading, not
 by this benchmark. This covers the sound detector that decides where to look.
+
+## Transcript accuracy
+
+The same run also scores transcription. Next to `name.m4a`, put `name.ref.txt`: what was said, typed
+by someone who listened (plain text; punctuation and case are ignored). The app transcribes the
+recording with the installed speech model and writes `transcript-report.md` with word error rate,
+how much of the audio the voice detector kept, and speed against real time. A drop in "speech kept"
+next to a rise in word error rate means the detector is skipping speech, not that recognition got
+worse.

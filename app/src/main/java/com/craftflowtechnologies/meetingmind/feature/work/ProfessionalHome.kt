@@ -120,7 +120,9 @@ fun ProfessionalHome(
     onOpenBrief: () -> Unit = onOpenWork,
     /** Quick access "Review" (the weekly review). Defaults to Work until the caller passes it. */
     onOpenWeeklyReview: () -> Unit = onOpenWork,
-    onNavigateBottomNav: (com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination) -> Unit
+    onNavigateBottomNav: (com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination) -> Unit,
+    /** The local-AI guide, under the header. */
+    phoneAiGuide: @Composable () -> Unit = {}
 ) {
     val create = com.craftflowtechnologies.meetingmind.feature.create.rememberCreateController()
     com.craftflowtechnologies.meetingmind.feature.create.CreateHost(create)
@@ -131,7 +133,7 @@ fun ProfessionalHome(
     val stories by today.stories.collectAsState()
     val devotional by today.devotional.collectAsState()
     val stats by today.stats.collectAsState()
-    val faithData = faithBentoData(stats.weekCount, devotional)
+    val faithData = faithBentoData(stats.faithDays, devotional)
     val settings by work.settings.collectAsState()
     val myTasks by work.myTasks.collectAsState()
     val waitingOn by work.waitingOn.collectAsState()
@@ -234,11 +236,14 @@ fun ProfessionalHome(
                     inboxCount = inboxCount, onSearch = onSearch, onInbox = onOpenInbox, onOpenDevotional = onOpenDevotional
                 )
             }
+            item(key = "phone_ai") {
+                Box(Modifier.fillMaxWidth().padding(horizontal = MM.space.l)) { phoneAiGuide() }
+            }
 
             // 2. The Up next tile, under the mode switch at its full height. (It used to float 38 dp up over the
             //    hero in a 54 dp slot, which covered the switch caption and squeezed the tile and its button.)
             if (upNextChoice != UpNextChoice.NONE) item {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp)) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = MM.space.l).padding(top = 14.dp)) {
                     val meeting = nextItem
                     val review = firstReview
                     val followUp = firstFollowUp
@@ -323,7 +328,7 @@ fun ProfessionalHome(
                         }
                     },
                     onAll = onOpenWork,
-                    modifier = Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)
+                    modifier = Modifier.padding(horizontal = MM.space.l).padding(top = MM.space.l)
                 )
             }
 
@@ -333,7 +338,7 @@ fun ProfessionalHome(
                     space = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK,
                     onRecord = onRecord, onOpenNote = onOpenNote, onOpenRecording = onOpenProcessing, onSearch = onSearch,
                     showProcessing = false, // recordings in progress show in the list above
-                    modifier = Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)
+                    modifier = Modifier.padding(horizontal = MM.space.l).padding(top = MM.space.l)
                 )
             }
 
@@ -342,12 +347,12 @@ fun ProfessionalHome(
                 val youTube = com.craftflowtechnologies.meetingmind.feature.importing.LocalYouTubeSheet.current
                 com.craftflowtechnologies.meetingmind.core.ui.YouTubeNotesCard(
                     onClick = { youTube.open(from = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK) },
-                    modifier = Modifier.padding(horizontal = 16.dp).padding(top = 16.dp).testTag("work_youtube")
+                    modifier = Modifier.padding(horizontal = MM.space.l).padding(top = MM.space.l).testTag("work_youtube")
                 )
             }
             // 4. Your day: the Briefing card, with the ribbon, what needs you, what changed, and the buttons.
             item {
-                Box(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)) {
+                Box(Modifier.padding(horizontal = MM.space.l).padding(top = MM.space.l)) {
                     Reveal(2) {
                         PulseCard(
                             ui = ui,
@@ -391,7 +396,7 @@ fun ProfessionalHome(
 
             // 5. Today's tasks: Mine, swipeable, with Waiting on below. "All" opens Tasks.
             item {
-                Box(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)) {
+                Box(Modifier.padding(horizontal = MM.space.l).padding(top = MM.space.l)) {
                     WorkTodayTasksCard(
                         today = dueToday.sortedBy { it.dueAt ?: Long.MAX_VALUE },
                         totalMine = myTasks.size,
@@ -410,7 +415,7 @@ fun ProfessionalHome(
 
             // The figures for the week; each one opens its list.
             item {
-                Box(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)) {
+                Box(Modifier.padding(horizontal = MM.space.l).padding(top = MM.space.l)) {
                     WorkGlanceTile(
                         dueToday = dueToday.size,
                         overdue = overdue,
@@ -479,7 +484,7 @@ fun ProfessionalHome(
     }
     nudging?.let { NudgeSheet(it, work) { nudging = null } }
     editing?.let { t -> WorkTaskSheet(t, work, onDismiss = { editing = null }, onOpenSource = t.meetingId?.let { m -> { editing = null; onOpenMeeting(m, t.startMs) } }) }
-    preparing?.let { PrepareSheet(it, work, onOpenMeeting, onDismiss = { preparing = null }) }
+    preparing?.let { PrepareSheet(it, work, onOpenMeeting, onDismiss = { preparing = null }, onRecordInto = { id, type, title -> onRecordEvent(id, type, title, null) }, onOpenNote = onOpenNote) }
     // "Ask about my work": grounded in the record, limited to Work, and never uncited.
     if (askOpen) ScopedAskSheet(com.craftflowtechnologies.meetingmind.ai.assistant.AskScope(), work, onOpenMeeting, onOpenNote, onDismiss = { askOpen = false })
 }

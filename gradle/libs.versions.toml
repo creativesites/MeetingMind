@@ -34,6 +34,7 @@ roborazzi = "1.59.0"
 firebaseBom = "34.17.0"
 googleServices = "4.5.0"
 credentials = "1.5.0"
+blockstore = "16.4.0"
 googleid = "1.1.1"
 sherpaOnnx = "1.13.6"
 okhttp = "4.12.0"
@@ -41,6 +42,8 @@ okhttp = "4.12.0"
 revenuecat = "10.28.0"
 commonsCompress = "1.28.0"
 mediapipeTasksGenai = "0.10.35"
+# 0.16.1 is the newest release whose Kotlin metadata this project's Kotlin 2.2 compiler can read.
+litertlm = "0.16.1"
 media3 = "1.11.0"
 workRuntimeKtx = "2.11.2"
 javaDiffUtils = "4.12"
@@ -98,6 +101,7 @@ firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore
 firebase-auth = { group = "com.google.firebase", name = "firebase-auth" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging" }
 androidx-credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }
+play-services-blockstore = { group = "com.google.android.gms", name = "play-services-auth-blockstore", version.ref = "blockstore" }
 androidx-credentials-play-services = { group = "androidx.credentials", name = "credentials-play-services-auth", version.ref = "credentials" }
 googleid = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleid" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
@@ -105,6 +109,7 @@ revenuecat-purchases = { group = "com.revenuecat.purchases", name = "purchases",
 okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp" }
 commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commonsCompress" }
 mediapipe-tasks-genai = { group = "com.google.mediapipe", name = "tasks-genai", version.ref = "mediapipeTasksGenai" }
+litertlm-android = { group = "com.google.ai.edge.litertlm", name = "litertlm-android", version.ref = "litertlm" }
 androidx-media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
 androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
 androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }

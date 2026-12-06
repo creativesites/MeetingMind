@@ -48,15 +48,22 @@ object ProcessingScheduler {
     /**
      * Queues processing for [meetingId] unless it is already queued or running, and returns the
      * work id either way. Settings (engines, models, Internet mode) are read now, at queue time.
+     * [processingProfile] overrides the Internet-mode setting for this run only (a redo the person
+     * asked to run on the phone or with internet AI); the worker still keeps confidential work local.
      */
     suspend fun enqueue(
         context: Context,
         meetingId: String,
         audioPath: String? = null,
         durationMs: Long? = null,
-        expectedSpeakerCount: Int? = null
+        expectedSpeakerCount: Int? = null,
+        processingProfile: com.craftflowtechnologies.meetingmind.core.model.ProcessingProfile? = null,
+        resumed: Boolean = false
     ): UUID? {
         activeWork(context, meetingId)?.let { return it.id }
+        // A person asking for processing (a new recording, Retry) starts with a clean count; only
+        // the automatic resume on app start keeps counting towards giving up.
+        if (!resumed) ProcessingAttempts.clear(context, meetingId)
 
         val database = MeetMindDatabase.getInstance(context)
         val meeting = database.meetingDao().getMeetingById(meetingId) ?: return null
@@ -100,7 +107,7 @@ object ProcessingScheduler {
             MeetingProcessingWorker.KEY_RECORDING_TITLE to meeting.title,
             MeetingProcessingWorker.KEY_CLEANUP_MODE to prefs.transcriptCleanupMode.name,
             MeetingProcessingWorker.KEY_DIARIZATION_STRATEGY to prefs.diarizationStrategy.name,
-            MeetingProcessingWorker.KEY_PROCESSING_PROFILE to prefs.processingProfile.name
+            MeetingProcessingWorker.KEY_PROCESSING_PROFILE to (processingProfile ?: prefs.processingProfile).name
         )
         val request = OneTimeWorkRequestBuilder<MeetingProcessingWorker>()
             .setInputData(input)
@@ -151,7 +158,7 @@ object ProcessingScheduler {
         if (activeWork(context, meeting.id) != null) return null
         val path = meeting.audioFilePath
         if (com.craftflowtechnologies.meetingmind.core.youtube.YouTubeUrlParser.isYouTubeUrl(path)) {
-            return enqueue(context, meeting.id, path, meeting.durationMs)?.let { meeting.id }
+            return enqueue(context, meeting.id, path, meeting.durationMs, resumed = true)?.let { meeting.id }
         }
         val salvaged = com.craftflowtechnologies.meetingmind.core.audio.RecordingAudioSalvager
             .salvageForRecovery(context, meeting.id, path)
@@ -184,7 +191,7 @@ object ProcessingScheduler {
                 )
             )
         }
-        return enqueue(context, meeting.id, salvaged.file.absolutePath, repairedDuration)?.let { meeting.id }
+        return enqueue(context, meeting.id, salvaged.file.absolutePath, repairedDuration, resumed = true)?.let { meeting.id }
     }
 
     /**

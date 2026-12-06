@@ -97,6 +97,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import java.util.UUID
 
 data class ProcessingUiState(
@@ -162,6 +163,35 @@ class ProcessingViewModel(application: Application) : AndroidViewModel(applicati
             speakerCountPreference = entity?.speakerCountPreference,
             customContext = entity?.customContext
         )
+    }
+
+    /** The pre-flight for this recording, or null when it should not be shown (see [PreflightRule.shouldAsk]). */
+    suspend fun preflightFor(meetingId: String, durationMs: Long): com.craftflowtechnologies.meetingmind.core.usage.PreflightFacts? {
+        val app = getApplication<Application>()
+        if (com.craftflowtechnologies.meetingmind.core.usage.MeetingProcessingChoices.get(app, meetingId) != null) return null
+        val profile = userPrefs.preferencesFlow.first().processingProfile
+        val allowed = com.craftflowtechnologies.meetingmind.core.work.WorkPrivacy.forMeeting(app, meetingId, profile) ==
+            com.craftflowtechnologies.meetingmind.core.model.ProcessingProfile.INTERNET
+        val cloud = allowed && com.craftflowtechnologies.meetingmind.ai.cloud.CloudAi.transport(app).refreshConfigured()
+        val facts = com.craftflowtechnologies.meetingmind.core.usage.PreflightRule.facts(
+            usage = com.craftflowtechnologies.meetingmind.ai.cloud.UsageMeter.state.value,
+            closedTesting = com.craftflowtechnologies.meetingmind.core.billing.ClosedTesting.allAccess,
+            cloudWouldBeUsed = cloud,
+            durationMs = durationMs
+        )
+        return facts.takeIf {
+            com.craftflowtechnologies.meetingmind.core.usage.PreflightRule.shouldAsk(it, com.craftflowtechnologies.meetingmind.core.usage.AiRoutingPrefsStore.load(app))
+        }
+    }
+
+    /** Saves the pre-flight's choice for this meeting, and for every long recording when "always" is ticked. */
+    suspend fun saveProcessingChoice(meetingId: String, choice: com.craftflowtechnologies.meetingmind.core.usage.ProcessingChoice, remember: Boolean) {
+        val app = getApplication<Application>()
+        com.craftflowtechnologies.meetingmind.core.usage.MeetingProcessingChoices.set(app, meetingId, choice)
+        if (remember) {
+            val prefs = com.craftflowtechnologies.meetingmind.core.usage.AiRoutingPrefsStore.load(app)
+            com.craftflowtechnologies.meetingmind.core.usage.AiRoutingPrefsStore.save(app, prefs.copy(longRecordingChoice = choice))
+        }
     }
 
     /** Persists the second-chance prompt's answer so a retry (or reopening this screen) never
@@ -266,7 +296,7 @@ class ProcessingViewModel(application: Application) : AndroidViewModel(applicati
                             currentStageIndex = 1,
                             isComplete = true,
                             modelRequired = true,
-                            modelRequiredMessage = "Download the offline speech recognition model to transcribe this recording on your device."
+                            modelRequiredMessage = "Waiting for Hearing. Add it and this recording finishes on its own."
                         )
                     } else if (status == MeetingStatus.ERROR.name) {
                         // The work finishes "successfully" even when the recording failed (so the
@@ -371,7 +401,7 @@ class ProcessingViewModel(application: Application) : AndroidViewModel(applicati
  * skipped — so a screen re-entered after the app was backgrounded/recreated never shows the
  * speaker-count picker (and its "start processing" action) while a real job is already in flight
  * for the same recording. Only [Picker] can lead to a fresh [ProcessingViewModel.startPipeline] call. */
-private enum class ProcessingScreenPhase { Checking, Picker, Running }
+private enum class ProcessingScreenPhase { Checking, Preflight, Picker, Running }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -382,12 +412,31 @@ fun ProcessingScreen(
     durationMs: Long,
     onNavigateBack: () -> Unit,
     onProcessingComplete: (meetingId: String) -> Unit,
-    onNavigateToModels: () -> Unit = {}
+    onNavigateToModels: () -> Unit = {},
+    onSeePlans: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     var phase by remember(meetingId) { mutableStateOf(ProcessingScreenPhase.Checking) }
+    var preflight by remember(meetingId) { mutableStateOf<com.craftflowtechnologies.meetingmind.core.usage.PreflightFacts?>(null) }
+    val scope = rememberCoroutineScope()
     var selectedSpeakerCount by remember { mutableStateOf<Int?>(null) } // null = Auto/"Not sure"
     var recordingType by remember { mutableStateOf(com.craftflowtechnologies.meetingmind.core.model.RecordingType.GENERAL) }
+
+    // After the pre-flight (or when it does not apply): the speaker-count question, or the run itself.
+    fun continueAfterPreflight(context: com.craftflowtechnologies.meetingmind.core.model.RecordingContext) {
+        if (context.speakerCountPreference != null) {
+            // Already told MeetingMind this — at recording start, on import, or on a previous
+            // attempt at this very screen — so it is never asked for twice.
+            selectedSpeakerCount = context.speakerCountPreference
+            phase = ProcessingScreenPhase.Running
+            viewModel.startPipeline(meetingId, audioPath, durationMs, context.speakerCountPreference) { finishedId ->
+                onProcessingComplete(finishedId)
+            }
+        } else {
+            selectedSpeakerCount = context.recordingType.suggestedSpeakerCount()
+            phase = ProcessingScreenPhase.Picker
+        }
+    }
 
     LaunchedEffect(meetingId) {
         // The rows below are drawn from the recording's type and speaker count on every path.
@@ -420,18 +469,14 @@ fun ProcessingScreen(
 
         val context = viewModel.loadRecordingContext(meetingId)
         recordingType = context.recordingType
-        if (context.speakerCountPreference != null) {
-            // Already told MeetingMind this — at recording start, on import, or on a previous
-            // attempt at this very screen — so it is never asked for twice.
-            selectedSpeakerCount = context.speakerCountPreference
-            phase = ProcessingScreenPhase.Running
-            viewModel.startPipeline(meetingId, audioPath, durationMs, context.speakerCountPreference) { finishedId ->
-                onProcessingComplete(finishedId)
-            }
-        } else {
-            selectedSpeakerCount = context.recordingType.suggestedSpeakerCount()
-            phase = ProcessingScreenPhase.Picker
+        // Long cloud jobs ask first where they will be made (phone, cloud, or both); see PreflightChoice.
+        val facts = viewModel.preflightFor(meetingId, durationMs)
+        if (facts != null) {
+            preflight = facts
+            phase = ProcessingScreenPhase.Preflight
+            return@LaunchedEffect
         }
+        continueAfterPreflight(context)
     }
 
     when (phase) {
@@ -441,6 +486,29 @@ fun ProcessingScreen(
                     CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
             }
+            return
+        }
+        ProcessingScreenPhase.Preflight -> {
+            val facts = preflight ?: return
+            com.craftflowtechnologies.meetingmind.feature.aitime.PreflightChoice(
+                durationMinutes = facts.minutes,
+                minutesLeft = facts.minutesLeft,
+                initial = com.craftflowtechnologies.meetingmind.core.usage.ProcessingChoice.HYBRID,
+                onConfirm = { choice, remember ->
+                    scope.launch {
+                        viewModel.saveProcessingChoice(meetingId, choice, remember)
+                        continueAfterPreflight(viewModel.loadRecordingContext(meetingId))
+                    }
+                },
+                onSeePlans = onSeePlans,
+                onBack = onNavigateBack,
+                orb = {
+                    com.craftflowtechnologies.meetingmind.core.ui.mm.glow.GlowOrb(
+                        time = com.craftflowtechnologies.meetingmind.core.ui.mm.glow.rememberAiTime(),
+                        size = 70.dp, working = false
+                    )
+                }
+            )
             return
         }
         ProcessingScreenPhase.Picker -> {
@@ -640,11 +708,11 @@ internal fun ProcessingRunning(
             when {
                 state.modelRequired -> OutcomeCard(
                     title = "The recording is saved",
-                    message = state.modelRequiredMessage ?: "Transcribing on this phone needs the offline speech model. Download it, or switch to Internet mode in Settings.",
+                    message = state.modelRequiredMessage ?: "Waiting for Hearing. Add it, or use Internet mode in Settings.",
                     // Always a way to run it again (Internet mode may be on, or a model may have landed).
                     // Shown even when the companion's line carries a fix: that fix is the download, never the retry.
                     primary = "Try again" to onRetry,
-                    secondary = "Get a speech model" to onGetModel
+                    secondary = "Get Hearing" to onGetModel
                 )
                 state.error != null -> OutcomeCard(
                     title = "The recording is saved",

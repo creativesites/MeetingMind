@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -64,7 +65,7 @@ fun AttentionRow(
     ) {
         Box(
             Modifier
-                .size(36.dp)
+                .size(MMSize.minTouch - MM.space.s)
                 .clip(MM.radius.pill)
                 .background(toneColor.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
@@ -78,7 +79,10 @@ fun AttentionRow(
         }
         Spacer(Modifier.width(MM.space.m))
         Column(Modifier.weight(1f)) {
-            Text(text = kindLabel, style = MM.type.overline, color = toneColor)
+            // The section is already titled "Needs you": the row only names a kind that adds something.
+            if (kindLabel.isNotBlank() && !kindLabel.equals("Needs you", ignoreCase = true)) {
+                Text(text = kindLabel, style = MM.type.overline, color = toneColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             Text(
                 text = title,
                 style = MM.type.bodyStrong,
@@ -88,24 +92,36 @@ fun AttentionRow(
             )
             Text(
                 text = subtitle,
-                style = MM.type.secondary,
-                color = colors.inkMuted,
-                maxLines = 2,
+                style = MM.type.caption,
+                color = colors.inkSecondary,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
         Spacer(Modifier.width(MM.space.s))
+        // The verb is a small tonal button, aligned to the right; its target is still 48 dp tall.
         Box(
             Modifier
                 .minimumInteractiveComponentSize()
-                .clickable(onClick = onVerb),
+                .clip(MM.radius.pill)
+                .clickable(role = Role.Button, onClick = onVerb),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = verb,
-                style = MM.type.secondary.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.accent
-            )
+            Box(
+                Modifier
+                    .clip(MM.radius.pill)
+                    .background(toneColor.copy(alpha = 0.12f))
+                    .padding(horizontal = MM.space.m, vertical = MM.space.xs + 2.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = verb,
+                    style = MM.type.caption.copy(fontWeight = FontWeight.SemiBold),
+                    color = toneColor,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
     }
 }

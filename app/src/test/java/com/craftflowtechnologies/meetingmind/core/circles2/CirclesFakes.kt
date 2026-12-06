@@ -22,6 +22,16 @@ class FakeAuth(var uid: String? = "me", var anonymous: Boolean = true) : Circles
         return linkResult
     }
     override suspend fun guestToken(): String? = if (anonymous) uid?.let { "guest:$it" } else null
+    /** Tokens [signInWithRestoreToken] accepted; a "token-for:<uid>" token signs in as that uid. */
+    val restoredWith = mutableListOf<String>()
+    var restoreWorks = true
+    override suspend fun signInWithRestoreToken(token: String): Boolean {
+        authCalls += "restore"
+        if (!restoreWorks) return false
+        restoredWith += token
+        uid = token.removePrefix("token-for:")
+        return true
+    }
     override suspend fun switchToLinkedAccount(): LinkResult {
         authCalls += "switch"
         (switchResult as? LinkResult.Linked)?.let { anonymous = false; linkedEmail = it.email; uid = "other-phone-uid" }
@@ -68,6 +78,14 @@ class FakeApi(override val isConfigured: Boolean = true) : CirclesApi {
         adoptTokens += guestToken
         adoptFailure?.let { calls += "adoptGuestCircles"; return CirclesResult.Err(it) }
         return reply("adoptGuestCircles", adoptMoves)
+    }
+    /** What registerDevice answers, in order (the last repeats), and the ids it was given. */
+    var deviceAnswers: MutableList<DeviceCheck> = mutableListOf(DeviceCheck.Registered)
+    val deviceIds = mutableListOf<DeviceIds>()
+    override suspend fun registerDevice(ids: DeviceIds): CirclesResult<DeviceCheck> {
+        deviceIds += ids
+        val next = if (deviceAnswers.size > 1) deviceAnswers.removeAt(0) else deviceAnswers.first()
+        return reply("registerDevice", next)
     }
     override suspend fun createInvite(circleId: String, expiresInDays: Int, maxUses: Int) = reply("createInvite", Invite("GRACE-7K2Q", null, 50))
     override suspend fun createEmailInvite(circleId: String, email: String, expiresInDays: Int, maxUses: Int) = reply("createEmailInvite", Invite("GRACE-EMAIL", null, maxUses))

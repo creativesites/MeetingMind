@@ -26,6 +26,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import com.craftflowtechnologies.meetingmind.ai.embeddings.EmbeddingEngine
 import com.craftflowtechnologies.meetingmind.ai.embeddings.LocalEmbeddingEngine
 import com.craftflowtechnologies.meetingmind.ai.llm.MediaPipeLanguageModel
+import com.craftflowtechnologies.meetingmind.ai.llm.LocalLanguageModels
 import com.craftflowtechnologies.meetingmind.ai.llm.MeetingIntelligenceEngine
 import com.craftflowtechnologies.meetingmind.ai.llm.RealMeetingIntelligenceEngine
 import com.craftflowtechnologies.meetingmind.ai.modelmanagement.LlmEngineManager
@@ -38,6 +39,8 @@ import com.craftflowtechnologies.meetingmind.core.diagnostics.Breadcrumbs
 import com.craftflowtechnologies.meetingmind.core.model.ModelCapability
 import com.craftflowtechnologies.meetingmind.core.model.ModelTier
 import com.craftflowtechnologies.meetingmind.ai.cloud.GeminiIntelligenceEngine
+import com.craftflowtechnologies.meetingmind.core.usage.ProcessingChoice
+import com.craftflowtechnologies.meetingmind.core.usage.route
 import com.craftflowtechnologies.meetingmind.ai.cloud.GeminiTranscriptionEngine
 import com.craftflowtechnologies.meetingmind.ai.cloud.GeminiCredentialStore
 import com.craftflowtechnologies.meetingmind.ai.cloud.GeminiHttpTransport
@@ -174,19 +177,30 @@ class MeetingProcessingPipeline(
         // explicitly; nothing here can decide on the user's behalf that their audio should leave
         // the device.
         processingProfile: ProcessingProfile = ProcessingProfile.OFFLINE,
+        // The person's pre-flight choice for this meeting (see core/usage/AiRoutingPrefs.kt). Null keeps the
+        // profile's own meaning: CLOUD when processingProfile is INTERNET, PHONE otherwise.
+        processingChoice: ProcessingChoice? = null,
         onProgress: (step: String, percent: Int, stage: ProcessingStage) -> Unit
-    ): MeetingEntity = withContext(Dispatchers.Default) {
+    ): MeetingEntity = LlmEngineManager.retained {
+        // One load of the on-device language model for the whole run: every stage below releases
+        // when it is done, and the hold turns those into a single release at the end.
+        withContext(Dispatchers.Default) {
         Breadcrumbs.log("pipeline", "start: ${totalDurationMs / 1000}s of audio, model $modelId")
+        // Which engine transcribes, and which writes the notes. Cloud only when processingProfile allows it.
+        val route = (processingChoice ?: if (processingProfile == ProcessingProfile.INTERNET) ProcessingChoice.CLOUD else ProcessingChoice.PHONE)
+            .route(cloudAllowed = processingProfile == ProcessingProfile.INTERNET)
+        // Every local stage reads the one decoded copy made here; it is deleted when the run ends.
+        com.craftflowtechnologies.meetingmind.core.audio.PreparedAudio.cacheDir = File(context.cacheDir, "pcm16k")
         val localIntelligenceEngine = if (llmModelId != null) {
             RealMeetingIntelligenceEngine(
-                languageModel = MediaPipeLanguageModel(context, modelStorage, modelId = llmModelId),
+                languageModel = LocalLanguageModels.create(context, modelStorage, llmModelId),
                 contextLengthTokens = ModelCatalog.entries.find { it.id == llmModelId }?.contextLengthTokens
                     ?: DEFAULT_LLM_CONTEXT_TOKENS
             )
         } else {
             intelligenceEngine
         }
-        val effectiveIntelligenceEngine = if (processingProfile == ProcessingProfile.INTERNET) {
+        val effectiveIntelligenceEngine = if (route.writing == ProcessingProfile.INTERNET) {
             // Reasoning follows transcription: an Internet-mode meeting is analysed by the cloud
             // model. It is given the transcript, never the audio — the transcription engine
             // already decided what was said, and a reasoning model re-hearing the recording would
@@ -304,7 +318,8 @@ class MeetingProcessingPipeline(
             var cloudDegradedReason: String? = null
             // Set when the cloud route needed the phone and the phone has no speech model.
             var phoneModelMissing = false
-            var effectiveProfile = if (youtubeParsed != null) ProcessingProfile.INTERNET else processingProfile
+            // YouTube is cloud-only (the video is read by Google), so only an explicit on-phone choice keeps it off.
+            var effectiveProfile = if (youtubeParsed != null && processingChoice != ProcessingChoice.PHONE) ProcessingProfile.INTERNET else route.transcription
             var vadCache: List<com.craftflowtechnologies.meetingmind.ai.transcript.SpeechRegion>? = null
             // Internet mode only means cloud when a key (or the managed route) is actually configured.
             // Without one the cloud is not tried, and the status must not claim that it is.
@@ -329,7 +344,7 @@ class MeetingProcessingPipeline(
                         }
                     }
                 }
-            } else if (processingProfile == ProcessingProfile.INTERNET && !cloudReady) {
+            } else if (route.transcription == ProcessingProfile.INTERNET && !cloudReady) {
                 Breadcrumbs.log("asr", "Internet mode without a Gemini key: transcribing on this phone")
                 updateJob("No Google AI key set — transcribing on this phone...", 30, ProcessingStage.TRANSCRIBING)
                 effectiveProfile = ProcessingProfile.OFFLINE
@@ -495,14 +510,19 @@ class MeetingProcessingPipeline(
                     val needsPhoneModel = phoneModelMissing && youtubeParsed == null
                     val cloudFailed = (cloudReady || youtubeParsed != null) && cloudWords == null && !needsPhoneModel
                     val message = if (needsPhoneModel) {
-                        "Google's AI couldn't finish this recording${cloudDegradedReason?.let { " ($it)" } ?: ""}. " +
-                            "Download an offline speech model to transcribe it on this phone."
+                        // Used up is the common reason: say so, rather than a bare "couldn't finish".
+                        if (com.craftflowtechnologies.meetingmind.ai.cloud.UsageMeter.state.value.atLimit) {
+                            "Your cloud allowance ran out before this one finished. Add Hearing and your phone will finish it."
+                        } else {
+                            "Google's AI couldn't finish this recording${cloudDegradedReason?.let { " ($it)" } ?: ""}. " +
+                                "Add Hearing and your phone will finish it."
+                        }
                     } else if (cloudFailed) {
                         "Google's AI couldn't transcribe this ${if (youtubeParsed != null) "YouTube video" else "recording"}. ${cloudDegradedReason ?: "No reason was given."}"
                     } else asrResult.describeFailure() ?: "Local speech recognition is unavailable."
                     val isCrash = !needsPhoneModel && (asrResult is AiResult.Failed || cloudFailed)
                     updateJob(
-                        step = if (isCrash) "Failed" else "Speech recognition model required",
+                        step = if (isCrash) "Failed" else "Waiting for Hearing",
                         percent = 100,
                         stage = ProcessingStage.FAILED,
                         failed = isCrash,
@@ -689,7 +709,7 @@ class MeetingProcessingPipeline(
                 val footprints = com.craftflowtechnologies.meetingmind.ai.diarization.computeSpeakerTranscriptFootprints(projected)
                 if (com.craftflowtechnologies.meetingmind.ai.diarization.shouldAttemptAiReconciliation(footprints, diarizationStrategy)) {
                     updateJob("Refining speaker labels...", ProcessingProgress.RECONCILE_START, ProcessingStage.DIARIZING)
-                    val merges = resolveSpeakerMerges(projected, processingProfile, totalDurationMs)
+                    val merges = resolveSpeakerMerges(projected, route.writing, totalDurationMs)
                     if (merges.isNotEmpty()) {
                         canonical = CanonicalTranscriptAssembler.assemble(
                             meetingId = meetingId,
@@ -734,7 +754,7 @@ class MeetingProcessingPipeline(
                 cleanupMode = cleanupMode,
                 singleSpeakerMode = expectedSpeakerCount == 1,
                 onStatus = { step -> updateJob(step, if (step.startsWith("Refining")) ProcessingProgress.cleanup(0.5f) else ProcessingProgress.CLEANUP_START, ProcessingStage.CLEANING_TRANSCRIPT) },
-                processingProfile = processingProfile,
+                processingProfile = route.writing,
                 audioDurationMs = totalDurationMs,
                 vocabularyHints = vocabularyHints,
                 recordingTitle = existingMeeting.title,
@@ -966,7 +986,7 @@ class MeetingProcessingPipeline(
                         recordingType = recordingType,
                         segments = diarizedSegments,
                         summary = summary,
-                        processingProfile = processingProfile,
+                        processingProfile = route.writing,
                         notePolishMode = notePolishMode
                     ) { step, percent ->
                         updateJob(step, percent, ProcessingStage.SAVING_RESULTS)
@@ -997,9 +1017,26 @@ class MeetingProcessingPipeline(
                 transcriptionEngine = canonical.metadata.transcriptionEngine,
                 transcriptionModelId = canonical.metadata.transcriptionModelId,
                 processingVersion = canonical.metadata.processingVersion,
-                qualityMetricsJson = quality.toJson()
+                qualityMetricsJson = quality.toJson(
+                    mapOf(
+                        // Which model wrote the notes, and how much of the audio the voice
+                        // detector heard as speech: the two questions every "why are these notes
+                        // bad?" report starts with.
+                        "notesModel" to when {
+                            noSpeech -> null
+                            processingProfile == ProcessingProfile.INTERNET -> "cloud"
+                            else -> llmModelId ?: "default-local"
+                        },
+                        "audioMs" to totalDurationMs,
+                        "vadSpeechMs" to speechRegions.takeIf { it.isNotEmpty() }?.let {
+                            com.craftflowtechnologies.meetingmind.ai.vad.SpeechCoverage.speechMs(it)
+                        }
+                    )
+                )
             )
             meetingDao.updateMeeting(updatedMeeting)
+            // Hand it to the app the person chose, if they turned that on (docs/MEETING_HANDOFF.md).
+            com.craftflowtechnologies.meetingmind.core.integrations.handoff.MeetingHandoffPrefs.autoSendIfEnabled(context, meetingId, recordingType.name)
             // Finished: the resume checkpoint has done its job.
             AsrCheckpointStore(asrCheckpointDir(context)).clear(meetingId)
             com.craftflowtechnologies.meetingmind.ai.transcription.TranscriptionCheckpoints(transcriptionRegionsDir(context)).clear(meetingId)
@@ -1153,6 +1190,9 @@ class MeetingProcessingPipeline(
                 }
             }
             throw e
+        } finally {
+            runCatching { com.craftflowtechnologies.meetingmind.core.audio.PreparedAudio.evict(audioFile) }
+        }
         }
     }
 

@@ -4,44 +4,23 @@
   and are passed in as arguments; never write a price here.
 -->
 <resources>
-    <!-- Under the headline: the free app stays free. -->
-    <string name="paywall_free_stays_free">You can keep using MeetingMind free. This just adds more.</string>
     <string name="paywall_choose_plan">Choose your plan</string>
-    <string name="paywall_show_fewer">Show fewer plans</string>
-    <string name="paywall_view_all">View all plans (including BYOK and Church)</string>
-    <string name="paywall_what_next">What happens next</string>
-    <!-- %1$s: the store's billing period, e.g. "month" or "year". -->
-    <string name="paywall_billed_every">Billed every %1$s</string>
-    <string name="paywall_one_payment">One payment, never renews</string>
-    <!-- %1$d: the store's free-trial length in days. -->
-    <string name="paywall_trial_days">%1$d-day free trial</string>
     <!-- %1$s: the store's price text; %2$s: the billing period, e.g. "month". -->
     <string name="paywall_price_per_period">%1$s / %2$s</string>
-    <string name="paywall_best_value">Best value</string>
-    <string name="paywall_col_free">Free</string>
-    <string name="paywall_col_plan">Plan</string>
-    <string name="paywall_included">Included</string>
-    <string name="paywall_not_included">Not included</string>
-    <string name="paywall_yours_always">Your notes and recordings are yours on every plan, and stay yours if a plan ends.</string>
 
     <!-- %1$s: the plan's name, e.g. "Pro". -->
     <string name="paywall_current_plan">You\'re on %1$s</string>
-    <string name="paywall_no_commitment">No commitment. Cancel any time in Google Play.</string>
     <string name="paywall_change_any_time">Change or cancel any time in Google Play.</string>
     <string name="paywall_continue_free">Continue free</string>
     <string name="paywall_restore">Restore purchases</string>
+    <string name="paywall_redeem_code">Redeem a code</string>
+    <string name="paywall_your_plan">Your plan</string>
+    <string name="paywall_card_lifetime">Lifetime</string>
+    <string name="paywall_pay_once">Pay once</string>
+    <string name="paywall_lifetime_line">Yours for good. No renewals, ever.</string>
     <string name="paywall_manage">Manage</string>
-    <string name="paywall_reset_test_store">Reset test store</string>
     <string name="paywall_terms">Terms</string>
     <string name="paywall_privacy">Privacy</string>
-
-    <!-- Offered once when someone leaves with a yearly plan selected. -->
-    <string name="paywall_exit_title">Not ready for a year?</string>
-    <!-- %1$s: the store's monthly price. -->
-    <string name="paywall_exit_body_price">You can pay monthly instead (%1$s a month), and cancel any time.</string>
-    <string name="paywall_exit_body">You can pay monthly instead, and cancel any time.</string>
-    <string name="paywall_exit_see_monthly">See monthly</string>
-    <string name="paywall_exit_no_thanks">No thanks</string>
 
     <!-- When billing is off in this build. -->
     <string name="paywall_unavailable_title">Plans aren\'t available in this build</string>
@@ -51,4 +30,103 @@
     <!-- The short dialog in front of a paid feature or a limit. -->
     <string name="paywall_upgrade_see_plans">See plans</string>
     <string name="paywall_upgrade_not_now">Not now</string>
+
+    <!-- Trial reminder and payment notice (billing timing, core/billing/TrialReminder.kt). -->
+    <plurals name="trial_reminder_title">
+        <item quantity="one">Your free trial of Pro ends in %1$d day</item>
+        <item quantity="other">Your free trial of Pro ends in %1$d days</item>
+    </plurals>
+    <string name="trial_reminder_body_price">On %1$s, %2$s for the year begins unless you cancel.</string>
+    <string name="trial_reminder_body_no_price">On %1$s, the yearly plan begins unless you cancel.</string>
+    <string name="trial_reminder_action_manage">Manage or cancel</string>
+
+    <!-- Moments (feature/paywall: the first-result card, the allowance sheet, the weekly review line). -->
+    <string name="moment_first_result_title">The first tower on your skyline</string>
+    <string name="moment_first_result_line">With Pro, every meeting does this, and deep synthesis finds what drifts across them.</string>
+    <string name="moment_first_result_see_pro">See what Pro adds</string>
+    <string name="moment_first_result_read_notes">Read my notes</string>
+    <string name="moment_first_result_a11y">Your first notes are ready</string>
+    <plurals name="moment_chip_decisions">
+        <item quantity="one">%1$d decision</item>
+        <item quantity="other">%1$d decisions</item>
+    </plurals>
+    <plurals name="moment_chip_tasks">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
+    <plurals name="moment_chip_promises">
+        <item quantity="one">%1$d promise</item>
+        <item quantity="other">%1$d promises</item>
+    </plurals>
+    <string name="moment_allowance_title">You used this month\'s cloud allowance</string>
+    <!-- %1$s: the day and month, e.g. "1 January". -->
+    <string name="moment_allowance_resets">Resets %1$s</string>
+    <string name="moment_allowance_get_pro_sub">A larger allowance every month</string>
+    <string name="moment_allowance_phone_sub">Free. Works offline, and summaries are shorter.</string>
+    <string name="moment_allowance_wait_sub">Free. Your recordings stay safe until the reset.</string>
+    <string name="moment_allowance_get_pro">Get Pro</string>
+    <string name="moment_allowance_phone">Make notes on this phone</string>
+    <string name="moment_allowance_wait">Wait for the reset</string>
+    <!-- %1$d: how many meetings this week, a real count. -->
+    <string name="moment_weekly_line">What Pro would add this week: follow-ups drafted after your %1$d meetings.</string>
+    <string name="moment_weekly_see_pro">See Pro</string>
+    <string name="moment_weekly_close">Close</string>
+
+    <!-- Part A, the end-of-onboarding offer (feature/onboarding/OnboardingOfferStep.kt). -->
+    <string name="onboarding_offer_title">You\'re set up. How do you want to start?</string>
+    <string name="onboarding_offer_sub">Both work right away. You can change your mind at any time in Settings.</string>
+    <string name="onboarding_offer_free_title">Free</string>
+    <string name="onboarding_offer_free_price">$0, always</string>
+    <string name="onboarding_offer_free_1">Record and make notes</string>
+    <string name="onboarding_offer_free_2">A monthly cloud allowance</string>
+    <string name="onboarding_offer_free_3">Notes stay yours</string>
+    <string name="onboarding_offer_pro_title">Pro</string>
+    <string name="onboarding_offer_pro_trial">%1$d days free</string>
+    <string name="onboarding_offer_pro_monthly">%1$s a month, yearly</string>
+    <string name="onboarding_offer_pro_yearly">%1$s a year</string>
+    <string name="onboarding_offer_pro_1">Deep synthesis across your meetings</string>
+    <string name="onboarding_offer_pro_2">Follow-ups written for you</string>
+    <string name="onboarding_offer_pro_3">Tasks, Notion and Slack</string>
+    <string name="onboarding_offer_start_trial">Start %1$d free days of Pro</string>
+    <string name="onboarding_offer_start_pro">Start with Pro</string>
+    <string name="onboarding_offer_start_free">Start free</string>
+    <string name="onboarding_offer_fine_trial">Then %1$s a year. Reminder on day %2$d. Cancel any time in Google Play.</string>
+    <string name="onboarding_offer_fine_yearly">%1$s a year, renews until you cancel in Google Play.</string>
+
+    <!-- Part B, the trial card and payment banner on Home (feature/today/horizon/HorizonBillingCard.kt). -->
+    <plurals name="billing_trial_days_left">
+        <item quantity="one">%1$d day left of your free trial</item>
+        <item quantity="other">%1$d days left of your free trial</item>
+    </plurals>
+    <string name="billing_trial_progress">%1$d of %2$d days of the trial used</string>
+    <string name="billing_trial_charge">On %1$s, %2$s for the year begins. Cancel before then in Google Play and you pay nothing.</string>
+    <string name="billing_trial_keep">Keep Pro</string>
+    <string name="billing_trial_manage">Manage</string>
+    <string name="billing_payment_problem">There\'s a problem with your payment. Fix it in Google Play to keep Pro.</string>
+    <string name="billing_payment_fix">Fix</string>
+
+    <!-- Paywall redesign (feature/paywall, 2026-12-03). Prices, periods and trial lengths are the store's, passed in as arguments. -->
+    <string name="paywall_brand">MeetingMind Pro</string>
+    <string name="paywall_card_yearly">Yearly</string>
+    <string name="paywall_card_monthly">Monthly</string>
+    <!-- %1$s: the store's yearly price spread over a month, e.g. "$8.33". -->
+    <string name="paywall_price_per_mo">%1$s / mo</string>
+    <string name="paywall_more_plans">More plans: your own key, church, lifetime</string>
+    <string name="paywall_trial_how">How the free trial works</string>
+    <string name="paywall_trial_hide">Hide the trial steps</string>
+    <string name="paywall_feature_see_plans">See plans</string>
+    <string name="paywall_feature_not_now">Not now</string>
+    <string name="paywall_feature_preview_plain">Pro adds this to your recordings. Nothing changes until you use it.</string>
+    <string name="paywall_feature_preview_min">%1$d min</string>
+    <string name="paywall_exit_heading">No problem. Here\'s what stays free.</string>
+    <string name="paywall_exit_keep_free">Keep using free</string>
+    <string name="paywall_all_plans">Every plan</string>
+    <!-- %1$s: the plan's name, e.g. "MeetingMind Pro". -->
+    <string name="paywall_continue_with">Continue with %1$s</string>
+    <!-- %1$s: the store's billing period, e.g. "a year". -->
+    <string name="paywall_row_per">a %1$s</string>
+    <string name="paywall_row_once">once</string>
+    <string name="paywall_welcome_badge">You\'re on Pro</string>
+    <string name="paywall_welcome_title">Thank you! Pro is yours now.</string>
+    <string name="paywall_welcome_back">Back to my notes</string>
 </resources>

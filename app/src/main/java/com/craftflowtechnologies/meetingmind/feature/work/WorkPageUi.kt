@@ -1,6 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.work
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -23,8 +25,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -90,13 +90,13 @@ internal fun WorkPageHeader(
         ScreenHeader(title = "Work", leading = leading) {
             IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, "Search Work", tint = MM.colors.ink) }
             if (onOpenInbox != null) {
-                IconButton(onClick = onOpenInbox) {
-                    if (inboxCount > 0) {
-                        BadgedBox(badge = { Badge(containerColor = MM.colors.accent, contentColor = MM.colors.onAccent) { Text(inboxCount.toString(), style = MM.type.caption) } }) {
-                            Icon(Icons.Rounded.Inbox, "Work Inbox, $inboxCount waiting", tint = MM.colors.ink)
+                // The count sits beside the icon, not on it, so nothing overlaps; the whole action is one 48 dp target.
+                IconButton(onClick = onOpenInbox, modifier = if (inboxCount > 0) Modifier.widthIn(min = MMSize.minTouch) else Modifier) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Inbox, if (inboxCount > 0) "Work Inbox, $inboxCount waiting" else "Work Inbox", tint = MM.colors.ink)
+                        if (inboxCount > 0) {
+                            Text(inboxCount.toString(), style = MM.type.caption, color = MM.colors.accent, modifier = Modifier.padding(start = MM.space.xs))
                         }
-                    } else {
-                        Icon(Icons.Rounded.Inbox, "Work Inbox", tint = MM.colors.ink)
                     }
                 }
             }
@@ -109,6 +109,7 @@ internal fun WorkPageHeader(
                 )
             } else {
                 MenuButton(Icons.Rounded.MoreHoriz, "More", moreActions, tint = MM.colors.ink)
+                com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK, tint = MM.colors.ink)
             }
         }
         Row(
@@ -127,7 +128,7 @@ internal fun WorkPageHeader(
 }
 
 @Composable
-private fun MenuButton(icon: ImageVector, description: String, actions: List<WorkMenuAction>, tint: Color) {
+internal fun MenuButton(icon: ImageVector, description: String, actions: List<WorkMenuAction>, tint: Color) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(icon, description, tint = tint) }
@@ -164,7 +165,10 @@ internal fun WorkTextField(
     clearLabel: String? = null
 ) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = MMSize.minTouch).background(MM.colors.surfaceSunk, MM.radius.small).padding(start = MM.space.m),
+        modifier.fillMaxWidth().heightIn(min = MMSize.minTouch)
+            .background(MM.colors.surface, MM.radius.small)
+            .border(MMSize.hairline, MM.colors.line, MM.radius.small)
+            .padding(start = MM.space.m),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, null, Modifier.size(MMSize.iconSmall), tint = MM.colors.inkMuted)

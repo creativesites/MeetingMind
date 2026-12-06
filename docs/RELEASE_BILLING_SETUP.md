@@ -44,8 +44,17 @@ Two consequences worth knowing before you click anything:
    - `byok_yearly` — $44.99/year
    - `church_monthly` — $49.99/month
    - `church_yearly` — $499.99/year
-   Add a **free trial** offer on `pro_monthly` only if you want the paywall's trial line to show
-   ("7-day free trial" appears only when the store actually returns a trial).
+   **Free trial (launch, decided 2026-12-03).** On the **yearly** base plan of the Pro subscription
+   (`pro_yearly`, the product RevenueCat maps to the `meetingmind_pro` entitlement), add an offer:
+   - Offer id: `free-trial`
+   - Free-trial phase: **14 days**
+   - Eligibility: **new customer acquisition** (people who have never had this subscription)
+   - Activate it. RevenueCat picks the offer up automatically on its next product sync, so no app
+     release is needed. The paywall's trial line shows only when the store actually returns a trial.
+   - The app reminds the person 2 days before the trial ends (`TrialReminder`). Play sends no such reminder.
+   **Grace period and account hold (launch).** On the same subscription, turn on the **grace period**
+   and **account hold** (Monetise → Subscriptions → `pro_yearly`, billing settings). While a payment
+   retries, the app shows a "payment problem" notice (`BillingNotice`) with the Google Play fix.
 4. **One-time product** (Monetise → Products → In-app products) for the lifetime plan, e.g.
    `pro_lifetime`, price as you decide. It is sold through the `lifetime` package.
 5. **License testing**: Settings → License testing → add the Google account(s) you will buy with.

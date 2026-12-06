@@ -137,7 +137,10 @@ fun PersonalHomeScreen(
     /** The journal's kept pages. */
     onOpenJournal: () -> Unit = {},
     /** The app menu button; a slot so screenshot tests can leave it out. */
-    menuButton: @Composable (tint: Color) -> Unit = {}
+    menuButton: @Composable (tint: Color) -> Unit = {},
+    /** The Sanctuary's own pages (rituals, journeys, living journal, keepsakes, privacy): "More in your garden". */
+    places: List<com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenPlace> = emptyList(),
+    onOpenPlace: (com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenPlace) -> Unit = {}
 ) {
     val colors = MM.colors
     val palette = GardenColors.palette(state.phase, colors.isDark)
@@ -172,6 +175,36 @@ fun PersonalHomeScreen(
                 QuietRow(Icons.Outlined.EditNote, stringResource(R.string.journal_home_row), "personal_journal_pages", onOpenJournal)
                 QuietRow(Icons.Outlined.Mic, stringResource(R.string.garden_drop_idea), "personal_capture_idea", onCaptureIdea)
                 QuietRow(Icons.Outlined.PlayCircle, stringResource(R.string.garden_talk_notes), "personal_talk_notes", onTalkNotes)
+            }
+        }
+        if (places.isNotEmpty()) PlacesSection(places, onOpenPlace)
+    }
+}
+
+/** The Sanctuary's pages, kept one tap away under the garden: each opens its own garden page. */
+@Composable
+private fun PlacesSection(
+    places: List<com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenPlace>,
+    onOpenPlace: (com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenPlace) -> Unit
+) {
+    val colors = MM.colors
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            "More in your garden", color = colors.ink, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold,
+            fontSize = 18.sp, modifier = Modifier.padding(start = 6.dp).semantics { heading() }
+        )
+        places.forEach { place ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(20.dp)).background(colors.surface)
+                    .border(1.dp, colors.line, RoundedCornerShape(20.dp))
+                    .clickable(role = Role.Button, onClick = { onOpenPlace(place) })
+                    .padding(horizontal = 18.dp, vertical = 10.dp).testTag("personal_place_${place.name.lowercase()}"),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(place.title, color = colors.ink, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(place.line, color = colors.inkSecondary, fontFamily = InterFamily, fontSize = 13.sp)
+                }
             }
         }
     }

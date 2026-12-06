@@ -22,6 +22,7 @@ class WorkRecentTest {
         assertEquals(WorkRecent.Kind.SAVED, WorkRecent.rowOf(meeting("d", "SAVED"), null, false, now).kind)
         assertEquals(WorkRecent.Kind.NEEDS_YOU, WorkRecent.rowOf(meeting("e", "ERROR"), null, false, now).kind)
         assertEquals(WorkRecent.Kind.NEEDS_YOU, WorkRecent.rowOf(meeting("f", "MODEL_REQUIRED"), null, false, now).kind)
+        assertEquals("Waiting for Hearing · the audio is safe", WorkRecent.rowOf(meeting("f", "MODEL_REQUIRED"), null, false, now).line)
         assertEquals(WorkRecent.Kind.READY, WorkRecent.rowOf(meeting("g", "READY"), null, false, now).kind)
     }
 

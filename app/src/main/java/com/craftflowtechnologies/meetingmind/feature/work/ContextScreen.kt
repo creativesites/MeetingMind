@@ -1,24 +1,26 @@
 package com.craftflowtechnologies.meetingmind.feature.work
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -29,6 +31,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,18 +57,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import com.craftflowtechnologies.meetingmind.BuildConfig
 import com.craftflowtechnologies.meetingmind.ai.assistant.AskScope
 import com.craftflowtechnologies.meetingmind.core.database.ItemEntity
+import com.craftflowtechnologies.meetingmind.core.database.PersonEntity
 import com.craftflowtechnologies.meetingmind.core.model.Note
 import com.craftflowtechnologies.meetingmind.core.model.RecordingType
 import com.craftflowtechnologies.meetingmind.core.model.Workflows
-import com.craftflowtechnologies.meetingmind.core.ui.work.PulseHeaderCard
-import com.craftflowtechnologies.meetingmind.core.ui.work.projectColor
 import com.craftflowtechnologies.meetingmind.core.work.BriefTarget
 import com.craftflowtechnologies.meetingmind.core.work.ContextHeader
 import com.craftflowtechnologies.meetingmind.core.work.ContextRepository
 import com.craftflowtechnologies.meetingmind.core.work.ContextType
-import com.craftflowtechnologies.meetingmind.core.work.Direction
-import com.craftflowtechnologies.meetingmind.core.work.ItemKind
-import com.craftflowtechnologies.meetingmind.core.work.ItemStatus
+import com.craftflowtechnologies.meetingmind.core.work.KanbanBoardData
 import com.craftflowtechnologies.meetingmind.core.work.MemoryHistory
 import com.craftflowtechnologies.meetingmind.core.work.Pulse
 import com.craftflowtechnologies.meetingmind.core.work.SavedFilter
@@ -72,15 +73,20 @@ import com.craftflowtechnologies.meetingmind.core.work.TimelineEntry
 import com.craftflowtechnologies.meetingmind.core.work.WorkPeople
 import com.craftflowtechnologies.meetingmind.core.work.WorkPerson
 import com.craftflowtechnologies.meetingmind.core.work.WorkTask
-import com.craftflowtechnologies.meetingmind.core.work.KanbanBoardData
 import com.craftflowtechnologies.meetingmind.core.work.XRayGraph
-import com.craftflowtechnologies.meetingmind.core.database.PersonEntity
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveChip
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveChipRow
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveChipTone
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AlivePulseStrip
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveSnackbarHost
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveStat
+import com.craftflowtechnologies.meetingmind.feature.work.alive.warmSkyInk
+import com.craftflowtechnologies.meetingmind.feature.work.hub.ProjectStatus
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceBase
+import com.craftflowtechnologies.meetingmind.ui.theme.WorkAliveColors
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import com.craftflowtechnologies.meetingmind.core.work.itemKind
-import com.craftflowtechnologies.meetingmind.core.work.itemStatus
 
 /** What a context page shows beyond the person, organisation or project's own screen. */
 data class ContextState(
@@ -100,11 +106,11 @@ data class ContextState(
 
 /**
  * The tabs of a context page. Each kind has its own set; Kanban and X-Ray stay behind the
- * project-views flag, as before.
+ * project-views flag, as before. The first three show as the segmented control; any more as chips.
  */
 enum class ContextTab(val label: String) {
     OVERVIEW("Overview"), TIMELINE("Timeline"), NOTES("Notes & files"), KANBAN("Kanban"), XRAY("X-Ray"),
-    CONVERSATIONS("Conversations"), PROJECTS("Projects"), HOW_WE_KNOW("How MeetingMind knows"),
+    CONVERSATIONS("Conversations"), PROJECTS("Projects"), HOW_WE_KNOW("How Zuri knows"),
     PEOPLE("People"), HISTORY("History");
 
     companion object {
@@ -153,14 +159,16 @@ internal class PageActions(
     val onWriteNote: () -> Unit,
     val onAddMember: () -> Unit,
     val onRemoveMember: (String) -> Unit,
-    val onToggleMonth: () -> Unit
+    val onToggleMonth: () -> Unit,
+    /** Takes a remembered fact off a person's page. The page offers Undo. */
+    val onForgetFact: (ItemEntity) -> Unit = {}
 )
 
 /**
  * The context page (docs/PLAN_PROFESSIONAL.md D5.2): one layout for a project, a person and an
- * organisation. Identity, then a status line that comes from counts, then the actions (Ask, Brief,
- * Prepare, Record or Message), then the pulse header (You owe, They owe, Open, Decided, Next), then
- * the page's tabs. Ask and Prepare open as full screens over the page.
+ * organisation. The hero (a warm sky with the project's building; a soft hero for a person), the pulse
+ * strip that overlaps it, the actions, then the page's tabs. Ask, Prepare, Brief and Record are wired
+ * as before. Ask and Prepare open as full screens over the page.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -223,6 +231,7 @@ fun ContextScreen(
     var kanbanData by remember { mutableStateOf<KanbanBoardData?>(null) }
     var xrayGraph by remember { mutableStateOf<XRayGraph?>(null) }
     val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(id, tab, kanbanRefresh) {
         when (tab) {
@@ -253,6 +262,77 @@ fun ContextScreen(
             people = orgMembers, person = person, story = story
         )
     }
+
+    // The hero. A project reads from its counts; an organisation and a person from theirs.
+    val projectStatus: ProjectStatus? = page?.takeIf { type == ContextType.PROJECT }?.let { projectStatusFor(it) }
+    val lastMeeting = meetings.maxByOrNull { it.at }
+    val meetingsCount = when (meetings.size) {
+        0 -> "No meetings filed yet"
+        1 -> "1 meeting"
+        else -> "${meetings.size} meetings"
+    }
+    val meetingsPhrase = meetingsCount + (lastMeeting?.let { " · last " + dayLabel(it.at).lowercase() }.orEmpty())
+    val projectSummary = projectStatus?.let { "$meetingsPhrase · ${it.reason}" } ?: meetingsPhrase
+    val projectDetail = projectDetailLine(st?.projectProps)
+    val orgDomains = st?.org?.let { ContextRepository.list(it.domainsJson).joinToString("  ·  ") { d -> "@$d" }.ifBlank { null } }
+    val orgDetail: Pair<String, Boolean> = orgDomains?.let { it to false } ?: ("Add email domains and links" to true)
+    val orgSummary = listOfNotNull(
+        "${orgMembers.size} ${if (orgMembers.size == 1) "person" else "people"}",
+        "${st?.projects?.size ?: 0} ${if ((st?.projects?.size ?: 0) == 1) "project" else "projects"}",
+        statusLine?.reason
+    ).joinToString(" · ")
+    val youN = tasks.count { !it.done && !it.waitingOn }
+    val themN = tasks.count { !it.done && it.waitingOn }
+    val reach = person?.let { (it.emails.take(1) + it.phones.take(1)).joinToString(" · ") }.orEmpty()
+    val meetingsTogether = "${meetings.size} meetings together" +
+        (person?.lastSeenAt?.let { " · last seen " + dayLabel(it).lowercase() }.orEmpty())
+    val theyLabel = if (type == ContextType.PERSON && firstName.isNotBlank()) "$firstName owes" else "they owe"
+    val heroTint = if (type == ContextType.PERSON) MM.colors.ink else warmSkyInk()
+
+    val topBar: @Composable () -> Unit = {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = MM.space.xs, vertical = MM.space.xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = heroTint) }
+            Spacer(Modifier.weight(1f))
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More", tint = heroTint) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; renaming = true })
+                    when (type) {
+                        ContextType.PROJECT -> {
+                            listOf("Active", "On hold", "Done").filter { it != project?.status }.forEach { s ->
+                                DropdownMenuItem(text = { Text("Mark $s") }, onClick = { menu = false; project?.let { viewModel.updateProject(it, status = s) } })
+                            }
+                            DropdownMenuItem(text = { Text("Project details") }, onClick = { menu = false; detailsOpen = true })
+                        }
+                        ContextType.PERSON -> {
+                            DropdownMenuItem(text = { Text("Email or phone") }, onClick = { menu = false; contactOpen = true })
+                            DropdownMenuItem(text = { Text(settings.terms.organisation) }, onClick = { menu = false; orgOpen = true })
+                            DropdownMenuItem(text = { Text("Same person as…") }, onClick = { menu = false; merging = true })
+                        }
+                        ContextType.ORG -> DropdownMenuItem(text = { Text("About and links") }, onClick = { menu = false; detailsOpen = true })
+                    }
+                    if (type != ContextType.ORG) {
+                        DropdownMenuItem(
+                            text = { Text(if (confidential) "Not confidential" else "Confidential — keep on this phone") },
+                            onClick = {
+                                menu = false
+                                project?.let { viewModel.updateProject(it, confidential = !it.confidential) }
+                                person?.let { viewModel.updatePerson(it.copy(confidential = !it.confidential)) }
+                            }
+                        )
+                    }
+                    if (type == ContextType.PERSON) {
+                        DropdownMenuItem(text = { Text("Remove…") }, onClick = { menu = false; removing = true })
+                    }
+                }
+            }
+            com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK, tint = heroTint)
+        }
+    }
+
     val actions = PageActions(
         onOpenMeeting = onOpenMeeting,
         onOpenNote = onOpenNote,
@@ -266,154 +346,93 @@ fun ContextScreen(
         onWriteNote = { writePicker = true },
         onAddMember = { addingMember = true },
         onRemoveMember = { pid -> scope.launch { viewModel.context.removeMember(id, pid) } },
-        onToggleMonth = { monthOnly = !monthOnly }
+        onToggleMonth = { monthOnly = !monthOnly },
+        onForgetFact = { fact ->
+            scope.launch {
+                pageVm.forgetFact(fact)
+                val result = snackbar.showSnackbar(message = "Forgotten. Zuri will not use it again.", actionLabel = "Undo")
+                if (result == SnackbarResult.ActionPerformed) pageVm.restoreFact(fact)
+            }
+        }
     )
 
-    Scaffold(containerColor = SurfaceBase) { padding ->
+    // A person's round actions: Message nudges the first thing they owe (or opens how to reach them).
+    val personActions: @Composable RowScope.() -> Unit = {
+        AliveRoundAction("Message", Icons.AutoMirrored.Filled.Send) {
+            val waiting = tasks.firstOrNull { it.waitingOn && !it.done }
+            nudging = waiting
+            if (waiting == null) contactOpen = true
+        }
+        AliveRoundAction("Brief", Icons.Filled.Description) { onOpenBrief(briefTarget(type, id)) }
+        AliveRoundAction("Prepare", Icons.Filled.Event) { overlay = ContextOverlay.PREPARE }
+        AliveRoundAction("Ask", Icons.Filled.Search) { overlay = ContextOverlay.ASK }
+    }
+
+    Scaffold(containerColor = SurfaceBase, snackbarHost = { AliveSnackbarHost(snackbar) }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding).testTag("context_page"), contentPadding = PaddingValues(bottom = 48.dp)) {
-            item(key = "ctx-top") {
-                Row(
-                    Modifier.fillMaxWidth().statusBarsPadding().padding(start = MM.space.xs, end = MM.space.xs, top = MM.space.xs),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.ink) }
-                    Spacer(Modifier.weight(1f))
-                    Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More", tint = MM.colors.inkSecondary) }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; renaming = true })
-                            when (type) {
-                                ContextType.PROJECT -> {
-                                    listOf("Active", "On hold", "Done").filter { it != project?.status }.forEach { s ->
-                                        DropdownMenuItem(text = { Text("Mark $s") }, onClick = { menu = false; project?.let { viewModel.updateProject(it, status = s) } })
-                                    }
-                                    DropdownMenuItem(text = { Text("Project details") }, onClick = { menu = false; detailsOpen = true })
-                                }
-                                ContextType.PERSON -> {
-                                    DropdownMenuItem(text = { Text("Email or phone") }, onClick = { menu = false; contactOpen = true })
-                                    DropdownMenuItem(text = { Text(settings.terms.organisation) }, onClick = { menu = false; orgOpen = true })
-                                    DropdownMenuItem(text = { Text("Same person as…") }, onClick = { menu = false; merging = true })
-                                }
-                                ContextType.ORG -> DropdownMenuItem(text = { Text("About and links") }, onClick = { menu = false; detailsOpen = true })
-                            }
-                            if (type != ContextType.ORG) {
-                                DropdownMenuItem(
-                                    text = { Text(if (confidential) "Not confidential" else "Confidential — keep on this phone") },
-                                    onClick = {
-                                        menu = false
-                                        project?.let { viewModel.updateProject(it, confidential = !it.confidential) }
-                                        person?.let { viewModel.updatePerson(it.copy(confidential = !it.confidential)) }
-                                    }
-                                )
-                            }
-                            if (type == ContextType.PERSON) {
-                                DropdownMenuItem(text = { Text("Remove…") }, onClick = { menu = false; removing = true })
-                            }
-                        }
-                    }
-                }
-            }
-
-            item(key = "ctx-identity") {
-                val p = person
-                Row(Modifier.fillMaxWidth().padding(horizontal = MM.space.l).padding(top = MM.space.s), verticalAlignment = Alignment.CenterVertically) {
-                    when {
-                        type == ContextType.PERSON && p != null -> PersonAvatar(p, 56.dp)
-                        type == ContextType.PROJECT -> Avatar(initialsOf(name), 56.dp, projectColor(id))
-                        else -> Avatar(initialsOf(name), 56.dp, MM.colors.accent)
-                    }
-                    Column(Modifier.weight(1f).padding(start = MM.space.m)) {
-                        val overline = when (type) {
-                            ContextType.PROJECT -> settings.terms.project.uppercase() + " · " + (project?.status.orEmpty().uppercase()) +
-                                if (confidential) " · CONFIDENTIAL" else ""
-                            ContextType.ORG -> settings.terms.organisation.uppercase()
-                            ContextType.PERSON -> "PERSON"
-                        }
-                        Text(overline.trim(' ', '·'), style = MM.type.overline, color = MM.colors.inkMuted)
-                        Text(
-                            name.ifBlank { askLabelFor(type) },
-                            style = MM.type.title,
-                            color = MM.colors.ink,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        val sub = when (type) {
-                            ContextType.PERSON -> p?.role
-                            ContextType.PROJECT -> null
-                            ContextType.ORG -> st?.org?.domainsJson?.let { ContextRepository.list(it).joinToString("  ·  ") { d -> "@$d" }.ifBlank { null } }
-                        }
-                        sub?.let { Text(it, style = MM.type.secondary, color = MM.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        if (orgId != null && orgName != null && type != ContextType.ORG) {
-                            Text(
-                                orgName,
-                                style = MM.type.secondary,
-                                color = MM.colors.accent,
-                                modifier = Modifier.padding(top = MM.space.xs).clickable { onOpenContext(ContextType.ORG, orgId) }
-                            )
-                        }
-                        if (type == ContextType.PERSON) {
-                            val reach = p?.let { (it.emails.take(1) + it.phones.take(1)).joinToString(" · ") }.orEmpty()
-                            Text(
-                                reach.ifBlank { "Add email or phone" },
-                                style = MM.type.caption,
-                                color = if (reach.isBlank()) MM.colors.accent else MM.colors.inkMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = MM.space.xs).clickable { contactOpen = true }
-                            )
-                        }
-                        if (type == ContextType.PROJECT) {
-                            val line = projectDetailLine(st?.projectProps)
-                            Text(
-                                line.first,
-                                style = MM.type.caption,
-                                color = if (line.second) MM.colors.accent else MM.colors.inkMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = MM.space.xs).clickable { detailsOpen = true }
-                            )
-                        }
-                    }
-                }
-            }
-
-            val orgAbout = st?.org?.description
-            if (type == ContextType.ORG && !orgAbout.isNullOrBlank()) {
-                item(key = "ctx-about") {
-                    Text(
-                        orgAbout,
-                        style = MM.type.secondary,
-                        color = MM.colors.inkSecondary,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = MM.space.l).padding(top = MM.space.s).clickable { detailsOpen = true }
+            item(key = "ctx-hero") {
+                when (type) {
+                    ContextType.PROJECT -> AliveProjectHero(
+                        topBar = topBar,
+                        page = page,
+                        name = name.ifBlank { askLabelFor(type) },
+                        orgName = orgName,
+                        colorId = id,
+                        status = projectStatus,
+                        summary = projectSummary,
+                        detail = projectDetail,
+                        onDetail = { detailsOpen = true }
+                    )
+                    ContextType.ORG -> AliveSkyHero(
+                        topBar = topBar,
+                        eyebrow = settings.terms.organisation,
+                        title = name.ifBlank { askLabelFor(type) },
+                        pill = null,
+                        summary = orgSummary,
+                        detail = orgDetail,
+                        onDetail = { detailsOpen = true }
+                    )
+                    ContextType.PERSON -> AlivePersonHero(
+                        topBar = topBar,
+                        name = name,
+                        roleLine = person?.role?.takeIf { it.isNotBlank() },
+                        orgName = orgName,
+                        onOrg = { orgId?.let { onOpenContext(ContextType.ORG, it) } },
+                        meetingsLine = meetingsTogether,
+                        reach = reach.ifBlank { "Add email or phone" },
+                        reachNeedsSetting = reach.isBlank(),
+                        onReach = { contactOpen = true },
+                        youOwe = youN,
+                        theyOwe = themN,
+                        actions = personActions
                     )
                 }
             }
 
-            statusLine?.let { s ->
-                item(key = "ctx-status") {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = MM.space.l).padding(top = MM.space.m).testTag("context_status"), verticalAlignment = Alignment.CenterVertically) {
-                        StatusPill(s.attention, s.label)
-                        Spacer(Modifier.width(MM.space.s))
-                        Text(s.reason, style = MM.type.secondary, color = MM.colors.inkSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    }
+            header?.let { h ->
+                item(key = "ctx-pulse") {
+                    AlivePulseStrip(
+                        stats = listOf(
+                            AliveStat(h.youOwe.toString(), "you owe", MM.colors.accent),
+                            AliveStat(h.theyOwe.toString(), theyLabel, WorkAliveColors.KindTheyOwe),
+                            AliveStat(h.open.toString(), "still open"),
+                            AliveStat(h.decided.toString(), "decided", WorkAliveColors.KindDecision),
+                            AliveStat(h.nextAt?.let { Pulse.shortDate(it) } ?: "None", "next")
+                        ),
+                        modifier = Modifier.offset(y = (-22).dp).testTag("context_pulse")
+                    )
                 }
             }
 
-            item(key = "ctx-actions") {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = MM.space.m).horizontalScroll(rememberScrollState()).padding(horizontal = MM.space.l),
-                    horizontalArrangement = Arrangement.spacedBy(MM.space.s)
-                ) {
-                    Chip("Ask", selected = true, color = MM.colors.accent) { overlay = ContextOverlay.ASK }
-                    Chip(if (confidential) "Brief (on this phone)" else "Brief") { onOpenBrief(briefTarget(type, id)) }
-                    Chip("Prepare next") { overlay = ContextOverlay.PREPARE }
-                    if (type == ContextType.PROJECT) Chip("Record") { recordPicker = true }
-                    if (type == ContextType.PERSON) Chip("Message") {
-                        // Nudge the first thing they owe; with nothing waiting, reach them by email or phone.
-                        val waiting = tasks.firstOrNull { it.waitingOn && !it.done }
-                        nudging = waiting
-                        if (waiting == null) contactOpen = true
-                    }
+            if (type != ContextType.PERSON) item(key = "ctx-actions") {
+                AliveChipRow(Modifier.padding(top = 14.dp)) {
+                    AliveChip("Ask", onClick = { overlay = ContextOverlay.ASK }, tone = AliveChipTone.ACCENT)
+                    AliveChip(if (confidential) "Brief (on this phone)" else "Brief", onClick = { onOpenBrief(briefTarget(type, id)) })
+                    AliveChip("Prepare next", onClick = { overlay = ContextOverlay.PREPARE })
+                    if (type == ContextType.PROJECT) AliveChip(
+                        "Record", onClick = { recordPicker = true },
+                        tone = AliveChipTone.RECORD, dot = WorkAliveColors.OnScene
+                    )
                 }
             }
 
@@ -459,31 +478,20 @@ fun ContextScreen(
                 }
             }
 
-            if (header != null) {
-                item(key = "ctx-pulse") {
-                    val rows = pulseRowsFor(type, header, items, firstName)
-                    PulseHeaderCard(rows = rows, modifier = Modifier.padding(horizontal = MM.space.l).padding(top = MM.space.m).testTag("context_pulse"))
-                }
-            }
+            if (type == ContextType.PERSON && page != null) item(key = "ctx-between") { AlivePersonBetween(page, actions) }
 
             item(key = "ctx-tabs") {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = MM.space.l).horizontalScroll(rememberScrollState()).padding(horizontal = MM.space.l),
-                    horizontalArrangement = Arrangement.spacedBy(MM.space.s)
-                ) {
-                    tabs.forEach { t ->
-                        val label = if (t == ContextTab.HOW_WE_KNOW && firstName.isNotBlank()) "How MeetingMind knows $firstName" else t.label
-                        Chip(label, selected = tab == t, color = MM.colors.ink) { tab = t }
-                    }
+                Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                    AliveTabBar(tabs = tabs, selected = tab, onSelect = { tab = it })
                 }
             }
             if (BuildConfig.FEATURE_SAVED_VIEWS) item(key = "ctx-saved") { SavedFilterRow { savedFilter = it } }
 
             if (page != null) {
                 when (tab) {
-                    ContextTab.OVERVIEW -> projectOverviewItems(page, actions)
-                    ContextTab.TIMELINE -> timelineItems(page, actions)
-                    ContextTab.NOTES -> projectNotesItems(page, actions)
+                    ContextTab.OVERVIEW -> aliveProjectOverview(page, actions)
+                    ContextTab.TIMELINE -> aliveProjectTimeline(page, actions)
+                    ContextTab.NOTES -> aliveProjectNotes(page, actions)
                     ContextTab.KANBAN -> item(key = "ctx-kanban") {
                         val data = kanbanData
                         if (data != null) {
@@ -503,11 +511,11 @@ fun ContextScreen(
                         if (graph != null) XRayView(graph = graph)
                         else Text("Assembling X-Ray entity graph...", style = MM.type.secondary, color = MM.colors.inkMuted, modifier = Modifier.padding(MM.space.l))
                     }
-                    ContextTab.CONVERSATIONS -> personConversationsItems(page, actions)
-                    ContextTab.PROJECTS -> projectsListItems(page, actions)
-                    ContextTab.HOW_WE_KNOW -> personHowWeKnowItems(page, actions)
-                    ContextTab.PEOPLE -> orgPeopleItems(page, actions)
-                    ContextTab.HISTORY -> orgHistoryItems(page, actions)
+                    ContextTab.CONVERSATIONS -> alivePersonConversations(page, actions)
+                    ContextTab.PROJECTS -> aliveProjectRows(page, actions)
+                    ContextTab.HOW_WE_KNOW -> alivePersonKnows(page, actions)
+                    ContextTab.PEOPLE -> aliveOrgPeople(page, actions)
+                    ContextTab.HISTORY -> aliveOrgHistory(page, actions)
                 }
             }
         }
@@ -666,63 +674,6 @@ internal fun WorkNoteRow(note: Note, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun StatusPill(attention: Boolean, label: String) {
-    Surface(color = MM.colors.surfaceSunk, shape = MM.radius.pill) {
-        Text(
-            label,
-            style = MM.type.caption,
-            color = if (attention) MM.colors.warning else MM.colors.success,
-            modifier = Modifier.padding(horizontal = MM.space.s, vertical = MM.space.xs)
-        )
-    }
-}
-
-/** The value of one pulse row: a count, and the first thing behind it. */
-@Composable
-private fun PulseValue(count: Int, detail: String?) {
-    Text(
-        text = when {
-            count == 0 -> "Nothing"
-            detail == null -> "$count"
-            else -> "$count · $detail"
-        },
-        style = MM.type.secondary,
-        color = MM.colors.ink,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis
-    )
-}
-
-/**
- * The five pulse rows. Counts come from the header; the detail is the first item behind each count,
- * so the header never shows a number it cannot explain.
- */
-private fun pulseRowsFor(type: ContextType, header: ContextHeader, items: List<ItemEntity>, firstName: String): List<Pair<String, @Composable () -> Unit>> {
-    val mine = items.filter { it.itemKind == ItemKind.COMMITMENT && it.direction == Direction.MINE.name && ContextStatus.isOpen(it.itemStatus) }
-        .sortedBy { it.dueAt ?: Long.MAX_VALUE }
-    val theirs = items.filter { it.itemKind == ItemKind.COMMITMENT && it.direction == Direction.THEIRS.name && ContextStatus.isOpen(it.itemStatus) }
-        .sortedBy { it.dueAt ?: Long.MAX_VALUE }
-    val open = items.filter { it.itemKind != ItemKind.COMMITMENT && ContextStatus.isOpen(it.itemStatus) }
-    val decided = items.filter { it.itemKind == ItemKind.DECISION && it.itemStatus == ItemStatus.ACTIVE }.maxByOrNull { it.createdAt }
-    val youOwe: @Composable () -> Unit = { PulseValue(header.youOwe, mine.firstOrNull()?.text) }
-    val theyOwe: @Composable () -> Unit = { PulseValue(header.theyOwe, theirs.firstOrNull()?.text) }
-    val openValue: @Composable () -> Unit = { PulseValue(header.open, open.firstOrNull()?.text) }
-    val decidedValue: @Composable () -> Unit = { PulseValue(header.decided, decided?.text) }
-    val next: @Composable () -> Unit = {
-        val nextText = header.next?.let { n -> header.nextAt?.let { "$n · ${Pulse.shortDate(it)}" } ?: n }
-        Text(nextText ?: "Nothing dated", style = MM.type.secondary, color = MM.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
-    val theyLabel = if (type == ContextType.PERSON && firstName.isNotBlank()) "$firstName owes" else "They owe"
-    return listOf(
-        "You owe" to youOwe,
-        theyLabel to theyOwe,
-        "Open" to openValue,
-        "Decided" to decidedValue,
-        "Next" to next
-    )
-}
-
 /** The status and dates of a project, and whether they are set yet (so the line can ask for them). */
 private fun projectDetailLine(propsJson: String?): Pair<String, Boolean> {
     val json = runCatching { JSONObject(propsJson.orEmpty()) }.getOrDefault(JSONObject())
@@ -731,16 +682,13 @@ private fun projectDetailLine(propsJson: String?): Pair<String, Boolean> {
     return if (parts.isEmpty()) "Add status and dates" to true else parts.joinToString("  ·  ") to false
 }
 
-private fun initialsOf(name: String): String =
-    name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
-
-private fun briefTarget(type: ContextType, id: String) = when (type) {
+internal fun briefTarget(type: ContextType, id: String) = when (type) {
     ContextType.PROJECT -> BriefTarget.forProject(id)
     ContextType.ORG -> BriefTarget.forClient(id)
     ContextType.PERSON -> BriefTarget.forPerson(id)
 }
 
-private fun askLabelFor(type: ContextType) = when (type) {
+internal fun askLabelFor(type: ContextType) = when (type) {
     ContextType.PROJECT -> "This project"
     ContextType.ORG -> "This organisation"
     ContextType.PERSON -> "This person"

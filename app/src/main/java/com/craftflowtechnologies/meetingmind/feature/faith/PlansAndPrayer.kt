@@ -523,6 +523,7 @@ private fun Header(title: String, onBack: () -> Unit, actions: @Composable () ->
             modifier = Modifier.weight(1f).semantics { heading() }
         )
         actions()
+        com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.FAITH)
     }
 }
 

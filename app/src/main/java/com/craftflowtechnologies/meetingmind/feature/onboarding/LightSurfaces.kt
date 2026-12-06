@@ -93,7 +93,7 @@ fun AlwaysLight(content: @Composable () -> Unit) {
     val appearance = LocalAppearance.current
     val textScale = LocalMMTextScale.current
     val density = if (LocalMMSpace.current == MMDensity.Compact.space) MMDensity.Compact else MMDensity.Comfortable
-    LightSystemBars(restoreLightIcons = !outerDark)
+    LightSystemBars(restoreDarkIcons = !outerDark)
     // The outer theme has already applied the person's text size to the font scale: don't apply it twice.
     MeetMindTheme(
         darkTheme = false,
@@ -105,20 +105,25 @@ fun AlwaysLight(content: @Composable () -> Unit) {
     }
 }
 
-/** Dark bar icons while shown; on leaving, the icons the app's own theme uses ([restoreLightIcons]). */
+/**
+ * Dark bar icons while shown; on leaving, the icons the app's own theme uses: dark icons for a light
+ * app theme ([restoreDarkIcons] true), light icons for a dark one.
+ */
 @Composable
-private fun LightSystemBars(restoreLightIcons: Boolean) {
+private fun LightSystemBars(restoreDarkIcons: Boolean) {
     val view = LocalView.current
     if (view.isInEditMode) return
-    val restore by rememberUpdatedState(restoreLightIcons)
+    val restore by rememberUpdatedState(restoreDarkIcons)
     // The activity restyles its bars when the app theme changes; run after it so the light screen keeps dark icons.
-    LaunchedEffect(restoreLightIcons) {
+    LaunchedEffect(restoreDarkIcons) {
         withFrameNanos { }
         view.barController()?.useDarkIcons(true)
     }
     DisposableEffect(view) {
         view.barController()?.useDarkIcons(true)
-        onDispose { view.barController()?.useDarkIcons(!restore) }
+        // Was useDarkIcons(!restore): after the paywall or onboarding closed, a light app got white
+        // icons on its light screens, so the clock and battery vanished.
+        onDispose { view.barController()?.useDarkIcons(restore) }
     }
 }
 

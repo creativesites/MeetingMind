@@ -72,7 +72,7 @@ internal object SseStreamReader {
                     val id = fc.optString("id").takeIf { it.isNotBlank() }
                     calls += GeminiFunctionCall(name = name, argsJson = args, id = id)
                 }
-                continue
+                // A part can carry text alongside the call; that text is still part of the answer.
             }
             val t = part.optString("text")
             if (t.isNotEmpty()) {

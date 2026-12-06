@@ -165,22 +165,39 @@ class LearningAiAndBuilderTest {
                   "prompt": "What is the net ATP yield per glucose molecule during glycolysis?",
                   "answer": "Net 2 ATP",
                   "type": "RECALL",
-                  "concept": "Glycolysis"
+                  "concept": "Glycolysis",
+                  "quote": "Glycolysis nets 2 ATP",
+                  "timeSec": 120
                 },
                 {
                   "prompt": "Where do the reactions of the Krebs Cycle take place?",
                   "answer": "In the mitochondrial matrix",
                   "type": "APPLICATION",
-                  "conceptId": "Krebs Cycle"
+                  "conceptId": "Krebs Cycle",
+                  "quote": "takes place in the mitochondrial matrix",
+                  "timeSec": 300
                 },
                 {
                   "prompt": "How does ATP synthase generate ATP?",
                   "answer": "Driven by proton gradient created by Electron Transport Chain",
-                  "type": "WORKED_PROBLEM"
+                  "type": "WORKED_PROBLEM",
+                  "quote": "driven by the proton gradient",
+                  "timeSec": 400,
+                  "steps": ["Electron transport builds a proton gradient", "ATP synthase lets protons flow back and makes ATP"]
                 },
                 {
-                  "prompt": "General recall check without matching title words",
-                  "answer": "Standard review response"
+                  "prompt": "Why is glycolysis in the cytoplasm rather than the mitochondria?",
+                  "answer": "It needs no oxygen, so it runs in the cytoplasm",
+                  "type": "EXPLAIN_WHY",
+                  "quote": "glycolysis occurs in the cytoplasm",
+                  "timeSec": 450
+                },
+                {
+                  "prompt": "Why does the electron transport chain need oxygen?",
+                  "answer": "Oxygen accepts the electrons at the end of the chain",
+                  "type": "EXPLAIN_WHY",
+                  "quote": "the electron transport chain needs oxygen",
+                  "timeSec": 500
                 }
               ],
               "examHints": ["Midterm frequently asks about ATP yield in glycolysis"],
@@ -199,8 +216,10 @@ class LearningAiAndBuilderTest {
                 id = "seg_1",
                 meetingId = "meet_bio_1",
                 startMs = 0,
-                endMs = 5000,
-                text = "Today we discuss cellular respiration starting with glycolysis."
+                endMs = 600_000,
+                text = "Today we discuss cellular respiration starting with glycolysis. Glycolysis nets 2 ATP per glucose. " +
+                    "The Krebs cycle takes place in the mitochondrial matrix. ATP synthase is driven by the proton gradient. " +
+                    "Glycolysis occurs in the cytoplasm. The electron transport chain needs oxygen."
             )
         )
 
@@ -214,7 +233,9 @@ class LearningAiAndBuilderTest {
 
         assertEquals("Cellular Respiration and Bioenergetics", synthesis.summary)
         assertEquals(3, synthesis.concepts.size)
-        assertEquals(4, synthesis.activities.size)
+        // Every question carries its quote and time from the transcript. The generic "General recall check" card
+        // from the old fixture has no lecture evidence, so the validator drops it.
+        assertEquals(5, synthesis.activities.size)
 
         val glycolysis = synthesis.concepts[0]
         val krebs = synthesis.concepts[1]
@@ -247,10 +268,11 @@ class LearningAiAndBuilderTest {
         assertEquals(etc.id, q3.conceptId)
         assertEquals(LearningActivityType.WORKED_PROBLEM, q3.type)
 
-        // Question 4: safe defaults when fields omitted; falls back to first concept
+        // Question 4: matched to Glycolysis by the concept name in the prompt
         val q4 = synthesis.activities[3]
         assertEquals(glycolysis.id, q4.conceptId)
-        assertEquals(LearningActivityType.RECALL, q4.type)
+        assertEquals(LearningActivityType.EXPLAIN_WHY, q4.type)
+        assertEquals(450_000L, q4.extras.sourceMs)
 
         assertEquals(1, synthesis.examHints.size)
         assertTrue(synthesis.examHints.first().contains("ATP yield"))

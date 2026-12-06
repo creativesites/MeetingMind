@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work redesign: build notes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.mm-card{padding:22px 24px;border-radius:24px;box-sizing:border-box}
+.mm-h{margin:0 0 14px;font:700 13px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+.mm-row{display:grid;grid-template-columns:150px 1fr 18px 1fr;gap:10px;align-items:start;padding:10px 0}
+.mm-code{font:500 12px/1.5 'JetBrains Mono',ui-monospace,monospace}
+</style>
+</helmet>
+<div style="width: 1396px; height: 1180px; box-sizing: border-box; padding: 40px; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <header style="display: flex; align-items: flex-end; gap: 24px">
+    <div style="flex: 1">
+      <div style="font: 700 12px Inter, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: {{accentText}}">Work, alive · build notes</div>
+      <h1 style="margin: 6px 0 0; font: 700 40px/1.05 Outfit, sans-serif">Your day as a skyline</h1>
+      <p style="margin: 10px 0 0; max-width: 760px; font: 500 16px/1.55 Inter, sans-serif; color: {{t.muted}}">Meetings are towers, projects are buildings, a person is a balance. One picture runs through every Work page, so you can read your day before you read a word. Same tokens, type and Zuri as Horizon.</p>
+    </div>
+    <div style="display: flex; gap: 10px">
+      <sc-for list="{{swatches}}" as="s" hint-placeholder-count="6"><div style="text-align: center"><span style="{{s.chip}}"></span><div style="margin-top: 6px; font: 600 11px Inter, sans-serif; color: {{t.muted}}">{{s.label}}</div></div></sc-for>
+    </div>
+  </header>
+
+  <div style="margin-top: 28px; display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px">
+    <section class="mm-card" style="background: {{t.card}}; border: 1px solid {{t.line}}; grid-row: span 2">
+      <h2 class="mm-h" style="color: {{t.muted}}">What changes</h2>
+      <sc-for list="{{changes}}" as="c" hint-placeholder-count="10">
+        <div class="mm-row" style="border-top: {{c.divider}}">
+          <span style="font: 700 14px Inter, sans-serif">{{c.page}}</span>
+          <span style="font: 500 13.5px/1.45 Inter, sans-serif; color: {{t.muted}}">{{c.before}}</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{accent}}" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="margin-top: 1px"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+          <span style="font: 600 13.5px/1.45 Inter, sans-serif">{{c.after}}</span>
+        </div>
+      </sc-for>
+    </section>
+
+    <section class="mm-card" style="background: {{t.card}}; border: 1px solid {{t.line}}">
+      <h2 class="mm-h" style="color: {{t.muted}}">Motion and depth</h2>
+      <sc-for list="{{motion}}" as="m" hint-placeholder-count="6">
+        <div style="display: flex; gap: 12px; padding: 9px 0; border-top: {{m.divider}}">
+          <span class="mm-code" style="flex: none; width: 92px; color: {{accentText}}">{{m.ms}}</span>
+          <span style="flex: 1"><span style="display: block; font: 600 13.5px Inter, sans-serif">{{m.what}}</span><span style="display: block; margin-top: 2px; font: 500 12.5px/1.45 Inter, sans-serif; color: {{t.muted}}">{{m.how}}</span></span>
+        </div>
+      </sc-for>
+    </section>
+
+    <section class="mm-card" style="background: {{t.card}}; border: 1px solid {{t.line}}">
+      <h2 class="mm-h" style="color: {{t.muted}}">Rules that hold everywhere</h2>
+      <sc-for list="{{rules}}" as="r" hint-placeholder-count="6">
+        <div style="display: flex; gap: 10px; padding: 7px 0; font: 500 13.5px/1.45 Inter, sans-serif"><span style="flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 4px; background: {{accent}}"></span>{{r}}</div>
+      </sc-for>
+    </section>
+  </div>
+
+  <section class="mm-card" style="margin-top: 20px; background: {{t.card}}; border: 1px solid {{t.line}}">
+    <h2 class="mm-h" style="color: {{t.muted}}">Build map · feature/work</h2>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px">
+      <sc-for list="{{map}}" as="g" hint-placeholder-count="4">
+        <div style="padding: 14px; border-radius: 16px; background: {{t.soft}}">
+          <div style="display: flex; align-items: center; gap: 8px; font: 700 14px Inter, sans-serif"><span style="{{g.dot}}"></span>{{g.title}}</div>
+          <sc-for list="{{g.lines}}" as="l" hint-placeholder-count="4"><div class="mm-code" style="margin-top: 6px; color: {{l.ink}}">{{l.text}}</div></sc-for>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0"},"$preview":{"width":1396,"height":1180}}'>
+class Component extends DCLogic {
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  renderVals() {
+    const dark = (this.props.theme ?? 'light') === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const t = dark
+      ? { bg: '#0F1420', card: '#161E2E', line: '#263247', ink: '#F1F5F9', muted: '#A3B1C6', soft: '#1E293B' }
+      : { bg: '#F4F6FB', card: '#FFFFFF', line: '#E2E8F0', ink: '#0F172A', muted: '#475569', soft: '#EEF2F8' };
+    const accentText = dark ? this.mix(accent, '#FFFFFF', 0.45) : this.mix(accent, '#000000', 0.18);
+    const div = (i) => (i ? '1px solid ' + t.line : '0');
+    const CH = [
+      ['Today', 'ProfessionalHome and WorkPageToday both list the day, in different orders', 'One Today: a skyline hero that changes with the moment (before, live, after, Friday, first day)'],
+      ['Tasks', 'A flat list, with a separate Kanban screen', 'A two-sided ledger, You owe and Owed to you, with a balance beam and Nudge on every late item'],
+      ['Notes', 'Rows of titles and dates', 'Audio cards with waveforms, key moments and decision pills. Failed and processing states built in'],
+      ['Projects', 'Projects only. People and organisations hidden in WorkAll', 'Three tabs: Projects as a city, People with balances, Organisations'],
+      ['Decisions', 'A list pane, no review step', 'To confirm cards (Confirm stamps DECIDED), then an In force timeline that shows what each one replaced'],
+      ['Prepare', 'PrepareScreen and PrepareSheet overlap', 'One screen: last time, who owes what, an agenda you can send, and Record when it starts'],
+      ['Wrap-up', 'A long form of everything found', 'A deck of findings: swipe to keep or drop, Fix for dates, then a lit tower and a follow-up you send'],
+      ['Project', 'Tabs of text and counts', 'A building where each floor is a meeting, a pulse strip, and every summary line linked to its source'],
+      ['Person', 'Contact details first', 'A balance of promises, what you have said together, and what Zuri knows that you can delete'],
+      ['Inbox', 'A list that needs opening one by one', 'Capture tiles, a suggested project on each card, one-tap File with Undo'],
+      ['Ask', 'AskScreen and ScopedAskSheet differ', 'One Ask with scope chips. Numbered citations that play the moment. No source, no answer'],
+      ['Brief', 'Fixed sections', 'Status first, a promises bar, expandable evidence, and a Shape sheet for who it is for'],
+      ['Weekly review', 'A summary to read', 'Your week built as five towers, then Carry, Move to or Drop for each open item'],
+      ['Settings', 'Long form of switches', 'A live preview of Today, your own words for projects and clients, and sections you can reorder']
+    ];
+    const MO = [
+      ['500ms', 'Cards rise in', 'translateY 18 to 0 with fade, staggered 60ms. Off with reduced motion'],
+      ['900ms', 'Towers build', 'scaleY from the ground, 120ms apart. Windows light one by one when a recording is saved'],
+      ['spring', 'Balance beam tilts', 'Rotates 4 degrees per item of difference, capped at 12. Settles with a soft overshoot'],
+      ['drag', 'Wrap-up deck', 'Follows the finger, rotates with distance. Past 90px it keeps or drops with a stamp'],
+      ['350ms', 'Sheets', 'Slide up over a 45 percent scrim. Drag the handle to close'],
+      ['3 levels', 'Depth', 'Sky and city behind, cards above with a soft long shadow, glass Work bar on top']
+    ];
+    const RULES = [
+      'Every fact Zuri shows opens the moment it came from',
+      'Nothing is sent, filed or decided without one tap from you',
+      'Undo on every quick action; a toast says what happened',
+      'Touch targets at least 44 by 44; text contrast AA in both themes',
+      'Project colours stay fixed everywhere a project appears',
+      'One six-item Work bar on every top-level page'
+    ];
+    const MAP = [
+      ['Today and shell', accent, [['WorkPageToday.kt', 'rebuild'], ['ProfessionalHome.kt', 'retire into Today'], ['home/WorkUpNext*.kt', 'merge into moment card'], ['new: WorkSkyline.kt', 'new']]],
+      ['Bar tabs', '#7C5CE0', [['WorkPageTasks.kt', 'ledger'], ['KanbanBoard.kt', 'keep as board view'], ['WorkPageNotes.kt', 'audio cards'], ['WorkPageProjects.kt', '+ People, Orgs'], ['WorkDecisionsPane.kt', 'confirm + timeline']]],
+      ['A meeting', '#E0782F', [['PrepareScreen.kt', 'absorbs PrepareSheet'], ['WrapUpScreen.kt', 'deck'], ['FollowUpSheet.kt', 'keep, restyle'], ['ShareToCircleSheet.kt', 'keep']]],
+      ['Places and desk', '#0E9F8E', [['ProjectScreen.kt', 'tower hero'], ['WorkPersonScreen.kt', 'balance'], ['inbox/*.kt', 'tiles + one-tap'], ['AskScreen.kt', 'absorbs ScopedAskSheet'], ['BriefScreen.kt, WeeklyReviewScreen.kt, WorkSettingsScreen.kt', 'restyle']]]
+    ];
+    const tag = (s) => (s === 'new' || s.startsWith('retire') || s.startsWith('absorbs') ? (dark ? '#FBBF24' : '#B45309') : t.muted);
+    return {
+      t, accent, accentText,
+      swatches: [['#3E6CF0', 'Atlas'], ['#E0782F', 'Kestrel'], ['#7C5CE0', 'Budget'], ['#0E9F8E', 'Hiring'], ['#E11D48', 'Recording'], [accent, 'Accent']].map(([c, label]) => ({ label, chip: 'display:block;width:40px;height:52px;border-radius:6px 6px 2px 2px;background:repeating-linear-gradient(180deg,transparent 0 6px,rgba(255,255,255,.55) 6px 9px) 9px 8px/22px 38px no-repeat,' + c })),
+      changes: CH.map(([page, before, after], i) => ({ page, before, after, divider: div(i) })),
+      motion: MO.map(([ms, what, how], i) => ({ ms, what, how, divider: div(i) })),
+      rules: RULES,
+      map: MAP.map(([title, c, lines]) => ({ title, dot: 'width:10px;height:10px;border-radius:5px;background:' + c,
+        lines: lines.flatMap(([f, s]) => [{ text: f, ink: t.ink }, { text: '  ' + s, ink: tag(s) }]) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

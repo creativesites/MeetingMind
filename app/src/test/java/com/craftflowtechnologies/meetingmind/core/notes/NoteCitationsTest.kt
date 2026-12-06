@@ -54,4 +54,47 @@ class NoteCitationsTest {
         assertTrue(NoteCitations.decode("not json").isEmpty())
         assertTrue(NoteCitations.decode(null).isEmpty())
     }
+
+    private fun seg(n: Int) = TranscriptSegment("g$n", "m1", startMs = n * 1000L, endMs = n * 1000L + 900, text = "word$n")
+    private val lines = ((98..101) + 116 + (129..131)).associateWith { seg(it) }
+
+    @Test fun `a range becomes one moment from its first line to its last`() {
+        val (clean, cites) = NoteCitations.resolve(RichText.plain("God is near [98–101, 116, 129—131]."), lines)
+        assertEquals("God is near.", clean.text)
+        assertEquals(listOf(98, 116, 129), cites.map { it.n })
+        val range = cites.first()
+        assertEquals(98_000L, range.startMs)
+        assertEquals(101_900L, range.endMs)
+        assertEquals("g98", range.segmentId)
+        assertEquals("word98 word99 word100 word101", range.quote)
+        assertEquals(129_000L, cites[2].startMs)
+        assertEquals(131_900L, cites[2].endMs)
+    }
+
+    @Test fun `hyphen, en dash and em dash all make ranges`() {
+        assertEquals(listOf(NoteCitations.Ref(98, 99)), NoteCitations.markers("x [98-99]").single().second)
+        assertEquals(listOf(NoteCitations.Ref(98, 99)), NoteCitations.markers("x [98–99]").single().second)
+        assertEquals(listOf(NoteCitations.Ref(98, 99)), NoteCitations.markers("x [98—99]").single().second)
+        assertEquals(listOf(NoteCitations.Ref(98, 99), NoteCitations.Ref(116, 116)), NoteCitations.markers("x [98-99, 116]").single().second)
+    }
+
+    @Test fun `a range that runs past the transcript ends at its last existing line`() {
+        val (_, cites) = NoteCitations.resolve(RichText.plain("Short [1–5]."), mapOf(1 to seg(1), 2 to seg(2)))
+        assertEquals(1, cites.single().n)
+        assertEquals(2_900L, cites.single().endMs)
+        assertEquals("word1 word2", cites.single().quote)
+    }
+
+    @Test fun `an inverted or over-long range is read as its first line`() {
+        assertEquals(listOf(NoteCitations.Ref(5, 5)), NoteCitations.markers("[5–3]").single().second)
+        assertEquals(listOf(NoteCitations.Ref(1, 1)), NoteCitations.markers("[1–60]").single().second)
+        assertEquals(listOf(NoteCitations.Ref(1, 50)), NoteCitations.markers("[1–50]").single().second)
+    }
+
+    @Test fun `range markers are hidden in old notes and keep the protections`() {
+        val text = "Pray [98–101] and [2] end."
+        val shown = NoteCitations.hidden(text).asReversed().fold(text) { acc, r -> acc.removeRange(r) }
+        assertEquals("Pray and end.", shown)
+        assertTrue(NoteCitations.markers("See [98–101](https://x.y) and a[98–101] and [98–101]: def").isEmpty())
+    }
 }

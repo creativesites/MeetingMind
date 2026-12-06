@@ -241,6 +241,7 @@ private fun TopBar(p: GardenPalette, onBack: () -> Unit, onCaptureIdea: () -> Un
                 color = GardenColors.OnGold, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp
             )
         }
+        com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.PERSONAL, tint = p.ink)
     }
 }
 

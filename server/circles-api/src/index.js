@@ -7,7 +7,7 @@ import { HANDLERS } from "./handlers.js";
 import { reportAiContent } from "./aireport.js";
 import { runDigest } from "./digest.js";
 import { uploadMedia, downloadMedia, uploadAvatar, downloadAvatar, sweepOrphans } from "./media.js";
-import { parseServiceAccount } from "./google.js";
+import { parseServiceAccount, mintCustomToken } from "./google.js";
 
 const MAX_BODY = 32 * 1024;
 // Routes that need no sign-in. Each validates its own body and rate-limits by a keyed hash of the IP.
@@ -50,7 +50,7 @@ export async function handle(request, env, ctxExec, deps = {}) {
   const handler = isPublic ? PUBLIC_HANDLERS[m[1]] : m && Object.hasOwn(HANDLERS, m[1]) ? HANDLERS[m[1]] : null;
   if (request.method !== "POST" || !handler) return err(404, "not_found", "Not found", requestId);
   try {
-    const { uid } = isPublic ? { uid: null } : await (deps.authenticate || authenticate)(request, env);
+    const { uid, claims } = isPublic ? { uid: null, claims: null } : await (deps.authenticate || authenticate)(request, env);
     const len = parseInt(request.headers.get("Content-Length") || "0", 10);
     if (len > MAX_BODY) return err(413, "too_large", "Request too large", requestId);
     const text = await request.text();
@@ -60,7 +60,9 @@ export async function handle(request, env, ctxExec, deps = {}) {
     if (!body || typeof body !== "object" || Array.isArray(body)) return err(400, "bad_request", "Bad JSON", requestId);
     const { db, fcm } = deps.services || services(env);
     const ctx = {
-      env, db, fcm, kv: env.RATE, uid, body, now: new Date(), requestId,
+      env, db, fcm, kv: env.RATE, uid, claims: claims || null, body, now: new Date(), requestId,
+      // registerDevice: a sign-in token for the account this phone belonged to (same uid, so nothing moves).
+      mintToken: deps.mintToken || ((u) => mintCustomToken(env, u)),
       // A second ID token in the body (adoptGuestCircles), checked the same way as the caller's own.
       verifyToken: deps.verifyToken || ((t) => verifyIdToken(t, { projectId: env.FIREBASE_PROJECT_ID, getKey: googleKeyGetter() })),
       ip: request.headers.get("CF-Connecting-IP") || "unknown",

@@ -19,9 +19,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The bar follows the person's spaces (core/navigation/BarConfig.kt, Work spec R2): Today, Notes,
- * New, then two space places, then Settings (founder, 2026-11-18). Replaces TabSlotTest, whose
- * Work-or-Search slot R2 retired.
+ * The bar follows the person's spaces (core/navigation/BarConfig.kt): Today, Notes, New, then a place for
+ * every space the person uses (founder, 2026-12-02), then Settings, always last (founder, 2026-12-03).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -38,12 +37,18 @@ class BottomBarTest {
         }
     }
 
-    @Test fun everySpaceOnShowsWorkAndLearn() {
+    @Test fun everySpaceOnShowsEverySpacePersonalIncluded() {
         show(NotebookSpace.entries.toSet())
-        compose.onNodeWithTag("bottom_nav_work").performClick()
-        compose.onNodeWithTag("bottom_nav_learn").performClick()
-        assertEquals(listOf(BottomNavDestination.WORK, BottomNavDestination.LEARN), tapped)
-        compose.onNodeWithTag("bottom_nav_faith").assertDoesNotExist()
+        listOf("work", "learn", "faith", "personal").forEach { compose.onNodeWithTag("bottom_nav_$it").assertIsDisplayed().performClick() }
+        assertEquals(listOf(BottomNavDestination.WORK, BottomNavDestination.LEARN, BottomNavDestination.FAITH, BottomNavDestination.PERSONAL), tapped)
+        // Settings is always the last place, even with every space on.
+        compose.onNodeWithTag("bottom_nav_settings").assertIsDisplayed()
+    }
+
+    @Test fun threeSpacesStillShowPersonal() {
+        show(setOf(NotebookSpace.WORK, NotebookSpace.LEARNING, NotebookSpace.PERSONAL))
+        compose.onNodeWithTag("bottom_nav_personal").assertIsDisplayed().performClick()
+        assertEquals(listOf(BottomNavDestination.PERSONAL), tapped)
     }
 
     @Test fun faithOnlyGetsFaithAndTasks() {
@@ -84,15 +89,25 @@ class BottomBarTest {
         compose.onNodeWithTag("bottom_nav_work").assertContentDescriptionEquals("Work")
     }
 
-    /** A narrow phone: New drops its label so all six items stay on screen and tappable. */
+    /** A narrow phone: with every space on, all seven items stay on screen and tappable. */
     @Test @Config(qualifiers = "w320dp-h640dp-xhdpi", sdk = [34])
     fun aNarrowPhoneStillShowsEveryItem() {
         show(NotebookSpace.entries.toSet())
-        listOf("home", "notes", "new", "work", "learn", "settings").forEach {
+        listOf("home", "notes", "new", "work", "learn", "faith", "personal", "settings").forEach {
             compose.onNodeWithTag("bottom_nav_$it").assertIsDisplayed()
         }
+        compose.onNodeWithTag("bottom_nav_personal").performClick()
         compose.onNodeWithTag("bottom_nav_settings").performClick()
-        assertEquals(listOf(BottomNavDestination.SETTINGS), tapped)
+        assertEquals(listOf(BottomNavDestination.PERSONAL, BottomNavDestination.SETTINGS), tapped)
+    }
+
+    /** A narrow phone with two spaces keeps Settings as the last place. */
+    @Test @Config(qualifiers = "w320dp-h640dp-xhdpi", sdk = [34])
+    fun aNarrowPhoneWithTwoSpacesKeepsSettings() {
+        show(setOf(NotebookSpace.WORK, NotebookSpace.PERSONAL))
+        listOf("home", "notes", "new", "work", "personal", "settings").forEach {
+            compose.onNodeWithTag("bottom_nav_$it").assertIsDisplayed()
+        }
     }
 
     @Test fun theCurrentSpaceShowsAsTheActiveChip() {

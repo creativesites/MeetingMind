@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work: Wrap up the client call</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.mm-scroll::-webkit-scrollbar,.mm-row::-webkit-scrollbar{display:none}
+.mm-scroll,.mm-row{scrollbar-width:none}
+@keyframes mmRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes mmPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06)}100%{transform:none;opacity:1}}
+.a-rise{animation:mmRise .5s cubic-bezier(.2,.8,.2,1) both}
+.a-pop{animation:mmPop .5s cubic-bezier(.2,.8,.2,1) both}
+.mm-btn{font:600 14px Inter,system-ui,sans-serif;border:0;cursor:pointer;min-height:44px;border-radius:22px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-sizing:border-box}
+.mm-icon{width:44px;height:44px;border-radius:22px;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none}
+.mm-chip{font:600 13px Inter,system-ui,sans-serif;min-height:36px;border-radius:18px;padding:0 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.mm-round{transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.mm-round:hover{transform:scale(1.08)}
+.mm-round:active{transform:scale(.92)}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <header style="padding: 8px 12px 0 8px; display: flex; align-items: center; gap: 4px">
+    <a href="Main.dc.html" class="mm-icon" aria-label="Back to Work" style="color: {{t.ink}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a>
+    <div style="flex: 1; min-width: 0">
+      <div style="font: 700 11px Inter, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: {{accentText}}">Wrap up · today 14:00 · 58 min</div>
+      <h1 style="margin: 1px 0 0; font: 700 22px Outfit, sans-serif">Client call · Kestrel Foods</h1>
+    </div>
+  </header>
+
+  <div class="mm-row" style="display: flex; gap: 8px; overflow-x: auto; padding: 10px 16px 0">
+    <button class="mm-chip" onClick="{{noop}}" style="border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}"><span style="width: 8px; height: 8px; border-radius: 4px; background: #E0782F"></span>Kestrel onboarding · Change</button>
+    <button class="mm-chip" onClick="{{nameThem}}" style="border: 1px solid {{nameBorder}}; background: {{nameBg}}; color: {{nameInk}}">{{nameLabel}}</button>
+    <button class="mm-chip" onClick="{{noop}}" style="border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="#F59E0B" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"></path></svg>3 key moments</button>
+  </div>
+
+  <!-- progress: one segment per finding, in its colour -->
+  <div style="padding: 16px 20px 0">
+    <div style="display: flex; gap: 4px" aria-hidden="true">
+      <sc-for list="{{segs}}" as="s" hint-placeholder-count="7"><span style="{{s}}"></span></sc-for>
+    </div>
+    <div style="margin-top: 8px; display: flex; font: 600 12.5px Inter, sans-serif; color: {{t.muted}}">
+      <span style="flex: 1" role="status">{{progressLine}}</span>
+      <span>Kept <b style="color: {{okInk}}">{{kept}}</b> · Dropped <b style="color: {{t.ink}}">{{dropped}}</b></span>
+    </div>
+  </div>
+
+  <!-- the deck -->
+  <div style="position: absolute; left: 16px; right: 16px; top: 196px; height: 430px">
+    <sc-if value="{{finished}}" hint-placeholder-val="{{ false }}">
+      <div class="a-pop" style="position: absolute; inset: 0; border-radius: 28px; background: {{t.card}}; border: 1px solid {{t.line}}; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; gap: 8px">
+        <dc-import name="Zuri" size="{{ 110 }}" accent="{{accent}}" mood="happy" hint-size="110px,110px"></dc-import>
+        <h2 style="margin: 4px 0 0; font: 700 24px Outfit, sans-serif">All checked</h2>
+        <p style="margin: 0; font: 500 14px/1.5 Inter, sans-serif; color: {{t.muted}}">{{finishLine}}</p>
+        <a href="WrapUpDone.dc.html" class="mm-btn" style="margin-top: 10px; min-height: 52px; padding: 0 28px; border-radius: 26px; background: {{accent}}; color: #FFFFFF; font-size: 15px">Done · save {{kept}}</a>
+        <button class="mm-chip" onClick="{{restart}}" style="border: 0; background: transparent; color: {{t.muted}}">Go through them again</button>
+      </div>
+    </sc-if>
+    <sc-for list="{{deck}}" as="c" hint-placeholder-count="3">
+      <article aria-label="{{c.aria}}" onPointerDown="{{c.down}}" onPointerMove="{{c.move}}" onPointerUp="{{c.up}}" onPointerCancel="{{c.up}}" style="{{c.style}}">
+        <span aria-hidden="true" style="{{c.keepStamp}}">KEEP</span>
+        <span aria-hidden="true" style="{{c.dropStamp}}">DROP</span>
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="{{c.tag}}">{{c.kind}}</span>
+          <span style="flex: 1"></span>
+          <span style="font: 600 12px Inter, sans-serif; color: {{t.muted}}">{{c.pos}}</span>
+        </div>
+        <h2 style="margin: 16px 0 0; font: 700 25px/1.25 Outfit, sans-serif">{{c.title}}</h2>
+        <sc-if value="{{c.unclear}}" hint-placeholder-val="{{ false }}">
+          <p style="margin: 8px 0 0; font: 600 13px Inter, sans-serif; color: {{warnInk}}">Who owes this, and when? It wasn't clear.</p>
+        </sc-if>
+        <div style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px">
+          <sc-for list="{{c.facts}}" as="f" hint-placeholder-count="2">
+            <span style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; background: {{t.soft}}; font: 600 13px Inter, sans-serif">
+              <span style="font-weight: 500; color: {{t.muted}}">{{f.k}}</span>{{f.v}}
+            </span>
+          </sc-for>
+        </div>
+        <blockquote style="margin: 16px 0 0; padding: 12px 14px; border-radius: 16px; background: {{t.soft}}; font: 500 14px/1.5 Inter, sans-serif">“{{c.quote}}”</blockquote>
+        <div style="margin-top: 6px; display: flex; align-items: center; gap: 6px; font: 600 12.5px Inter, sans-serif; color: {{accentText}}">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>{{c.who}} · {{c.at}}
+        </div>
+        <sc-if value="{{c.editing}}" hint-placeholder-val="{{ false }}">
+          <div class="a-rise" style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed {{t.line}}">
+            <div style="font: 700 11px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: {{t.muted}}">When</div>
+            <div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px">
+              <sc-for list="{{dueChips}}" as="d" hint-placeholder-count="5">
+                <button class="mm-chip" aria-pressed="{{d.on}}" onClick="{{d.pick}}" style="{{d.style}}">{{d.label}}</button>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+      </article>
+    </sc-for>
+  </div>
+
+  <!-- three round buttons, for people who'd rather tap than swipe -->
+  <sc-if value="{{notFinished}}" hint-placeholder-val="{{ true }}">
+    <div style="position: absolute; left: 0; right: 0; top: 644px; display: flex; justify-content: center; align-items: center; gap: 22px">
+      <button class="mm-round" aria-label="Drop this one" onClick="{{drop}}" style="width: 64px; height: 64px; border-radius: 32px; border: 1px solid {{t.line}}; background: {{t.card}}; color: {{dangerInk}}; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 24px -16px rgba(15,23,42,.6)">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      </button>
+      <button class="mm-round" aria-label="Fix this one" aria-expanded="{{editingStr}}" onClick="{{edit}}" style="width: 52px; height: 52px; border-radius: 26px; border: 1px solid {{t.line}}; background: {{t.card}}; color: {{t.ink}}; cursor: pointer; display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"></path></svg>
+      </button>
+      <button class="mm-round" aria-label="Keep this one" onClick="{{keep}}" style="width: 64px; height: 64px; border-radius: 32px; border: 0; background: {{okBtn}}; color: #FFFFFF; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 14px 26px -14px {{okBtn}}">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+      </button>
+    </div>
+    <p style="position: absolute; left: 0; right: 0; top: 718px; margin: 0; text-align: center; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">Swipe right to keep, left to drop. Nothing is saved until Done.</p>
+  </sc-if>
+
+  <!-- add what it missed -->
+  <div style="position: absolute; left: 12px; right: 12px; bottom: 18px; display: flex; gap: 8px; align-items: center; padding: 6px 6px 6px 16px; border-radius: 28px; background: {{t.card}}; border: 1px solid {{t.line}}">
+    <label for="miss" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Add a task, decision or question</label>
+    <input id="miss" placeholder="Add something it missed… end with ? for a question" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: {{t.ink}}; font: 500 14px Inter, sans-serif; min-height: 44px">
+    <button class="mm-btn" onClick="{{noop}}" style="min-height: 44px; padding: 0 16px; background: {{t.soft}}; color: {{t.ink}}">Add</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0"},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { idx: 0, verdicts: {}, dx: 0, dragging: false, leaving: 0, editing: false, due: {}, named: false }; }
+  componentWillUnmount() { clearTimeout(this.leaveT); }
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  decide(id, v) {
+    if (this.state.leaving) return;
+    this.setState({ leaving: v === 'keep' ? 1 : -1, dragging: false, editing: false, verdicts: Object.assign({}, this.state.verdicts, { [id]: v }) });
+    clearTimeout(this.leaveT);
+    this.leaveT = setTimeout(() => this.setState({ leaving: 0, dx: 0, idx: this.state.idx + 1 }), 300);
+  }
+  renderVals() {
+    const dark = (this.props.theme ?? 'light') === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const st = this.state;
+    const t = dark
+      ? { bg: '#0F1420', card: '#161E2E', line: '#263247', ink: '#F1F5F9', muted: '#A3B1C6', soft: '#1E293B' }
+      : { bg: '#F4F6FB', card: '#FFFFFF', line: '#E2E8F0', ink: '#0F172A', muted: '#475569', soft: '#EEF2F8' };
+    const accentText = dark ? this.mix(accent, '#FFFFFF', 0.45) : this.mix(accent, '#000000', 0.18);
+    const okInk = dark ? '#4ADE80' : '#15803D', okBtn = '#16A34A', dangerInk = dark ? '#F87171' : '#B91C1C', warnInk = dark ? '#FBBF24' : '#B45309';
+    const K = { dec: ['Decision', '#7C5CE0'], owe: ['You owe', accent], they: ['They owe', '#D97706'], chg: ['Change', '#0E9F8E'], q: ['Question', '#2F5BE0'] };
+    const F = [
+      { id: 'f1', k: 'dec', title: 'Kestrel gets weekly check-ins, not fortnightly', facts: [['Decided by', 'Marcus'], ['Replaces', 'Fortnightly · 3 Oct']], quote: 'Weekly works better for us, even if it’s short.', who: 'Marcus', at: '14:40' },
+      { id: 'f2', k: 'owe', title: 'Send the revised SOW', facts: [['Who', 'You'], ['When', 'Fri 5 Dec']], quote: 'I’ll get the revised SOW to you by Friday.', who: 'You', at: '14:44', dueable: true },
+      { id: 'f3', k: 'they', title: 'Return the signed SOW', facts: [['Who', 'Marcus'], ['When', 'Mon 8 Dec']], quote: 'Once we have it, we’ll sign and send it back Monday.', who: 'Marcus', at: '14:46', dueable: true },
+      { id: 'f4', k: 'chg', title: 'Launch moves from 1 Feb to 1 March', facts: [['Was', '1 Feb · set 12 Nov']], quote: 'Realistically we’re looking at the first of March now.', who: 'Marcus', at: '14:52' },
+      { id: 'f5', k: 'q', title: 'Does Kestrel need SSO at launch?', facts: [['Asked by', 'You']], quote: 'Is single sign-on a must for day one?', who: 'You', at: '14:55' },
+      { id: 'f6', k: 'they', title: 'Brand assets for the new pages', facts: [['Who', '?'], ['When', '?']], quote: 'Someone on our side can pull together the brand stuff.', who: 'Speaker 3', at: '15:01', unclear: true, dueable: true },
+      { id: 'f7', k: 'dec', title: 'Weekly status goes out by Friday noon', facts: [['Decided by', 'You and Marcus']], quote: 'So, status every Friday before lunch. Agreed.', who: 'You', at: '15:04' }
+    ];
+    const total = F.length;
+    const DUE = ['Today', 'Tomorrow', 'Fri 5 Dec', 'Next week', 'No date'];
+    const vis = F.slice(st.idx, st.idx + 3);
+    const deck = vis.map((f, i) => {
+      const top = i === 0;
+      const dx = top ? (st.leaving ? st.leaving * 480 : st.dx) : 0;
+      const rot = dx / 22;
+      const due = st.due[f.id];
+      const facts = f.facts.map(([k, v]) => ({ k, v: k === 'When' && due ? due : v }));
+      const c = K[f.k][1];
+      return {
+        kind: K[f.k][0], title: f.title, quote: f.quote, who: f.who, at: f.at, facts, unclear: !!f.unclear && !due,
+        pos: (st.idx + i + 1) + ' of ' + total, editing: top && st.editing,
+        aria: K[f.k][0] + ': ' + f.title,
+        tag: 'display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:14px;font:700 12px Inter,sans-serif;letter-spacing:.03em;background:' + (dark ? this.mix(c, '#161E2E', 0.68) : this.mix(c, '#FFFFFF', 0.85)) + ';color:' + (dark ? this.mix(c, '#FFFFFF', 0.4) : this.mix(c, '#000000', 0.25)),
+        keepStamp: 'position:absolute;left:22px;top:24px;padding:4px 12px;border:3px solid ' + okInk + ';border-radius:10px;color:' + okInk + ';font:800 18px Inter,sans-serif;letter-spacing:.1em;transform:rotate(-12deg);background:' + t.card + ';opacity:' + (top ? Math.max(0, Math.min(1, dx / 90)) : 0) + ';z-index:2',
+        dropStamp: 'position:absolute;right:22px;top:24px;padding:4px 12px;border:3px solid ' + dangerInk + ';border-radius:10px;color:' + dangerInk + ';font:800 18px Inter,sans-serif;letter-spacing:.1em;transform:rotate(12deg);background:' + t.card + ';opacity:' + (top ? Math.max(0, Math.min(1, -dx / 90)) : 0) + ';z-index:2',
+        style: 'position:absolute;left:0;right:0;top:0;bottom:0;box-sizing:border-box;padding:20px;border-radius:28px;background:' + t.card + ';border:1px solid ' + t.line + ';box-shadow:0 0 0 0 transparent,inset 0 4px 0 ' + c + ',0 22px 40px -26px rgba(15,23,42,' + (top ? 0.7 : 0.3) + ');touch-action:none;user-select:none;cursor:' + (top ? 'grab' : 'default') + ';z-index:' + (10 - i) + ';transform:translate(' + dx + 'px,' + (i * 12) + 'px) rotate(' + rot + 'deg) scale(' + (1 - i * 0.045) + ');transform-origin:50% 100%;opacity:' + (i ? 0.9 : 1) + ';transition:' + (top && st.dragging ? 'none' : 'transform .32s cubic-bezier(.2,.8,.2,1),opacity .3s') + ';pointer-events:' + (top ? 'auto' : 'none') + ';overflow:hidden',
+        down: (e) => { if (!top) return; this.startX = e.clientX; this.setState({ dragging: true }); try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} },
+        move: (e) => { if (!top || !this.state.dragging) return; this.setState({ dx: e.clientX - this.startX }); },
+        up: () => { if (!top || !this.state.dragging) return; const d = this.state.dx; if (d > 90) this.decide(f.id, 'keep'); else if (d < -90) this.decide(f.id, 'drop'); else this.setState({ dx: 0, dragging: false }); }
+      };
+    }).reverse();
+    const cur = F[st.idx];
+    const kept = Object.values(st.verdicts).filter((v) => v === 'keep').length;
+    const dropped = Object.values(st.verdicts).filter((v) => v === 'drop').length;
+    const segs = F.map((f, i) => {
+      const v = st.verdicts[f.id];
+      return 'flex:1;height:6px;border-radius:3px;transition:all .3s;background:' + (v === 'drop' ? t.line : K[f.k][1]) + ';opacity:' + (v ? (v === 'drop' ? 0.6 : 1) : (i === st.idx ? 0.55 : 0.22));
+    });
+    const finished = st.idx >= total;
+    return {
+      t, accent, accentText, okInk, okBtn, dangerInk, warnInk,
+      segs, deck, finished, notFinished: !finished,
+      kept: String(kept), dropped: String(dropped),
+      progressLine: finished ? 'All ' + total + ' checked' : 'Checking ' + (st.idx + 1) + ' of ' + total,
+      finishLine: kept + ' things go into Kestrel onboarding, each linked to its moment. ' + (dropped ? dropped + ' dropped.' : 'Nothing dropped.'),
+      keep: () => cur && this.decide(cur.id, 'keep'),
+      drop: () => cur && this.decide(cur.id, 'drop'),
+      edit: () => this.setState({ editing: !st.editing }), editingStr: String(st.editing),
+      dueChips: DUE.map((d) => {
+        const on = cur && st.due[cur.id] === d;
+        return { label: d, on: String(!!on), pick: () => cur && this.setState({ due: Object.assign({}, st.due, { [cur.id]: d }) }),
+          style: 'border:1px solid ' + (on ? t.ink : t.line) + ';background:' + (on ? t.ink : t.card) + ';color:' + (on ? t.bg : t.ink) };
+      }),
+      restart: () => this.setState({ idx: 0, verdicts: {}, dx: 0 }),
+      nameThem: () => this.setState({ named: true }),
+      nameLabel: st.named ? '3 speakers · all named' : '3 speakers · 1 not named · Name them',
+      nameBg: st.named ? t.card : (dark ? '#3A2A0B' : '#FEF0D2'), nameInk: st.named ? t.ink : warnInk, nameBorder: st.named ? t.line : (dark ? '#7C5A12' : '#F2C46D'),
+      noop: () => {}
+    };
+  }
+}
+</script>
+</body>
+</html>

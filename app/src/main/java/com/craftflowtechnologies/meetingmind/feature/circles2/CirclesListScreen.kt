@@ -209,6 +209,7 @@ fun CirclesListContent(
                     searchOpen = !searchOpen
                     if (!searchOpen) searchQuery = ""
                 }
+                com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
             }
         }
         if (canAct) {

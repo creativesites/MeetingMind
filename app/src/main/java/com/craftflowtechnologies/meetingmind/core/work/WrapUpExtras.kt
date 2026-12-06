@@ -66,6 +66,12 @@ object WrapUpSignals {
         prefs.edit().putStringSet(key(meetingId), prefs.getStringSet(key(meetingId), emptySet()).orEmpty() + id).apply()
     }
 
+    /** Takes a dismissed signal back: the deck's Undo after a drop. The id stops being filtered out of the Wrap-up. */
+    fun undismiss(context: Context, meetingId: String, id: String) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(key(meetingId), prefs.getStringSet(key(meetingId), emptySet()).orEmpty() - id).apply()
+    }
+
     private fun key(meetingId: String) = "dismissed_signals_$meetingId"
     private const val PREFS = "work_state"
 }

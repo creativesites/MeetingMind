@@ -152,28 +152,33 @@ fun EverydayHomeContent(
     model: EverydayModel,
     actions: EverydayActions,
     modifier: Modifier = Modifier,
-    circles: com.craftflowtechnologies.meetingmind.feature.today.home.HomeCircles? = null
+    circles: com.craftflowtechnologies.meetingmind.feature.today.home.HomeCircles? = null,
+    phoneAiGuide: @Composable () -> Unit = {}
 ) {
     val companionShown = rememberCompanionVisible(CompanionPage.HOME)
     val needs = model.needs.take(NEEDS_LIMIT)
     HomeScaffold(
         modifier = modifier.testTag("everyday_home"),
         header = {
-            HomeHeader(
-                greeting = model.greeting,
-                subtitle = model.contextLine,
-                leading = if (companionShown) {
-                    { ZuriSlot(CompanionPage.HOME, CompanionSize, state = if (model.lateNight) CompanionState.SLEEPY else CompanionState.IDLE) }
-                } else null,
-                actions = {
-                    IconButton(onClick = actions.onSearch, modifier = Modifier.size(MMSize.minTouch).testTag("everyday_search")) {
-                        Icon(Icons.Rounded.Search, "Search", tint = MM.colors.ink)
+            Column(verticalArrangement = Arrangement.spacedBy(MM.space.l)) {
+                HomeHeader(
+                    greeting = model.greeting,
+                    subtitle = model.contextLine,
+                    leading = if (companionShown) {
+                        { ZuriSlot(CompanionPage.HOME, CompanionSize, state = if (model.lateNight) CompanionState.SLEEPY else CompanionState.IDLE) }
+                    } else null,
+                    actions = {
+                        IconButton(onClick = actions.onSearch, modifier = Modifier.size(MMSize.minTouch).testTag("everyday_search")) {
+                            Icon(Icons.Rounded.Search, "Search", tint = MM.colors.ink)
+                        }
+                        Box(Modifier.size(MMSize.minTouch).testTag("everyday_avatar"), contentAlignment = Alignment.Center) {
+                            Avatar(model.identity, AvatarSize, onClick = actions.onOpenSettings)
+                        }
+                        com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
                     }
-                    Box(Modifier.size(MMSize.minTouch).testTag("everyday_avatar"), contentAlignment = Alignment.Center) {
-                        Avatar(model.identity, AvatarSize, onClick = actions.onOpenSettings)
-                    }
-                }
-            )
+                )
+                phoneAiGuide()
+            }
         },
         hero = model.next?.let { next -> { NextHero(next) } }
     ) {
@@ -271,7 +276,8 @@ fun EverydayHome(
     onOpenCircles: () -> Unit = {},
     onOpenCircle: (String) -> Unit = {},
     onStartCircle: () -> Unit = {},
-    onRetryCircles: () -> Unit = {}
+    onRetryCircles: () -> Unit = {},
+    phoneAiGuide: @Composable () -> Unit = {}
 ) {
     val identity by viewModel.identity.collectAsState()
     val upNext by viewModel.upNext.collectAsState()
@@ -396,7 +402,8 @@ fun EverydayHome(
                 onRetryCircles = onRetryCircles
             ),
             Modifier.fillMaxSize().statusBarsPadding().padding(bottom = padding.calculateBottomPadding()),
-            circles = homeCircles
+            circles = homeCircles,
+            phoneAiGuide = phoneAiGuide
         )
     }
 }

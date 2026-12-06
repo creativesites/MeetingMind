@@ -220,6 +220,19 @@ class WorkRepository(private val database: MeetMindDatabase) {
         }
     }
 
+    /**
+     * Puts a dismissed finding back exactly as it was (the Undo after a drop): the same id, owner, due text, confidence
+     * and evidence, written back with the same row shapes [setKind] uses.
+     */
+    suspend fun restoreFinding(f: Finding) = withContext(Dispatchers.IO) {
+        when (f.kind) {
+            FindingKind.ACTION -> database.actionItemDao().insertActionItem(ActionItemEntity(f.id, f.meetingId, f.text, f.ownerSpeakerId, f.ownerName, f.dueText, f.confidence, false, jsonList(f.sourceSegmentIds)))
+            FindingKind.FOLLOW_UP -> database.followUpDao().insertFollowUps(listOf(com.craftflowtechnologies.meetingmind.core.database.FollowUpEntity(f.id, f.meetingId, f.text, f.ownerSpeakerId, f.dueText, jsonList(f.sourceSegmentIds))))
+            FindingKind.DECISION -> database.decisionDao().insertDecisions(listOf(com.craftflowtechnologies.meetingmind.core.database.DecisionEntity(f.id, f.meetingId, f.text, "DECISION", f.confidence, jsonList(f.sourceSegmentIds))))
+            FindingKind.QUESTION -> database.questionDao().insertQuestions(listOf(com.craftflowtechnologies.meetingmind.core.database.QuestionEntity(f.id, f.meetingId, f.text, f.ownerSpeakerId, false, null, jsonList(f.sourceSegmentIds))))
+        }
+    }
+
     suspend fun addFinding(meetingId: String, text: String, kind: FindingKind) = withContext(Dispatchers.IO) {
         val t = text.trim().ifEmpty { return@withContext }
         val id = "found_${UUID.randomUUID()}"
@@ -388,7 +401,8 @@ class WorkRepository(private val database: MeetMindDatabase) {
     private suspend fun ItemEntity.toRow(): FindingRow = withContext(Dispatchers.IO) {
         val meeting = meetingId?.let { database.meetingDao().getMeetingById(it) }
         FindingRow(id, meetingId.orEmpty(), text, status, answerText, status == ItemStatus.ANSWERED.name,
-            database.itemDao().evidenceFor(id).firstOrNull()?.segmentIdsJson ?: "[]", meeting?.title.orEmpty(), createdAt, noteId, meeting?.recordingType.orEmpty())
+            database.itemDao().evidenceFor(id).firstOrNull()?.segmentIdsJson ?: "[]", meeting?.title.orEmpty(), createdAt, noteId, meeting?.recordingType.orEmpty(),
+            supersedesId = supersedesId)
     }
 
     /**
@@ -553,6 +567,28 @@ class WorkRepository(private val database: MeetMindDatabase) {
         ids.associateWith { id ->
             val st = statuses[id].orEmpty()
             NoteIndicators(hasRecording = st.isNotEmpty(), transcript = transcriptIndicator(st), openTasks = tasks[id] ?: 0)
+        }
+    }
+
+    /**
+     * The recording length, key-moment positions and decision and promise counts for a page of notes. Two batched
+     * queries for the whole page, never one per card.
+     */
+    suspend fun noteLengths(ids: List<String>): Map<String, NoteLength> = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext emptyMap()
+        val recordings = work.recordingRowsForNotes(ids).groupBy { it.noteId }
+        val counts = work.itemCountsForNotes(ids).groupBy({ it.noteId }, { it.kind to it.count })
+        ids.associateWith { id ->
+            val parts = recordings[id].orEmpty().groupBy { it.meetingId }.values.map { rows ->
+                NoteRecordingPart(rows.first().durationMs, rows.mapNotNull { it.markerMs })
+            }
+            val byKind = counts[id].orEmpty().toMap()
+            NoteLength(
+                durationMs = NoteLengths.totalDurationMs(parts),
+                keyMoments = NoteLengths.keyMomentFractions(parts),
+                decisions = byKind["DECISION"] ?: 0,
+                promises = byKind["COMMITMENT"] ?: 0
+            )
         }
     }
 

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The paywall</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+@keyframes pwRise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes pwGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes pwBeacon{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.25)}}
+@keyframes pwTwinkle{0%,100%{opacity:.25}50%{opacity:.9}}
+.pw-rise{animation:pwRise .5s cubic-bezier(.2,.8,.2,1) both}
+.pw-tower{transform-origin:50% 100%;animation:pwGrow .7s cubic-bezier(.2,.9,.25,1.1) both}
+.pw-beacon{animation:pwBeacon 1.8s ease-in-out infinite}
+.pw-star{animation:pwTwinkle 3.2s ease-in-out infinite}
+.pw-icon{width:44px;height:44px;border-radius:22px;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none}
+.pw-link{min-height:44px;display:inline-flex;align-items:center;padding:0 10px;font:600 13px Inter,sans-serif;color:#475569;text-decoration:none;border-radius:10px}
+.pw-link:hover{color:#0F172A;background:#EEF2F8}
+.pw-plan{flex:1;position:relative;text-align:left;cursor:pointer;border-radius:20px;padding:16px 14px 14px;min-height:112px;font-family:Inter,sans-serif;transition:border-color .2s,box-shadow .2s,transform .2s}
+.pw-plan:hover{transform:translateY(-2px)}
+.pw-cta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;border:0;border-radius:28px;cursor:pointer;font:700 17px Outfit,sans-serif;color:#FFFFFF;text-decoration:none;transition:transform .15s}
+.pw-cta:hover{transform:translateY(-1px)}
+.pw-cta:active{transform:scale(.98)}
+@media (prefers-reduced-motion: reduce){.pw-rise,.pw-tower,.pw-beacon,.pw-star{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: #F4F6FB; color: #0F172A; font-family: Inter, system-ui, sans-serif">
+
+  <!-- the sky: the person's own skyline, one tower per thing they kept -->
+  <section aria-label="{{skyAria}}" style="position: absolute; left: 0; right: 0; top: 0; height: 356px; background: linear-gradient(180deg, #121A46 0%, #2B2F78 38%, #6A4C9C 66%, #D98A8F 88%, #F3B98C 100%); overflow: hidden">
+    <sc-for list="{{stars}}" as="s" hint-placeholder-count="14"><span class="pw-star" style="{{s}}"></span></sc-for>
+    <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 120px">
+      <sc-for list="{{towers}}" as="tw" hint-placeholder-count="6">
+        <div class="pw-tower" style="{{tw.style}}">
+          <sc-if value="{{tw.latest}}" hint-placeholder-val="{{ false }}"><span class="pw-beacon" style="position: absolute; left: 50%; top: -12px; width: 8px; height: 8px; margin-left: -4px; border-radius: 4px; background: #FFE6A8; box-shadow: 0 0 12px 4px rgba(255,214,140,.7)"></span></sc-if>
+        </div>
+      </sc-for>
+    </div>
+    <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255,255,255,.35)"></div>
+
+    <a href="Exit.dc.html" class="pw-icon" aria-label="Close" style="position: absolute; top: 10px; right: 10px; color: #FFFFFF; background: rgba(255,255,255,.14)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></a>
+
+    <div class="pw-rise" style="position: absolute; left: 22px; right: 22px; top: 26px; color: #FFFFFF">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <dc-import name="Zuri" size="{{ 46 }}" accent="#7C5CE0" mood="happy" badge="{{ false }}" hint-size="46px,46px"></dc-import>
+        <span style="font: 700 12px Inter, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #E6E3FF">MeetingMind Pro</span>
+      </div>
+      <h1 style="margin: 14px 0 0; font: 700 31px/1.12 Outfit, sans-serif; letter-spacing: -.01em; max-width: 330px">{{headline}}</h1>
+      <p style="margin: 10px 0 0; font: 500 14.5px/1.45 Inter, sans-serif; color: #ECE9FF; max-width: 330px">{{proof}}</p>
+    </div>
+  </section>
+
+  <!-- the sheet: outcomes, plans, the button -->
+  <section style="position: absolute; left: 0; right: 0; top: 334px; bottom: 0; background: #F4F6FB; border-radius: 26px 26px 0 0; padding: 18px 18px 0; box-shadow: 0 -10px 30px rgba(18,26,70,.18)">
+    <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+        <li class="pw-rise" style="display: flex; align-items: center; gap: 12px; animation-delay: {{r.delay}}">
+          <span style="flex: none; width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: {{r.tint}}; color: {{r.ink}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.icon}}"></path></svg></span>
+          <span style="flex: 1; min-width: 0"><span style="display: block; font: 700 15px Inter, sans-serif">{{r.title}}</span><span style="display: block; margin-top: 1px; font: 500 12.5px/1.35 Inter, sans-serif; color: #475569">{{r.sub}}</span></span>
+        </li>
+      </sc-for>
+    </ul>
+
+    <div role="radiogroup" aria-label="Choose a plan" style="display: flex; gap: 10px; margin-top: 18px">
+      <sc-for list="{{plans}}" as="p" hint-placeholder-count="2">
+        <button role="radio" aria-checked="{{p.on}}" class="pw-plan" onClick="{{p.pick}}" style="{{p.style}}">
+          <sc-if value="{{p.badge}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; top: -11px; left: 12px; padding: 3px 9px; border-radius: 10px; background: #0E7A4E; color: #FFFFFF; font: 700 11.5px Inter, sans-serif">{{p.badge}}</span></sc-if>
+          <span style="display: flex; align-items: center; justify-content: space-between"><span style="font: 700 15px Inter, sans-serif">{{p.name}}</span><span style="{{p.dot}}"></span></span>
+          <span style="display: block; margin-top: 8px; font: 700 21px Outfit, sans-serif">{{p.big}}</span>
+          <span style="display: block; margin-top: 2px; font: 500 12.5px/1.35 Inter, sans-serif; color: #475569">{{p.small}}</span>
+        </button>
+      </sc-for>
+    </div>
+    <div style="display: flex; justify-content: center; margin-top: 4px">
+      <a href="MorePlans.dc.html" class="pw-link" style="color: #4338CA">More plans: your own key, church, lifetime</a>
+    </div>
+
+    <div style="position: absolute; left: 18px; right: 18px; bottom: 14px">
+      <a href="{{ctaHref}}" class="pw-cta" style="background: linear-gradient(135deg, #4F46E5, #7C3AED); box-shadow: 0 10px 24px rgba(79,70,229,.35)">{{cta}}</a>
+      <p style="margin: 8px 6px 0; text-align: center; font: 500 12px/1.45 Inter, sans-serif; color: #475569">{{terms}}</p>
+      <nav aria-label="More options" style="display: flex; justify-content: center; flex-wrap: wrap; margin-top: 2px">
+        <a href="Exit.dc.html" class="pw-link">Continue free</a>
+        <a href="Welcome.dc.html" class="pw-link">Restore</a>
+        <a href="#" class="pw-link">Terms</a>
+        <a href="#" class="pw-link">Privacy</a>
+      </nav>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"space":{"editor":"enum","options":["work","learn","personal"],"default":"work"},"trial":{"editor":"boolean","default":false},"kept":{"editor":"int","min":1,"max":14,"default":6},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { plan: 'yearly' };
+  }
+  renderVals() {
+    const space = this.props.space ?? 'work';
+    const trial = !!this.props.trial;
+    const kept = Math.max(1, Math.min(14, this.props.kept ?? 6));
+    const plan = this.state.plan;
+    const I = {
+      ask: 'M21 11.5a8.4 8.4 0 0 1-12.2 7.5L3 21l2-5.6A8.4 8.4 0 1 1 21 11.5z',
+      send: 'M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z',
+      bolt: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z',
+      cal: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
+      page: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h4',
+      stack: 'M12 2l10 5-10 5L2 7l10-5zM2 17l10 5 10-5M2 12l10 5 10-5',
+      heart: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z',
+      people: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8'
+    };
+    const SP = {
+      work: { noun: ['meeting', 'meetings'], extra: Math.round(kept * 2.3) + ' promises',
+        headline: 'Keep every meeting working for you',
+        rows: [['ask', 'Ask across every meeting', '"What did Lena promise about the launch?"'], ['bolt', 'Follow-ups written for you', 'Drafted after each call. Sent only when you press send.'], ['send', 'Tasks, Notion and Slack in one tap', 'Straight from your notes, no copying']] },
+      learn: { noun: ['lecture', 'lectures'], extra: Math.round(kept * 4.5) + ' key ideas',
+        headline: 'Walk into every exam ready',
+        rows: [['cal', 'An exam plan that fits your week', 'Built from your lectures and your exam date'], ['page', 'A cram sheet the night before', 'One page, only what you recorded'], ['stack', 'Study packs in one tap', 'Flashcards, a quiz and a summary together']] },
+      personal: { noun: ['voice note', 'voice notes'], extra: Math.round(kept * 1.5) + ' plans',
+        headline: 'Keep the people you love in the loop',
+        rows: [['heart', 'Personal autopilot', 'Reminders and plans from what you said'], ['people', 'Share with every circle', 'Family, friends and the team, each kept apart'], ['ask', 'Ask your own memory', '"When is Mum’s appointment?"']] }
+    };
+    const sp = SP[space] || SP.work;
+    const noun = kept === 1 ? sp.noun[0] : sp.noun[1];
+    const TINTS = [['#EEF0FF', '#4338CA'], ['#FFF1E6', '#B4530A'], ['#E8F7EF', '#0E7A4E']];
+
+    // one tower per recording kept; heights vary by length, the latest has the beacon
+    const towers = [];
+    const H = [64, 92, 52, 108, 76, 58, 98, 70, 84, 60, 104, 66, 88, 74];
+    const gap = 6, slot = Math.min(44, Math.floor((412 - 24 - gap * (kept - 1)) / kept));
+    const total = slot * kept + gap * (kept - 1);
+    const start = Math.round((412 - total) / 2);
+    for (let i = 0; i < kept; i++) {
+      const h = H[i % H.length];
+      const latest = i === kept - 1;
+      towers.push({ latest,
+        style: 'position:absolute;bottom:0;left:' + (start + i * (slot + gap)) + 'px;width:' + slot + 'px;height:' + h + 'px;border-radius:6px 6px 0 0;' +
+          'background:repeating-linear-gradient(180deg,transparent 0 7px,rgba(255,226,160,' + (latest ? '.95' : '.6') + ') 7px 10px),linear-gradient(180deg,' + (latest ? '#3B3F96' : '#262B6A') + ',#1A1F52);' +
+          'background-size:' + Math.max(6, slot - 12) + 'px 100%,100% 100%;background-position:center 8px,0 0;background-repeat:repeat-y,no-repeat;animation-delay:' + (i * 70) + 'ms' });
+    }
+    const stars = [];
+    for (let i = 0; i < 14; i++) {
+      const x = (i * 97 + 31) % 400, y = (i * 53 + 17) % 170;
+      stars.push('position:absolute;left:' + x + 'px;top:' + (y + 6) + 'px;width:2px;height:2px;border-radius:1px;background:#FFFFFF;animation-delay:' + (i * 230) + 'ms');
+    }
+
+    const yearlyOn = plan === 'yearly';
+    const cardStyle = (on) => 'border:2px solid ' + (on ? '#4F46E5' : '#E2E8F0') + ';background:' + (on ? '#FFFFFF' : '#FFFFFF') + ';color:#0F172A;box-shadow:' + (on ? '0 8px 22px rgba(79,70,229,.18)' : 'none');
+    const dot = (on) => 'flex:none;width:20px;height:20px;border-radius:10px;box-sizing:border-box;border:' + (on ? '6px solid #4F46E5' : '2px solid #94A3B8') + ';background:#FFFFFF';
+    const plans = [
+      { id: 'yearly', name: 'Yearly', badge: 'Save 35%', big: '$8.33 / mo', small: trial ? '7 days free, then $99.99 a year' : '$99.99 billed once a year' },
+      { id: 'monthly', name: 'Monthly', badge: '', big: '$12.99 / mo', small: 'Billed every month' }
+    ].map((p) => { const on = plan === p.id; return Object.assign({}, p, { on: String(on), style: cardStyle(on), dot: dot(on), pick: () => this.setState({ plan: p.id }) }); });
+
+    let cta, terms;
+    if (yearlyOn && trial) { cta = 'Start my 7 free days'; terms = 'Free for 7 days, then $99.99 a year. We remind you 2 days before it ends. Cancel any time in Google Play.'; }
+    else if (yearlyOn) { cta = 'Get Pro for the year'; terms = '$99.99 a year, renews until you cancel. Cancel any time in Google Play.'; }
+    else { cta = 'Get Pro monthly'; terms = '$12.99 a month, renews until you cancel. Cancel any time in Google Play.'; }
+
+    return {
+      headline: sp.headline,
+      proof: 'You’ve kept ' + kept + ' ' + noun + ' and ' + sp.extra + ' so far. Pro keeps all of it working.',
+      skyAria: 'Your skyline: ' + kept + ' ' + noun + ' kept',
+      towers, stars,
+      rows: sp.rows.map(([ic, title, sub], i) => ({ icon: I[ic], title, sub, tint: TINTS[i][0], ink: TINTS[i][1], delay: (120 + i * 80) + 'ms' })),
+      plans, cta, terms, ctaHref: 'Welcome.dc.html'
+    };
+  }
+}
+</script>
+</body>
+</html>

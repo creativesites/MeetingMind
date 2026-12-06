@@ -8,8 +8,14 @@ import com.craftflowtechnologies.meetingmind.ai.cloud.GeminiTransport
 import com.craftflowtechnologies.meetingmind.ai.common.AiResult
 import com.craftflowtechnologies.meetingmind.ai.llm.LanguageModel
 import com.craftflowtechnologies.meetingmind.core.datastore.UserPreferencesManager
+import com.craftflowtechnologies.meetingmind.core.learning.LearningAiStatus
 import com.craftflowtechnologies.meetingmind.core.learning.SpokenNotationNormalizer
+import com.craftflowtechnologies.meetingmind.core.learning.LectureQuestionGenerator
+import com.craftflowtechnologies.meetingmind.core.learning.LectureQuestions
+import com.craftflowtechnologies.meetingmind.core.learning.DraftQuestion
 import com.craftflowtechnologies.meetingmind.core.learning.SubjectDomain
+import com.craftflowtechnologies.meetingmind.feature.learn.style
+import com.craftflowtechnologies.meetingmind.core.learning.questionMixFor
 import com.craftflowtechnologies.meetingmind.core.model.BlockSource
 import com.craftflowtechnologies.meetingmind.core.model.ExamImportance
 import com.craftflowtechnologies.meetingmind.core.model.LearningActivity
@@ -58,9 +64,23 @@ class LearningAiEngine(
 
     private suspend fun shouldPreferLocal(): Boolean = preferLocal?.invoke() == true
 
+    /**
+     * How the last model call on this engine ended: [LearningAiStatus.Ready] when an answer came back,
+     * otherwise the typed reason (allowance used up, no AI, or a failure). Screens read it right after
+     * the call they made. One engine serves one screen's calls, so it is not a per-call record.
+     */
+    @Volatile var lastStatus: LearningAiStatus = LearningAiStatus.Ready
+        private set
+
+    /** True when the last answer was made on this phone because the cloud route did not answer. */
+    @Volatile var lastMadeLocally: Boolean = false
+        private set
+
     private suspend fun generateText(prompt: String, responseSchema: String? = null): String? {
+        lastMadeLocally = false
         val forceLocal = shouldPreferLocal()
         val t = transport
+        var cloudStatus: LearningAiStatus? = null
         if (!forceLocal && t != null && t.refreshConfigured()) {
             val req = GeminiRequest(
                 modelId = com.craftflowtechnologies.meetingmind.ai.routing.DefaultAiModelRouter.GEMINI_INTELLIGENCE_MODEL,
@@ -71,11 +91,19 @@ class LearningAiEngine(
                 thinkingLevel = com.craftflowtechnologies.meetingmind.ai.cloud.ThinkingLevel.MEDIUM
             )
             when (val res = t.execute(req)) {
-                is AiResult.Success -> return res.value
-                else -> {}
+                is AiResult.Success -> {
+                    lastStatus = LearningAiStatus.Ready
+                    return res.value
+                }
+                else -> cloudStatus = LearningAiStatus.of(res)
             }
         }
-        val model = fallbackModel ?: fallbackModelProvider?.invoke() ?: return null
+        // The cloud route did not answer (allowance used up, failure, or offline): try the on-device model once.
+        val model = fallbackModel ?: fallbackModelProvider?.invoke()
+        if (model == null) {
+            lastStatus = cloudStatus ?: LearningAiStatus.NoAi(LearningAiStatus.NO_AI_MESSAGE)
+            return null
+        }
         return try {
             val res = if (responseSchema != null) {
                 model.generateStructured(prompt, responseSchema, maxOutputTokens = 1500)
@@ -83,12 +111,38 @@ class LearningAiEngine(
                 model.generate(prompt, maxOutputTokens = 1500)
             }
             when (res) {
-                is AiResult.Success -> res.value
-                else -> null
+                is AiResult.Success -> {
+                    lastStatus = LearningAiStatus.Ready
+                    lastMadeLocally = cloudStatus != null
+                    res.value
+                }
+                else -> {
+                    lastStatus = cloudStatus ?: LearningAiStatus.of(res)
+                    null
+                }
             }
         } finally {
             if (fallbackModel == null) onLocalFinished?.invoke()
         }
+    }
+
+    /**
+     * Practice questions about a typed topic with no lecture, from general knowledge. Null when no AI answered, so the
+     * caller can say what to do instead. The questions are labelled as general knowledge wherever they are shown.
+     */
+    suspend fun synthesizeGeneralTopic(sessionId: String, topic: String, domain: SubjectDomain): LectureSynthesis? {
+        val prompt = buildString {
+            appendLine("You are an expert university professor in ${domain.displayName}.")
+            appendLine("Write exam-style practice questions on the topic: $topic.")
+            appendLine("These come from general knowledge, not from a lecture. Do not invent a lecturer's quote or a time.")
+            appendLine("Question mix for this subject: ${questionMixFor(domain.style())}")
+            appendLine("Never write \"Define X and explain its significance\" or any boilerplate. Each answer must be checkable.")
+            appendLine("Respond with JSON: {\"summary\": \"One line on the topic\", \"concepts\": [], \"questions\": [{\"type\": \"EXPLAIN_WHY\", \"prompt\": \"Exam-style question\", \"answer\": \"Model answer\", \"options\": [], \"numericAnswer\": 0, \"unit\": \"\", \"steps\": [], \"marks\": 4, \"rubricPoints\": []}], \"examHints\": [], \"confusionUnpacks\": []}")
+        }
+        val response = generateText(prompt, SYNTHESIS_SCHEMA) ?: return null
+        return runCatching {
+            parseSynthesisJson(sessionId, stripMarkdownCodeFences(response), domain, lectureText = "", generalKnowledge = true)
+        }.getOrNull()
     }
 
     suspend fun synthesizeLecture(
@@ -108,6 +162,11 @@ class LearningAiEngine(
             appendLine("Transcript:")
             appendLine(transcriptText.take(maxTranscriptChars))
             appendLine()
+            appendLine("Questions: write what a real exam in ${domain.displayName} would ask, not study prompts.")
+            appendLine("Question mix for this subject: ${questionMixFor(domain.style())}")
+            appendLine("Types: RECALL (only for a term the lecturer stressed or named for the exam), MULTIPLE_CHOICE (three plausible options taken from the lecture, one correct), WORKED_PROBLEM (a calculation; give numericAnswer, unit and steps when the lecture works it out), APPLICATION, EXPLAIN_WHY (why or how, with cause and effect), ARGUE (\"To what extent...\" with 2 to 5 rubricPoints and marks), ORDER (3 to 5 events or steps in the right order, in options), CODE_TRACE (predict the output).")
+            appendLine("Every question MUST have \"quote\": the lecturer's exact words from the transcript that it rests on, and \"timeSec\": the [Ns] stamp of that line. A question without both is dropped.")
+            appendLine("Never write \"Define X and explain its significance\", \"Explain the significance of X\", or a question about an unnamed concept. Never invent options; distractors must come from the lecture.")
             appendLine("Respond with JSON:")
             appendLine("""
                 {
@@ -116,7 +175,7 @@ class LearningAiEngine(
                     { "name": "Concept Name", "description": "Crisp definition", "importance": "HIGH_YIELD|NORMAL", "formula": "LaTeX formula if applicable" }
                   ],
                   "questions": [
-                    { "prompt": "Active recall question", "answer": "Model answer", "type": "RECALL|WORKED_PROBLEM|APPLICATION", "difficulty": "EASY|MEDIUM|HARD" }
+                    { "type": "WORKED_PROBLEM", "prompt": "Exam-style question", "answer": "Model answer", "quote": "exact words from the transcript", "timeSec": 512, "options": [], "numericAnswer": 12.5, "unit": "m/s", "tolerance": 0.1, "steps": ["Step 1"], "marks": 4, "rubricPoints": ["A point a full answer makes"], "concept": "Concept Name" }
                   ],
                   "examHints": ["Exam hint 1"],
                   "confusionUnpacks": ["Step-by-step unpack"]
@@ -126,7 +185,11 @@ class LearningAiEngine(
 
         val response = generateText(prompt, SYNTHESIS_SCHEMA)
         if (response != null) {
-            val parsed = runCatching { parseSynthesisJson(sessionId, stripMarkdownCodeFences(response), domain) }.getOrNull()
+            val lectureText = segments.joinToString(" ") { it.text }
+            val lectureEndMs = segments.maxOfOrNull { it.endMs ?: it.startMs ?: 0L } ?: 0L
+            val parsed = runCatching {
+                parseSynthesisJson(sessionId, stripMarkdownCodeFences(response), domain, lectureText, lectureEndMs)
+            }.getOrNull()
             if (parsed != null) return parsed
         }
 
@@ -134,11 +197,15 @@ class LearningAiEngine(
         return fallbackSynthesis(sessionId, segments, domain, marks)
     }
 
-    suspend fun evaluateTeachBack(
+    /**
+     * The model's evaluation only. Null when no model answered (no AI set up, offline without a local model,
+     * allowance used up, or an unreadable reply), so callers can tell "AI said so" from "AI was not available".
+     */
+    suspend fun evaluateTeachBackWithAi(
         rubric: List<TeachBackCriterion>,
         spokenTranscript: String,
         concept: LearningConcept?
-    ): TeachBackEvaluation {
+    ): TeachBackEvaluation? {
         val prompt = buildString {
             appendLine("Evaluate a student's spoken Teach-Back explanation against the provided rubric.")
             appendLine("Concept: ${concept?.name ?: "Topic"} (${concept?.definition ?: ""})")
@@ -150,10 +217,27 @@ class LearningAiEngine(
         }
 
         val res = generateText(prompt, TEACHBACK_SCHEMA)
-        if (res != null) {
-            val eval = runCatching { parseTeachBackJson(stripMarkdownCodeFences(res), rubric) }.getOrNull()
-            if (eval != null) return eval
-        }
+        // Read straight after the call: the typed outcome travels on the evaluation so the screen can show the allowance panel.
+        val callStatus = lastStatus
+        if (res == null) return null
+        return runCatching { parseTeachBackJson(stripMarkdownCodeFences(res), rubric) }.getOrNull()?.copy(status = callStatus)
+    }
+
+    /**
+     * A JSON reply for marking a study answer, through the same route as Teach-Back: the cloud first, then the
+     * on-device model. Null when no AI answered; [lastStatus] then says why.
+     */
+    suspend fun generateStudyJson(prompt: String): String? =
+        generateText(prompt, STUDY_MARK_SCHEMA)?.let { stripMarkdownCodeFences(it) }
+
+    suspend fun evaluateTeachBack(
+        rubric: List<TeachBackCriterion>,
+        spokenTranscript: String,
+        concept: LearningConcept?
+    ): TeachBackEvaluation {
+        evaluateTeachBackWithAi(rubric, spokenTranscript, concept)?.let { return it }
+        // The AI did not answer; the offline rubric below carries why (NoAi, AllowanceUsedUp, Failed).
+        val callStatus = lastStatus
 
         // Deterministic offline rubric evaluation
         val lowerTranscript = spokenTranscript.lowercase()
@@ -185,6 +269,7 @@ class LearningAiEngine(
         val missing = evaluations.filter { it.status == TeachBackStatus.UNMET }.map { it.criterion.claim }
 
         return TeachBackEvaluation(
+            status = callStatus,
             overallCoverage = coverage,
             scorePercent = score,
             summary = when (coverage) {
@@ -278,7 +363,14 @@ class LearningAiEngine(
         return EnrichmentResult(kind, kind.label, blocks)
     }
 
-    private fun parseSynthesisJson(sessionId: String, json: String, domain: SubjectDomain): LectureSynthesis {
+    private fun parseSynthesisJson(
+        sessionId: String,
+        json: String,
+        domain: SubjectDomain,
+        lectureText: String = "",
+        lectureEndMs: Long = Long.MAX_VALUE,
+        generalKnowledge: Boolean = false
+    ): LectureSynthesis {
         val cleanedJson = stripMarkdownCodeFences(json)
         val obj = JSONObject(cleanedJson)
         val summary = obj.optString("summary", "Lecture synthesis")
@@ -305,15 +397,20 @@ class LearningAiEngine(
             )
         }
 
-        val activitiesList = mutableListOf<LearningActivity>()
+        val drafts = mutableListOf<DraftQuestion>()
         val questionsArr = obj.optJSONArray("questions") ?: JSONArray()
         for (i in 0 until questionsArr.length()) {
             val q = questionsArr.getJSONObject(i)
             val prompt = q.optString("prompt", "")
             val answer = q.optString("answer", "")
-            val type = when (q.optString("type")) {
+            val type = when (q.optString("type").uppercase()) {
                 "WORKED_PROBLEM" -> LearningActivityType.WORKED_PROBLEM
                 "APPLICATION" -> LearningActivityType.APPLICATION
+                "MULTIPLE_CHOICE" -> LearningActivityType.MULTIPLE_CHOICE
+                "EXPLAIN_WHY" -> LearningActivityType.EXPLAIN_WHY
+                "ARGUE" -> LearningActivityType.ARGUE
+                "ORDER" -> LearningActivityType.ORDER
+                "CODE_TRACE" -> LearningActivityType.CODE_TRACE
                 else -> LearningActivityType.RECALL
             }
             val conceptKey = q.optString("conceptId").ifBlank {
@@ -323,25 +420,42 @@ class LearningAiEngine(
                     }
                 }
             }
+            fun strings(key: String): List<String> =
+                q.optJSONArray(key)?.let { a -> List(a.length()) { a.optString(it) } }.orEmpty()
+            drafts += DraftQuestion(
+                type = type,
+                prompt = prompt,
+                answer = answer,
+                options = strings("options"),
+                sourceMs = if (q.has("timeSec")) q.optDouble("timeSec").takeIf { !it.isNaN() }?.let { (it * 1000).toLong() } else null,
+                quote = q.optString("quote"),
+                numericAnswer = if (q.has("numericAnswer")) q.optDouble("numericAnswer").takeIf { !it.isNaN() } else null,
+                unit = q.optString("unit").takeIf { it.isNotBlank() },
+                tolerance = if (q.has("tolerance")) q.optDouble("tolerance").takeIf { !it.isNaN() } else null,
+                steps = strings("steps"),
+                marks = if (q.has("marks")) q.optInt("marks").takeIf { it > 0 } else null,
+                rubricPoints = strings("rubricPoints"),
+                conceptName = conceptKey.takeIf { it.isNotBlank() },
+                kind = type.name
+            )
+        }
+
+        // Grounded, non-boilerplate, deduplicated, and definition cards capped (LectureQuestions.validate).
+        val validated = LectureQuestions.validate(drafts, lectureText, domain.style(), lectureEndMs, generalKnowledge)
+            .map { if (generalKnowledge) it.copy(kind = LectureQuestions.GeneralKnowledgeKind) else it }
+        val activitiesList = mutableListOf<LearningActivity>()
+        validated.forEachIndexed { i, d ->
+            val conceptKey = d.conceptName.orEmpty()
             val matchedConceptId = if (conceptKey.isNotBlank()) {
                 conceptsList.firstOrNull { it.id.equals(conceptKey, ignoreCase = true) || it.name.equals(conceptKey, ignoreCase = true) }?.id
                     ?: conceptsList.firstOrNull { it.name.contains(conceptKey, ignoreCase = true) || conceptKey.contains(it.name, ignoreCase = true) }?.id
             } else {
-                conceptsList.firstOrNull { c -> c.name.isNotBlank() && (prompt.contains(c.name, ignoreCase = true) || answer.contains(c.name, ignoreCase = true)) }?.id
+                conceptsList.firstOrNull { c -> c.name.isNotBlank() && (d.prompt.contains(c.name, ignoreCase = true) || d.answer.contains(c.name, ignoreCase = true)) }?.id
             } ?: conceptsList.firstOrNull()?.id
-
             activitiesList.add(
-                LearningActivity(
-                    id = NoteRepository.newId("activity"),
-                    sessionId = sessionId,
-                    conceptId = matchedConceptId,
-                    type = type,
-                    prompt = prompt,
-                    expectedAnswer = answer,
-                    difficulty = "MEDIUM",
-                    isDiagnostic = i < 3,
-                    createdAt = clock(),
-                    updatedAt = clock()
+                LectureQuestions.toActivity(
+                    d, NoteRepository.newId("activity"), sessionId, matchedConceptId,
+                    difficulty = "MEDIUM", isDiagnostic = i < 3, now = clock()
                 )
             )
         }
@@ -408,10 +522,12 @@ class LearningAiEngine(
         }
 
         val allEvaluations = rubric.map { c ->
+            // An idea the model did not report on was not shown to be covered: mastery is earned,
+            // never assumed (PLAN_LEARNING §4), so an omission counts as not yet.
             criteriaMap[c.claim] ?: TeachBackCriterionEvaluation(
                 criterion = c,
-                status = TeachBackStatus.MET,
-                feedback = "Covered adequately"
+                status = TeachBackStatus.UNMET,
+                feedback = "Not shown yet"
             )
         }
 
@@ -431,46 +547,30 @@ class LearningAiEngine(
         domain: SubjectDomain,
         marks: List<Mark>
     ): LectureSynthesis {
+        // Offline: only what the lecture says. A term gets a concept only with a sentence from the lecture, and
+        // questions come from the generator (dated events, worked examples); no template cards.
+        val sentences = segments.flatMap { s -> s.text.split(Regex("""(?<=[.!?])\s+|\n+""")).map { it.trim() to (s.startMs ?: 0L) } }
+            .filter { it.first.length in 12..240 }
         val allText = segments.joinToString(" ") { it.text }
         val matchedVocab = domain.vocabularyHints().filter { allText.contains(it, ignoreCase = true) }
-        val concepts = matchedVocab.take(5).map { term ->
+        val concepts = matchedVocab.mapNotNull { term ->
+            val sentence = sentences.firstOrNull { it.first.contains(term, ignoreCase = true) }?.first ?: return@mapNotNull null
             LearningConcept(
                 id = NoteRepository.newId("concept"),
                 sessionId = sessionId,
                 name = term,
-                definition = "Key concept introduced in lecture regarding $term.",
+                definition = sentence,
                 state = LearningMasteryState.DEVELOPING,
                 examImportance = if (marks.any { it.kind == MarkKind.EXAM_HINT }) ExamImportance.HIGH_YIELD else ExamImportance.NORMAL,
                 createdAt = clock(),
                 updatedAt = clock()
             )
-        }.ifEmpty {
-            listOf(
-                LearningConcept(
-                    id = NoteRepository.newId("concept"),
-                    sessionId = sessionId,
-                    name = "${domain.shortLabel} Lecture Core",
-                    definition = "Fundamental principles and definitions from this session.",
-                    state = LearningMasteryState.DEVELOPING,
-                    createdAt = clock(),
-                    updatedAt = clock()
-                )
-            )
-        }
+        }.take(5)
 
-        val activities = concepts.mapIndexed { idx, c ->
-            LearningActivity(
-                id = NoteRepository.newId("activity"),
-                sessionId = sessionId,
-                conceptId = c.id,
-                type = LearningActivityType.RECALL,
-                prompt = "Explain the significance of ${c.name} in this context.",
-                expectedAnswer = c.definition,
-                difficulty = "MEDIUM",
-                isDiagnostic = idx < 3,
-                createdAt = clock(),
-                updatedAt = clock()
-            )
+        val drafts = LectureQuestionGenerator.fromSegments(segments.map { (it.startMs ?: 0L) to it.text })
+        val validated = LectureQuestions.validate(drafts, allText, domain.style(), segments.maxOfOrNull { it.endMs ?: it.startMs ?: 0L } ?: 0L)
+        val activities = validated.mapIndexed { idx, d ->
+            LectureQuestions.toActivity(d, NoteRepository.newId("activity"), sessionId, null, "MEDIUM", idx < 3, clock())
         }
 
         val examHints = marks.filter { it.kind == MarkKind.EXAM_HINT }.map { it.text?.ifBlank { null } ?: "Exam hint recorded during lecture" }
@@ -627,6 +727,9 @@ class LearningAiEngine(
      * passages when no model answers, and never returns an uncited claim as "from your lecture".
      */
     suspend fun answerFromSources(question: String, ranked: List<Pair<AskPassage, Double>>): LearningAnswer {
+        // No model call is made when there is nothing to ground an answer in, so the status is reset first.
+        lastStatus = LearningAiStatus.Ready
+        lastMadeLocally = false
         val passages = ranked.map { it.first }
         val extractive = LearningAsk.extractiveAnswer(question, ranked)
         if (passages.isEmpty()) return extractive
@@ -637,11 +740,14 @@ class LearningAiEngine(
         if (text.isBlank()) return extractive
         val cited = LearningAsk.citedIn(text, passages)
         return when {
-            !obj.optBoolean("inSource", true) -> LearningAnswer(
+            // A reply that doesn't say it came from the lecture is not treated as if it did.
+            !obj.optBoolean("inSource", false) -> LearningAnswer(
                 text = text, kind = AnswerKind.NOT_IN_SOURCE, cited = emptyList(), closest = passages.firstOrNull()
             )
             // An answer that cites nothing can't be checked, so show the passages instead.
             cited.isEmpty() -> extractive
+            // Citations that exist but don't carry the claim: show the lecture's own words instead.
+            !LearningAsk.supportedBy(text, cited) -> extractive
             else -> LearningAnswer(
                 text = text, kind = AnswerKind.FROM_SOURCE, cited = cited,
                 unclearSource = cited.any { (it.confidence ?: 1f) < LearningAsk.UnclearConfidence }
@@ -651,6 +757,8 @@ class LearningAiEngine(
 
     /** General knowledge, only when the student asks for it. Null when no model is available. */
     suspend fun answerGenerally(question: String): LearningAnswer? {
+        lastStatus = LearningAiStatus.Ready
+        lastMadeLocally = false
         val raw = runCatching { generateText(LearningAsk.generalPrompt(question), LearningAsk.ANSWER_SCHEMA) }.getOrNull() ?: return null
         val text = runCatching { JSONObject(stripMarkdownCodeFences(raw)).optString("answer").trim() }.getOrNull()
         if (text.isNullOrBlank()) return null
@@ -918,8 +1026,9 @@ class LearningAiEngine(
     }
 
     private companion object {
-        const val SYNTHESIS_SCHEMA = """{"type":"object","properties":{"summary":{"type":"string"},"concepts":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"},"importance":{"type":"string"},"formula":{"type":"string"}},"required":["name","description"]}},"questions":{"type":"array","items":{"type":"object","properties":{"prompt":{"type":"string"},"answer":{"type":"string"},"type":{"type":"string"},"difficulty":{"type":"string"}},"required":["prompt","answer"]}},"examHints":{"type":"array","items":{"type":"string"}},"confusionUnpacks":{"type":"array","items":{"type":"string"}}},"required":["summary","concepts","questions"]}"""
+        const val SYNTHESIS_SCHEMA = """{"type":"object","properties":{"summary":{"type":"string"},"concepts":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"description":{"type":"string"},"importance":{"type":"string"},"formula":{"type":"string"}},"required":["name","description"]}},"questions":{"type":"array","items":{"type":"object","properties":{"type":{"type":"string"},"prompt":{"type":"string"},"answer":{"type":"string"},"quote":{"type":"string"},"timeSec":{"type":"number"},"options":{"type":"array","items":{"type":"string"}},"numericAnswer":{"type":"number"},"unit":{"type":"string"},"tolerance":{"type":"number"},"steps":{"type":"array","items":{"type":"string"}},"marks":{"type":"integer"},"rubricPoints":{"type":"array","items":{"type":"string"}},"concept":{"type":"string"}},"required":["prompt","answer","type"]}},"examHints":{"type":"array","items":{"type":"string"}},"confusionUnpacks":{"type":"array","items":{"type":"string"}}},"required":["summary","concepts","questions"]}"""
         const val TEACHBACK_SCHEMA = """{"type":"object","properties":{"overall":{"type":"string"},"score":{"type":"integer"},"summary":{"type":"string"},"missing":{"type":"array","items":{"type":"string"}},"socraticFollowUp":{"type":"string"},"criteria":{"type":"array","items":{"type":"object","properties":{"claim":{"type":"string"},"status":{"type":"string"},"feedback":{"type":"string"}},"required":["claim","status"]}}},"required":["overall","score","summary"]}"""
+        const val STUDY_MARK_SCHEMA = """{"type":"object","properties":{"score":{"type":"integer"},"outOf":{"type":"integer"},"headline":{"type":"string"},"met":{"type":"array","items":{"type":"string"}},"toImprove":{"type":"array","items":{"type":"string"}}},"required":["score","headline"]}"""
         const val MISTAKE_SCHEMA = """{"type":"object","properties":{"rootMisconception":{"type":"string"},"correctMentalModel":{"type":"string"},"stepByStepCorrection":{"type":"string"}},"required":["rootMisconception","correctMentalModel","stepByStepCorrection"]}"""
         const val ENRICH_SCHEMA = """{"type":"object","properties":{"explanation":{"type":"string"},"formula":{"type":"string"},"steps":{"type":"array","items":{"type":"string"}}},"required":["explanation"]}"""
         const val VISUAL_SCHEMA = """{"type":"object","properties":{"kind":{"type":"string"},"title":{"type":"string"},"subtitle":{"type":"string"},"xLabel":{"type":"string"},"yLabel":{"type":"string"},"equations":{"type":"array","items":{"type":"string"}},"xMin":{"type":"number"},"xMax":{"type":"number"},"series":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"points":{"type":"array","items":{"type":"object","properties":{"label":{"type":"string"},"value":{"type":"number"}},"required":["label","value"]}}},"required":["name","points"]}},"timeline":{"type":"array","items":{"type":"object","properties":{"step":{"type":"string"},"title":{"type":"string"},"detail":{"type":"string"}},"required":["step","title","detail"]}},"mermaidCode":{"type":"string"},"caption":{"type":"string"}},"required":["title","kind"]}"""

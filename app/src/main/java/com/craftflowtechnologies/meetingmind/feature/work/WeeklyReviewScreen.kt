@@ -1,225 +1,445 @@
 package com.craftflowtechnologies.meetingmind.feature.work
 
-import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import com.craftflowtechnologies.meetingmind.core.billing.PaywallGate
+import com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger
+import com.craftflowtechnologies.meetingmind.feature.paywall.WeeklyReviewProLine
+import com.craftflowtechnologies.meetingmind.feature.paywall.weeklyProLineWanted
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.craftflowtechnologies.meetingmind.core.companion.CompanionState
 import com.craftflowtechnologies.meetingmind.core.database.ItemEntity
 import com.craftflowtechnologies.meetingmind.core.timeline.WorkWeek
+import com.craftflowtechnologies.meetingmind.core.ui.work.projectColor
 import com.craftflowtechnologies.meetingmind.core.work.BriefTarget
 import com.craftflowtechnologies.meetingmind.core.work.ContextType
+import com.craftflowtechnologies.meetingmind.core.work.Direction
+import com.craftflowtechnologies.meetingmind.core.work.DueDates
+import com.craftflowtechnologies.meetingmind.core.work.ItemKind
+import com.craftflowtechnologies.meetingmind.core.work.WeekTotals
 import com.craftflowtechnologies.meetingmind.core.work.PlanChoice
 import com.craftflowtechnologies.meetingmind.core.work.PlanDecision
-import com.craftflowtechnologies.meetingmind.core.work.WeeklyReviewData
-import com.craftflowtechnologies.meetingmind.ui.theme.Accent
-import com.craftflowtechnologies.meetingmind.ui.theme.AccentWash
-import com.craftflowtechnologies.meetingmind.ui.theme.Ink
-import com.craftflowtechnologies.meetingmind.ui.theme.InkMuted
-import com.craftflowtechnologies.meetingmind.ui.theme.InkSecondary
-import com.craftflowtechnologies.meetingmind.ui.theme.LineSoft
-import com.craftflowtechnologies.meetingmind.ui.theme.OnAccent
-import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceBase
-import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceRaised
+import com.craftflowtechnologies.meetingmind.core.work.isOverdue
+import com.craftflowtechnologies.meetingmind.core.work.itemDirection
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveCard
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveDot
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveEyebrow
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveLabel
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AlivePrimaryButton
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AlivePulseStrip
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveSegmented
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveStat
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveTitle
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveTopBar
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveZuri
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveZuriLine
+import com.craftflowtechnologies.meetingmind.feature.work.alive.WeekSkyline
+import com.craftflowtechnologies.meetingmind.feature.work.alive.aliveInk
+import com.craftflowtechnologies.meetingmind.feature.work.alive.weekSkyBrush
+import com.craftflowtechnologies.meetingmind.ui.theme.MM
+import com.craftflowtechnologies.meetingmind.ui.theme.WorkAliveColors
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
+
+private const val DAY_MS = 86_400_000L
 
 /**
- * The weekly review (docs/PLAN_PROFESSIONAL.md D5.6): the week's facts, the five questions, and
- * next week's plan in one pass — every open item is carried, moved to a day, or dropped. Nothing
- * changes until "Create next week's plan".
+ * The weekly review (docs/PLAN_PROFESSIONAL.md D5.6), built as the dusk skyline: the week's towers, its figures, and
+ * every open item decided once (carry, move, or drop) before "Create next week's plan". Nothing changes until that tap.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeeklyReviewScreen(
     viewModel: WorkViewModel,
     onNavigateBack: () -> Unit,
     onOpenContext: (ContextType, String) -> Unit,
-    onOpenBrief: (BriefTarget) -> Unit
+    onOpenBrief: (BriefTarget) -> Unit,
+    onOpenPro: () -> Unit = {}
 ) {
-    val context = LocalContext.current
     val review by viewModel.review.collectAsState()
     LaunchedEffect(Unit) { viewModel.loadReview() }
-    // What to do with each open item. Everything starts as "carry", so doing nothing loses nothing.
-    val choices = remember { mutableStateMapOf<String, PlanDecision>() }
 
-    Scaffold(containerColor = SurfaceBase) { padding ->
+    // The first weekly review may carry one quiet line about Pro: once, and only if the paywall gate allows it.
+    val proContext = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val proWeek = review?.from
+    var proLine by remember(proWeek) { mutableStateOf(false) }
+    LaunchedEffect(proWeek) {
+        val meetings = review?.week?.work?.meetings ?: 0
+        if (proWeek == null || !weeklyProLineWanted(meetings)) return@LaunchedEffect
+        if (PaywallGate.mayShow(proContext, PaywallTrigger.WEEKLY_REVIEW)) {
+            PaywallGate.markShown(proContext, PaywallTrigger.WEEKLY_REVIEW)
+            proLine = true
+        }
+    }
+
+    // One decision per open item. Nothing is pre-chosen, so the plan waits until every item has one.
+    val decisions = remember { mutableStateMapOf<String, PlanDecision>() }
+    var movingFor by remember { mutableStateOf<ItemEntity?>(null) }
+    var dateFor by remember { mutableStateOf<ItemEntity?>(null) }
+    var doneSummary by remember { mutableStateOf<String?>(null) }
+
+    fun decide(itemId: String, choice: PlanChoice, dueAt: Long? = null) {
+        decisions[itemId] = PlanDecision(itemId, choice, dueAt, null)
+    }
+
+    Box(Modifier.fillMaxSize().background(MM.colors.background).testTag("weekly_review")) {
         val r = review
-        LazyColumn(Modifier.fillMaxSize().padding(padding).testTag("weekly_review"), contentPadding = PaddingValues(bottom = 48.dp)) {
-            item {
-                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 6.dp, end = 8.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Ink) }
-                    Column(Modifier.weight(1f)) {
-                        Text("Weekly review", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink, letterSpacing = (-0.5).sp)
-                        if (r != null) Text("${day(r.from)} – ${day(r.to)}", fontSize = 13.sp, color = InkMuted)
+        if (r == null) {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                AliveTopBar(onBack = onNavigateBack, title = "Weekly review")
+                Text("Reading your week…", color = MM.colors.inkMuted, style = MM.type.secondary, modifier = Modifier.padding(16.dp))
+            }
+            return@Box
+        }
+
+        val w: WorkWeek = r.week.work ?: WorkWeek(0, 0, 0, 0, 0, 0)
+        val days = weekBuckets(r.totals)
+        val plan = r.planItems
+        val decidedCount = plan.count { decisions.containsKey(it.id) }
+        val allDecided = decidedCount == plan.size
+        val changing = plan.count { (decisions[it.id]?.choice ?: PlanChoice.CARRY) != PlanChoice.CARRY }
+        val stats = listOf(
+            AliveStat("${w.meetings}", "Meetings"),
+            AliveStat("${w.commitmentsDone}", "Promises kept", MM.colors.success),
+            AliveStat("${w.decisions}", "Decisions"),
+            AliveStat("${w.slipped}", "Slipped", if (w.slipped > 0) MM.colors.warning else null)
+        )
+
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 128.dp)) {
+            item(key = "hero") { WeekHero(r.to, days, onNavigateBack) }
+            // Overlaps the bottom of the hero, as the board's pulse strip does.
+            item(key = "pulse") { AlivePulseStrip(stats, Modifier.offset(y = (-18).dp)) }
+            if (proLine) item(key = "pro_line") {
+                WeeklyReviewProLine(
+                    meetings = w.meetings,
+                    onSeePro = {
+                        proLine = false
+                        onOpenPro()
+                    },
+                    onDismiss = {
+                        proLine = false
+                        scope.launch { PaywallGate.markDismissed(proContext) }
+                    }
+                )
+            }
+            item(key = "companion") {
+                AliveZuriLine(
+                    weekCompanionLine(w.meetings, busiestDay(days), w.commitmentsDone, plan.size),
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+            item(key = "open-title") {
+                AliveLabel(
+                    "Still open",
+                    Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 2.dp),
+                    trailing = if (plan.isEmpty()) null else "$decidedCount of ${plan.size} decided"
+                )
+            }
+            if (plan.isEmpty()) {
+                item(key = "open-empty") {
+                    AliveCard(Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) {
+                        Text("Nothing open to plan. Enjoy the clear week.", color = MM.colors.inkSecondary, style = MM.type.secondary)
                     }
                 }
             }
-            if (r == null) { item { EmptyLine("Reading your week…") }; return@LazyColumn }
+            items(plan, key = { "plan-" + it.id }) { item ->
+                OpenRow(
+                    item = item,
+                    decision = decisions[item.id],
+                    now = r.to,
+                    onOpenProject = item.projectId?.let { id -> { onOpenContext(ContextType.PROJECT, id) } },
+                    onCarry = { decide(item.id, PlanChoice.CARRY) },
+                    onMove = { movingFor = item },
+                    onDrop = { decide(item.id, PlanChoice.DROP) }
+                )
+            }
+        }
 
-            item { Facts(r) }
-
-            item { WorkSectionTitle("What changed") }
-            if (r.changed.isEmpty()) item { EmptyLine("Nothing moved this week.") }
-            r.changed.forEach { g ->
-                item(key = "cg-${g.title}") {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
-                        Text(g.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkSecondary,
-                            modifier = if (g.entityType != null && g.entityId != null) Modifier.clickable { onOpenContext(g.entityType, g.entityId) } else Modifier)
-                        g.lines.take(4).forEach { Text("• ${it.text}", fontSize = 14.sp, color = Ink, modifier = Modifier.padding(top = 2.dp)) }
+        // The one commit: enabled once every open item has a decision.
+        val ctaText = if (allDecided) "Create next week's plan · $changing changes" else "Decide ${plan.size - decidedCount} more to finish"
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, MM.colors.background)))
+                .navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 14.dp)
+        ) {
+            AlivePrimaryButton(
+                text = ctaText,
+                onClick = {
+                    val carried = plan.count { (decisions[it.id]?.choice ?: PlanChoice.CARRY) == PlanChoice.CARRY }
+                    val moved = plan.count { decisions[it.id]?.choice == PlanChoice.RESCHEDULE }
+                    val dropped = plan.count { decisions[it.id]?.choice == PlanChoice.DROP }
+                    val summary = "$carried carried, $moved moved, $dropped dropped." +
+                        if (dropped > 0) " Nothing you dropped comes back on next week's list." else ""
+                    viewModel.applyPlan(plan.map { decisions[it.id] ?: PlanDecision(it.id, PlanChoice.CARRY) }) {
+                        decisions.clear()
+                        doneSummary = summary
                     }
+                },
+                enabled = allDecided,
+                modifier = Modifier.fillMaxWidth().testTag("weekly_create_plan")
+            )
+        }
+
+        // Move to…: Monday, Wednesday, or a date picked from the calendar.
+        movingFor?.let { item ->
+            val monday = viewModel.nextMonday
+            val wednesday = Calendar.getInstance().apply { timeInMillis = monday; add(Calendar.DAY_OF_MONTH, 2) }.timeInMillis
+            ModalBottomSheet(
+                onDismissRequest = { movingFor = null },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).navigationBarsPadding()) {
+                    Text("Move to…", style = MM.type.heading, color = MM.colors.ink, modifier = Modifier.padding(bottom = 8.dp))
+                    MoveOption("Monday", dayLabel(monday)) { decide(item.id, PlanChoice.RESCHEDULE, monday); movingFor = null }
+                    MoveOption("Wednesday", dayLabel(wednesday)) { decide(item.id, PlanChoice.RESCHEDULE, wednesday); movingFor = null }
+                    MoveOption("Pick a date", "") { dateFor = item; movingFor = null }
                 }
             }
+        }
 
-            item { WorkSectionTitle("What I finished", "${r.finished.size}") }
-            if (r.finished.isEmpty()) item { EmptyLine("Nothing ticked off yet this week.") }
-            items(r.finished.take(6), key = { "fin-" + it.id }) { Line(it, null) }
+        dateFor?.let { item ->
+            val state = rememberDatePickerState(initialSelectedDateMillis = localDayToUtc(viewModel.nextMonday))
+            DatePickerDialog(
+                onDismissRequest = { dateFor = null },
+                confirmButton = {
+                    TextButton(onClick = {
+                        state.selectedDateMillis?.let { decide(item.id, PlanChoice.RESCHEDULE, utcToLocalDay(it)) }
+                        dateFor = null
+                    }) { Text("Move") }
+                },
+                dismissButton = { TextButton(onClick = { dateFor = null }) { Text("Cancel") } }
+            ) { DatePicker(state = state) }
+        }
 
-            item { WorkSectionTitle("What slipped", "${r.slipped.size}") }
-            if (r.slipped.isEmpty()) item { EmptyLine("Nothing is overdue. ") }
-            items(r.slipped, key = { "slp-" + it.id }) { Line(it, "Was due ${it.dueAt?.let(::day) ?: ""}") }
-
-            item { WorkSectionTitle("Waiting on me", "${r.waitingOnMe.size}") }
-            if (r.waitingOnMe.isEmpty()) item { EmptyLine("Nothing else on you.") }
-            items(r.waitingOnMe.take(8), key = { "me-" + it.id }) { Line(it, it.dueAt?.let { d -> "Due ${day(d)}" }) }
-
-            item { WorkSectionTitle("Waiting on them", "${r.waitingOnThem.size}") }
-            if (r.waitingOnThem.isEmpty()) item { EmptyLine("Nobody owes you anything open.") }
-            items(r.waitingOnThem.take(8), key = { "th-" + it.id }) { Line(it, it.dueAt?.let { d -> "Due ${day(d)}" }) }
-
-            item { WorkSectionTitle("Needs attention") }
-            if (r.projects.isEmpty()) item { EmptyLine("No project is asking for you.") }
-            items(r.projects, key = { "pj-" + it.projectId }) { p ->
-                val why = listOfNotNull(p.overdue.takeIf { it > 0 }?.let { "$it overdue" }, p.proposedDecisions.takeIf { it > 0 }?.let { "$it to decide" }, p.openRisks.takeIf { it > 0 }?.let { "$it open ${if (it == 1) "risk" else "risks"}" })
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp).clip(RoundedCornerShape(14.dp)).background(SurfaceRaised).border(1.dp, LineSoft, RoundedCornerShape(14.dp))
-                    .clickable { onOpenContext(ContextType.PROJECT, p.projectId) }.padding(14.dp)) {
-                    Text(p.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                    Text(why.joinToString(" · "), fontSize = 12.sp, color = InkSecondary)
+        // Next week is set.
+        doneSummary?.let { summary ->
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(MM.colors.background)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 34.dp)
+                    .testTag("weekly_done"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                AliveZuri(110.dp, state = CompanionState.CELEBRATING)
+                AliveTitle("Next week is set", Modifier.padding(top = 16.dp), size = 26)
+                Text(summary, color = MM.colors.inkSecondary, style = MM.type.secondary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+                AlivePrimaryButton("Back to Today", onNavigateBack, Modifier.fillMaxWidth().padding(top = 20.dp))
+                Box(
+                    Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { onOpenBrief(BriefTarget.weekly) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Make a brief of this week", color = aliveInk(MM.colors.accent), style = MM.type.bodyStrong)
                 }
-            }
-
-            // Next week's plan, in one pass.
-            item { WorkSectionTitle("Next week's plan") }
-            val plan = r.planItems
-            if (plan.isEmpty()) item { EmptyLine("Nothing open to plan. Enjoy the clear week.") }
-            else {
-                item { Text("Carry keeps it (a date that has passed moves to Monday). Choose a day to move it, or drop it.", fontSize = 13.sp, color = InkSecondary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
-                items(plan, key = { "plan-" + it.id }) { item ->
-                    val d = choices[item.id] ?: PlanDecision(item.id, PlanChoice.CARRY)
-                    PlanRow(item, d, viewModel.nextMonday) { choices[item.id] = it }
-                }
-                item {
-                    val changing = choices.values.count { it.choice != PlanChoice.CARRY }
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp)
-                        .clip(RoundedCornerShape(50)).background(Accent).clickable {
-                            viewModel.applyPlan(plan.map { choices[it.id] ?: PlanDecision(it.id, PlanChoice.CARRY) }) { n ->
-                                choices.clear()
-                                Toast.makeText(context, if (n == 0) "Next week's plan is set" else "Next week's plan is set · $n updated", Toast.LENGTH_SHORT).show()
-                            }
-                        }.padding(vertical = 14.dp).testTag("weekly_create_plan"), contentAlignment = Alignment.Center) {
-                        Text("Create next week's plan" + if (changing > 0) " · $changing changes" else "", color = OnAccent, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                    }
-                }
-            }
-
-            item {
-                Row(Modifier.padding(horizontal = 16.dp).padding(top = 18.dp)) { Pill("✨ Create brief") { onOpenBrief(BriefTarget.weekly) } }
-                Text("A short status, with every line traced to what was said, ready to send.", fontSize = 12.sp, color = InkMuted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
             }
         }
     }
 }
 
+/** The dusk hero: back, the day and week, the title, a sun, and one tower per day sized by its meetings. */
 @Composable
-private fun Facts(r: WeeklyReviewData) {
-    val w: WorkWeek = r.week.work ?: WorkWeek(0, 0, 0, 0, 0, 0)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Fact("${w.meetings}", "Meetings", Modifier.weight(1f))
-        Fact("${w.decisions}", "Decisions", Modifier.weight(1f))
-        Fact("${w.commitmentsMade}", "Promised", Modifier.weight(1f))
-        Fact("${w.commitmentsDone}", "Done", Modifier.weight(1f))
-        Fact("${w.openQuestions}", "Open questions", Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun Fact(number: String, label: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(SurfaceRaised).border(1.dp, LineSoft, RoundedCornerShape(14.dp)).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(number, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Text(label, fontSize = 10.sp, color = InkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun Line(item: ItemEntity, detail: String?) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
-        Text(item.text, fontSize = 14.sp, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (!detail.isNullOrBlank()) Text(detail, fontSize = 12.sp, color = InkMuted)
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PlanRow(item: ItemEntity, d: PlanDecision, monday: Long, onChange: (PlanDecision) -> Unit) {
-    var picking by remember(item.id) { androidx.compose.runtime.mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(SurfaceRaised).border(1.dp, LineSoft, RoundedCornerShape(14.dp)).padding(12.dp).testTag("plan_${item.id}")) {
-        Text(item.text, fontSize = 14.sp, color = if (d.choice == PlanChoice.DROP) InkMuted else Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Choice("Carry", d.choice == PlanChoice.CARRY) { picking = false; onChange(PlanDecision(item.id, PlanChoice.CARRY)) }
-            Choice(if (d.choice == PlanChoice.RESCHEDULE && d.dueAt != null) "Move · ${day(d.dueAt)}" else "Move to…", d.choice == PlanChoice.RESCHEDULE) { picking = !picking }
-            Choice("Drop", d.choice == PlanChoice.DROP) { picking = false; onChange(PlanDecision(item.id, PlanChoice.DROP)) }
-        }
-        if (picking) FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            (0..4).forEach { i ->
-                val at = monday + i * 86_400_000L
-                Choice(SimpleDateFormat("EEE d", Locale.getDefault()).format(Date(at)), d.dueAt == at) { picking = false; onChange(PlanDecision(item.id, PlanChoice.RESCHEDULE, at, null)) }
+private fun WeekHero(to: Long, days: List<Pair<String, Int>>, onBack: () -> Unit) {
+    val onScene = WorkAliveColors.OnScene
+    val weekday = SimpleDateFormat("EEEE", Locale.getDefault()).format(Date(to))
+    val week = Calendar.getInstance().apply { timeInMillis = to }.get(Calendar.WEEK_OF_YEAR)
+    Box(Modifier.fillMaxWidth().height(300.dp).background(weekSkyBrush())) {
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 84.dp, end = 44.dp)
+                .size(54.dp)
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(WorkAliveColors.SunCore, WorkAliveColors.Sun)))
+        )
+        Column(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding()) {
+            AliveTopBar(onBack = onBack, tint = onScene)
+            Column(Modifier.padding(start = 20.dp, top = 12.dp)) {
+                AliveEyebrow("$weekday · week $week", color = onScene.copy(alpha = 0.85f))
+                AliveTitle("Your week, built", Modifier.padding(top = 4.dp), color = onScene, size = 30)
             }
         }
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 26.dp)) {
+            WeekSkyline(days)
+        }
+    }
+}
+
+/** One open item: its title and a line of who owes what, then Carry, Move to… and Drop. */
+@Composable
+private fun OpenRow(
+    item: ItemEntity,
+    decision: PlanDecision?,
+    now: Long,
+    onOpenProject: (() -> Unit)?,
+    onCarry: () -> Unit,
+    onMove: () -> Unit,
+    onDrop: () -> Unit
+) {
+    val choice = decision?.choice
+    val selected = when (choice) {
+        PlanChoice.CARRY -> 0
+        PlanChoice.RESCHEDULE -> 1
+        PlanChoice.DROP -> 2
+        null -> -1
+    }
+    val moveLabel = decision?.takeIf { it.choice == PlanChoice.RESCHEDULE }?.dueAt?.let { dayLabel(it) } ?: "Move to…"
+    val dot = item.projectId?.let { projectColor(it) } ?: MM.colors.inkMuted
+    val dropped = choice == PlanChoice.DROP
+    AliveCard(Modifier.padding(horizontal = 16.dp, vertical = 5.dp).testTag("plan_${item.id}"), contentPadding = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            AliveDot(dot, Modifier.padding(top = 6.dp))
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(
+                    item.text,
+                    color = if (dropped) MM.colors.inkMuted else MM.colors.ink,
+                    style = MM.type.body.copy(fontWeight = FontWeight.SemiBold),
+                    textDecoration = if (dropped) TextDecoration.LineThrough else null,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = if (onOpenProject != null) Modifier.clickable(onClick = onOpenProject) else Modifier
+                )
+                Text(metaLine(item, now), color = MM.colors.inkMuted, style = MM.type.caption, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+        AliveSegmented(
+            labels = listOf("Carry", moveLabel, "Drop"),
+            selected = selected,
+            onSelect = { i ->
+                when (i) {
+                    0 -> onCarry()
+                    1 -> onMove()
+                    else -> onDrop()
+                }
+            },
+            modifier = Modifier.padding(top = 10.dp)
+        )
     }
 }
 
 @Composable
-private fun Choice(label: String, on: Boolean, onClick: () -> Unit) {
-    Box(Modifier.clip(RoundedCornerShape(50)).background(if (on) AccentWash else SurfaceBase).border(1.dp, if (on) Accent else LineSoft, RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp)) {
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = if (on) Accent else Ink)
+private fun MoveOption(label: String, hint: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 54.dp).clickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, color = MM.colors.ink, style = MM.type.body.copy(fontWeight = FontWeight.SemiBold))
+        if (hint.isNotEmpty()) Text(hint, color = MM.colors.inkMuted, style = MM.type.secondary)
     }
 }
 
-private fun day(ms: Long) = SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(ms))
+/** Who owes what, and when it is due, in words. Read from the item; nothing inferred. */
+private fun metaLine(item: ItemEntity, now: Long): String {
+    val who = when {
+        item.kind == ItemKind.QUESTION.name -> "Open question"
+        item.itemDirection == Direction.THEIRS -> "They owe you"
+        item.itemDirection == Direction.MINE -> "You owe"
+        else -> "Open"
+    }
+    val due = item.dueAt
+    val whenText = when {
+        due == null -> "no date"
+        item.isOverdue(now) -> {
+            val days = ((DueDates.startOfDay(now) - DueDates.startOfDay(due)) / DAY_MS).toInt().coerceAtLeast(1)
+            if (days == 1) "1 day late" else "$days days late"
+        }
+        else -> "due ${dayLabel(due)}"
+    }
+    return "$who · $whenText"
+}
+
+/** The companion's line, built only from the week's figures. */
+internal fun weekCompanionLine(meetings: Int, busiest: Pair<String, Int>?, kept: Int, open: Int): String {
+    val first = if (meetings == 0) "No meetings were recorded this week."
+    else plural(meetings, "meeting") + (busiest?.let { ", most on ${it.first}" } ?: "") + "."
+    val second = "${plural(kept, "promise")} kept."
+    val third = if (open == 0) "Nothing is still open." else "${plural(open, "thing")} still open. Decide where each one goes next week."
+    return "$first $second $third"
+}
+
+private fun plural(n: Int, word: String) = "$n ${if (n == 1) word else word + "s"}"
+
+/** The work days of the week, Monday first, with the recordings made on each (counted from the record, not a list). */
+private fun weekBuckets(totals: WeekTotals): List<Pair<String, Int>> {
+    val names = SimpleDateFormat("EEE", Locale.getDefault())
+    return totals.dayStarts.zip(totals.meetingsPerDay) { day, n -> names.format(Date(day)) to n }
+}
+
+private fun busiestDay(days: List<Pair<String, Int>>): Pair<String, Int>? = days.maxByOrNull { it.second }?.takeIf { it.second > 0 }
+
+private fun dayLabel(ms: Long) = SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date(ms))
+
+/** A local day (midnight) as the UTC midnight a date picker expects. */
+private fun localDayToUtc(local: Long): Long {
+    val l = Calendar.getInstance().apply { timeInMillis = local }
+    return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        clear()
+        set(l.get(Calendar.YEAR), l.get(Calendar.MONTH), l.get(Calendar.DAY_OF_MONTH))
+    }.timeInMillis
+}
+
+/** The date a date picker chose (UTC midnight) as the local midnight of that day. */
+private fun utcToLocalDay(utc: Long): Long {
+    val u = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utc }
+    return Calendar.getInstance().apply {
+        clear()
+        set(u.get(Calendar.YEAR), u.get(Calendar.MONTH), u.get(Calendar.DAY_OF_MONTH))
+    }.timeInMillis
+}

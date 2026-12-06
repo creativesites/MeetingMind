@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Resources the release shrinker must keep. They are read by name at runtime (getIdentifier), so the
+  shrinker cannot see that they are used.
+
+  default_web_client_id comes from google-services.json. Without it Circles' Google sign-in says
+  "Google sign-in isn't set up in this version of the app yet": every release bundle from
+  15 November to v60 shipped without it (debug builds don't shrink, so testing never showed it).
+  The other google-services values are kept too: Firebase reads them the same way.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/default_web_client_id,@string/google_app_id,@string/google_api_key,@string/gcm_defaultSenderId,@string/google_storage_bucket,@string/project_id,@string/google_crash_reporting_api_key" />

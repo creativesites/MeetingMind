@@ -84,7 +84,9 @@ data class Entitlements(
     val expiresAtMs: Long? = null,
     val willRenew: Boolean = false,
     /** When the store last confirmed this. Zero means never. */
-    val verifiedAtMs: Long = 0
+    val verifiedAtMs: Long = 0,
+    /** Which product the person owns (monthly, yearly or lifetime), when the store says; decides what is an upgrade. */
+    val ownedKind: OfferKind? = null
 ) {
     val isPaid: Boolean get() = plan != Plan.FREE && state in PAID_STATES
     fun has(capability: Capability): Boolean = isPaid && PlanCapabilities.has(plan, capability)
@@ -106,5 +108,24 @@ data class Entitlements(
         private val PAID_STATES = setOf(EntitlementState.ACTIVE, EntitlementState.TRIAL, EntitlementState.GRACE)
         /** How long a confirmed entitlement is trusted without hearing from the store again. */
         const val MAX_UNVERIFIED_MS = 7L * 24 * 60 * 60 * 1000
+    }
+}
+
+/**
+ * Moving up from a plan the person already pays for: monthly to yearly or lifetime, yearly to lifetime, or a
+ * smaller plan to a bigger one. Nothing is offered over lifetime, and the same product is never sold twice.
+ */
+object PlanUpgrade {
+    private val LADDER = listOf(OfferKind.MONTHLY, OfferKind.YEARLY, OfferKind.LIFETIME)
+
+    fun isUpgrade(owned: Entitlements, offerPlan: Plan, offerKind: OfferKind): Boolean {
+        if (!owned.isPaid || owned.ownedKind == OfferKind.LIFETIME) return false
+        if (offerPlan != owned.plan) return offerPlan.rank > owned.plan.rank
+        val have = owned.ownedKind
+        // Unsure what they own: only lifetime is surely a step up and can't clash with a subscription they have.
+        if (have == null) return offerKind == OfferKind.LIFETIME
+        val from = LADDER.indexOf(have)
+        val to = LADDER.indexOf(offerKind)
+        return from >= 0 && to > from
     }
 }

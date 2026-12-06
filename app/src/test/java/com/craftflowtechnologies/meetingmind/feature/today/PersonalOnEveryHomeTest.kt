@@ -53,7 +53,12 @@ class PersonalOnEveryHomeTest {
         val vm = TodayViewModel(ApplicationProvider.getApplicationContext())
         compose.setContent {
             MeetMindTheme(darkTheme = false) {
-                CompositionLocalProvider(LocalPersonalNav provides nav, LocalAppIdentity provides AppIdentity(spaces = spaces)) {
+                CompositionLocalProvider(
+                    LocalPersonalNav provides nav, LocalAppIdentity provides AppIdentity(spaces = spaces),
+                    // The companion's frame clock never lets Compose go idle in tests (agents/TESTING.md, gotcha 2).
+                    com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionReducedMotion provides true,
+                    com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionForceCanvas provides true
+                ) {
                     CalmHome(
                         today = vm, onRecord = {}, onNewNote = {}, onImport = {}, onSearch = {}, onOpenInbox = {}, onOpenNote = {}, onOpenProcessing = {},
                         onOpenFaith = {}, onOpenWork = {}, onOpenDevotional = {}, onOpenPrayer = {}, onOpenWord = {}, onOpenTestimonies = {},

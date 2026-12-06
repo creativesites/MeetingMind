@@ -49,6 +49,8 @@ fun MeetingOptionsSheet(
     onEditTitle: () -> Unit,
     onReCleanTranscript: () -> Unit,
     reCleanEnabled: Boolean,
+    /** Transcribes the recording again, on the phone or with internet AI. Null when there is no audio or a run is going. */
+    onRedoTranscript: (() -> Unit)? = null,
     /** Shown only for sermons: re-runs the sermon notes from the stored transcript. */
     onRetrySermonNotes: (() -> Unit)? = null,
     /** Shown only for sermons: packages key points, scripture and discussion guide for church circles. */
@@ -60,6 +62,8 @@ fun MeetingOptionsSheet(
     onShareAudio: () -> Unit,
     shareAudioEnabled: Boolean,
     onExport: () -> Unit,
+    /** Hands the meeting to another app as structured data (docs/MEETING_HANDOFF.md). */
+    onSendToApp: (() -> Unit)? = null,
     sheetState: SheetState = rememberModalBottomSheetState()
 ) {
     ModalBottomSheet(
@@ -85,6 +89,9 @@ fun MeetingOptionsSheet(
                 enabled = reCleanEnabled,
                 onClick = { onDismiss(); onReCleanTranscript() }
             )
+            onRedoTranscript?.let { redo ->
+                OptionRow(icon = Icons.Default.Refresh, label = "Redo transcript…", onClick = { onDismiss(); redo() })
+            }
             onRetrySermonNotes?.let { retry ->
                 OptionRow(icon = Icons.Default.Refresh, label = "Retry sermon notes", onClick = { onDismiss(); retry() })
             }
@@ -108,6 +115,9 @@ fun MeetingOptionsSheet(
             HorizontalDivider(color = LineSoft)
 
             OptionRow(icon = Icons.Default.Download, label = "Export…", onClick = { onDismiss(); onExport() })
+            onSendToApp?.let { send ->
+                OptionRow(icon = Icons.Default.Share, label = "Send to an app…", onClick = { onDismiss(); send() })
+            }
         }
     }
 }

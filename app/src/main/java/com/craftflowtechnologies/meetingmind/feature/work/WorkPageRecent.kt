@@ -1,34 +1,36 @@
 package com.craftflowtechnologies.meetingmind.feature.work
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.FiberManualRecord
-import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.RateReview
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.dp
 import com.craftflowtechnologies.meetingmind.core.database.MeetingEntity
 import com.craftflowtechnologies.meetingmind.core.model.MeetingStatus
 import com.craftflowtechnologies.meetingmind.core.model.RecordingType
-import com.craftflowtechnologies.meetingmind.core.ui.mm.ListRow
-import com.craftflowtechnologies.meetingmind.core.ui.mm.MMCard
-import com.craftflowtechnologies.meetingmind.core.ui.mm.SectionHeader
 import com.craftflowtechnologies.meetingmind.core.work.WorkTypeNames
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveCard
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveDot
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveLabel
+import com.craftflowtechnologies.meetingmind.feature.work.alive.AliveRowAction
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 
@@ -70,7 +72,7 @@ object WorkRecent {
             Kind.SAVED -> "Notes not made yet · tap to make them"
             Kind.TO_REVIEW -> "Ready · check its tasks and decisions"
             Kind.READY -> listOfNotNull(dayLabel(m.createdAt, now), minutes(m.durationMs)).joinToString(" · ")
-            Kind.NEEDS_YOU -> if (m.status == MeetingStatus.MODEL_REQUIRED.name) "Needs a model to make notes · the audio is safe" else "Didn't finish · tap to try again"
+            Kind.NEEDS_YOU -> if (m.status == MeetingStatus.MODEL_REQUIRED.name) "Waiting for Hearing · the audio is safe" else "Didn't finish · tap to try again"
         }
         return Row(m.id, m.noteId, m.title.ifBlank { "Untitled recording" }, kind, line)
     }
@@ -99,45 +101,96 @@ object WorkRecent {
     private const val DAY_MS = 86_400_000L
 }
 
-/** The Recent section: a header with All, then the rows. Draws nothing when there are no rows. */
+
+/** The Recent section: a label with All, then the rows. Draws nothing when there are no rows. */
 @Composable
 fun WorkRecentSection(rows: List<WorkRecent.Row>, onOpen: (WorkRecent.Row) -> Unit, onAll: () -> Unit, modifier: Modifier = Modifier) {
     // Nothing recent draws nothing: a new person's home shows no empty card.
     if (rows.isEmpty()) return
-    Column(modifier.testTag("work_recent")) {
-        SectionHeader("Recent", actionLabel = "All", onAction = onAll)
+    Column(modifier.fillMaxWidth().testTag("work_recent"), verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AliveLabel("Recent", Modifier.weight(1f))
+            AliveRowAction("All", onAll)
+        }
         WorkRecentCard(rows, onOpen)
     }
 }
 
-/** The rows themselves, stateless, for any home and for screenshots. */
+/**
+ * The rows themselves, stateless, for any home and for screenshots. Each row has a status dot, its title and state,
+ * and on the right a small waveform: the recording's bars, in the colour of its state.
+ */
 @Composable
 fun WorkRecentCard(rows: List<WorkRecent.Row>, onOpen: (WorkRecent.Row) -> Unit, modifier: Modifier = Modifier) {
-    MMCard(modifier.fillMaxWidth(), contentPadding = MM.space.s) {
+    AliveCard(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)) {
         rows.forEach { r ->
-            ListRow(
-                title = r.title, subtitle = r.line,
-                modifier = Modifier.padding(horizontal = MM.space.s).testTag("work_recent_${r.meetingId}"),
-                leading = { StatusMark(r.kind) },
-                trailing = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MM.colors.inkFaint) },
-                onClick = { onOpen(r) }
+            val tint = stateColor(r.kind)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = MMSize.minTouch)
+                    .clickable(role = Role.Button, onClick = { onOpen(r) })
+                    .padding(horizontal = MM.space.s, vertical = MM.space.s)
+                    .testTag("work_recent_${r.meetingId}"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(MM.space.m)
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MM.space.xs)) {
+                        AliveDot(tint, size = 8.dp)
+                        Text(r.title, style = MM.type.bodyStrong, color = MM.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    }
+                    Text(
+                        r.line, style = MM.type.caption, color = MM.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = MM.space.xs, start = MM.space.m)
+                    )
+                }
+                Waveform(seed = r.meetingId, color = tint, active = r.kind == WorkRecent.Kind.WRITING || r.kind == WorkRecent.Kind.RECORDING)
+            }
+        }
+    }
+}
+
+/** The state colour of a recording: red while recording, accent while writing, green when ready, amber when it needs you. */
+@Composable
+private fun stateColor(kind: WorkRecent.Kind): Color {
+    val c = MM.colors
+    return when (kind) {
+        WorkRecent.Kind.RECORDING -> c.recording
+        WorkRecent.Kind.WRITING, WorkRecent.Kind.TO_REVIEW -> c.accent
+        WorkRecent.Kind.SAVED -> c.inkSecondary
+        WorkRecent.Kind.READY -> c.success
+        WorkRecent.Kind.NEEDS_YOU -> c.warning
+    }
+}
+
+/**
+ * A waveform of bars for one recording. The heights come from the recording's id, so a row keeps its shape from one
+ * visit to the next. Active rows (writing, recording) draw their bars in full colour; the rest are faint.
+ */
+@Composable
+private fun Waveform(seed: String, color: Color, active: Boolean) {
+    val bars = remember(seed) { waveHeights(seed) }
+    Canvas(Modifier.size(width = 56.dp, height = 28.dp)) {
+        val n = bars.size
+        val gap = size.width / (n * 2f)
+        val barW = gap
+        bars.forEachIndexed { i, h ->
+            val x = gap / 2f + i * gap * 2f
+            val bh = size.height * h
+            drawRoundRect(
+                color = if (active) color else color.copy(alpha = 0.45f),
+                topLeft = Offset(x, (size.height - bh) / 2f),
+                size = Size(barW, bh),
+                cornerRadius = CornerRadius(barW / 2f, barW / 2f)
             )
         }
     }
 }
 
-@Composable
-private fun StatusMark(kind: WorkRecent.Kind) {
-    val c = MM.colors
-    val (icon: ImageVector, tint) = when (kind) {
-        WorkRecent.Kind.RECORDING -> Icons.Rounded.FiberManualRecord to c.recording
-        WorkRecent.Kind.WRITING -> Icons.Rounded.Sync to c.accent
-        WorkRecent.Kind.SAVED -> Icons.Rounded.Inventory2 to c.inkSecondary
-        WorkRecent.Kind.TO_REVIEW -> Icons.Rounded.RateReview to c.accent
-        WorkRecent.Kind.READY -> Icons.Rounded.CheckCircle to c.success
-        WorkRecent.Kind.NEEDS_YOU -> Icons.Rounded.ErrorOutline to c.warning
-    }
-    Box(Modifier.size(MMSize.minTouch).clip(CircleShape).background(c.surfaceSunk), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = null, tint = tint)
+/** Bar heights, 0.2 to 1, for a seed. Pure, so the same recording always draws the same shape. */
+internal fun waveHeights(seed: String, count: Int = 12): List<Float> {
+    var h = seed.hashCode()
+    return List(count) {
+        h = h * 1103515245 + 12345
+        0.2f + ((h ushr 8) and 0xFF) / 255f * 0.8f
     }
 }

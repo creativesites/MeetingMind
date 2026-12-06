@@ -8,22 +8,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -37,29 +28,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.craftflowtechnologies.meetingmind.core.work.KanbanBoardData
 import com.craftflowtechnologies.meetingmind.core.work.KanbanCard
 import com.craftflowtechnologies.meetingmind.core.work.KanbanColumnType
 import com.craftflowtechnologies.meetingmind.core.work.Pulse
-import com.craftflowtechnologies.meetingmind.ui.theme.Accent
-import com.craftflowtechnologies.meetingmind.ui.theme.Danger
-import com.craftflowtechnologies.meetingmind.ui.theme.Ink
-import com.craftflowtechnologies.meetingmind.ui.theme.InkFaint
-import com.craftflowtechnologies.meetingmind.ui.theme.InkMuted
-import com.craftflowtechnologies.meetingmind.ui.theme.InkSecondary
-import com.craftflowtechnologies.meetingmind.ui.theme.LineSoft
-import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceBase
-import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceRaised
-import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceSunk
-import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceTrack
+import com.craftflowtechnologies.meetingmind.ui.theme.MM
+import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 
+/** Three columns (To do, In progress, Done) side by side; the row scrolls sideways on a narrow screen. */
 @Composable
 fun KanbanBoard(
     boardData: KanbanBoardData,
@@ -69,32 +49,17 @@ fun KanbanBoard(
 ) {
     LazyRow(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = MM.space.l, vertical = MM.space.s),
+        horizontalArrangement = Arrangement.spacedBy(MM.space.m)
     ) {
         item {
-            KanbanColumn(
-                type = KanbanColumnType.TO_DO,
-                cards = boardData.toDo,
-                onMoveCard = onMoveCard,
-                onCardClick = onCardClick
-            )
+            KanbanColumn(KanbanColumnType.TO_DO, boardData.toDo, onMoveCard, onCardClick)
         }
         item {
-            KanbanColumn(
-                type = KanbanColumnType.IN_PROGRESS,
-                cards = boardData.inProgress,
-                onMoveCard = onMoveCard,
-                onCardClick = onCardClick
-            )
+            KanbanColumn(KanbanColumnType.IN_PROGRESS, boardData.inProgress, onMoveCard, onCardClick)
         }
         item {
-            KanbanColumn(
-                type = KanbanColumnType.DONE,
-                cards = boardData.done,
-                onMoveCard = onMoveCard,
-                onCardClick = onCardClick
-            )
+            KanbanColumn(KanbanColumnType.DONE, boardData.done, onMoveCard, onCardClick)
         }
     }
 }
@@ -106,55 +71,38 @@ private fun KanbanColumn(
     onMoveCard: (KanbanCard, KanbanColumnType) -> Unit,
     onCardClick: (KanbanCard) -> Unit
 ) {
+    val colors = MM.colors
     Column(
         modifier = Modifier
-            .width(280.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(SurfaceSunk)
-            .border(1.dp, LineSoft, RoundedCornerShape(12.dp))
-            .padding(12.dp)
+            .width(KanbanColumnWidth)
+            .background(colors.surfaceSunk, MM.radius.card)
+            .border(MMSize.hairline, colors.lineSoft, MM.radius.card)
+            .padding(MM.space.m)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = MM.space.s),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = type.label,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = Ink
-            )
+            Text(text = type.label, style = MM.type.bodyStrong, color = colors.ink)
             Box(
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .background(SurfaceTrack)
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .background(colors.track, MM.radius.pill)
+                    .padding(horizontal = MM.space.s, vertical = MM.space.xs / 2)
             ) {
-                Text(
-                    text = "${cards.size}",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = InkSecondary
-                )
+                Text(text = "${cards.size}", style = MM.type.caption, color = colors.inkSecondary)
             }
         }
 
         if (cards.isEmpty()) {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(90.dp),
+                modifier = Modifier.fillMaxWidth().height(KanbanEmptyHeight),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "No items",
-                    fontSize = 12.sp,
-                    color = InkMuted
-                )
+                Text(text = "No items", style = MM.type.caption, color = colors.inkMuted)
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
                 cards.forEach { card ->
                     KanbanCardItem(
                         card = card,
@@ -175,19 +123,20 @@ private fun KanbanCardItem(
     onMoveCard: (KanbanCard, KanbanColumnType) -> Unit,
     onClick: () -> Unit
 ) {
+    val colors = MM.colors
     var menuOpen by remember { mutableStateOf(false) }
+    val overdue = card.isOverdue(System.currentTimeMillis())
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(SurfaceBase)
-            .border(1.dp, LineSoft, RoundedCornerShape(10.dp))
+            .background(colors.surface, MM.radius.small)
+            .border(MMSize.hairline, colors.line, MM.radius.small)
             .clickable(onClick = onClick)
-            .padding(12.dp)
+            .padding(start = MM.space.m, top = MM.space.s, bottom = MM.space.s, end = MM.space.xs)
             .testTag("kanban_card_${card.id}")
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(MM.space.xs)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -195,74 +144,70 @@ private fun KanbanCardItem(
             ) {
                 Text(
                     text = card.title,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Ink,
-                    maxLines = 3,
+                    style = MM.type.bodyStrong,
+                    color = colors.ink,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).padding(top = MM.space.xs)
                 )
-
                 Box {
-                    IconButton(
-                        onClick = { menuOpen = true },
-                        modifier = Modifier.size(24.dp)
-                    ) {
+                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(MMSize.minTouch)) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
-                            contentDescription = "Move",
-                            tint = InkMuted,
-                            modifier = Modifier.size(16.dp)
+                            contentDescription = "Move ${card.title}",
+                            tint = colors.inkMuted,
+                            modifier = Modifier.size(MMSize.iconSmall)
                         )
                     }
-
                     DropdownMenu(
                         expanded = menuOpen,
                         onDismissRequest = { menuOpen = false },
-                        modifier = Modifier.background(SurfaceRaised)
+                        containerColor = colors.surfaceRaised,
+                        shape = MM.radius.card
                     ) {
                         KanbanColumnType.entries.filter { it != currentColumn }.forEach { targetCol ->
                             DropdownMenuItem(
-                                text = { Text("Move to ${targetCol.label}", color = Ink, fontSize = 13.sp) },
+                                text = { Text("Move to ${targetCol.label}", style = MM.type.body, color = colors.ink) },
                                 onClick = {
                                     menuOpen = false
                                     onMoveCard(card, targetCol)
-                                }
+                                },
+                                modifier = Modifier.height(MMSize.minTouch)
                             )
                         }
                     }
                 }
             }
 
+            // Counterparty, due date and severity share one meta line; it wraps only when it must.
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(MM.space.s),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 card.counterpartyName?.let { name ->
-                    Text(
-                        text = name,
-                        fontSize = 11.sp,
-                        color = InkSecondary,
-                        maxLines = 1
-                    )
+                    Text(text = name, style = MM.type.caption, color = colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 card.dueAt?.let { due ->
                     Text(
-                        text = "• " + Pulse.shortDate(due),
-                        fontSize = 11.sp,
-                        color = if (card.isOverdue(System.currentTimeMillis())) Danger else InkMuted
+                        text = Pulse.shortDate(due),
+                        style = MM.type.caption,
+                        color = if (overdue) colors.danger else colors.inkMuted,
+                        maxLines = 1
                     )
                 }
                 card.severity?.let { sev ->
                     Text(
-                        text = "• $sev",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (sev == "HIGH") Danger else Accent
+                        text = sev,
+                        style = MM.type.caption.copy(fontWeight = FontWeight.Bold),
+                        color = if (sev == "HIGH") colors.danger else colors.accent,
+                        maxLines = 1
                     )
                 }
             }
         }
     }
 }
+
+private val KanbanColumnWidth = 280.dp
+private val KanbanEmptyHeight = 90.dp

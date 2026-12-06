@@ -89,6 +89,7 @@ fun PracticesScreen(
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.practices_plant), color = GardenColors.OnGold, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
+            com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.PERSONAL, tint = colors.ink)
         }
         if (state.plants.isEmpty() && state.letGo.isEmpty()) {
             Column(

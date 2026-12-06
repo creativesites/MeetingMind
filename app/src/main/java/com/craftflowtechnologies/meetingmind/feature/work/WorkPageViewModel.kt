@@ -16,6 +16,7 @@ import com.craftflowtechnologies.meetingmind.core.notes.KeysetPager
 import com.craftflowtechnologies.meetingmind.core.notes.PagedState
 import com.craftflowtechnologies.meetingmind.core.repository.NoteRepository
 import com.craftflowtechnologies.meetingmind.core.ui.mm.NoteTranscriptStatus
+import com.craftflowtechnologies.meetingmind.core.work.NoteLength
 import com.craftflowtechnologies.meetingmind.core.work.WorkNoteFilters
 import com.craftflowtechnologies.meetingmind.core.work.WorkNoteSort
 import com.craftflowtechnologies.meetingmind.core.work.WorkRepository
@@ -55,16 +56,20 @@ sealed interface WorkPageEvent {
 class RepoWorkPageData(private val work: WorkRepository, private val notes: NoteRepository) : WorkPageData {
     private suspend fun List<NoteEntity>.items(sort: WorkNoteSort?, cursorOf: (Int, NoteEntity) -> Cursor): List<WorkNoteItem> {
         if (isEmpty()) return emptyList()
-        val ind = work.noteIndicators(map { it.id })
+        val ids = map { it.id }
+        val ind = work.noteIndicators(ids)
+        val lengths = work.noteLengths(ids)
         return mapIndexed { i, n ->
             val x = ind[n.id]
+            val len = lengths[n.id] ?: NoteLength.NONE
             WorkNoteItem(
                 id = n.id, title = n.title, preview = previewOf(n.plainText), notebookId = n.notebookId,
                 workflow = runCatching { RecordingType.valueOf(n.workflow) }.getOrDefault(RecordingType.GENERAL),
                 at = if (sort == WorkNoteSort.MEETING_DATE) (n.eventDate ?: n.updatedAt) else n.updatedAt,
                 pinned = n.pinned, isPrivate = n.isPrivate, hasRecording = x?.hasRecording == true,
                 transcript = when (x?.transcript) { "READY" -> NoteTranscriptStatus.Ready; "PROCESSING" -> NoteTranscriptStatus.Processing; "ERROR" -> NoteTranscriptStatus.Failed; else -> NoteTranscriptStatus.None },
-                openTasks = x?.openTasks ?: 0, cursor = cursorOf(i, n)
+                openTasks = x?.openTasks ?: 0, cursor = cursorOf(i, n),
+                durationMs = len.durationMs, keyMoments = len.keyMoments, decisions = len.decisions, promises = len.promises
             )
         }
     }

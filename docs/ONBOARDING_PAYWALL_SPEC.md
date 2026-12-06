@@ -1,4 +1,4 @@
-> Working spec for onboarding and monetization. Decisions confirmed: sample-first entry, first offer after the first useful result, no trial at launch (tested later), RevenueCat over Play Billing, anonymous opt-out analytics. Phases 1-2 are implemented on this branch; phases 3-6 are not started.
+> Working spec for onboarding and monetization. Decisions confirmed: sample-first entry, first offer after the first useful result, a 14-day trial at launch on the yearly plan (decided 2026-12-03, see decision 3), RevenueCat over Play Billing, anonymous opt-out analytics. Phases 1-2 are implemented on this branch; phases 3-6 are not started.
 
 # MeetingMind: Onboarding and Paywall Specification
 
@@ -11,7 +11,7 @@ The goal is an onboarding that gets a new user to the aha moment fast, plus a pa
 **Decisions (confirmed by you):**
 1. Entry is **sample first**, with a clear "Record now" option.
 2. The first subscription offer comes **after the first useful result**, and never blocks the free path.
-3. **No mandatory trial at launch.** A transparent trial is tested later against that baseline.
+3. ~~**No mandatory trial at launch.** A transparent trial is tested later against that baseline.~~ Trial at launch: 14 days free on the yearly Pro plan, with an in-app reminder 2 days before it ends. (Founder decision, 2026-12-03.)
 4. Billing is **RevenueCat** (Play Billing underneath).
 5. Analytics are **anonymous funnel events with an opt-out in Settings.**
 
@@ -106,7 +106,7 @@ Principles: users never pay to access, export, or leave with their own notes. Lo
 - A reminder notification goes out 7 days before it ends.
 - Any "spots left" counter is shown only if it is real.
 
-**Trials.** None at launch. Prepare a RevenueCat offering so a transparent trial can be A/B tested later. The terms must state whether payment details are required, the duration, the renewal price, and the first charge date.
+**Trials.** 14 days free on the yearly Pro plan at launch (founder decision, 2026-12-03). The store's introductory offer sets the trial; the app shows its length, the renewal price and the first charge date. Google Play does not remind people before a trial charges, so the app sends one reminder 2 days before it ends (`core/billing/TrialReminder.kt`). Later trial tests compare against this launch trial, not against no trial.
 
 ## D. Analytics
 
@@ -162,7 +162,7 @@ Each phase ships as its own PR so the value-first work lands before the monetiza
 6. **Phase 6, measure and experiment.**
    - Dashboards.
    - Purchase-restore and quota tests.
-   - Paywall variants (video, long-form, table) and the trial test.
+   - Paywall variants (video, long-form, table) and the trial-length test (the 14-day trial ships at launch; test it against direct purchase).
 
 ## F. Critical files
 

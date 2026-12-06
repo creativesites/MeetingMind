@@ -13,6 +13,8 @@ import com.craftflowtechnologies.meetingmind.core.model.ModelTier
  * install state from [ModelStorage] and the database, not from this static list.
  */
 object ModelCatalog {
+    const val GEMMA4_E2B_URL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm"
+
 
     /**
      * Silero VAD, distributed by the sherpa-onnx project itself (re-exported ONNX build of
@@ -452,6 +454,59 @@ object ModelCatalog {
         tier = ModelTier.HIGH_QUALITY
     )
 
+    /**
+     * Gemma 4 E2B instruct (Apache-2.0, ungated), in LiteRT-LM `.litertlm` format, run by
+     * [com.craftflowtechnologies.meetingmind.ai.llm.LiteRtLmLanguageModel].
+     *
+     * Verified 2026-12-02: downloaded the whole file and hashed it (matches Hugging Face's
+     * x-linked-etag), then loaded it with LiteRT-LM 0.16.1 (the version in the app) on CPU and ran
+     * the real extraction prompt: correct, grounded notes. Its JSON has a stray `}` after each
+     * list, which [com.craftflowtechnologies.meetingmind.ai.llm.JsonRepair] fixes. The model card
+     * lists 32k context; 4096 keeps the KV cache small on a phone.
+     */
+    val gemma4E2bInstruct = AiModelInfo(
+        id = "llm_gemma_4_e2b_it",
+        name = "Gemma 4 E2B",
+        capability = setOf(
+            ModelCapability.SUMMARIZATION,
+            ModelCapability.TRANSCRIPT_CLEANUP,
+            ModelCapability.EXTRACTION,
+            ModelCapability.SYNTHESIS,
+            ModelCapability.ASK_MEETING,
+            ModelCapability.DIARIZATION_RECONCILIATION
+        ),
+        files = listOf(
+            ModelFileSpec(
+                fileName = "gemma-4-E2B-it.litertlm",
+                downloadUrl = GEMMA4_E2B_URL,
+                sha256 = "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c",
+                sizeBytes = 2_588_147_712L
+            )
+        ),
+        minimumRamMb = 4096,
+        recommendedRamMb = 6144,
+        version = "Gemma 4 E2B instruct (litert-community, LiteRT-LM)",
+        description = "Google's newest small open model, built for phones. Strong at following instructions and writing structured notes.",
+        parameterCount = "2B effective",
+        quantization = "int4/int8 mixed (LiteRT-LM)",
+        contextLengthTokens = 4096,
+        tier = ModelTier.RECOMMENDED
+    )
+
+    /**
+     * Models defined but not offered until their size and sha256 are pinned (`tools/pin-model.sh`).
+     * Never in [entries] while a hash is blank.
+     */
+    val awaitingChecksum: List<AiModelInfo> = emptyList()
+
+    /**
+     * Language models kept only so an existing download keeps working. They are not offered for
+     * download, and are used only when nothing else is installed. DeepSeek-R1 Distill is a
+     * reasoning model: it writes a long thinking block before answering, which used up its context
+     * and left notes empty or full of its reasoning.
+     */
+    val retiredLlmIds: Set<String> = setOf("llm_deepseek_r1_distill_qwen_1_5b")
+
     val entries: List<AiModelInfo> = listOf(
         sileroVad,
         parakeetTdtV3Int8,
@@ -463,6 +518,7 @@ object ModelCatalog {
         qwen25_1_5bInstruct,
         qwen25_0_5bInstruct,
         deepseekR1DistillQwen15b,
-        phi4MiniInstruct
+        phi4MiniInstruct,
+        gemma4E2bInstruct
     )
 }

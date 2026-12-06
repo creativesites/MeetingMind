@@ -14,13 +14,15 @@ sealed interface MenuTarget {
     class Run(val action: () -> Unit) : MenuTarget
     /** Opens "Notes from a YouTube video", with the kind pre-set for [from] (Sermon for Faith, Lecture for Learning). */
     data class YouTube(val from: NotebookSpace? = null) : MenuTarget
+    /** Moves the home to its next mode (the switch the home header used to show). Handled by the host that opened the menu. */
+    data object SwitchHome : MenuTarget
 }
 
 /** What a row's icon is; the UI maps it to an image, so this model stays pure and JVM-testable. */
 enum class MenuIcon {
     HOME, PULSE, TASKS, INBOX, REVIEW, RECORD, LEARN, PRACTICE, LIBRARY, FAITH, BIBLE, DEVOTIONAL, PRAY,
     PRAYER_LIST, PLANS, TESTIMONIES, JOURNAL, NOTES, SEARCH, CIRCLES, IMPORT, CREATE, ARCHIVE,
-    SETTINGS, PLAN, AI, APPEARANCE, BACKUP, INTEGRATIONS, VIDEO, GARDEN, LANTERN, SKY, SEED_JAR, PRACTICES
+    SETTINGS, PLAN, AI, APPEARANCE, BACKUP, INTEGRATIONS, VIDEO, GARDEN, LANTERN, SKY, SEED_JAR, PRACTICES, SWITCH
 }
 
 data class MenuEntry(val id: String, val label: String, val icon: MenuIcon, val target: MenuTarget, val hint: String? = null)
@@ -74,6 +76,7 @@ object AppMenuModel {
         )
         NotebookSpace.PERSONAL -> MenuSection(
             "personal", "Personal", listOf(
+                // One list with the garden's places (feature/personal/garden/GardenPlace.kt).
                 go("personal.garden", "Your garden", MenuIcon.GARDEN, Routes.PERSONAL, "Today's question, practices and ideas"),
                 go("personal.journal", "Journal", MenuIcon.JOURNAL, Routes.PERSONAL_JOURNAL_PAGES, "Your pages, and today's"),
                 go("personal.lantern", "Answer today's question", MenuIcon.LANTERN, Routes.lanternRoute(), "Out loud, privately"),
@@ -81,6 +84,11 @@ object AppMenuModel {
                 go("personal.seeds", "Seed jar", MenuIcon.SEED_JAR, Routes.PERSONAL_SEEDS, "Your ideas, and memos to sort"),
                 go("personal.sky", "Your sky", MenuIcon.SKY, Routes.PERSONAL_SKY, "Patterns in your reflections"),
                 MenuEntry("personal.youtube", "Notes from a talk or video", MenuIcon.VIDEO, MenuTarget.YouTube(NotebookSpace.PERSONAL), "Things to try become seed packets"),
+                go("personal.rituals", "Rituals", MenuIcon.PLANS, Routes.gardenPlaceRoute("rituals"), "Morning and evening routines"),
+                go("personal.journeys", "Journeys & challenges", MenuIcon.PLANS, Routes.gardenPlaceRoute("journeys"), "Guided journeys, challenges and coaching"),
+                go("personal.living_journal", "Living journal", MenuIcon.JOURNAL, Routes.gardenPlaceRoute("journal"), "Day pages, volumes and the calendar"),
+                go("personal.vault", "Keepsakes", MenuIcon.ARCHIVE, Routes.gardenPlaceRoute("keepsakes"), "Time capsules and memories, sealed until their day"),
+                go("personal.privacy", "Privacy & sync", MenuIcon.SETTINGS, Routes.gardenPlaceRoute("privacy"), "Sanctuary lock, Obsidian and Day One"),
                 go("personal.idea", "Capture an idea", MenuIcon.RECORD, Routes.recordTypeRoute(RecordingType.IDEA))
             ), NotebookSpace.PERSONAL
         )
@@ -91,6 +99,7 @@ object AppMenuModel {
         "everyday", "Everyday", listOf(
             go("everyday.home", "Today", MenuIcon.HOME, Routes.HOME),
             go("everyday.notes", "Notes", MenuIcon.NOTES, Routes.NOTES),
+            MenuEntry("everyday.switch_home", "Switch home", MenuIcon.SWITCH, MenuTarget.SwitchHome, "Move to your next home"),
             MenuEntry("everyday.create", "New", MenuIcon.CREATE, MenuTarget.Create, "Record, write, photos, import"),
             MenuEntry("everyday.youtube", "Notes from a YouTube video", MenuIcon.VIDEO, MenuTarget.YouTube(), "Paste a link to a public video"),
             go("everyday.tasks", "Tasks", MenuIcon.TASKS, Routes.TASKS),

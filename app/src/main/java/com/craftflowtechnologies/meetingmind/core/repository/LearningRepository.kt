@@ -12,6 +12,9 @@ import com.craftflowtechnologies.meetingmind.core.database.NotebookEntity
 import com.craftflowtechnologies.meetingmind.core.database.ReviewScheduleEntity
 import com.craftflowtechnologies.meetingmind.core.learning.SpokenNotationNormalizer
 import com.craftflowtechnologies.meetingmind.core.learning.SubjectDomain
+import com.craftflowtechnologies.meetingmind.core.learning.LectureQuestionGenerator
+import com.craftflowtechnologies.meetingmind.core.learning.LectureQuestions
+import com.craftflowtechnologies.meetingmind.feature.learn.style
 import com.craftflowtechnologies.meetingmind.core.model.ActivityAttempt
 import com.craftflowtechnologies.meetingmind.core.model.CourseProperties
 import com.craftflowtechnologies.meetingmind.core.model.DeterministicSpacedScheduler
@@ -92,6 +95,8 @@ class LearningRepository(
         val workflow: String,
         val durationSeconds: Long,
         val hasRecording: Boolean,
+        /** Where the recording came from (a microphone, an import, a video link); null for a note with no recording. */
+        val source: com.craftflowtechnologies.meetingmind.core.model.MeetingSource? = null,
         val conceptCount: Int,
         val activityCount: Int,
         val strongCount: Int,
@@ -250,6 +255,9 @@ class LearningRepository(
                 workflow = note.workflow,
                 durationSeconds = (meeting?.durationMs ?: 0L) / 1000L,
                 hasRecording = meeting != null || session?.meetingId != null,
+                source = meeting?.source?.let { name ->
+                    runCatching { com.craftflowtechnologies.meetingmind.core.model.MeetingSource.valueOf(name) }.getOrNull()
+                },
                 conceptCount = sessionConcepts.size,
                 activityCount = sessionActivities.size,
                 strongCount = sessionConcepts.count { it.state == LearningMasteryState.STRONG.name },
@@ -292,6 +300,29 @@ class LearningRepository(
             notebook = domainNotebook,
             properties = CourseProperties.fromJson(domainNotebook.propertiesJson)
         )
+    }
+
+    /**
+     * Renames a course and updates the `courseName` copy on every session of its notes, so Learning
+     * screens that read the session never show the old name.
+     */
+    suspend fun renameCourse(courseId: String, newName: String): LearningCourse? = withContext(Dispatchers.IO) {
+        val cleanName = newName.trim()
+        if (cleanName.isBlank()) return@withContext null
+        database.withTransaction {
+            val existing = notebookDao.getById(courseId) ?: return@withTransaction null
+            if (existing.space != NotebookSpace.LEARNING.name) return@withTransaction null
+            val course = createOrUpdateCourse(id = courseId, name = cleanName)
+            val now = clock()
+            for (session in sessionDao.getAllSessions()) {
+                val inCourse = noteDao.getById(session.noteId)?.notebookId == courseId
+                if (inCourse && session.courseName != cleanName) {
+                    // update, not upsert: REPLACE would delete the row and cascade to its activities.
+                    sessionDao.update(session.copy(courseName = cleanName, updatedAt = now))
+                }
+            }
+            course
+        }
     }
 
     /**
@@ -397,18 +428,27 @@ class LearningRepository(
 
     // ---------------------------------------------------------------- sessions
 
+    /**
+     * The note's live title, so a session never shows a title its note no longer has. Falls back to
+     * the session's copy when the note is gone or untitled.
+     */
+    private suspend fun LearningSessionEntity.withLiveTitle(): LearningSessionEntity {
+        val live = noteDao.getById(noteId)?.title?.trim().orEmpty()
+        return if (live.isNotBlank() && live != title) copy(title = live) else this
+    }
+
     fun observeSessions(): Flow<List<LearningSession>> =
         sessionDao.observeAll()
-            .map { rows -> rows.map { it.toDomain() } }
+            .map { rows -> rows.map { it.withLiveTitle().toDomain() } }
             .flowOn(Dispatchers.IO)
 
     fun observeSessionByNoteId(noteId: String): Flow<LearningSession?> =
         sessionDao.observeByNoteId(noteId)
-            .map { it?.toDomain() }
+            .map { it?.withLiveTitle()?.toDomain() }
             .flowOn(Dispatchers.IO)
 
     fun observeSessionDetail(sessionId: String): Flow<LearningSessionDetail?> = combine(
-        sessionDao.observeById(sessionId),
+        sessionDao.observeById(sessionId).map { it?.withLiveTitle() },
         conceptDao.observeBySession(sessionId),
         activityDao.observeBySession(sessionId),
         attemptDao.observeBySession(sessionId),
@@ -426,7 +466,7 @@ class LearningRepository(
     }.flowOn(Dispatchers.IO)
 
     suspend fun getSessionDetail(sessionId: String): LearningSessionDetail? = withContext(Dispatchers.IO) {
-        val session = sessionDao.getById(sessionId)?.toDomain() ?: return@withContext null
+        val session = sessionDao.getById(sessionId)?.withLiveTitle()?.toDomain() ?: return@withContext null
         LearningSessionDetail(
             session = session,
             concepts = conceptDao.getBySession(sessionId).map { it.toDomain() },
@@ -500,6 +540,47 @@ class LearningRepository(
         )
         sessionDao.upsert(created)
         created.toDomain()
+    }
+
+    /**
+     * The one place a note's title reaches Learning. Called by [NoteRepository] on every title write.
+     * The session takes the new title, and the activities drop the old title from their prompts and
+     * expected answers (the prompts quote it, e.g. "... in Week 3: Entropy").
+     */
+    suspend fun onNoteTitleChanged(noteId: String, oldTitle: String, newTitle: String) {
+        val session = sessionDao.getByNoteId(noteId) ?: return
+        val cleanNew = newTitle.trim()
+        if (cleanNew.isBlank()) return
+        val now = clock()
+        if (session.title != cleanNew) {
+            // update, not upsert: REPLACE would delete the row and cascade to its activities.
+            sessionDao.update(session.copy(title = cleanNew, updatedAt = now))
+        }
+        retitleActivities(session.id, listOf(session.title, oldTitle), cleanNew, now)
+    }
+
+    /** Replaces quoted titles in a session's activities. Returns how many activities changed. */
+    private suspend fun retitleActivities(sessionId: String, oldTitles: List<String>, newTitle: String, now: Long): Int {
+        val olds = oldTitles
+            .map { it.trim() }
+            .filter { it.isNotBlank() && it != newTitle }
+            .distinct()
+            .sortedByDescending { it.length }
+        if (olds.isEmpty()) return 0
+        var changed = 0
+        for (activity in activityDao.getBySession(sessionId)) {
+            var prompt = activity.prompt
+            var expected = activity.expectedAnswer
+            for (old in olds) {
+                prompt = prompt.replace(old, newTitle)
+                expected = expected.replace(old, newTitle)
+            }
+            if (prompt != activity.prompt || expected != activity.expectedAnswer) {
+                activityDao.update(activity.copy(prompt = prompt, expectedAnswer = expected, updatedAt = now))
+                changed++
+            }
+        }
+        return changed
     }
 
     suspend fun toggleSessionPause(sessionId: String): LearningSession? = withContext(Dispatchers.IO) {
@@ -750,7 +831,8 @@ class LearningRepository(
             val estimatedWorkMinutes = dueItems.size * 2 + weakHighYield.size * 3 + unresolvedConfusions * 2
             val maxCap = countdowns.firstOrNull()?.goal?.dailyMinutesTarget?.coerceIn(10, 60) ?: 45
             val recommendedMinutes = when {
-                estimatedWorkMinutes > 0 -> estimatedWorkMinutes.coerceIn(5, maxCap)
+                // With an exam coming, never suggest less than the 10 minutes an exam alone earns.
+                estimatedWorkMinutes > 0 -> estimatedWorkMinutes.coerceIn(if (countdowns.isNotEmpty()) 10 else 5, maxCap)
                 countdowns.isNotEmpty() -> 10.coerceAtMost(maxCap)
                 else -> 0
             }
@@ -957,8 +1039,20 @@ class LearningRepository(
         val existingSessions = sessionDao.getAllSessions()
         val sessionsByNoteId = existingSessions.associateBy { it.noteId }.toMutableMap()
 
-        // 1. Repair existing sessions whose courseName was set to the note title or "Course" when no course matches
+        // 0. Repair titles that drifted from their note (sessions written before titles followed notes).
         for (session in existingSessions) {
+            val noteTitle = (activeNotes.firstOrNull { it.id == session.noteId } ?: noteDao.getById(session.noteId))
+                ?.title?.trim().orEmpty()
+            if (noteTitle.isNotBlank() && noteTitle != session.title) {
+                onNoteTitleChanged(session.noteId, session.title, noteTitle)
+            }
+        }
+        val sessionsAfterTitles = sessionDao.getAllSessions()
+        sessionsByNoteId.clear()
+        sessionsByNoteId.putAll(sessionsAfterTitles.associateBy { it.noteId })
+
+        // 1. Repair existing sessions whose courseName was set to the note title or "Course" when no course matches
+        for (session in sessionsAfterTitles) {
             val note = activeNotes.firstOrNull { it.id == session.noteId } ?: noteDao.getById(session.noteId)
             val nb = note?.notebookId?.let { learningNotebooksById[it] }
             val matchingCourseNb = nb ?: learningNotebooks.firstOrNull { cNb ->
@@ -977,7 +1071,7 @@ class LearningRepository(
                 }
             if (desiredCourseName != session.courseName) {
                 val repaired = session.copy(courseName = desiredCourseName, updatedAt = now)
-                sessionDao.upsert(repaired)
+                sessionDao.update(repaired)
                 sessionsByNoteId[session.noteId] = repaired
             }
         }
@@ -1050,6 +1144,19 @@ class LearningRepository(
                 conceptDao.upsertAll(extracted.map { LearningConceptEntity.fromDomain(it) })
                 concepts = extracted
             }
+        }
+
+        // Grounded questions from the lecture's own words (no AI needed). New ones only: deduplicated by prompt.
+        val groundedNow = groundedActivities(
+            sessionId = sessionId,
+            domain = domain,
+            segments = segments.map { it.startMs to it.text },
+            notePlainText = note?.plainText,
+            endMs = segments.maxOfOrNull { it.endMs ?: it.startMs ?: 0L } ?: 0L,
+            now = now
+        ).filter { g -> existingActivities.none { it.prompt == g.prompt } }
+        if (groundedNow.isNotEmpty()) {
+            saveConceptsAndActivities(sessionId = sessionId, concepts = emptyList(), activities = groundedNow, createInitialSchedules = true)
         }
 
         if (concepts.isNotEmpty() && (existingActivities.isEmpty() || force)) {
@@ -1210,7 +1317,7 @@ class LearningRepository(
                     sessionId = sessionId,
                     name = rawName,
                     definition = rawDef,
-                    state = LearningMasteryState.DEVELOPING,
+                    state = LearningMasteryState.NEW,
                     examImportance = if (isHighYield) ExamImportance.HIGH_YIELD else ExamImportance.NORMAL,
                     formulaLatex = formulas.firstOrNull(),
                     createdAt = now,
@@ -1226,8 +1333,8 @@ class LearningRepository(
                 plainText.contains(term, ignoreCase = true) && results.none { it.name.equals(term, ignoreCase = true) }
             }
             for (term in matchedTerms.take(5 - results.size)) {
-                val sentence = sentences.firstOrNull { it.contains(term, ignoreCase = true) }
-                    ?: "Core ${domain.shortLabel} principle regarding $term in $sessionTitle."
+                // Only the learner's own text defines a term; with no sentence for it, it is not an idea yet.
+                val sentence = sentences.firstOrNull { it.contains(term, ignoreCase = true) } ?: continue
                 val formulas = SpokenNotationNormalizer.extractFormulas(sentence, domain)
                 results.add(
                     LearningConcept(
@@ -1235,7 +1342,7 @@ class LearningRepository(
                         sessionId = sessionId,
                         name = term.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() },
                         definition = sentence,
-                        state = LearningMasteryState.DEVELOPING,
+                        state = LearningMasteryState.NEW,
                         examImportance = if (results.isEmpty()) ExamImportance.HIGH_YIELD else ExamImportance.NORMAL,
                         formulaLatex = formulas.firstOrNull(),
                         createdAt = now,
@@ -1260,7 +1367,7 @@ class LearningRepository(
                         sessionId = sessionId,
                         name = if (words.length >= 4) words else "$sessionTitle Key Point ${idx + 1}",
                         definition = sentence,
-                        state = LearningMasteryState.DEVELOPING,
+                        state = LearningMasteryState.NEW,
                         examImportance = if (idx == 0) ExamImportance.HIGH_YIELD else ExamImportance.NORMAL,
                         formulaLatex = formulas.firstOrNull(),
                         createdAt = now,
@@ -1270,40 +1377,33 @@ class LearningRepository(
             }
         }
 
-        // 4. Domain fallback when session has no text yet
-        if (results.isEmpty()) {
-            val cleanTitle = sessionTitle.ifBlank { domain.displayName }
-            val vocab = domain.vocabularyHints().take(2)
-            results.add(
-                LearningConcept(
-                    id = "concept_${UUID.randomUUID()}",
-                    sessionId = sessionId,
-                    name = "$cleanTitle Core Principle",
-                    definition = "Fundamental mechanism, definition, and boundary conditions of $cleanTitle in ${domain.displayName}.",
-                    state = LearningMasteryState.DEVELOPING,
-                    examImportance = ExamImportance.HIGH_YIELD,
-                    createdAt = now,
-                    updatedAt = now
-                )
-            )
-            vocab.forEachIndexed { idx, term ->
-                val capTerm = term.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-                results.add(
-                    LearningConcept(
-                        id = "concept_${UUID.randomUUID()}",
-                        sessionId = sessionId,
-                        name = "$capTerm in $cleanTitle",
-                        definition = "How $term applies to solving problems and analyzing systems in $cleanTitle.",
-                        state = LearningMasteryState.DEVELOPING,
-                        examImportance = if (idx == 0) ExamImportance.HIGH_YIELD else ExamImportance.NORMAL,
-                        createdAt = now,
-                        updatedAt = now
-                    )
-                )
-            }
-        }
+        // No text, no ideas: nothing is invented (source before synthesis, PLAN_LEARNING §4). The
+        // lesson says the lecture has no words yet instead of showing made-up definitions.
 
         return results
+    }
+
+    /**
+     * Questions the lecture itself supports, with no AI: dated events in order and worked examples the lecturer
+     * wrote out. Passed through the same validator as AI questions. Zero items is a valid answer.
+     */
+    private fun groundedActivities(
+        sessionId: String,
+        domain: SubjectDomain,
+        segments: List<Pair<Long?, String>>,
+        notePlainText: String?,
+        endMs: Long,
+        now: Long
+    ): List<LearningActivity> {
+        // Notes have no timestamps: their questions are grounded by quote. Lecture segments carry their time.
+        val fromNotes = notePlainText.orEmpty().split(Regex("""\n+""")).map { it.trim() }.filter { it.isNotEmpty() }
+            .map { null to it }
+        val timed = segments.filter { it.second.isNotBlank() }
+        val text = (timed.map { it.second } + fromNotes.map { it.second }).joinToString(" ")
+        val drafts = LectureQuestionGenerator.fromSegments(timed + fromNotes)
+        return LectureQuestions.validate(drafts, text, domain.style(), endMs).mapIndexed { idx, d ->
+            LectureQuestions.toActivity(d, "act_${UUID.randomUUID()}", sessionId, null, "MEDIUM", idx < 3, now + idx)
+        }
     }
 
     private fun buildActivitiesFromConcepts(
@@ -1316,8 +1416,8 @@ class LearningRepository(
     ): List<LearningActivity> {
         val result = mutableListOf<LearningActivity>()
         concepts.forEachIndexed { idx, c ->
-            // 1. Active Recall Flashcard
-            if (existingActivities.none { it.conceptId == c.id && it.type == LearningActivityType.RECALL }) {
+            // 1. Recall only for a term the lecturer stressed (exam hint, high-yield). Others get no card.
+            if (c.examImportance != ExamImportance.NORMAL && existingActivities.none { it.conceptId == c.id && it.type == LearningActivityType.RECALL }) {
                 val expected = buildString {
                     append(c.definition.ifBlank { "Key concept from $sessionTitle." })
                     if (!c.formulaLatex.isNullOrBlank()) {
@@ -1330,7 +1430,7 @@ class LearningRepository(
                         sessionId = sessionId,
                         conceptId = c.id,
                         type = LearningActivityType.RECALL,
-                        prompt = "Define **${c.name}** and explain its significance in $sessionTitle.",
+                        prompt = "Your lecturer flagged **${c.name}** for the exam. What is it, in their words?",
                         expectedAnswer = expected,
                         difficulty = if (c.examImportance != ExamImportance.NORMAL) "HARD" else "MEDIUM",
                         isDiagnostic = idx < 3,
@@ -1366,35 +1466,30 @@ class LearningRepository(
         val primary = concepts.firstOrNull { it.examImportance != ExamImportance.NORMAL } ?: concepts.first()
 
         // Ensure at least one Multiple-Choice or Worked Problem activity
+        // Choice only with real options: the lecture's other sentences. No invented foils; with fewer than
+        // two other sentences there is no honest question, so none is made.
         if (existingActivities.none { it.type in setOf(LearningActivityType.MULTIPLE_CHOICE, LearningActivityType.WORKED_PROBLEM, LearningActivityType.APPLICATION) }) {
-            val correctOption = primary.definition.ifBlank { "Core principle of ${primary.name} in ${domain.displayName}" }
-            val otherDefs = concepts.filter { it.id != primary.id && it.definition.isNotBlank() }.map { it.definition }
-            val distractors = (otherDefs + listOf(
-                "An unrelated constant that remains invariant regardless of ${primary.name}",
-                "The inverse boundary condition that only applies outside ${domain.shortLabel}",
-                "A secondary side-effect rather than the governing definition of ${primary.name}"
-            )).distinct().filter { it != correctOption }.take(3)
-            val options = (listOf(correctOption) + distractors).shuffled()
-
-            supplemental.add(
-                LearningActivity(
-                    id = "act_${UUID.randomUUID()}",
-                    sessionId = sessionId,
-                    conceptId = primary.id,
-                    type = if (!primary.formulaLatex.isNullOrBlank()) LearningActivityType.WORKED_PROBLEM else LearningActivityType.MULTIPLE_CHOICE,
-                    prompt = if (!primary.formulaLatex.isNullOrBlank()) {
-                        "Apply ${primary.name} (${primary.formulaLatex}) to explain how a change in input affects the outcome in $sessionTitle."
-                    } else {
-                        "Which of the following best describes ${primary.name} in $sessionTitle?"
-                    },
-                    expectedAnswer = correctOption,
-                    options = options,
-                    difficulty = "MEDIUM",
-                    isDiagnostic = true,
-                    createdAt = now + 1,
-                    updatedAt = now + 1
+            val correctOption = primary.definition.trim()
+            val distractors = concepts.filter { it.id != primary.id && it.definition.isNotBlank() && it.definition.trim() != correctOption }
+                .map { it.definition.trim() }.distinct().take(3)
+            if (correctOption.isNotBlank() && distractors.size >= 2) {
+                val options = (listOf(correctOption) + distractors).shuffled()
+                supplemental.add(
+                    LearningActivity(
+                        id = "act_${UUID.randomUUID()}",
+                        sessionId = sessionId,
+                        conceptId = primary.id,
+                        type = LearningActivityType.MULTIPLE_CHOICE,
+                        prompt = "Which of these does your lecture say about **${primary.name}**?",
+                        expectedAnswer = correctOption,
+                        options = options,
+                        difficulty = "MEDIUM",
+                        isDiagnostic = true,
+                        createdAt = now + 1,
+                        updatedAt = now + 1
+                    )
                 )
-            )
+            }
         }
 
         // Ensure at least one Voice Teach-Back activity with rubric criteria

@@ -30,11 +30,11 @@ class AppearanceTest {
         assertEquals(setOf(HomeSection.STORIES), partial.hidden)
     }
 
-    @Test fun newAndExistingInstallsBothOpenToday() {
-        assertEquals(HomeStyle.TODAY, Appearance.decode(null, existingInstall = true).homeStyle)
-        assertEquals(HomeStyle.TODAY, Appearance.decode("TEAL|DEFAULT||", existingInstall = true).homeStyle)
-        assertEquals(HomeStyle.TODAY, Appearance.decode(null, existingInstall = false).homeStyle)
-        assertEquals(HomeStyle.TODAY, Appearance.decode(null).homeStyle)
+    @Test fun newAndExistingInstallsBothOpenHorizon() {
+        assertEquals(HomeStyle.HORIZON, Appearance.decode(null, existingInstall = true).homeStyle)
+        assertEquals(HomeStyle.HORIZON, Appearance.decode("TEAL|DEFAULT||", existingInstall = true).homeStyle)
+        assertEquals(HomeStyle.HORIZON, Appearance.decode(null, existingInstall = false).homeStyle)
+        assertEquals(HomeStyle.HORIZON, Appearance.decode(null).homeStyle)
     }
 
     @Test fun aStoredChoiceOfASelectableHomeWins() {
@@ -42,19 +42,23 @@ class AppearanceTest {
         assertEquals(HomeStyle.CALM, Appearance.decode(stored, existingInstall = true).homeStyle)
         assertEquals(HomeStyle.CALM, Appearance.decode(stored, existingInstall = false).homeStyle)
         assertEquals(HomeStyle.TODAY, Appearance.decode(Appearance(homeStyle = HomeStyle.TODAY).encode()).homeStyle)
+        // A stored "TODAY" is kept as Today, not moved to Horizon.
+        assertEquals(HomeStyle.TODAY, Appearance.decode("INDIGO|DEFAULT|TODAY|", existingInstall = true).homeStyle)
+        assertEquals(HomeStyle.TODAY, Appearance.decode("INDIGO|DEFAULT|TODAY|", existingInstall = false).homeStyle)
+        assertEquals(HomeStyle.HORIZON, Appearance.decode(Appearance(homeStyle = HomeStyle.HORIZON).encode()).homeStyle)
         val learning = Appearance(homeStyle = HomeStyle.LEARNING).encode()
         assertEquals(HomeStyle.LEARNING, Appearance.decode(learning, existingInstall = true).homeStyle)
         assertEquals(HomeStyle.LEARNING, Appearance.decode(learning, existingInstall = false).homeStyle)
     }
 
-    @Test fun retiredHomesOpenToday() {
-        // Everyday and Focus are no longer offered: a saved choice of either opens Today.
-        assertEquals(HomeStyle.TODAY, Appearance.decode(Appearance(homeStyle = HomeStyle.FOCUS).encode()).homeStyle)
-        assertEquals(HomeStyle.TODAY, Appearance.decode(Appearance(homeStyle = HomeStyle.EVERYDAY).encode()).homeStyle)
+    @Test fun retiredHomesOpenHorizon() {
+        // Everyday and Focus are no longer offered: a saved choice of either opens Horizon.
+        assertEquals(HomeStyle.HORIZON, Appearance.decode(Appearance(homeStyle = HomeStyle.FOCUS).encode()).homeStyle)
+        assertEquals(HomeStyle.HORIZON, Appearance.decode(Appearance(homeStyle = HomeStyle.EVERYDAY).encode()).homeStyle)
     }
 
-    @Test fun onlyTheThreeHomesAreSelectable() {
-        assertEquals(listOf(HomeStyle.TODAY, HomeStyle.PERSONAL, HomeStyle.PROFESSIONAL, HomeStyle.LEARNING, HomeStyle.CALM), HomeStyle.SELECTABLE)
+    @Test fun onlyTheVisibleHomesAreSelectable() {
+        assertEquals(listOf(HomeStyle.HORIZON, HomeStyle.TODAY, HomeStyle.PERSONAL, HomeStyle.PROFESSIONAL, HomeStyle.LEARNING, HomeStyle.CALM), HomeStyle.SELECTABLE)
     }
 
     @Test fun accentRecolorsBothPalettesAndKeepsTheRest() {
@@ -69,9 +73,9 @@ class AppearanceTest {
         assertNotEquals(AccentChoice.ROSE.on(GraphiteColors).accent, AccentChoice.INDIGO.on(GraphiteColors).accent)
     }
 
-    @Test fun defaultIsTodayWithEverythingShown() {
+    @Test fun defaultIsHorizonWithEverythingShown() {
         val a = Appearance()
-        assertEquals(HomeStyle.TODAY, a.homeStyle)
+        assertEquals(HomeStyle.HORIZON, a.homeStyle)
         assertTrue(HomeSection.entries.all { a.shows(it) })
         assertFalse(a.copy(hidden = setOf(HomeSection.TIMELINE)).shows(HomeSection.TIMELINE))
     }

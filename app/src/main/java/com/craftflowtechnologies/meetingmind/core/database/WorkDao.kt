@@ -36,7 +36,9 @@ data class FindingRow(
     val meetingTitle: String,
     val createdAt: Long,
     val noteId: String?,
-    val recordingType: String
+    val recordingType: String,
+    /** The id of the older item this one replaced (items.supersedesId), when it is a replacing decision. */
+    val supersedesId: String? = null
 )
 
 /** A meeting's id and title only, for lines like "from Acme review". */
@@ -110,7 +112,7 @@ interface WorkDao {
 
     @Query(
         """SELECT d.id, d.meetingId, d.text, d.type AS detail, NULL AS answer, 0 AS resolved, d.sourceSegmentIdsJson,
-                  m.title AS meetingTitle, m.createdAt, m.noteId, m.recordingType
+                  m.title AS meetingTitle, m.createdAt, m.noteId, m.recordingType, NULL AS supersedesId
            FROM decisions d JOIN meetings m ON m.id = d.meetingId
            WHERE m.recordingType IN (:types) AND d.type = 'DECISION'
            ORDER BY m.createdAt DESC LIMIT :limit"""
@@ -119,7 +121,7 @@ interface WorkDao {
 
     @Query(
         """SELECT q.id, q.meetingId, q.text, NULL AS detail, q.answer, q.resolved, q.sourceSegmentIdsJson,
-                  m.title AS meetingTitle, m.createdAt, m.noteId, m.recordingType
+                  m.title AS meetingTitle, m.createdAt, m.noteId, m.recordingType, NULL AS supersedesId
            FROM questions q JOIN meetings m ON m.id = q.meetingId
            WHERE m.recordingType IN (:types) AND q.resolved = 0 AND m.reviewedAt IS NOT NULL
            ORDER BY m.createdAt DESC LIMIT :limit"""
@@ -295,6 +297,19 @@ interface WorkDao {
         WHERE t.deletedAt IS NULL AND t.doneAt IS NULL AND (t.noteId IS NULL OR t.noteId != m.noteId) AND m.noteId IN (:ids) GROUP BY m.noteId""")
     suspend fun openMeetingTaskCountsForNotes(ids: List<String>): List<NoteTaskCount>
 
+    /** Every recording of these notes, with each of its marks (one row per mark, or one with a null mark). Ordered as the note plays. */
+    @Query("""SELECT m.noteId AS noteId, m.id AS meetingId, m.durationMs AS durationMs, r.timestampMs AS markerMs
+        FROM meetings m LEFT JOIN recording_markers r ON r.meetingId = m.id
+        WHERE m.noteId IN (:ids) ORDER BY m.noteId, m.recordingOrder, m.createdAt, m.id, r.timestampMs""")
+    suspend fun recordingRowsForNotes(ids: List<String>): List<NoteRecordingRow>
+
+    /** Decisions in force and commitments not cancelled, counted per note through the recording they were found in. */
+    @Query("""SELECT m.noteId AS noteId, i.kind AS kind, COUNT(*) AS count FROM items i JOIN meetings m ON m.id = i.meetingId
+        WHERE i.deletedAt IS NULL AND m.noteId IN (:ids)
+        AND ((i.kind = 'DECISION' AND i.status IN ('PROPOSED', 'ACTIVE')) OR (i.kind = 'COMMITMENT' AND i.status != 'CANCELLED'))
+        GROUP BY m.noteId, i.kind""")
+    suspend fun itemCountsForNotes(ids: List<String>): List<NoteKindCount>
+
     // ---- Keyset pages (W-1). Each is a bounded LIMIT query; pass the last row's key + id as the cursor, or
     // ---- Long.MAX_VALUE / "\uFFFF" (dates, updatedAt) for the first page. Ties on the key fall back to id.
 
@@ -351,3 +366,5 @@ interface WorkDao {
 data class NotebookActivity(val notebookId: String, val lastAt: Long)
 data class NoteMeetingStatus(val noteId: String, val status: String)
 data class NoteTaskCount(val noteId: String, val count: Int)
+data class NoteRecordingRow(val noteId: String, val meetingId: String, val durationMs: Long, val markerMs: Long?)
+data class NoteKindCount(val noteId: String, val kind: String, val count: Int)

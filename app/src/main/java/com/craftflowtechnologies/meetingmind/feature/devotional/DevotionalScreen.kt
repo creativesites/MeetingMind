@@ -232,6 +232,7 @@ fun DevotionalContent(
                     }
                 }
                 IconButton(onClick = onArchive, modifier = Modifier.testTag("devotional_archive")) { Icon(Icons.Filled.CalendarMonth, contentDescription = "Past devotionals", tint = Ink) }
+                com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.FAITH)
                 // Always here: a new one, whenever the person wants, by the writer they choose.
                 if (!state.past) Surface(onClick = onRewrite, enabled = !state.writing, shape = RoundedCornerShape(50), color = Night, modifier = Modifier.testTag("devotional_new")) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

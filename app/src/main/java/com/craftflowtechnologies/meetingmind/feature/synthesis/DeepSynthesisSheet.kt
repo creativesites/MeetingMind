@@ -63,6 +63,7 @@ import com.craftflowtechnologies.meetingmind.ai.synthesis.DeepSynthesisSource
 import com.craftflowtechnologies.meetingmind.ai.synthesis.DeepSynthesisWorkspace
 import com.craftflowtechnologies.meetingmind.ai.synthesis.GatheredDeepContext
 import com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger
+import com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature
 import com.craftflowtechnologies.meetingmind.core.ui.mm.HeroCard
 import com.craftflowtechnologies.meetingmind.core.ui.mm.MMCard
 import com.craftflowtechnologies.meetingmind.core.ui.mm.MMChip
@@ -93,7 +94,7 @@ private sealed interface DeepSynthesisUiState {
 fun DeepSynthesisSheet(
     target: DeepSynthesisTarget,
     onDismiss: () -> Unit,
-    onOpenPaywall: (PaywallTrigger) -> Unit,
+    onOpenPaywall: (PaywallTrigger, PaywallFeature?) -> Unit,
     onOpenNote: (String) -> Unit,
     onOpenMeeting: (meetingId: String, startMs: Long?) -> Unit = { _, _ -> }
 ) {
@@ -256,7 +257,7 @@ fun DeepSynthesisSheet(
                             preview = s.context.preview,
                             onUpgrade = {
                                 onDismiss()
-                                onOpenPaywall(PaywallTrigger.PREMIUM_ACTION)
+                                onOpenPaywall(PaywallTrigger.PREMIUM_ACTION, PaywallFeature.DEEP_SYNTHESIS)
                             }
                         )
                     }

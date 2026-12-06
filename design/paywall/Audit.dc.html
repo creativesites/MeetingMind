@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Audit: the paywall today</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.au-h{margin:0 0 10px;font:700 13px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#475569}
+.au-shot{display:block;width:250px;border-radius:24px;border:1px solid #CBD5E1;box-shadow:0 10px 26px rgba(15,23,42,.12)}
+</style>
+</helmet>
+<div style="width: 1180px; height: 1640px; box-sizing: border-box; padding: 48px; background: #FAFAF7; color: #0F172A; font-family: Inter, system-ui, sans-serif">
+  <div style="font: 700 13px Inter, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #4338CA">Audit · 3 December 2026</div>
+  <h1 style="margin: 8px 0 0; font: 700 40px/1.1 Outfit, sans-serif; max-width: 900px">The paywall today is polite, but it waits too long and says too little</h1>
+  <p style="margin: 14px 0 0; font: 500 17px/1.55 Inter, sans-serif; color: #334155; max-width: 880px">It never appears on the first day unless a recording finishes. When it does, it opens as a system dialog. The page itself leads with a logo and jargon, and the price is below the fold.</p>
+
+  <div style="display: flex; gap: 22px; margin-top: 34px">
+    <sc-for list="{{shots}}" as="s" hint-placeholder-count="3">
+      <figure style="margin: 0; width: 250px">
+        <img class="au-shot" src="{{s.src}}" alt="{{s.alt}}">
+        <figcaption style="margin-top: 10px; font: 500 14px/1.45 Inter, sans-serif; color: #334155"><b style="color: #0F172A">{{s.cap}}</b> {{s.note}}</figcaption>
+      </figure>
+    </sc-for>
+    <div style="flex: 1; padding: 22px; border-radius: 22px; background: #FFFFFF; border: 1px solid #E2E8F0">
+      <h2 class="au-h">Fixed today</h2>
+      <sc-for list="{{fixed}}" as="f" hint-placeholder-count="2"><p style="margin: 0 0 10px; font: 500 14.5px/1.5 Inter, sans-serif"><span style="color: #0E7A4E; font-weight: 700">Done.</span> {{f}}</p></sc-for>
+      <h2 class="au-h" style="margin-top: 22px">What works, keep it</h2>
+      <sc-for list="{{keep}}" as="k" hint-placeholder-count="4"><p style="margin: 0 0 10px; font: 500 14.5px/1.5 Inter, sans-serif">{{k}}</p></sc-for>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 38px">
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+      <section style="padding: 24px; border-radius: 22px; background: #FFFFFF; border: 1px solid #E2E8F0">
+        <h2 class="au-h">{{g.title}}</h2>
+        <ol style="margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 12px">
+          <sc-for list="{{g.items}}" as="i" hint-placeholder-count="6"><li style="font: 500 14.5px/1.5 Inter, sans-serif; color: #334155"><b style="color: #0F172A">{{i.t}}</b> {{i.d}}</li></sc-for>
+        </ol>
+      </section>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":1640}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const it = (t, d) => ({ t, d });
+    return {
+      shots: [
+        { src: './shots/paywall_premium_plans_light.png', alt: 'Current paywall, first screen', cap: 'First screen.', note: 'Logo, generic headline, four jargon rows. No price.' },
+        { src: './shots/paywall_premium_plans_scrolled_light.png', alt: 'Current paywall, scrolled', cap: 'After one scroll.', note: 'The first plan appears. Its price sits a scroll away from the button.' },
+        { src: './shots/paywall_premium_upgrade_dialog_light.png', alt: 'Current upgrade dialog', cap: 'Tapping a Pro feature.', note: 'A system dialog with no preview of the feature.' }
+      ],
+      fixed: ['The plans no longer say "(test)". The stand-in store shows the planned prices.', 'The "Reset test store" link is gone. In debug builds, a long press on Restore does it.'],
+      keep: ['A visible close button and "Continue free" from the first frame.', 'One uninvited offer a week at most (the 7-day cooldown).', 'Paying people never see an offer.', 'Yearly is chosen first, with its saving and monthly price shown.'],
+      groups: [
+        { title: 'Timing: when it appears', items: [
+          it('Nothing on day 0 unless a recording finishes.', 'The first offer waits for the first real notes. Someone who only looks around on install day is never asked, and benchmarks put most purchases on day 0.'),
+          it('The first-result offer is a system dialog.', 'It appears 2.5 s after the moment overlay and covers the notes the person is trying to read.'),
+          it('The highest-intent moment sells nothing.', 'When the month’s allowance runs out, the app shows an information-only dialog: no way to keep going, free or paid.'),
+          it('Church has a trigger and no call site.', 'Church plans can only be reached through Settings.'),
+          it('Closed testing shows it only from Settings.', 'So there is no data yet on any trigger. Fine for testing, but it needs a cohort that sees the real policy.'),
+          it('No trial, and so no reminder.', 'Android does not remind people before a trial charges. If a trial is tested, the app has to.')
+        ] },
+        { title: 'The screen: what it says', items: [
+          it('The price is below the fold.', 'The first screen spends its height on a logo and four feature rows.'),
+          it('Features are named the way we build them.', '"Managed cloud AI allowance", "BYOK", "trigger workflows". People buy outcomes, such as "ask across every meeting".'),
+          it('Nothing is personal.', 'The person has recordings, promises and decisions in the app, and the paywall shows none of them.'),
+          it('Seven offers in four plans.', 'Pro, own key, church and lifetime, each monthly and yearly. Choice overload for most people, who only need two.'),
+          it('The paid Learning and Personal extras are missing.', 'Exam plan, cram sheet, study pack, Personal autopilot and sharing with every circle are not listed.'),
+          it('Small things.', 'The button doesn’t say the price or the period; the compare table says "in 1.0".')
+        ] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

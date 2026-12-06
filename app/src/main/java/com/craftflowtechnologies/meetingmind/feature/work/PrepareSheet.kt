@@ -1,9 +1,11 @@
 package com.craftflowtechnologies.meetingmind.feature.work
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,28 +13,35 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.craftflowtechnologies.meetingmind.core.database.ItemEntity
+import com.craftflowtechnologies.meetingmind.core.model.Note
+import com.craftflowtechnologies.meetingmind.core.model.RecordingType
+import com.craftflowtechnologies.meetingmind.core.model.Workflows
 import com.craftflowtechnologies.meetingmind.core.work.ContextType
-import com.craftflowtechnologies.meetingmind.core.work.Prepare
+import com.craftflowtechnologies.meetingmind.core.work.ItemStatus
 import com.craftflowtechnologies.meetingmind.core.work.PrepPack
+import com.craftflowtechnologies.meetingmind.core.work.PrepProse
 import com.craftflowtechnologies.meetingmind.core.work.PulseEvent
 import com.craftflowtechnologies.meetingmind.core.work.SavedAnswer
 import com.craftflowtechnologies.meetingmind.ui.theme.Ink
 import com.craftflowtechnologies.meetingmind.ui.theme.InkMuted
-import com.craftflowtechnologies.meetingmind.ui.theme.InkSecondary
+import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceBase
 import kotlinx.coroutines.launch
 
@@ -43,9 +52,9 @@ sealed interface PrepTarget {
 }
 
 /**
- * Prepare (docs/PLAN_PROFESSIONAL.md D5.4): last time, what's still open, what you owe and are
- * owed, decisions in force, questions to settle, and a suggested agenda. All from the database, so
- * it works with no model. Every line opens the moment it came from.
+ * Prepare (docs/PLAN_PROFESSIONAL.md D5.4): last time, what's still open, what you owe and are owed, and a suggested
+ * agenda. All from the database, so it works with no model. The sheet and the full screen render the same design
+ * ([AlivePrepareContent]); the sheet is tall and closes with a cross. Every line opens the moment it came from.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,15 +64,31 @@ fun PrepareSheet(
     onOpenMeeting: (String, Long?) -> Unit,
     onDismiss: () -> Unit,
     /** Opens the full Prepare screen for the same target; the peek is then dismissed. Null hides the link. */
-    onOpenFull: (() -> Unit)? = null
+    onOpenFull: (() -> Unit)? = null,
+    /**
+     * Records a new note for the meeting, the same way the full screen does. Null: the red Record button opens
+     * [onOpenFull] instead, or is hidden when there is no full screen either.
+     */
+    onRecordInto: ((noteId: String, type: RecordingType, title: String) -> Unit)? = null,
+    /** Opens a note listed under the meeting's materials. Null: the materials can't be tapped. */
+    onOpenNote: ((String) -> Unit)? = null
 ) {
+    val settings by viewModel.settings.collectAsState()
     val pack by produceState<PrepPack?>(null, target) {
         value = when (target) {
             is PrepTarget.Event -> viewModel.prepare.forEvent(target.event)
             is PrepTarget.Entity -> viewModel.prepare.forEntity(target.type, target.id)
         }
     }
-    // The model's optional prose: one line about last time and agenda wording, each citing its evidence.
+    val projectId by produceState<String?>(null, target) {
+        value = when (target) {
+            is PrepTarget.Entity -> if (target.type == ContextType.PROJECT) target.id else null
+            is PrepTarget.Event -> viewModel.context.resolveEvent(target.event).projectId
+        }
+    }
+    val materialFlow = remember(target, projectId) { alivePrepareMaterialFlow(viewModel, target, projectId) }
+    val material by materialFlow.collectAsState(initial = emptyList())
+    // The model's optional prose: one line about last time, each citing its evidence.
     val proseScope by produceState<com.craftflowtechnologies.meetingmind.core.work.PackScope?>(null, target) {
         value = when (target) {
             is PrepTarget.Entity -> com.craftflowtechnologies.meetingmind.core.work.PackScope.Entity(target.type, target.id)
@@ -73,79 +98,82 @@ fun PrepareSheet(
             }
         }
     }
-    val prose by produceState<com.craftflowtechnologies.meetingmind.core.work.PrepProse?>(null, pack, proseScope) {
+    val prose by produceState<PrepProse?>(null, pack, proseScope) {
         val p = pack; val sc = proseScope
         if (p != null && sc != null) value = viewModel.prepareWriter.write(sc, p)
     }
     val scope = rememberCoroutineScope()
     fun open(itemId: String?) { if (itemId != null) scope.launch { viewModel.evidenceOf(itemId)?.let { (m, at) -> onDismiss(); onOpenMeeting(m, at) } } }
+    val setStatus = rememberAlivePrepareStatusSetter()
+    var recordPicker by remember { mutableStateOf(false) }
+    val openRecord: () -> Unit = { recordPicker = true }
+    val record: (() -> Unit)? = if (onRecordInto != null) openRecord else onOpenFull
+    val notebookId = (target as? PrepTarget.Entity)?.takeIf { it.type == ContextType.PROJECT }?.id ?: projectId
+    val headline = alivePrepareHeadline(target, pack)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceBase) {
-        val p = pack
-        Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp).testTag("prepare_sheet")) {
-            Text("PREPARE", fontSize = 11.sp, letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold, color = InkMuted, modifier = Modifier.padding(horizontal = 20.dp))
-            onOpenFull?.let { open ->
-                Text(
-                    "Open full screen",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = com.craftflowtechnologies.meetingmind.ui.theme.Accent,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp).clickable { onDismiss(); open() }.testTag("prepare_open_full")
-                )
-            }
-            Text(p?.title?.ifBlank { null } ?: "Prepare", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp))
-            when {
-                p == null -> Unit
-                p.isEmpty -> EmptyLine("This will be a first meeting with nothing on record yet. Record it, and next time this shows what was said, what's owed and what to decide.")
-                else -> LazyColumn {
-                    p.lastMeeting?.let { last ->
-                        item {
-                            WorkSectionTitle("Last time", dayLabel(last.at))
-                            prose?.lastTime?.let { line ->
-                                Text("✨ ${line.text}", fontSize = 15.sp, color = Ink, modifier = Modifier.fillMaxWidth().clickable { open(line.cites.firstOrNull()) }.padding(horizontal = 20.dp, vertical = 4.dp).testTag("prepare_last_time"))
-                            }
-                            Column(Modifier.fillMaxWidth().clickable { onOpenMeeting(last.meetingId, last.startMs).also { onDismiss() } }.padding(horizontal = 20.dp, vertical = 4.dp)) {
-                                Text(last.title.ifBlank { "Meeting" }, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Ink)
-                                last.quote?.let { Text("“$it”", fontSize = 14.sp, fontStyle = FontStyle.Italic, color = InkSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)) }
-                                last.startMs?.let { PlayChip(it) { onOpenMeeting(last.meetingId, it); onDismiss() } }
-                            }
-                        }
-                    }
-                    if (p.agenda.isNotEmpty()) {
-                        item { WorkSectionTitle("Suggested agenda") }
-                        prose?.agenda?.takeIf { it.isNotEmpty() }?.let { lines ->
-                            items(lines.size, key = { "aw-$it" }) { i ->
-                                Text("✨ ${lines[i].text}", fontSize = 14.sp, color = InkSecondary, modifier = Modifier.fillMaxWidth().clickable { open(lines[i].cites.firstOrNull()) }.padding(horizontal = 20.dp, vertical = 4.dp))
-                            }
-                        }
-                        items(p.agenda.size, key = { "a-" + p.agenda[it].itemId }) { i ->
-                            val a = p.agenda[i]
-                            Row(Modifier.fillMaxWidth().clickable { open(a.itemId) }.padding(horizontal = 20.dp, vertical = 7.dp), verticalAlignment = Alignment.Top) {
-                                Text("${i + 1}.", fontSize = 14.sp, color = InkMuted, modifier = Modifier.padding(end = 10.dp))
-                                Column {
-                                    Text(a.text, fontSize = 15.sp, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text(a.kind.label, fontSize = 12.sp, color = InkMuted)
-                                }
-                            }
-                        }
-                    }
-                    itemSection("You owe", p.youOwe, ::open)
-                    itemSection("They owe", p.theyOwe, ::open)
-                    itemSection("Decided", p.decisions, ::open)
-                    itemSection("Questions to settle", p.questions, ::open)
-                }
-            }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val height = LocalConfiguration.current.screenHeightDp.dp * 0.92f
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MM.colors.surface) {
+        Box(Modifier.fillMaxWidth().height(height)) {
+            PrepareSheetContent(
+                pack = pack, prose = prose, onOpenFull = onOpenFull, onDismiss = onDismiss,
+                onOpenMeeting = onOpenMeeting, open = { itemId -> open(itemId) },
+                target = target, material = material, onRecord = record, onSetStatus = setStatus,
+                onOpenNote = onOpenNote?.let { openNote -> { id: String -> onDismiss(); openNote(id) } }
+            )
         }
     }
+    if (recordPicker && onRecordInto != null) RecordTypeSheet(
+        startsFor(settings.profile).filter { Workflows.isRecordable(it.type) },
+        onPick = { type ->
+            recordPicker = false
+            viewModel.newNote(type, notebookId) { id -> onRecordInto(id, type, "${type.displayName} · $headline") }
+        },
+        onDismiss = { recordPicker = false }
+    )
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.itemSection(title: String, list: List<ItemEntity>, open: (String?) -> Unit) {
-    if (list.isEmpty()) return
-    item(key = "h-$title") { WorkSectionTitle(title, "${list.size}") }
-    items(list.take(5), key = { "$title-${it.id}" }) { i ->
-        Text(i.text, fontSize = 15.sp, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().clickable { open(i.id) }.padding(horizontal = 20.dp, vertical = 6.dp))
-    }
+/**
+ * The Prepare sheet without its data: the shared design ([AlivePrepareContent]) in sheet mode. Stateless, so it can be
+ * shot in tests; [PrepareSheet] loads the pack and the prose, and owns the sheet.
+ */
+@Composable
+internal fun PrepareSheetContent(
+    pack: PrepPack?,
+    prose: PrepProse?,
+    onOpenFull: (() -> Unit)?,
+    onDismiss: () -> Unit,
+    onOpenMeeting: (String, Long?) -> Unit,
+    open: (String?) -> Unit,
+    target: PrepTarget? = null,
+    material: List<Note> = emptyList(),
+    onRecord: (() -> Unit)? = null,
+    onSetStatus: (ItemEntity, ItemStatus) -> Unit = { _, _ -> },
+    onOpenNote: ((String) -> Unit)? = null
+) {
+    val fullScreen: (() -> Unit)? = onOpenFull?.let { full -> { onDismiss(); full() } }
+    AlivePrepareContent(
+        target = target,
+        headline = alivePrepareHeadline(target, pack),
+        pack = pack,
+        material = material,
+        prose = prose,
+        isSheet = true,
+        onBack = onDismiss,
+        onOpenFull = fullScreen,
+        onOpenLast = { last -> onDismiss(); onOpenMeeting(last.meetingId, last.startMs) },
+        onOpenItem = { itemId, _ -> open(itemId) },
+        onOpenNote = onOpenNote,
+        onSetStatus = onSetStatus,
+        onRecord = onRecord
+    )
 }
+
+/** The headline: the event's title, else the pack's title, else a plain "Prepare". */
+private fun alivePrepareHeadline(target: PrepTarget?, pack: PrepPack?): String =
+    (target as? PrepTarget.Event)?.event?.title?.ifBlank { "Meeting" }
+        ?: pack?.title?.ifBlank { null }
+        ?: "Prepare"
 
 /** A saved-filter chip's answer: specific lines, each opening its evidence. */
 @OptIn(ExperimentalMaterial3Api::class)

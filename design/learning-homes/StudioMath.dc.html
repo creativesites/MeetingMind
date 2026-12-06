@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Study studio, Biochem lecture</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Fraunces:opsz,wght@9..144,500;9..144,600&amp;family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0E7490}a:hover{color:#0B5568}
+input[type=range]{accent-color:#0E7490}
+</style>
+</helmet>
+<div style="width: 390px; height: 2900px; box-sizing: border-box; background: {{t.bg}}; font-family: Inter, system-ui, sans-serif; color: {{t.ink}}; display: flex; flex-direction: column; position: relative; overflow: hidden">
+
+  <div style="display: flex; align-items: center; gap: 6px; padding: 14px 8px 0">
+    <button aria-label="Back" style="width: 48px; height: 48px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{t.ink}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+    <span style="flex: 1; font-size: 12px; font-weight: 700; color: {{t.accentText}}; letter-spacing: 0.04em">BIOC 201 · LECTURE 7</span>
+    <button aria-label="Rename this lecture" style="width: 48px; height: 48px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{t.ink}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></button>
+    <button aria-label="More" style="width: 48px; height: 48px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="{{t.ink}}" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg></button>
+  </div>
+  <div style="padding: 2px 20px 0">
+    <h1 style="margin: 0; font-family: Fraunces, Georgia, serif; font-size: 30px; font-weight: 600; line-height: 1.15; letter-spacing: -0.01em">Enzyme kinetics and inhibition</h1>
+    <div style="font-size: 13px; color: {{t.ink2}}; margin-top: 6px">Tue 12 Nov · 1 h 14 min · your recording</div>
+  </div>
+
+  <div role="tablist" aria-label="View" style="margin: 16px 16px 0; height: 48px; border-radius: 24px; background: {{t.track}}; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px; box-sizing: border-box">
+    <button role="tab" aria-selected="false" style="border: none; background: transparent; border-radius: 20px; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; color: {{t.ink2}}">Notes</button>
+    <button role="tab" aria-selected="true" style="border: none; background: {{t.surface}}; border-radius: 20px; font-family: Inter, sans-serif; font-size: 14px; font-weight: 700; color: {{t.ink}}; box-shadow: 0 1px 3px rgba(0,0,0,0.12)">Study</button>
+    <button role="tab" aria-selected="false" style="border: none; background: transparent; border-radius: 20px; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; color: {{t.ink2}}">Practice · 8</button>
+  </div>
+
+  <div style="margin: 16px 16px 0; border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 16px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <span style="font-size: 15px; font-weight: 700">The lecture in 4 parts</span>
+      <span style="font-size: 12px; color: {{t.goldText}}; font-weight: 600">3 stressed moments</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 14px; position: relative">
+      <div style="position: absolute; left: 12%; right: 12%; top: 15px; height: 2px; background: {{t.line}}"></div>
+      <a href="#p1" style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: {{t.ink}}; text-align: center">
+        <span style="width: 32px; height: 32px; border-radius: 16px; background: {{t.accent}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{t.onAccent}}" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>
+        <span style="font-size: 12px; font-weight: 600; line-height: 1.2">Michaelis–Menten</span><span style="font-size: 11px; color: {{t.ink2}}">Solid</span></a>
+      <a href="#p2" style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: {{t.ink}}; text-align: center">
+        <span style="width: 32px; height: 32px; border-radius: 16px; background: {{t.surface}}; border: 3px solid {{t.gold}}; box-sizing: border-box; display: flex; align-items: center; justify-content: center"><span style="width: 10px; height: 10px; border-radius: 5px; background: {{t.gold}}"></span></span>
+        <span style="font-size: 12px; font-weight: 700; line-height: 1.2">Inhibition</span><span style="font-size: 11px; color: {{t.goldText}}; font-weight: 600">You're here</span></a>
+      <a href="#p3" style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: {{t.ink}}; text-align: center">
+        <span style="width: 32px; height: 32px; border-radius: 16px; background: {{t.surface}}; border: 2px solid {{t.lineStrong}}; box-sizing: border-box"></span>
+        <span style="font-size: 12px; font-weight: 600; line-height: 1.2">Allosteric control</span><span style="font-size: 11px; color: {{t.ink2}}">New</span></a>
+      <a href="#p3" style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: {{t.ink}}; text-align: center">
+        <span style="width: 32px; height: 32px; border-radius: 16px; background: {{t.surface}}; border: 2px solid {{t.lineStrong}}; box-sizing: border-box"></span>
+        <span style="font-size: 12px; font-weight: 600; line-height: 1.2">Drugs as inhibitors</span><span style="font-size: 11px; color: {{t.ink2}}">New</span></a>
+    </div>
+  </div>
+
+  <div style="margin: 12px 16px 0; border-radius: 24px; background: {{t.accentSoft}}; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <span style="font-size: 14px; font-weight: 700; color: {{t.accentSoftInk}}">In 30 seconds</span>
+      <button style="height: 40px; padding: 0 14px; border-radius: 20px; background: {{t.accent}}; border: none; color: {{t.onAccent}}; font-size: 14px; font-weight: 600; font-family: Inter, sans-serif; display: flex; align-items: center; gap: 6px"><svg width="12" height="12" viewBox="0 0 24 24" fill="{{t.onAccent}}" aria-hidden="true"><path d="M7 5v14l12-7z"></path></svg>Hear it</button>
+    </div>
+    <div style="font-size: 15px; line-height: 1.55; color: {{t.ink}}">Enzymes speed up until every active site is busy. Km tells you how much substrate it takes to reach half speed. Inhibitors slow things in two ways, and each leaves a different fingerprint on the graph.</div>
+  </div>
+
+  <div id="p1" style="padding: 28px 20px 0; display: flex; align-items: baseline; gap: 10px">
+    <span style="font-family: JetBrains Mono, monospace; font-size: 12px; color: {{t.accentText}}">01</span>
+    <h2 style="flex: 1; margin: 0; font-family: Fraunces, Georgia, serif; font-size: 23px; font-weight: 600">Michaelis–Menten</h2>
+    <span style="font-size: 12px; font-weight: 600; color: {{t.goodText}}; background: {{t.goodSoft}}; border-radius: 10px; padding: 4px 8px">Solid</span>
+  </div>
+  <div style="padding: 10px 20px 0; font-size: 16px; line-height: 1.6">Reaction speed rises with <span style="text-decoration: underline dotted; text-underline-offset: 4px; color: {{t.accentText}}; font-weight: 600">substrate</span>, then levels off at <span style="text-decoration: underline dotted; text-underline-offset: 4px; color: {{t.accentText}}; font-weight: 600">Vmax</span> when every enzyme is busy. <span style="text-decoration: underline dotted; text-underline-offset: 4px; color: {{t.accentText}}; font-weight: 600">Km</span> is the substrate level that gives half of Vmax.</div>
+
+  <div style="margin: 14px 16px 0; border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 16px 12px 14px">
+    <div style="font-size: 13px; font-weight: 700; padding: 0 4px">Speed against substrate</div>
+    <svg width="334" height="176" viewBox="0 0 334 176" role="img" aria-label="Saturation curve. Speed rises with substrate and levels off at Vmax. The marked point shows the speed at the chosen substrate level.">
+      <line x1="40" y1="20" x2="40" y2="150" stroke="{{t.lineStrong}}" stroke-width="1.5"></line>
+      <line x1="40" y1="150" x2="326" y2="150" stroke="{{t.lineStrong}}" stroke-width="1.5"></line>
+      <line x1="40" y1="20" x2="326" y2="20" stroke="{{t.ink2}}" stroke-width="1" stroke-dasharray="4 4"></line>
+      <text x="36" y="24" text-anchor="end" font-size="11" fill="{{t.ink2}}" font-family="Inter, sans-serif">Vmax</text>
+      <line x1="40" y1="85" x2="96" y2="85" stroke="{{t.gold}}" stroke-width="1.2" stroke-dasharray="3 3"></line>
+      <line x1="96" y1="85" x2="96" y2="150" stroke="{{t.gold}}" stroke-width="1.2" stroke-dasharray="3 3"></line>
+      <text x="36" y="89" text-anchor="end" font-size="11" fill="{{t.ink2}}" font-family="Inter, sans-serif">½</text>
+      <text x="96" y="166" text-anchor="middle" font-size="11" font-weight="700" fill="{{t.goldText}}" font-family="Inter, sans-serif">Km</text>
+      <text x="320" y="166" text-anchor="end" font-size="11" fill="{{t.ink2}}" font-family="Inter, sans-serif">[S]</text>
+      <path d="{{curve}}" fill="none" stroke="{{t.accent}}" stroke-width="3" stroke-linecap="round"></path>
+      <line x1="{{px}}" y1="{{py}}" x2="{{px}}" y2="150" stroke="{{t.accent}}" stroke-width="1" stroke-opacity="0.5"></line>
+      <circle cx="{{px}}" cy="{{py}}" r="7" fill="{{t.surface}}" stroke="{{t.accent}}" stroke-width="3"></circle>
+    </svg>
+    <label for="sl" style="display: block; font-size: 13px; color: {{t.ink2}}; padding: 4px 4px 0">Move the substrate level</label>
+    <input id="sl" type="range" min="1" max="20" value="{{sVal}}" onChange="{{onS}}" onInput="{{onS}}" style="width: 100%; height: 32px">
+    <div style="display: flex; justify-content: space-between; padding: 0 4px; font-family: JetBrains Mono, monospace; font-size: 13px">
+      <span>[S] = {{sLabel}} Km</span><span style="color: {{t.accentText}}; font-weight: 500">speed = {{vLabel}} Vmax</span>
+    </div>
+  </div>
+
+  <div style="margin: 12px 16px 0; border-radius: 20px; background: {{t.track}}; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px">
+    <span style="font-family: Fraunces, Georgia, serif; font-size: 22px">v = <span style="display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: 17px"><span style="border-bottom: 1.5px solid {{t.ink}}; padding: 0 4px">Vmax [S]</span><span>Km + [S]</span></span></span>
+    <button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid {{t.lineStrong}}; background: transparent; color: {{t.ink}}; font-size: 13px; font-weight: 600; font-family: Inter, sans-serif">Each symbol</button>
+  </div>
+
+  <div style="margin: 12px 16px 0; display: flex; gap: 12px; align-items: flex-start; padding: 4px 4px 0">
+    <button aria-label="Play 14:02" style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid {{t.line}}; background: {{t.surface}}; color: {{t.ink}}; font-family: JetBrains Mono, monospace; font-size: 13px; display: flex; align-items: center; gap: 6px; flex-shrink: 0"><svg width="10" height="10" viewBox="0 0 24 24" fill="{{t.ink}}" aria-hidden="true"><path d="M7 5v14l12-7z"></path></svg>14:02</button>
+    <div><div style="font-family: Fraunces, Georgia, serif; font-style: italic; font-size: 16px; line-height: 1.45">"If you only remember one thing today, it's what Km actually means."</div><div style="font-size: 12px; color: {{t.goldText}}; font-weight: 600; margin-top: 4px">Your lecturer said it twice</div></div>
+  </div>
+
+  <div style="margin: 16px 16px 0; border-radius: 24px; background: {{t.surface}}; border: 2px solid {{t.accent}}; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: {{t.accentText}}">Check yourself · worked problem</span>
+      <span style="font-size: 12px; color: {{t.ink2}}">Exam style</span>
+    </div>
+    <div style="font-size: 16px; line-height: 1.5; font-weight: 500">An enzyme has Km = 2 mM and Vmax = 100 µmol/min. How fast does it run when [S] = 6 mM?</div>
+    <label for="ans" style="font-size: 13px; color: {{t.ink2}}">Your answer</label>
+    <div style="display: flex; gap: 8px; align-items: center">
+      <input id="ans" value="{{answer}}" onChange="{{onAnswer}}" inputmode="decimal" style="flex: 1; height: 48px; border-radius: 14px; border: 1px solid {{t.lineStrong}}; background: {{t.bg}}; color: {{t.ink}}; padding: 0 14px; font-size: 16px; font-family: JetBrains Mono, monospace">
+      <span style="font-size: 14px; color: {{t.ink2}}">µmol/min</span>
+    </div>
+    <div style="display: flex; gap: 8px">
+      <button onClick="{{check}}" style="flex: 1; height: 48px; border-radius: 24px; background: {{t.accent}}; border: none; color: {{t.onAccent}}; font-size: 15px; font-weight: 700; font-family: Inter, sans-serif">Check</button>
+      <button onClick="{{check}}" style="height: 48px; padding: 0 16px; border-radius: 24px; background: transparent; border: 1px solid {{t.lineStrong}}; color: {{t.ink}}; font-size: 15px; font-weight: 600; font-family: Inter, sans-serif">Show steps</button>
+    </div>
+    <sc-if value="{{checked}}" hint-placeholder-val="{{ false }}">
+      <div style="border-radius: 16px; background: {{t.goodSoft}}; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+        <div style="font-size: 15px; font-weight: 700; color: {{t.goodText}}">{{verdict}}</div>
+        <div style="font-family: JetBrains Mono, monospace; font-size: 14px; line-height: 1.7; color: {{t.ink}}">1  v = 100 × 6 ÷ (2 + 6)<br>2  v = 600 ÷ 8<br>3  v = 75 µmol/min</div>
+        <div style="font-size: 13px; color: {{t.ink2}}">[S] is 3 × Km, so speed is ¾ of Vmax. Try that on the curve above.</div>
+      </div>
+    </sc-if>
+  </div>
+
+  <div id="p2" style="padding: 32px 20px 0; display: flex; align-items: baseline; gap: 10px">
+    <span style="font-family: JetBrains Mono, monospace; font-size: 12px; color: {{t.accentText}}">02</span>
+    <h2 style="flex: 1; margin: 0; font-family: Fraunces, Georgia, serif; font-size: 23px; font-weight: 600">Inhibition</h2>
+    <span style="font-size: 12px; font-weight: 600; color: {{t.goldText}}; background: {{t.goldSoft}}; border-radius: 10px; padding: 4px 8px">On the exam</span>
+  </div>
+  <div style="padding: 10px 20px 0; font-size: 16px; line-height: 1.6">Two kinds, told apart by what happens when you add more substrate.</div>
+
+  <div style="margin: 14px 16px 0; border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; overflow: hidden">
+    <table style="width: 100%; border-collapse: collapse; font-size: 14px">
+      <thead><tr style="background: {{t.track}}"><th scope="col" style="text-align: left; padding: 12px; font-weight: 600; color: {{t.ink2}}"></th><th scope="col" style="text-align: left; padding: 12px; font-weight: 700">Competitive</th><th scope="col" style="text-align: left; padding: 12px; font-weight: 700">Non-competitive</th></tr></thead>
+      <tbody>
+        <tr style="border-top: 1px solid {{t.line}}"><th scope="row" style="text-align: left; padding: 12px; font-weight: 600; color: {{t.ink2}}">Binds</th><td style="padding: 12px">Active site</td><td style="padding: 12px">Elsewhere</td></tr>
+        <tr style="border-top: 1px solid {{t.line}}"><th scope="row" style="text-align: left; padding: 12px; font-weight: 600; color: {{t.ink2}}">Km</th><td style="padding: 12px">Goes up</td><td style="padding: 12px">Same</td></tr>
+        <tr style="border-top: 1px solid {{t.line}}"><th scope="row" style="text-align: left; padding: 12px; font-weight: 600; color: {{t.ink2}}">Vmax</th><td style="padding: 12px">Same</td><td style="padding: 12px">Goes down</td></tr>
+        <tr style="border-top: 1px solid {{t.line}}"><th scope="row" style="text-align: left; padding: 12px; font-weight: 600; color: {{t.ink2}}">More substrate</th><td style="padding: 12px; color: {{t.goodText}}; font-weight: 600">Wins it back</td><td style="padding: 12px">Doesn't help</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div style="margin: 12px 16px 0; border-radius: 24px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 16px 12px 12px">
+    <div style="font-size: 13px; font-weight: 700; padding: 0 4px">The double-reciprocal plot, as drawn at 58:10</div>
+    <svg width="334" height="170" viewBox="0 0 334 170" role="img" aria-label="Lineweaver–Burk plot. Line A, no inhibitor. Line B meets A on the y axis. Line C meets A on the x axis.">
+      <line x1="120" y1="10" x2="120" y2="150" stroke="{{t.lineStrong}}" stroke-width="1.5"></line>
+      <line x1="10" y1="130" x2="326" y2="130" stroke="{{t.lineStrong}}" stroke-width="1.5"></line>
+      <text x="316" y="146" text-anchor="end" font-size="11" fill="{{t.ink2}}" font-family="Inter, sans-serif">1/[S]</text>
+      <text x="126" y="20" font-size="11" fill="{{t.ink2}}" font-family="Inter, sans-serif">1/v</text>
+      <line x1="60" y1="130" x2="320" y2="66" stroke="{{t.accent}}" stroke-width="3" stroke-linecap="round"></line>
+      <line x1="90" y1="122" x2="320" y2="30" stroke="{{t.gold}}" stroke-width="3" stroke-linecap="round"></line>
+      <line x1="60" y1="130" x2="320" y2="34" stroke="{{t.violet}}" stroke-width="3" stroke-linecap="round" stroke-dasharray="7 5"></line>
+      <text x="300" y="82" font-size="12" font-weight="700" fill="{{t.accentText}}" font-family="Inter, sans-serif">A</text>
+      <text x="300" y="26" font-size="12" font-weight="700" fill="{{t.goldText}}" font-family="Inter, sans-serif">B</text>
+      <text x="304" y="54" font-size="12" font-weight="700" fill="{{t.violetText}}" font-family="Inter, sans-serif">C</text>
+    </svg>
+  </div>
+
+  <div style="margin: 16px 16px 0; border-radius: 24px; background: {{t.surface}}; border: 2px solid {{t.accent}}; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: {{t.accentText}}">Check yourself · read the graph</span>
+    <div style="font-size: 16px; line-height: 1.5; font-weight: 500">Line B crosses line A on the 1/v axis. What kind of inhibitor made line B, and how can you tell?</div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{opts}}" as="o" hint-placeholder-count="2">
+        <button onClick="{{o.pick}}" style="min-height: 56px; border-radius: 16px; border: {{o.border}}; background: {{o.bg}}; color: {{t.ink}}; font-size: 15px; font-weight: 600; font-family: Inter, sans-serif; padding: 8px">{{o.label}}</button>
+      </sc-for>
+    </div>
+    <sc-if value="{{picked}}" hint-placeholder-val="{{ false }}">
+      <div style="font-size: 14px; line-height: 1.5; color: {{t.ink}}"><strong style="color: {{t.goodText}}">Competitive.</strong> Same y-intercept means the same Vmax, and only Km changed. Lecture 47:20 says exactly this.</div>
+    </sc-if>
+  </div>
+
+  <a id="p3" href="#" style="margin: 28px 16px 0; border-radius: 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 14px 16px; display: flex; align-items: center; gap: 12px; text-decoration: none; color: {{t.ink}}">
+    <span style="font-family: JetBrains Mono, monospace; font-size: 12px; color: {{t.accentText}}">03</span>
+    <span style="flex: 1; font-size: 16px; font-weight: 600">Allosteric control</span><span style="font-size: 13px; color: {{t.ink2}}">9 min read</span>
+  </a>
+  <a href="#" style="margin: 8px 16px 0; border-radius: 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 14px 16px; display: flex; align-items: center; gap: 12px; text-decoration: none; color: {{t.ink}}">
+    <span style="font-family: JetBrains Mono, monospace; font-size: 12px; color: {{t.accentText}}">04</span>
+    <span style="flex: 1; font-size: 16px; font-weight: 600">Drugs as inhibitors</span><span style="font-size: 13px; color: {{t.ink2}}">6 min read</span>
+  </a>
+
+  <div style="margin: 18px 20px 0; display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: {{t.ink2}}">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{t.ink2}}" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex-shrink: 0; margin-top: 2px"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16v.5"></path></svg>
+    <span style="flex: 1">Minutes 52–55 were hard to hear, so no questions use them.</span><a href="#" style="font-weight: 600; text-decoration: none; color: {{t.accentText}}">Listen and fix</a>
+  </div>
+
+  <div style="flex: 1"></div>
+  <div style="margin: 0 12px 18px; height: 72px; border-radius: 36px; background: {{t.surface}}; border: 1px solid {{t.line}}; box-shadow: 0 8px 24px rgba(0,0,0,0.12); display: flex; align-items: center; gap: 6px; padding: 0 8px">
+    <button style="width: 64px; height: 56px; border: none; background: transparent; color: {{t.ink}}; font-size: 12px; font-weight: 600; font-family: Inter, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{t.ink}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"></path><rect x="3" y="14" width="4" height="6" rx="1.5"></rect><rect x="17" y="14" width="4" height="6" rx="1.5"></rect></svg>Listen</button>
+    <button style="flex: 1; height: 56px; border-radius: 28px; background: {{t.accent}}; border: none; color: {{t.onAccent}}; font-size: 16px; font-weight: 700; font-family: Inter, sans-serif">Practise this lecture · 8</button>
+    <button style="width: 64px; height: 56px; border: none; background: transparent; color: {{t.ink}}; font-size: 12px; font-weight: 600; font-family: Inter, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{t.ink}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Ask</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":2900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { s: 8, answer: '', checked: false, pick: null }; }
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const t = dark ? {
+      bg: '#0B1022', surface: '#141B33', track: '#1C2442', line: '#2A3355', lineStrong: '#4A5580',
+      ink: '#F4F5FA', ink2: '#A9B0C8', accent: '#5CC8DD', onAccent: '#062430', accentText: '#7FDBEC',
+      accentSoft: '#16314A', accentSoftInk: '#A7E3EF', gold: '#F5C46B', goldText: '#F5C46B', goldSoft: '#3A2E12',
+      goodText: '#6EE7A0', goodSoft: '#123A27', violet: '#C4B5FD', violetText: '#C4B5FD', pickBg: '#16314A'
+    } : {
+      bg: '#F7F6F2', surface: '#FFFFFF', track: '#EFEDE6', line: '#E4E2DA', lineStrong: '#B9B5AA',
+      ink: '#18181B', ink2: '#5B5B66', accent: '#0E7490', onAccent: '#FFFFFF', accentText: '#0B6A82',
+      accentSoft: '#E3F1F5', accentSoftInk: '#0B5568', gold: '#D9961A', goldText: '#8A5A0B', goldSoft: '#FFF1D6',
+      goodText: '#15803D', goodSoft: '#E7F5EC', violet: '#6D28D9', violetText: '#6D28D9', pickBg: '#E3F1F5'
+    };
+    const X = (s) => 40 + 56 * s, Y = (v) => 150 - 130 * v;
+    let d = '';
+    for (let i = 0; i <= 50; i++) { const s = i / 10; const v = s / (1 + s); d += (i ? ' L' : 'M') + X(s).toFixed(1) + ' ' + Y(v).toFixed(1); }
+    const s = this.state.s / 4, v = s / (1 + s);
+    const a = parseFloat(String(this.state.answer).replace(',', '.'));
+    const right = Math.abs(a - 75) < 0.6;
+    const opts = [
+      { id: 'c', label: 'Competitive' }, { id: 'n', label: 'Non-competitive' }
+    ].map((o) => ({ ...o,
+      bg: this.state.pick === o.id ? t.pickBg : t.surface,
+      border: this.state.pick === o.id ? '2px solid ' + (o.id === 'c' ? t.goodText : t.gold) : '1px solid ' + t.lineStrong,
+      pick: () => this.setState({ pick: o.id }) }));
+    return {
+      t, curve: d, px: X(s).toFixed(1), py: Y(v).toFixed(1), sVal: this.state.s,
+      sLabel: s.toFixed(2).replace(/\.?0+$/, ''), vLabel: v.toFixed(2),
+      onS: (e) => this.setState({ s: Number(e.target.value) }),
+      answer: this.state.answer, onAnswer: (e) => this.setState({ answer: e.target.value }),
+      check: () => this.setState({ checked: true }), checked: this.state.checked,
+      verdict: this.state.answer === '' ? 'Here is how it works' : (right ? 'Right: 75 µmol/min' : 'Not quite. Here are the steps'),
+      opts, picked: this.state.pick !== null
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -44,4 +44,12 @@ class EntitlementCacheTest {
         assertEquals(Entitlements(), EntitlementCache.decode("not json"))
         assertEquals(Entitlements(), EntitlementCache.decode("""{"plan":"BOGUS","state":"BOGUS"}"""))
     }
+
+    @Test fun `which product is owned roundtrips, and an older saved value without it still reads`() {
+        val now = System.currentTimeMillis()
+        val monthly = Entitlements(Plan.PRO, EntitlementState.ACTIVE, now + 1_000_000, willRenew = true, verifiedAtMs = now, ownedKind = OfferKind.MONTHLY)
+        assertEquals(monthly, EntitlementCache.decode(EntitlementCache.encode(monthly)))
+        val old = """{"plan":"PRO","state":"ACTIVE","expiresAtMs":${now + 1_000_000},"willRenew":true,"verifiedAtMs":$now}"""
+        assertEquals(monthly.copy(ownedKind = null), EntitlementCache.decode(old))
+    }
 }

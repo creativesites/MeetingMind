@@ -143,6 +143,34 @@ object CirclesFixedColors {
     )
 }
 
+
+/**
+ * Fixed palette for Study's night sky (Study home "Your sky", Round complete hero). The sky is dark
+ * in both Paper and Midnight, so these do not follow the theme. Mockups: design/study/.
+ */
+object StudyFixedColors {
+    /** The sky itself. */
+    val Night = Color(0xFF0F1622)
+    /** A shining star, its halo (draw at 18% alpha) and the lines between related ideas (40% alpha). */
+    val Star = Color(0xFF5CC8DD)
+    /** The bright core of a star that just lit up. */
+    val StarCore = Color(0xFFE8FAFD)
+    /** A "worth a look" sparkle. */
+    val Gold = Color(0xFFE0B25A)
+    /** Star labels on the sky (passes 4.5:1 on [Night]). */
+    val Label = Color(0xFFC9D3E0)
+    /** Dashed ring of a new idea and secondary text on the sky. */
+    val Faint = Color(0xFF8995A8)
+    /** Headline text on the sky. */
+    val Ink = Color(0xFFF0F3F8)
+    /** Body text on the sky. */
+    val InkSoft = Color(0xFFB7C0CF)
+    /** Zuri's orb in Study, light to deep. */
+    val OrbLight = Color(0xFFA8E6F1)
+    val OrbMid = Color(0xFF1F9AB5)
+    val OrbDeep = Color(0xFF0B5568)
+}
+
 /**
  * Rich, accessible academic design tokens for Learning courses, mastery indicators, semantic callouts,
  * offline syntax highlighting, and double-entry accounting tables across Light and Dark themes.
@@ -191,6 +219,45 @@ object LearningFixedColors {
     val BalancedInk = Color(0xFF15803D)
     val UnbalancedBg = Color(0xFFFEE2E2)
     val UnbalancedInk = Color(0xFFB91C1C)
+}
+
+/**
+ * The Learning shelf's book spines, one colour per course by its place on the shelf. A spine is a fixed
+ * colour in both themes, with white type and a gold ribbon whose height is the solid share.
+ * Mockup: design/learning-homes/SpaceHome.dc.html.
+ */
+object LearningShelfColors {
+    /** A spine's cover and the ribbon drawn on it. */
+    data class Spine(val cover: Color, val ribbon: Color)
+
+    val Teal = Spine(cover = Color(0xFF0E7490), ribbon = Color(0xFFF5C46B))
+    val Amber = Spine(cover = Color(0xFFB45309), ribbon = Color(0xFFFDE7C2))
+    val Violet = Spine(cover = Color(0xFF6D28D9), ribbon = Color(0xFFDDD6FE))
+    val Rose = Spine(cover = Color(0xFF9D174D), ribbon = Color(0xFFFBCFE8))
+    val Blue = Spine(cover = Color(0xFF1D4ED8), ribbon = Color(0xFFBFDBFE))
+    val Green = Spine(cover = Color(0xFF047857), ribbon = Color(0xFFA7F3D0))
+
+    val palette: List<Spine> = listOf(Teal, Amber, Violet, Rose, Blue, Green)
+
+    /** The spine for a shelf position. Positions wrap, so any index has a colour. */
+    fun at(index: Int): Spine = palette[Math.floorMod(index, palette.size)]
+
+    /** The dashed "Add a course" spine and the empty shelf's outline. */
+    val Outline = Color(0xFFC9C5BA)
+}
+
+/**
+ * The exam week hero: a fixed deep navy card with white type and gold, the same in both themes (like
+ * the study night sky). Mockup: design/learning-homes/SpaceExamWeek.dc.html.
+ */
+object ExamWeekColors {
+    val Navy = Color(0xFF10324A)
+    val Gold = Color(0xFFF5C46B)
+    val Ink = Color(0xFFFFFFFF)
+    val InkSoft = Color(0xFFA7DCE8)
+    val Track = Color(0x24FFFFFF)
+    val Bar = Color(0xFF7FDBEC)
+    val Chip = Color(0xFF18181B)
 }
 
 /** Fixed editorial tokens for the redesigned Testimonies Wall of Remembrance. */

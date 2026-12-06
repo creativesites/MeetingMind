@@ -27,6 +27,7 @@ enum class TextSize(val label: String, val scale: Float) {
 
 /** Which home to open: everything on one page, or one calm page with what matters now. */
 enum class HomeStyle(val label: String, val description: String) {
+    HORIZON("Horizon", "Your day under a living sky: what's next on the horizon, what needs you, your spaces, stories, Circles and your calendar"),
     EVERYDAY("Everyday", "What's next, what needs you, your recent notes and today, built from the app's design system"),
     TODAY("Today", "The day, your calendar and timeline, and everything you've captured"),
     CALM("Calm", "Quiet and simple, with your stories and your recent recordings and notes"),
@@ -37,12 +38,12 @@ enum class HomeStyle(val label: String, val description: String) {
 
     companion object {
         /** The homes a person can choose in Settings. Everyday and Focus are retired and no longer offered. */
-        val SELECTABLE: List<HomeStyle> = listOf(TODAY, PERSONAL, PROFESSIONAL, LEARNING, CALM)
+        val SELECTABLE: List<HomeStyle> = listOf(HORIZON, TODAY, PERSONAL, PROFESSIONAL, LEARNING, CALM)
 
-        /** The home a new install opens. People who finished onboarding before it existed keep [TODAY]. */
-        val DEFAULT_FOR_NEW_INSTALLS = TODAY
+        /** The home a new install opens: Horizon is the default home. A stored choice is always kept. */
+        val DEFAULT_FOR_NEW_INSTALLS = HORIZON
 
-        /** The homes offered to someone who uses [spaces]: the Work and Learn homes need their space. */
+        /** The homes offered to someone who uses [spaces]: the Work, Learn and Personal homes need their space. */
         fun selectableFor(spaces: Set<com.craftflowtechnologies.meetingmind.core.model.NotebookSpace>): List<HomeStyle> =
             SELECTABLE.filter { it.usableWith(spaces) }
     }
@@ -55,11 +56,11 @@ enum class HomeStyle(val label: String, val description: String) {
         else -> true
     }
 
-    /** The home actually shown: this one, or Today when its space was turned off. The saved choice is kept. */
-    fun effectiveFor(spaces: Set<com.craftflowtechnologies.meetingmind.core.model.NotebookSpace>): HomeStyle = if (usableWith(spaces)) this else TODAY
+    /** The home actually shown: this one, or Horizon when its space was turned off. The saved choice is kept. */
+    fun effectiveFor(spaces: Set<com.craftflowtechnologies.meetingmind.core.model.NotebookSpace>): HomeStyle = if (usableWith(spaces)) this else HORIZON
 }
 
-/** Parts of the Today home a person can hide. */
+/** Parts of the Today and Horizon homes a person can hide. */
 enum class HomeSection(val label: String, val description: String) {
     CAPTURE("Quick capture", "Record, note and import buttons"),
     STORIES("Stories", "Rings for verse, word and reflections"),
@@ -82,19 +83,21 @@ data class Appearance(
         /**
          * Unreadable or future values fall back to the defaults, one field at a time.
          *
-         * [existingInstall] is true when onboarding finished before the Everyday home existed: nothing
-         * was stored for the home, so that person keeps Today. A new install gets Everyday.
+         * Horizon is the default home; a stored choice is always kept. When nothing is stored, a new install and
+         * an existing one both open Horizon. A stored retired home opens Horizon too.
+         *
+         * [existingInstall] is kept for the callers that pass it; it no longer changes the home.
          */
         fun decode(raw: String?, existingInstall: Boolean = false): Appearance {
-            val homeFallback = if (existingInstall) HomeStyle.TODAY else HomeStyle.DEFAULT_FOR_NEW_INSTALLS
+            val homeFallback = HomeStyle.DEFAULT_FOR_NEW_INSTALLS
             val p = raw?.split("|").orEmpty()
             fun <T> at(i: Int, parse: (String) -> T?): T? = p.getOrNull(i)?.takeIf { it.isNotBlank() }?.let(parse)
             return Appearance(
                 accent = at(0) { runCatching { AccentChoice.valueOf(it) }.getOrNull() } ?: AccentChoice.INDIGO,
                 textSize = at(1) { runCatching { TextSize.valueOf(it) }.getOrNull() } ?: TextSize.DEFAULT,
-                // A saved choice of a retired home opens Today.
+                // A saved choice of a retired home opens Horizon.
                 homeStyle = at(2) { runCatching { HomeStyle.valueOf(it) }.getOrNull() }
-                    ?.let { if (it in HomeStyle.SELECTABLE) it else HomeStyle.TODAY } ?: homeFallback,
+                    ?.let { if (it in HomeStyle.SELECTABLE) it else HomeStyle.HORIZON } ?: homeFallback,
                 hidden = p.getOrNull(3)?.split(",")?.mapNotNull { runCatching { HomeSection.valueOf(it) }.getOrNull() }?.toSet().orEmpty()
             )
         }

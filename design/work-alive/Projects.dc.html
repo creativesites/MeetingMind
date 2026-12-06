@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work: Projects, your city</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+.mm-scroll::-webkit-scrollbar{display:none}
+.mm-scroll{scrollbar-width:none}
+@keyframes mmRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes mmBuild{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes mmBeacon{0%,100%{opacity:1}50%{opacity:.2}}
+@keyframes mmDrift{from{transform:translateX(-18px)}to{transform:translateX(18px)}}
+.a-rise{animation:mmRise .5s cubic-bezier(.2,.8,.2,1) both}
+.a-build{animation:mmBuild .9s cubic-bezier(.2,.8,.2,1) both;transform-origin:50% 100%}
+.a-beacon{animation:mmBeacon 1.4s ease-in-out infinite}
+.a-drift{animation:mmDrift 24s ease-in-out infinite alternate}
+.mm-btn{font:600 14px Inter,system-ui,sans-serif;border:0;cursor:pointer;min-height:44px;border-radius:22px;padding:0 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-sizing:border-box}
+.mm-tower{transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.mm-tower:hover{transform:translateY(-5px)}
+.mm-card{transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
+.mm-card:hover{transform:translateY(-3px)}
+@media (prefers-reduced-motion: reduce){.a-beacon,.a-drift{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, system-ui, sans-serif">
+  <div class="mm-scroll" style="position: absolute; inset: 0; overflow-y: auto">
+    <header style="padding: 18px 20px 0">
+      <div style="font: 700 11px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: {{accentText}}">Work</div>
+      <h1 style="margin: 2px 0 0; font: 700 30px Outfit, sans-serif">Projects and people</h1>
+    </header>
+    <div role="tablist" aria-label="Show" style="margin: 14px 16px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 18px; background: {{t.soft}}">
+      <sc-for list="{{tabs}}" as="tb" hint-placeholder-count="3">
+        <button role="tab" aria-selected="{{tb.on}}" onClick="{{tb.pick}}" style="{{tb.style}}">{{tb.label}}</button>
+      </sc-for>
+    </div>
+
+    <!-- ============ PROJECTS ============ -->
+    <sc-if value="{{isProjects}}" hint-placeholder-val="{{ true }}">
+      <section aria-label="Your city: one tower per project" style="margin: 16px 16px 0; position: relative; height: 210px; border-radius: 26px; overflow: hidden; background: {{sky}}">
+        <svg class="a-drift" aria-hidden="true" width="110" height="40" viewBox="0 0 120 44" style="position: absolute; left: 30px; top: 18px; opacity: .85"><g fill="{{cloud}}"><circle cx="34" cy="26" r="14"></circle><circle cx="60" cy="18" r="18"></circle><circle cx="88" cy="27" r="12"></circle><rect x="24" y="22" width="76" height="18" rx="9"></rect></g></svg>
+        <sc-for list="{{filler}}" as="f" hint-placeholder-count="10"><span aria-hidden="true" style="{{f}}"></span></sc-for>
+        <sc-for list="{{towers}}" as="tw" hint-placeholder-count="4">
+          <button class="mm-tower" aria-label="{{tw.aria}}" onClick="{{tw.pick}}" style="{{tw.btn}}">
+            <span class="a-build" style="{{tw.body}}"><span style="{{tw.wins}}"></span></span>
+            <sc-if value="{{tw.beacon}}" hint-placeholder-val="{{ false }}"><span class="a-beacon" style="{{tw.beaconDot}}"></span></sc-if>
+            <span style="{{tw.label}}">{{tw.short}}</span>
+          </button>
+        </sc-for>
+        <div style="position: absolute; left: 14px; top: 12px; padding: 5px 10px; border-radius: 12px; background: rgba(255,255,255,.7); color: #0B1B3A; font: 600 11.5px Inter, sans-serif; backdrop-filter: blur(8px)">Taller means busier. Lit windows are open items.</div>
+      </section>
+
+      <div style="padding: 16px 16px 0; display: flex; flex-direction: column; gap: 12px">
+        <sc-for list="{{projects}}" as="p" hint-placeholder-count="4">
+          <a href="Project.dc.html" class="mm-card a-rise" style="{{p.card}}">
+            <div style="display: flex; align-items: center; gap: 10px">
+              <span style="width: 12px; height: 40px; border-radius: 4px; background: {{p.c}}; flex: none"></span>
+              <div style="flex: 1; min-width: 0">
+                <div style="font: 700 17px/1.2 Outfit, sans-serif">{{p.name}}</div>
+                <div style="margin-top: 2px; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">{{p.org}}</div>
+              </div>
+              <span style="{{p.pill}}">{{p.status}}</span>
+            </div>
+            <p style="margin: 10px 0 0; font: 500 13.5px/1.45 Inter, sans-serif; color: {{p.reasonInk}}">{{p.reason}}</p>
+            <div style="margin-top: 12px; display: flex; align-items: center; gap: 14px; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">
+              <span><b style="color: {{t.ink}}; font-weight: 700">{{p.notes}}</b> notes</span>
+              <span><b style="color: {{t.ink}}; font-weight: 700">{{p.open}}</b> open</span>
+              <span>{{p.last}}</span>
+              <span style="flex: 1"></span>
+              <span style="display: flex">
+                <sc-for list="{{p.faces}}" as="fc" hint-placeholder-count="3"><span style="{{fc.style}}">{{fc.i}}</span></sc-for>
+              </span>
+            </div>
+          </a>
+        </sc-for>
+        <button class="mm-btn" onClick="{{newProject}}" style="background: {{t.card}}; color: {{t.ink}}; border: 1.5px dashed {{t.line}}; min-height: 52px; border-radius: 22px">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New project
+        </button>
+      </div>
+    </sc-if>
+
+    <!-- ============ PEOPLE ============ -->
+    <sc-if value="{{isPeople}}" hint-placeholder-val="{{ false }}">
+      <div style="padding: 16px 16px 0">
+        <sc-if value="{{showDupe}}" hint-placeholder-val="{{ true }}">
+          <section aria-label="Same person?" class="a-rise" style="padding: 14px; border-radius: 22px; background: {{accentWash}}; color: {{t.ink}}; margin-bottom: 14px">
+            <div style="display: flex; align-items: center; gap: 10px">
+              <span style="display: flex">
+                <span style="width: 38px; height: 38px; border-radius: 19px; background: #FDE3D3; color: #9A3412; font: 700 13px Inter, sans-serif; display: flex; align-items: center; justify-content: center; border: 2px solid {{t.card}}">TM</span>
+                <span style="width: 38px; height: 38px; margin-left: -10px; border-radius: 19px; background: #FDE3D3; color: #9A3412; font: 700 13px Inter, sans-serif; display: flex; align-items: center; justify-content: center; border: 2px solid {{t.card}}">T</span>
+              </span>
+              <div style="flex: 1"><div style="font: 700 15px Inter, sans-serif">Same person?</div><div style="font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">“Thandi” in Standup and Thandi Mokoena</div></div>
+            </div>
+            <div style="display: flex; gap: 8px; margin-top: 12px">
+              <button class="mm-btn" onClick="{{merge}}" style="flex: 1; min-height: 40px; height: 40px; background: {{accent}}; color: #FFFFFF">Same person</button>
+              <button class="mm-btn" onClick="{{keep}}" style="flex: 1; min-height: 40px; height: 40px; background: {{t.card}}; color: {{t.ink}}">Different people</button>
+            </div>
+          </section>
+        </sc-if>
+        <div style="border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}; overflow: hidden">
+          <sc-for list="{{people}}" as="pp" hint-placeholder-count="5">
+            <a href="Person.dc.html" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: {{pp.divider}}; color: {{t.ink}}; text-decoration: none; min-height: 48px">
+              <span style="{{pp.av}}">{{pp.i}}</span>
+              <span style="flex: 1; min-width: 0"><span style="display: block; font: 600 14.5px Inter, sans-serif">{{pp.name}}</span><span style="display: block; margin-top: 2px; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">{{pp.role}}</span></span>
+              <span style="{{pp.badge}}">{{pp.bal}}</span>
+            </a>
+          </sc-for>
+        </div>
+        <p style="margin: 12px 4px 0; font: 500 12.5px/1.5 Inter, sans-serif; color: {{t.muted}}">People appear on their own when you name a speaker or record from a calendar invite.</p>
+      </div>
+    </sc-if>
+
+    <!-- ============ ORGANISATIONS ============ -->
+    <sc-if value="{{isOrgs}}" hint-placeholder-val="{{ false }}">
+      <div style="padding: 16px 16px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+        <sc-for list="{{orgs}}" as="o" hint-placeholder-count="4">
+          <article class="mm-card a-rise" style="padding: 14px; border-radius: 22px; background: {{t.card}}; border: 1px solid {{t.line}}">
+            <span style="{{o.logo}}">{{o.i}}</span>
+            <div style="margin-top: 10px; font: 700 15.5px/1.25 Outfit, sans-serif">{{o.name}}</div>
+            <div style="margin-top: 3px; font: 500 12.5px Inter, sans-serif; color: {{t.muted}}">{{o.line}}</div>
+          </article>
+        </sc-for>
+      </div>
+    </sc-if>
+    <div style="height: 140px"></div>
+  </div>
+
+  <sc-if value="{{toastShown}}" hint-placeholder-val="{{ false }}">
+    <div class="a-rise" role="status" style="position: absolute; left: 20px; right: 20px; bottom: 104px; padding: 12px 14px; border-radius: 18px; background: #151827; color: #FFFFFF; font: 500 13.5px/1.4 Inter, sans-serif">{{toast}}</div>
+  </sc-if>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0">
+    <dc-import name="WorkBar" active="Projects" theme="{{themeName}}" accent="{{accent}}" transparent="{{ true }}" hint-size="412px,110px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"accent":{"editor":"color","options":["#3E6CF0","#2F5BE0","#0E9F8E","#7C5CE0"],"default":"#3E6CF0"},"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'projects', sel: 'atlas', dupe: true, toast: null }; }
+  componentWillUnmount() { clearTimeout(this.toastT); }
+  mix(hex, to, k) {
+    const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16);
+    const ch = (n, s) => (n >> s) & 255;
+    const m = (s) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * k);
+    return '#' + [16, 8, 0].map((s) => m(s).toString(16).padStart(2, '0')).join('');
+  }
+  say(msg) { clearTimeout(this.toastT); this.setState({ toast: msg }); this.toastT = setTimeout(() => this.setState({ toast: null }), 2600); }
+  renderVals() {
+    const themeName = this.props.theme ?? 'light';
+    const dark = themeName === 'dark';
+    const accent = this.props.accent ?? '#3E6CF0';
+    const st = this.state;
+    const t = dark
+      ? { bg: '#0F1420', card: '#161E2E', line: '#263247', ink: '#F1F5F9', muted: '#A3B1C6', soft: '#1E293B' }
+      : { bg: '#F4F6FB', card: '#FFFFFF', line: '#E2E8F0', ink: '#0F172A', muted: '#475569', soft: '#EEF2F8' };
+    const accentText = dark ? this.mix(accent, '#FFFFFF', 0.45) : this.mix(accent, '#000000', 0.18);
+    const accentWash = dark ? this.mix(accent, '#0F1420', 0.72) : this.mix(accent, '#FFFFFF', 0.86);
+    const danger = dark ? '#F87171' : '#B91C1C', warn = dark ? '#FBBF24' : '#B45309', ok = dark ? '#4ADE80' : '#166534';
+    const tone = { danger: [dark ? '#3B1219' : '#FDE2E2', danger], warn: [dark ? '#3A2A0B' : '#FEF0D2', warn], ok: [dark ? '#0E2E1F' : '#DCF5E6', ok], quiet: [t.soft, t.muted] };
+    const rnd = (i, n) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+    const PROJ = [
+      { id: 'atlas', name: 'Atlas redesign', short: 'Atlas', org: 'Kestrel Foods · since Sep', c: '#3E6CF0', status: 'Needs attention', tone: 'danger', reason: '1 promise past due: the revised SOW, owed by you since Monday.', notes: 14, open: 5, last: 'Active today', h: 128, x: 40, w: 52, faces: ['TM', 'JA', 'SC'] },
+      { id: 'budget', name: 'Q1 budget', short: 'Q1', org: 'Internal', c: '#7C5CE0', status: 'To confirm', tone: 'warn', reason: '2 decisions not confirmed yet, both from Thursday’s review.', notes: 6, open: 3, last: 'Thu', h: 96, x: 128, w: 46, faces: ['TB', 'TM'] },
+      { id: 'hiring', name: 'Hiring: product designer', short: 'Hiring', org: 'Internal', c: '#0E9F8E', status: 'On track', tone: 'ok', reason: 'Nothing slipping. Two finalists; scorecard due Thursday.', notes: 9, open: 3, last: 'Today', h: 84, x: 214, w: 44, faces: ['JA', 'PN'] },
+      { id: 'kestrel', name: 'Kestrel onboarding', short: 'Onboarding', org: 'Kestrel Foods', c: '#E0782F', status: 'Quiet', tone: 'quiet', reason: 'No activity for 15 days. The signed SOW is still with them.', notes: 4, open: 2, last: '17 Nov', h: 62, x: 298, w: 48, faces: ['TM'] }
+    ];
+    const FACE = { TM: ['#FDE3D3', '#9A3412'], JA: ['#CCF0EA', '#115E59'], SC: ['#DCE6FF', '#1E40AF'], TB: ['#E2E8F0', '#334155'], PN: ['#E5DEFB', '#5B21B6'] };
+    const filler = [];
+    for (let i = 0, x = -6; x < 400; i++) {
+      const w = 20 + rnd(i, 1) * 22, h = 30 + rnd(i, 2) * 60;
+      filler.push('position:absolute;left:' + x.toFixed(0) + 'px;bottom:0;width:' + w.toFixed(0) + 'px;height:' + h.toFixed(0) + 'px;border-radius:2px 2px 0 0;background:' + (dark ? '#2A3657' : '#BFD8F1'));
+      x += w + 4 + rnd(i, 3) * 10;
+    }
+    const towers = PROJ.map((p, i) => {
+      const on = st.sel === p.id;
+      const lit = p.tone === 'quiet' ? 'rgba(255,255,255,.25)' : '#FFF4D6';
+      return {
+        short: p.short, beacon: p.tone === 'danger',
+        aria: p.name + ', ' + p.status + ', ' + p.open + ' open',
+        pick: () => { if (on) this.say('Opens ' + p.name + '.'); else this.setState({ sel: p.id }); },
+        btn: 'position:absolute;left:' + p.x + 'px;bottom:0;width:' + p.w + 'px;height:' + (p.h + 26) + 'px;border:0;padding:0;background:transparent;cursor:pointer;display:block',
+        body: 'position:absolute;left:0;right:0;bottom:0;height:' + p.h + 'px;border-radius:5px 5px 0 0;display:block;background:linear-gradient(180deg,' + this.mix(p.c, '#FFFFFF', 0.2) + ',' + this.mix(p.c, '#000000', 0.18) + ');box-shadow:' + (on ? '0 0 0 2.5px #FFFFFF,0 0 22px 2px ' + p.c : 'inset 0 0 0 1px rgba(255,255,255,.2)') + ';animation-delay:' + (i * 0.1) + 's;transition:box-shadow .3s',
+        wins: 'position:absolute;left:6px;right:6px;top:10px;bottom:0;display:block;background:repeating-linear-gradient(90deg,transparent 0 2px,' + lit + ' 2px 6px,transparent 6px 9px);-webkit-mask:repeating-linear-gradient(180deg,#000 0 5px,transparent 5px 11px);mask:repeating-linear-gradient(180deg,#000 0 5px,transparent 5px 11px)',
+        beaconDot: 'position:absolute;left:50%;margin-left:-4px;bottom:' + (p.h + 6) + 'px;width:8px;height:8px;border-radius:4px;background:#E11D48;box-shadow:0 0 10px 2px #E11D48;display:block',
+        label: 'position:absolute;left:50%;transform:translateX(-50%);bottom:' + (p.h + 16) + 'px;white-space:nowrap;font:700 10.5px Inter,sans-serif;color:' + (dark ? '#E2E8F0' : '#0B1B3A') + ';opacity:' + (on ? 1 : 0) + ';transition:opacity .25s;display:block'
+      };
+    });
+    const projects = PROJ.map((p, i) => {
+      const on = st.sel === p.id;
+      return {
+        name: p.name, org: p.org, c: p.c, status: p.status, reason: p.reason, notes: String(p.notes), open: String(p.open), last: p.last,
+        reasonInk: p.tone === 'danger' ? danger : t.muted,
+        pill: 'flex:none;display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:12px;font:700 11.5px Inter,sans-serif;background:' + tone[p.tone][0] + ';color:' + tone[p.tone][1],
+        faces: p.faces.map((f, n) => ({ i: f, style: 'width:26px;height:26px;margin-left:' + (n ? -8 : 0) + 'px;border-radius:13px;border:2px solid ' + t.card + ';background:' + FACE[f][0] + ';color:' + FACE[f][1] + ';font:700 9.5px Inter,sans-serif;display:flex;align-items:center;justify-content:center' })),
+        card: 'display:block;padding:14px;border-radius:22px;background:' + t.card + ';color:' + t.ink + ';text-decoration:none;border:1px solid ' + (on ? p.c : t.line) + ';box-shadow:' + (on ? '0 0 0 3px ' + this.mix(p.c, dark ? '#0F1420' : '#FFFFFF', 0.7) + ',' : '') + '0 12px 24px -22px rgba(15,23,42,.6);animation-delay:' + (i * 0.06) + 's'
+      };
+    });
+    const PEOPLE = [
+      { i: 'TM', name: 'Thandi Mokoena', role: 'Head of Product · Kestrel Foods · today', bal: 'owes you 1', k: 'owed' },
+      { i: 'JA', name: 'Joel Adeyemi', role: 'Design lead · today', bal: 'you owe 1', k: 'owe' },
+      { i: 'SC', name: 'Sarah Chen', role: 'Engineering · Mon', bal: 'all square', k: 'even' },
+      { i: 'PN', name: 'Priya Nair', role: 'Research · Mon', bal: 'owes you 1', k: 'owed' },
+      { i: 'TB', name: 'Tom Becker', role: 'Finance · Thu', bal: 'all square', k: 'even' }
+    ];
+    const people = PEOPLE.map((p, n) => ({
+      i: p.i, name: p.name, role: p.role, bal: p.bal, divider: n ? '1px solid ' + t.line : '0',
+      av: 'width:42px;height:42px;flex:none;border-radius:21px;background:' + FACE[p.i][0] + ';color:' + FACE[p.i][1] + ';font:700 14px Inter,sans-serif;display:flex;align-items:center;justify-content:center',
+      badge: 'flex:none;font:700 11.5px Inter,sans-serif;padding:4px 9px;border-radius:11px;background:' + (p.k === 'owed' ? tone.warn[0] : p.k === 'owe' ? accentWash : t.soft) + ';color:' + (p.k === 'owed' ? warn : p.k === 'owe' ? accentText : t.muted)
+    }));
+    const ORGS = [
+      { i: 'KF', name: 'Kestrel Foods', line: '3 people · 2 projects', c: '#E0782F' },
+      { i: 'IN', name: 'Internal', line: '4 people · 2 projects', c: '#3E6CF0' },
+      { i: 'NB', name: 'Northbank Studio', line: '1 person · last seen Oct', c: '#0E9F8E' },
+      { i: 'HR', name: 'Halden Recruiting', line: '1 person · Hiring', c: '#7C5CE0' }
+    ];
+    const orgs = ORGS.map((o) => ({ i: o.i, name: o.name, line: o.line, logo: 'width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font:700 14px Inter,sans-serif;color:#FFFFFF;background:linear-gradient(140deg,' + this.mix(o.c, '#FFFFFF', 0.15) + ',' + this.mix(o.c, '#000000', 0.2) + ')' }));
+    const tabStyle = (on) => 'min-height:40px;border:0;border-radius:14px;cursor:pointer;font:600 13px Inter,sans-serif;background:' + (on ? t.card : 'transparent') + ';color:' + (on ? t.ink : t.muted) + ';box-shadow:' + (on ? '0 4px 12px -8px rgba(15,23,42,.5)' : 'none');
+    const tabs = [['projects', 'Projects'], ['people', 'People'], ['orgs', 'Organisations']].map(([k, label]) => ({ label, on: String(st.tab === k), style: tabStyle(st.tab === k), pick: () => this.setState({ tab: k }) }));
+    return {
+      t, accent, accentText, accentWash, themeName, tabs,
+      isProjects: st.tab === 'projects', isPeople: st.tab === 'people', isOrgs: st.tab === 'orgs',
+      sky: dark ? 'linear-gradient(180deg,#141B3A,#24305C)' : 'linear-gradient(180deg,#8CC6F6,#DDEFFC)', cloud: dark ? '#2C3570' : '#FFFFFF',
+      filler, towers, projects, people, orgs, showDupe: st.dupe,
+      merge: () => { this.setState({ dupe: false }); this.say('Merged. Everything Thandi said is now in one place.'); },
+      keep: () => { this.setState({ dupe: false }); this.say('Kept apart. Zuri won’t ask again.'); },
+      newProject: () => this.say('New project: a name, an organisation if there is one, and who’s in it.'),
+      toastShown: !!st.toast, toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

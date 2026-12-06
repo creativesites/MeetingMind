@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tapping a Pro feature</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2F5BE0}a:hover{color:#1E40AF}
+@keyframes ftUp{from{transform:translateY(100%)}to{transform:none}}
+@keyframes ftScan{0%{background-position:-200px 0}100%{background-position:400px 0}}
+@keyframes ftIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+.ft-up{animation:ftUp .5s cubic-bezier(.2,.8,.2,1) both}
+.ft-in{animation:ftIn .35s cubic-bezier(.2,.8,.2,1) both}
+.ft-scan{background:linear-gradient(90deg,#EEF0FF 0%,#C7D2FE 50%,#EEF0FF 100%);background-size:200px 100%;background-repeat:no-repeat;animation:ftScan 1.6s linear infinite}
+.ft-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;border-radius:27px;cursor:pointer;font:700 16px Outfit,sans-serif;text-decoration:none;box-sizing:border-box;border:0}
+.ft-tab{min-height:44px;border:0;border-radius:12px;padding:0 12px;cursor:pointer;font:600 13px Inter,sans-serif}
+@media (prefers-reduced-motion: reduce){.ft-up,.ft-in,.ft-scan{animation:none!important}}
+</style>
+</helmet>
+<div style="width: 412px; height: 892px; position: relative; overflow: hidden; background: #F4F6FB; font-family: Inter, system-ui, sans-serif; color: #0F172A">
+  <div aria-hidden="true" style="padding: 18px; opacity: .5">
+    <div style="font: 700 25px Outfit, sans-serif">Ask</div>
+    <div style="margin-top: 14px; padding: 14px 16px; border-radius: 22px; background: #FFFFFF; border: 1px solid #E2E8F0; font: 500 15px Inter, sans-serif">{{question}}</div>
+  </div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(10,14,40,.45)"></div>
+
+  <section class="ft-up" role="dialog" aria-label="{{title}}" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 26px 26px 0 0; padding: 10px 20px 18px">
+    <div aria-hidden="true" style="width: 40px; height: 4px; border-radius: 2px; background: #CBD5E1; margin: 0 auto 12px"></div>
+    <div role="tablist" aria-label="Which feature" style="display: flex; gap: 6px; margin-bottom: 12px">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button role="tab" aria-selected="{{t.on}}" class="ft-tab" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+    </div>
+    <div style="font: 700 12px Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #4338CA">Pro</div>
+    <h1 style="margin: 4px 0 0; font: 700 23px/1.2 Outfit, sans-serif">{{title}}</h1>
+
+    <!-- a live preview built from the person's own recordings, not a stock picture -->
+    <div style="margin-top: 14px; padding: 14px; border-radius: 18px; background: #F8FAFC; border: 1px solid #E2E8F0">
+      <div style="font: 600 13px Inter, sans-serif; color: #475569">{{previewHead}}</div>
+      <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 10px">
+        <sc-for list="{{items}}" as="it" hint-placeholder-count="4">
+          <div class="ft-in" style="display: flex; align-items: center; gap: 10px; min-height: 34px; animation-delay: {{it.delay}}">
+            <span style="flex: none; width: 8px; height: 8px; border-radius: 4px; background: {{it.dot}}"></span>
+            <span style="flex: 1; font: 500 13.5px Inter, sans-serif">{{it.label}}</span>
+            <span style="font: 600 12px Inter, sans-serif; color: #475569">{{it.meta}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div class="ft-scan" style="margin-top: 10px; height: 10px; border-radius: 5px"></div>
+      <div style="margin-top: 8px; font: 500 12.5px Inter, sans-serif; color: #475569">{{previewFoot}}</div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 16px">
+      <a href="Paywall.dc.html" class="ft-btn" style="background: linear-gradient(135deg, #4F46E5, #7C3AED); color: #FFFFFF">{{cta}}</a>
+      <a href="#" class="ft-btn" style="background: #FFFFFF; color: #0F172A; border: 2px solid #CBD5E1">Not now</a>
+    </div>
+    <p style="margin: 10px 0 0; text-align: center; font: 500 12px Inter, sans-serif; color: #475569">From $8.33 a month, billed yearly. Cancel any time in Google Play.</p>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":412,"height":892}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { f: 'ask' }; }
+  renderVals() {
+    const F = {
+      ask: { label: 'Ask', title: 'Ask across every meeting', question: 'What did Lena promise about the launch?', previewHead: 'Your question would search:',
+        items: [['Design review', 'Today'], ['Launch sync', 'Tue'], ['1:1 with Lena', 'Mon'], ['Weekly planning', 'Mon']], foot: '6 meetings, 3 h 10 min of talk. Answers cite the meeting and the minute.', cta: 'Get the answer with Pro' },
+      exam: { label: 'Exam plan', title: 'An exam plan from your lectures', question: 'Biology 201 final, 19 December', previewHead: 'Your plan would use:',
+        items: [['Cell signalling', 'Lecture 4'], ['Membranes', 'Lecture 5'], ['Enzymes', 'Lecture 6'], ['Revision gaps', '3 found']], foot: '16 days, about 40 minutes a day, built around your timetable.', cta: 'Build my plan with Pro' },
+      auto: { label: 'Autopilot', title: 'Follow-ups written for you', question: 'Design review · follow-up', previewHead: 'After this meeting, Pro would draft:',
+        items: [['Thank-you note to the team', 'Email'], ['Copy deadline for Lena', 'Task'], ['Research summary for Priya', 'Promise'], ['Release notes owner', 'Slack']], foot: 'Nothing is sent until you press send.', cta: 'Turn on follow-ups with Pro' }
+    };
+    const f = F[this.state.f];
+    const dots = ['#4F46E5', '#7C3AED', '#0E7A4E', '#B4530A'];
+    return {
+      title: f.title, question: f.question, previewHead: f.previewHead, previewFoot: f.foot, cta: f.cta,
+      items: f.items.map(([label, meta], i) => ({ label, meta, dot: dots[i], delay: (200 + i * 120) + 'ms' })),
+      tabs: Object.keys(F).map((k) => { const on = this.state.f === k; return { label: F[k].label, on: String(on), pick: () => this.setState({ f: k }), style: 'background:' + (on ? '#0F172A' : '#F1F5F9') + ';color:' + (on ? '#FFFFFF' : '#334155') }; })
+    };
+  }
+}
+</script>
+</body>
+</html>

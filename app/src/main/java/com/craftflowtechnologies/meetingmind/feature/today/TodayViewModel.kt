@@ -69,7 +69,21 @@ sealed interface UpNextTile {
     data object Nothing : UpNextTile
 }
 
-data class TodayStats(val streakDays: Int, val weekCount: Int, val streakLabel: String, val weekLabel: String)
+data class TodayStats(
+    val streakDays: Int,
+    val weekCount: Int,
+    val streakLabel: String,
+    val weekLabel: String,
+    /** Days in the last seven with something written in faith, for the Faith tile's "4 of 7 days". */
+    val faithDays: Int = 0
+)
+
+/**
+ * Days in [items] (the last seven) with a faith note or recording: the same count the Faith page's
+ * week shows. Not the number of items, which ran past seven and read "7 of 7 days" on a Tuesday.
+ */
+internal fun faithDaysKept(items: List<com.craftflowtechnologies.meetingmind.core.timeline.TimelineItem>): Int =
+    items.filter { it.layer == TimelineLayer.FAITH && it.kind != ItemKind.EVENT }.map { it.dayKey }.distinct().size.coerceAtMost(7)
 
 /**
  * The Today hub (PLAN_V2 F1): the hero, the week strip, today's cards and the calendar views, all
@@ -103,6 +117,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     val activeJobs: StateFlow<List<ProcessingJobEntity>> = database.processingJobDao().getActiveJobs()
+        .catch { emit(emptyList()) } // a closed or failing database must not crash Home
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** The latest notes, newest first, for the Everyday home's "Recent notes". */
@@ -412,7 +427,8 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
             _stats.value = TodayStats(
                 streak, weekCount,
                 streakLabel = if (streak == 1) "1 day" else "$streak days",
-                weekLabel = if (p.identity.faithFirst) "$weekCount this week" else "$weekCount captured"
+                weekLabel = if (p.identity.faithFirst) "$weekCount this week" else "$weekCount captured",
+                faithDays = faithDaysKept(weekItems)
             )
             _contextLine.value = Greetings.contextLine(
                 eventsToday = todays.count { it.kind == ItemKind.EVENT && it.end?.let { e -> e > now } != false },

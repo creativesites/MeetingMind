@@ -115,7 +115,11 @@ fun GardenZuri(moment: GardenZuriMoment, joy: String?, life: GardenLife, animate
                     .testTag("personal_zuri_bubble")
             )
         }
-        CompositionLocalProvider(LocalCompanionGarden provides true) {
+        // With the garden still (reduced motion, tests), Zuri holds still too.
+        CompositionLocalProvider(
+            LocalCompanionGarden provides true,
+            com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionReducedMotion provides (if (animate) null else true)
+        ) {
             ZuriSlot(
                 page = CompanionPage.HOME, size = 68.dp,
                 state = if (joy != null) CompanionState.CELEBRATING else moment.state,

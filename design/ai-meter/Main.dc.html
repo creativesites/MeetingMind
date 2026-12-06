@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home with Glow</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#5B5BD6}a:hover{color:#4747B8}
+@keyframes peek{0%{transform:translateY(-6px);opacity:0}100%{transform:translateY(0);opacity:1}}
+</style>
+</helmet>
+<div style="width: 390px; height: 760px; box-sizing: border-box; background: {{t.bg}}; font-family: Inter, system-ui, sans-serif; color: {{t.ink}}; position: relative; overflow: hidden; display: flex; flex-direction: column">
+
+  <div style="display: flex; align-items: center; gap: 10px; padding: 18px 14px 0">
+    <button aria-label="Your profile" style="width: 48px; height: 48px; border-radius: 24px; border: 1px solid {{t.line}}; background: {{t.surface}}; padding: 0; display: flex; align-items: center; justify-content: center">
+      <span style="width: 40px; height: 40px; border-radius: 20px; background: #5B5BD6; color: #FFFFFF; font-family: Outfit, sans-serif; font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center">M</span>
+    </button>
+    <span style="flex: 1; font-family: Outfit, sans-serif; font-weight: 600; font-size: 15px">Wednesday, 2 Dec</span>
+    <div style="display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 26px; background: {{t.dock}}; border: 1px solid {{t.line}}; box-shadow: 0 6px 20px rgba(20,20,60,0.10)">
+      <button aria-label="Menu" style="width: 40px; height: 40px; border-radius: 20px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="{{t.ink}}" aria-hidden="true"><circle cx="5" cy="5" r="2"></circle><circle cx="12" cy="5" r="2"></circle><circle cx="19" cy="5" r="2"></circle><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle><circle cx="5" cy="19" r="2"></circle><circle cx="12" cy="19" r="2"></circle><circle cx="19" cy="19" r="2"></circle></svg></button>
+      <button aria-label="Search" style="width: 40px; height: 40px; border-radius: 20px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="{{t.ink}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg></button>
+      <button aria-label="Inbox" style="width: 40px; height: 40px; border-radius: 20px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="{{t.ink}}" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"></path><path d="M10 20h4"></path></svg></button>
+      <button onClick="{{togglePeek}}" aria-label="{{orbAria}}" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center">
+        <dc-import name="Orb" size="{{ 36 }}" box="{{ 40 }}" frac="{{frac}}" label="{{small}}" unit="" working="{{working}}" pro="{{pro}}" dark="{{dark}}" hint-size="40px,40px"></dc-import>
+      </button>
+    </div>
+  </div>
+
+  <sc-if value="{{peek}}" hint-placeholder-val="{{ true }}">
+    <div style="position: absolute; right: 12px; top: 74px; width: 300px; border-radius: 22px; background: {{t.surface}}; border: 1px solid {{t.line}}; box-shadow: 0 18px 40px rgba(20,20,60,0.18); padding: 16px; display: flex; flex-direction: column; gap: 12px; z-index: 5; animation: peek .25s ease-out">
+      <div style="position: absolute; right: 22px; top: -7px; width: 14px; height: 14px; background: {{t.surface}}; border-left: 1px solid {{t.line}}; border-top: 1px solid {{t.line}}; transform: rotate(45deg)"></div>
+      <div style="display: flex; align-items: center; gap: 12px">
+        <dc-import name="Orb" size="{{ 56 }}" box="{{ 56 }}" frac="{{frac}}" label="{{small}}" unit="" working="{{working}}" pro="{{pro}}" dark="{{dark}}" hint-size="56px,56px"></dc-import>
+        <div style="flex: 1">
+          <div style="font-family: Outfit, sans-serif; font-weight: 700; font-size: 18px">{{headline}}</div>
+          <div style="font-size: 13px; color: {{t.ink2}}; margin-top: 2px">{{subline}}</div>
+        </div>
+      </div>
+      <div style="font-size: 14px; line-height: 1.45">{{buys}}</div>
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <span style="font-size: 12px; color: {{t.ink2}}">On-phone AI never counts</span>
+        <a href="Sheet.dc.html" style="font-size: 14px; font-weight: 600; text-decoration: none; min-height: 44px; display: flex; align-items: center">See where it went</a>
+      </div>
+    </div>
+  </sc-if>
+
+  <div style="margin: 16px 16px 0; height: 300px; border-radius: 32px; background: {{t.hero}}; position: relative; overflow: hidden; padding: 24px; box-sizing: border-box; color: #FFFFFF">
+    <div style="font-family: Outfit, sans-serif; font-weight: 700; font-size: 28px; line-height: 1.15; max-width: 220px">Good afternoon, Mwila</div>
+    <div style="position: absolute; left: 20px; right: 20px; bottom: 20px; border-radius: 20px; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.25); padding: 14px 16px">
+      <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; opacity: 0.85">NEXT UP · IN 25 MIN</div>
+      <div style="font-size: 16px; font-weight: 600; margin-top: 4px">Acme design review</div>
+    </div>
+  </div>
+
+  <sc-if value="{{working}}" hint-placeholder-val="{{ false }}">
+    <div style="margin: 14px 16px 0; border-radius: 20px; background: {{t.surface}}; border: 1px solid {{t.line}}; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+      <dc-import name="Orb" size="{{ 40 }}" box="{{ 40 }}" frac="{{frac}}" label="" unit="" working="{{ true }}" pro="{{pro}}" dark="{{dark}}" hint-size="40px,40px"></dc-import>
+      <div style="flex: 1">
+        <div style="font-size: 15px; font-weight: 600">Writing notes for Acme kickoff</div>
+        <div style="font-size: 13px; color: {{t.ink2}}">Using about 4 min of AI time</div>
+      </div>
+    </div>
+  </sc-if>
+
+  <div style="margin: 14px 16px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+    <div style="height: 110px; border-radius: 22px; background: {{t.surface}}; border: 1px solid {{t.line}}"></div>
+    <div style="height: 110px; border-radius: 22px; background: {{t.surface}}; border: 1px solid {{t.line}}"></div>
+  </div>
+  <div style="padding: 10px 20px 0; font-size: 12px; color: {{t.ink2}}">The rest of the home is unchanged.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"used":{"editor":"range","default":12,"min":0,"max":30,"step":1,"section":"Usage"},"plan":{"editor":"enum","options":["free","pro"],"default":"free","section":"Usage"},"working":{"editor":"boolean","default":false,"section":"Usage"},"dark":{"editor":"boolean","default":false,"section":"Look"},"$preview":{"width":390,"height":760}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { peek: true }; }
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const pro = (this.props.plan ?? 'free') === 'pro';
+    const used = this.props.used ?? 12;
+    const total = pro ? 1800 : 30;
+    const usedM = pro ? Math.round(used * 60 * 0.9) : used;
+    const left = Math.max(0, total - usedM);
+    const frac = left / total;
+    const t = dark ? {
+      bg: '#0B1022', surface: '#141B33', dock: 'rgba(20,27,51,0.9)', line: '#2A3355', ink: '#F4F5FA', ink2: '#A9B0C8',
+      hero: 'linear-gradient(160deg, #2B2D6E 0%, #141B4A 100%)'
+    } : {
+      bg: 'linear-gradient(180deg, #EEF0FB 0%, #F7F6F2 40%)', surface: '#FFFFFF', dock: 'rgba(255,255,255,0.85)', line: '#E4E2EE', ink: '#1E1B2E', ink2: '#5B5B66',
+      hero: 'linear-gradient(160deg, #6E6BE0 0%, #3B3A9E 100%)'
+    };
+    const fmt = (m) => m >= 60 ? (Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '')) : m + ' min';
+    const small = pro ? Math.floor(left / 60) + 'h' : String(left);
+    const lectures = Math.floor(left / 50), asks = Math.max(0, 30 - Math.round(used * 0.6));
+    let buys;
+    if (left === 0) buys = 'Cloud AI is resting until 1 Jan. Everything still works on your phone.';
+    else if (pro) buys = `Enough for about ${Math.floor(left / 50)} lectures or ${Math.floor(left / 45)} long meetings this month.`;
+    else if (left >= 50) buys = `Enough for about ${lectures} lecture${lectures === 1 ? '' : 's'}.`;
+    else buys = `Enough for one ${left >= 20 ? 'meeting of about ' + left + ' minutes' : 'short recording'}, or about ${asks} asks.`;
+    return {
+      t, dark, pro, frac, small, working: this.props.working ?? false,
+      headline: left === 0 ? 'Resting till 1 Jan' : fmt(left) + ' left',
+      subline: pro ? `of 30h this month · Pro` : `of 30 min free · refills 1 Jan`,
+      buys, peek: this.state.peek, togglePeek: () => this.setState({ peek: !this.state.peek }),
+      orbAria: `AI time: ${left === 0 ? 'none left' : fmt(left) + ' left'}. Open details`
+    };
+  }
+}
+</script>
+</body>
+</html>

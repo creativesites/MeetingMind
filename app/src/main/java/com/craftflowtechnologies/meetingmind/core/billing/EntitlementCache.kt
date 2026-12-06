@@ -38,6 +38,7 @@ class EntitlementCache(private val context: Context) {
             .put("expiresAtMs", e.expiresAtMs ?: JSONObject.NULL)
             .put("willRenew", e.willRenew)
             .put("verifiedAtMs", e.verifiedAtMs)
+            .put("ownedKind", e.ownedKind?.name ?: JSONObject.NULL)
             .toString()
 
         /** An unreadable value is free, never an error and never paid. */
@@ -50,7 +51,8 @@ class EntitlementCache(private val context: Context) {
                     state = EntitlementState.entries.firstOrNull { it.name == o.optString("state") } ?: EntitlementState.NONE,
                     expiresAtMs = if (o.isNull("expiresAtMs")) null else o.getLong("expiresAtMs"),
                     willRenew = o.optBoolean("willRenew", false),
-                    verifiedAtMs = o.optLong("verifiedAtMs", 0)
+                    verifiedAtMs = o.optLong("verifiedAtMs", 0),
+                    ownedKind = OfferKind.entries.firstOrNull { it.name == o.optString("ownedKind") }
                 )
             }.getOrDefault(Entitlements())
         }

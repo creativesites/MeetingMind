@@ -25,7 +25,64 @@ enum class LearningActivityType(val label: String) {
     WORKED_PROBLEM("Worked Problem"),
     CODE_TRACE("Code & Complexity"),
     JOURNAL_ENTRY("Accounting Entry"),
-    TEACH_BACK("Teach It Back")
+    TEACH_BACK("Teach It Back"),
+    /** Argue a point with evidence; marked against [LearningActivity.extras] rubric (2026-12). */
+    ARGUE("Argue a Point"),
+    /** Put items in order; [LearningActivity.options] holds them in the right order. */
+    ORDER("Put in Order"),
+    /** Explain why, in a few sentences. */
+    EXPLAIN_WHY("Explain Why")
+}
+
+/**
+ * Extra shape for exam-style questions (schema 35, column `extrasJson`): numeric answers with a unit
+ * and tolerance, worked steps, marks, and where in the lecture the answer lives.
+ */
+data class ActivityExtras(
+    val numericAnswer: Double? = null,
+    val unit: String? = null,
+    val tolerance: Double? = null,
+    val steps: List<String> = emptyList(),
+    val marks: Int? = null,
+    val rubricPoints: List<String> = emptyList(),
+    val sourceMs: Long? = null,
+    /** The question kind name from feature/learn CheckKind, when the generator set one. */
+    val kind: String? = null
+) {
+    fun toJson(): String {
+        val o = org.json.JSONObject()
+        numericAnswer?.let { o.put("numericAnswer", it) }
+        unit?.let { o.put("unit", it) }
+        tolerance?.let { o.put("tolerance", it) }
+        if (steps.isNotEmpty()) o.put("steps", org.json.JSONArray(steps))
+        marks?.let { o.put("marks", it) }
+        if (rubricPoints.isNotEmpty()) o.put("rubricPoints", org.json.JSONArray(rubricPoints))
+        sourceMs?.let { o.put("sourceMs", it) }
+        kind?.let { o.put("kind", it) }
+        return o.toString()
+    }
+
+    companion object {
+        val NONE = ActivityExtras()
+
+        fun parse(json: String?): ActivityExtras {
+            if (json.isNullOrBlank()) return NONE
+            return runCatching {
+                val o = org.json.JSONObject(json)
+                fun strings(key: String): List<String> = o.optJSONArray(key)?.let { a -> List(a.length()) { a.optString(it) } }.orEmpty()
+                ActivityExtras(
+                    numericAnswer = if (o.has("numericAnswer")) o.optDouble("numericAnswer").takeIf { !it.isNaN() } else null,
+                    unit = o.optString("unit").takeIf { o.has("unit") && it.isNotBlank() },
+                    tolerance = if (o.has("tolerance")) o.optDouble("tolerance").takeIf { !it.isNaN() } else null,
+                    steps = strings("steps"),
+                    marks = if (o.has("marks")) o.optInt("marks") else null,
+                    rubricPoints = strings("rubricPoints"),
+                    sourceMs = if (o.has("sourceMs")) o.optLong("sourceMs") else null,
+                    kind = o.optString("kind").takeIf { o.has("kind") && it.isNotBlank() }
+                )
+            }.getOrDefault(NONE)
+        }
+    }
 }
 
 /** Instructor emphasis and exam relevance tier for a concept. */
@@ -330,7 +387,8 @@ data class LearningActivity(
     val isStale: Boolean = false,
     val createdAt: Long,
     val updatedAt: Long,
-    val rubric: List<TeachBackCriterion> = emptyList()
+    val rubric: List<TeachBackCriterion> = emptyList(),
+    val extras: ActivityExtras = ActivityExtras.NONE
 )
 
 /** An immutable attempt record capturing learner recall/answer. */
@@ -496,6 +554,9 @@ object ExamPriorityRanker {
 object DeterministicSpacedScheduler {
     const val DAY_MS: Long = 24 * 60 * 60 * 1000L
 
+    /** A missed item comes back the same day, ten minutes later (PLAN_LEARNING §5.3). */
+    const val RETRY_SAME_DAY_MS: Long = 10 * 60 * 1000L
+
     fun calculateNextSchedule(
         current: ReviewSchedule,
         isCorrect: Boolean,
@@ -522,13 +583,14 @@ object DeterministicSpacedScheduler {
                 updatedAt = now
             )
         } else {
-            // Unsuccessful attempt resets repetition count and steps back conservatively
+            // A missed attempt resets the repetition count and is due again the same day
+            // (PLAN_LEARNING §5.3): ten minutes later, not tomorrow.
             val newEase = (current.easeFactor * 0.85).coerceIn(1.3, 3.0)
             current.copy(
-                intervalDays = 1,
+                intervalDays = 0,
                 repetitionCount = 0,
                 easeFactor = newEase,
-                dueAt = now + DAY_MS,
+                dueAt = now + RETRY_SAME_DAY_MS,
                 snoozedUntil = null,
                 lastReviewedAt = now,
                 updatedAt = now

@@ -40,6 +40,11 @@ interface CirclesApi {
     suspend fun myCircles(): CirclesResult<List<String>>
     /** Moves the circles of the guest account [guestToken] belongs to over to the caller. Returns the circle ids moved. */
     suspend fun adoptGuestCircles(guestToken: String): CirclesResult<List<String>>
+    /**
+     * Tells the Worker this phone is signed in as the caller (docs/CIRCLES_ACCOUNT_RECOVERY.md). When the phone last
+     * belonged to another account that still has circles, the answer says how to get back to it.
+     */
+    suspend fun registerDevice(ids: DeviceIds): CirclesResult<DeviceCheck> = CirclesFailure.notConnected.asResult()
     suspend fun createInvite(circleId: String, expiresInDays: Int = 7, maxUses: Int = 50): CirclesResult<Invite>
     suspend fun createEmailInvite(circleId: String, email: String, expiresInDays: Int = 7, maxUses: Int = 50): CirclesResult<Invite>
     suspend fun revokeInvite(code: String): CirclesResult<Unit>
@@ -355,6 +360,12 @@ class HttpCirclesApi(
             val a = o.optJSONArray("moved") ?: JSONArray()
             (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotBlank() } }
         }
+
+    override suspend fun registerDevice(ids: DeviceIds): CirclesResult<DeviceCheck> =
+        call("registerDevice", JSONObject().apply {
+            ids.androidId?.let { put("androidId", it) }
+            ids.secret?.let { put("secret", it) }
+        }).map { o -> DeviceCheck.parse(o) }
 
     override suspend fun myCircles(): CirclesResult<List<String>> = call("myCircles").map { o ->
         val a = o.optJSONArray("circleIds") ?: JSONArray()

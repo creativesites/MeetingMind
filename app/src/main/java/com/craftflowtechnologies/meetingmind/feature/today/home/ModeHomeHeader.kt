@@ -86,6 +86,8 @@ fun HomeModeHeader(
     val now by today.now.collectAsState()
     val offered = remember(identity.showsFaith, home) { HomeModes.offered(home, identity.showsFaith) }
     val mode = HomeModes.effective(focus, offered)
+    // "Switch home" in the menu and on a long-press of the avatar does what the header's switch did.
+    val switchHome: (() -> Unit)? = if (offered.size > 1) ({ today.setFocus(HomeModes.next(mode, offered)) }) else null
     // Keep the stored mode in step with what this home shows, so the timeline and the switch agree.
     LaunchedEffect(mode) { if (focus != mode) today.setFocus(mode) }
 
@@ -106,7 +108,7 @@ fun HomeModeHeader(
             listState = listState,
             // The home has its own next-up card, so the floating tile stays off.
             showTile = false,
-            onAvatar = { appMenu.open(null) },
+            onAvatar = { appMenu.open(null, switchHome = switchHome) },
             onSearch = onSearch,
             onInbox = onInbox,
             onSwitch = { today.setFocus(HomeModes.next(mode, offered)) },

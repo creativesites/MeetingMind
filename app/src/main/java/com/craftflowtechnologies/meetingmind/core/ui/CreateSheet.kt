@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsets
@@ -58,6 +59,8 @@ fun CreateSheet(onPick: (CreateAction) -> Unit, onDismiss: () -> Unit) {
     val appNavBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        // Open all the way: half-open, the YouTube card and the last line sat under the navigation bar.
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = SurfaceBase,
         // The content pads for the navigation bar itself (below), so the sheet adds none.
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
@@ -79,10 +82,11 @@ fun CreateSheet(onPick: (CreateAction) -> Unit, onDismiss: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CreateTile("Write a note", Icons.Filled.EditNote, Modifier.weight(1f)) { onPick(CreateAction.NOTE) }
-                CreateTile("Photos & video", Icons.Filled.PhotoLibrary, Modifier.weight(1f)) { onPick(CreateAction.MEDIA) }
-                CreateTile("Import a file", Icons.Filled.FileUpload, Modifier.weight(1f)) { onPick(CreateAction.IMPORT) }
+            // Equal heights: "Photos & video" wraps to two lines and made its tile taller than the others.
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                CreateTile("Write a note", Icons.Filled.EditNote, Modifier.weight(1f).fillMaxHeight()) { onPick(CreateAction.NOTE) }
+                CreateTile("Photos & video", Icons.Filled.PhotoLibrary, Modifier.weight(1f).fillMaxHeight()) { onPick(CreateAction.MEDIA) }
+                CreateTile("Import a file", Icons.Filled.FileUpload, Modifier.weight(1f).fillMaxHeight()) { onPick(CreateAction.IMPORT) }
             }
             Spacer(Modifier.height(10.dp))
             // Notes from a YouTube link: its own card, so it is never hidden behind "Import".

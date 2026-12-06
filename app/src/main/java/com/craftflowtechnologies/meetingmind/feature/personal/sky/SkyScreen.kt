@@ -195,8 +195,12 @@ private fun SkyHeader(state: SkyUiState, p: GardenPalette, onBack: () -> Unit, o
         context.resources.getQuantityString(R.plurals.sky_reflections_count, count, count)
     )
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        IconButton(onClick = onBack, modifier = Modifier.size(44.dp).testTag("sky_back")) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.sky_back), tint = p.ink)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack, modifier = Modifier.size(44.dp).testTag("sky_back")) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.sky_back), tint = p.ink)
+            }
+            Spacer(Modifier.weight(1f))
+            com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.PERSONAL, tint = p.ink)
         }
         Text(
             stringResource(R.string.sky_title), color = p.ink, fontFamily = GardenSerif, fontWeight = FontWeight.SemiBold,

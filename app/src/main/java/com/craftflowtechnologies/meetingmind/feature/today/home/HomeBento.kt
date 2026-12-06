@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Church
 import androidx.compose.material.icons.filled.Work
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -104,6 +105,8 @@ data class BentoActions(
     val onStartCircle: () -> Unit = {},
     /** "Try again" from the Circles tile's failed state. */
     val onRetryCircles: () -> Unit = {},
+    /** Opens Study. Null hides the tile (the person does not use the Learning space). */
+    val onStudy: (() -> Unit)? = null,
     /** Opens Personal, "Your garden", from its window tile. */
     val onPersonal: () -> Unit = {}
 )
@@ -155,6 +158,7 @@ fun HomeBento(
                 PlanCard(data.plan, index = 3)
             }
         }
+        actions.onStudy?.let { StudyTile(it, index = 5) }
     }
 }
 
@@ -296,13 +300,29 @@ private fun CircleLink(label: String, onClick: () -> Unit, tag: String, modifier
 }
 
 @Composable
+private fun StudyTile(onClick: () -> Unit, index: Int) {
+    SceneTile(index, StudySkyScene, height = 150.dp, scrim = Color.Transparent, tag = "bento_study", onClick = onClick) {
+        TileHeader(Icons.Filled.School, "Study", com.craftflowtechnologies.meetingmind.ui.theme.StudyFixedColors.OrbDeep)
+        Spacer(Modifier.weight(1f))
+        Text("Your lessons", color = com.craftflowtechnologies.meetingmind.ui.theme.StudyFixedColors.Ink, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
+        Text(
+            "Lectures, quick checks and practice",
+            color = com.craftflowtechnologies.meetingmind.ui.theme.StudyFixedColors.InkSoft, fontFamily = InterFamily, fontSize = 13.sp,
+            modifier = Modifier.padding(top = 2.dp).fillMaxWidth(0.55f)
+        )
+    }
+}
+
+@Composable
 private fun WorkTile(data: BentoData, onClick: () -> Unit, index: Int) {
     SceneTile(index, WorkGridScene, height = 150.dp, scrim = Color.Transparent, tag = "bento_work", onClick = onClick) {
         TileHeader(Icons.Filled.Work, "Work & projects", BentoColors.IndigoInk)
         Spacer(Modifier.weight(1f))
         Text("Executive pulse", color = Ink, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
         Text(
-            if (data.todayCount == 0) "Nothing on your calendar today" else "${data.todayCount} on your calendar today",
+            // todayCount is everything on today (notes and recordings too), not calendar events: it read
+            // "1 on your calendar today" before calendar access was even granted.
+            when (data.todayCount) { 0 -> "Nothing on today yet"; 1 -> "1 thing on today"; else -> "${data.todayCount} things on today" },
             color = InkSoft, fontFamily = InterFamily, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp).fillMaxWidth(0.6f)
         )
     }

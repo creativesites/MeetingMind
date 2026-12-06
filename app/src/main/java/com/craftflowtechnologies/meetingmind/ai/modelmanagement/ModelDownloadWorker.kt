@@ -56,6 +56,8 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         return when (result) {
             is AiResult.Success -> {
                 AppNotifications.downloadFinished(applicationContext, modelId, modelName, ok = true, detail = null)
+                // A speech model (or the voice helper) is what recordings waiting for Hearing were missing.
+                runCatching { com.craftflowtechnologies.meetingmind.ai.pipeline.WaitingRecordings.requeueAfter(applicationContext, modelId) }
                 Result.success()
             }
             // A dropped connection is retried with backoff; WorkManager also waits for the

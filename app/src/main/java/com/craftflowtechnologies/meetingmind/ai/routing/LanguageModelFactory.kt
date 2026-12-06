@@ -9,7 +9,7 @@ import com.craftflowtechnologies.meetingmind.ai.common.AiResult
 import com.craftflowtechnologies.meetingmind.ai.llm.AiCoreLanguageModel
 import com.craftflowtechnologies.meetingmind.ai.llm.AiCoreRuntime
 import com.craftflowtechnologies.meetingmind.ai.llm.LanguageModel
-import com.craftflowtechnologies.meetingmind.ai.llm.MediaPipeLanguageModel
+import com.craftflowtechnologies.meetingmind.ai.llm.LocalLanguageModels
 import com.craftflowtechnologies.meetingmind.ai.modelmanagement.LlmModelResolver
 import com.craftflowtechnologies.meetingmind.ai.modelmanagement.ModelCatalog
 import com.craftflowtechnologies.meetingmind.ai.modelmanagement.ModelStorage
@@ -108,7 +108,7 @@ class LanguageModelFactory(
         val modelId = LlmModelResolver.resolveForModeOrNull(modelStorage, capability, preferredTier)
         if (modelId != null) {
             return ResolvedLanguageModel(
-                languageModel = MediaPipeLanguageModel(context, modelStorage, modelId = modelId),
+                languageModel = LocalLanguageModels.create(context, modelStorage, modelId),
                 modelId = modelId,
                 contextLengthTokens = ModelCatalog.entries.find { it.id == modelId }?.contextLengthTokens
                     ?: DEFAULT_LOCAL_CONTEXT_TOKENS,

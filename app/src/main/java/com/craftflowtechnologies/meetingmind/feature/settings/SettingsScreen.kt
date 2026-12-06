@@ -614,6 +614,7 @@ private fun SettingsHub(env: SettingsEnv, onBack: () -> Unit) {
                     IconButton(onClick = env.actions.onOpenLanguage, modifier = Modifier.testTag("settings_hub_language_btn")) {
                         Icon(Icons.Outlined.Language, contentDescription = stringResource(R.string.settings_language_title), tint = MM.colors.inkSecondary)
                     }
+                    com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
                 }
             )
         }
@@ -732,7 +733,8 @@ private fun SettingsGroupPage(page: SettingsPage.Group, env: SettingsEnv, onBack
         item {
             ScreenHeader(
                 group.title, Modifier.statusBarsPadding(),
-                leading = { IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_btn")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.inkSecondary) } }
+                leading = { IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_btn")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.inkSecondary) } },
+                actions = { com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null) }
             )
         }
         items(primary, key = { it.key }) { entry -> SettingBlock(entry, highlight == entry.id, env) }
@@ -827,8 +829,9 @@ private fun SettingBody(id: SettingId, env: SettingsEnv) {
         SettingId.RECIPES -> SettingsNavRow("Recipes & automation", "Post-meeting actions, tasks and review triggers", a.onOpenRecipes)
 
         SettingId.PLAN_USAGE -> PlanAndUsageRow(a.onOpenSubscription)
-        SettingId.SETUP_GUIDE -> SettingsNavRow("Setup guide", "What the app needs to transcribe and summarise, and one tap to get it", a.onOpenSetup)
-        SettingId.AI_ENGINE -> SettingsNavRow("AI Engine", "On-device models: download, pause, resume or remove", a.onNavigateToModels)
+        // Folded into the "Your phone's AI" row below; the registry keeps the key, nothing is drawn for it.
+        SettingId.SETUP_GUIDE -> Unit
+        SettingId.AI_ENGINE -> PhoneAiSettingsRow(a.onNavigateToModels)
         SettingId.GEMINI_KEY -> {
             val tierMode by com.craftflowtechnologies.meetingmind.core.billing.TieringModeStore.mode.collectAsState()
             val owned by com.craftflowtechnologies.meetingmind.core.billing.Billing.gateway.entitlements.collectAsState()
@@ -1022,7 +1025,8 @@ private fun SettingsNotificationsPage(page: SettingsPage.Notifications, env: Set
         item {
             ScreenHeader(
                 "Notifications", Modifier.statusBarsPadding(),
-                leading = { IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_btn")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.inkSecondary) } }
+                leading = { IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_btn")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.inkSecondary) } },
+                actions = { com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null) }
             )
         }
         item { Text("Every kind of notification MeetingMind can send, and only the ones you turn on.", style = MM.type.secondary, color = MM.colors.inkSecondary, modifier = Modifier.padding(bottom = MM.space.s)) }
@@ -1091,7 +1095,8 @@ private fun SettingsRemindersPage(env: SettingsEnv, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().testTag("settings_reminders").verticalScroll(rememberScrollState()).padding(horizontal = MM.space.l, vertical = MM.space.s)) {
         ScreenHeader(
             "Prayer reminders", Modifier.statusBarsPadding(),
-            leading = { IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_btn")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.inkSecondary) } }
+            leading = { IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_btn")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = MM.colors.inkSecondary) } },
+            actions = { com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null) }
         )
         Text(
             "Gentle nudges, only the ones you choose. Your daily devotional has its own time under Devotional time & style.",
@@ -1240,7 +1245,14 @@ private fun AudioBenchmarkRow() {
                 report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val dir = context.getExternalFilesDir("benchmark") ?: context.filesDir
                     dir.mkdirs()
-                    runCatching { com.craftflowtechnologies.meetingmind.core.audio.AudioBenchmark.runFolder(dir) + "\n\nFolder: ${dir.path}" }.getOrElse { "The benchmark stopped: ${it.message}" }
+                    val sound = runCatching { com.craftflowtechnologies.meetingmind.core.audio.AudioBenchmark.runFolder(dir) }.getOrElse { "The sound benchmark stopped: ${it.message}" }
+                    // Recordings with a `name.ref.txt` are also transcribed and scored for accuracy.
+                    val words = runCatching {
+                        com.craftflowtechnologies.meetingmind.ai.benchmark.TranscriptGoldenSet.runFolder(
+                            dir, com.craftflowtechnologies.meetingmind.ai.modelmanagement.LocalModelStorage(context)
+                        )
+                    }.getOrElse { "The transcript benchmark stopped: ${it.message}" }
+                    "$sound\n\n$words\n\nFolder: ${dir.path}"
                 }
                 running = false
             }
@@ -1249,7 +1261,7 @@ private fun AudioBenchmarkRow() {
     ) {
         Column(Modifier.weight(1f)) {
             Text("Run audio benchmark (developer)", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-            Text(if (running) "Scoring…" else "Scores the sound detector on recordings and labels in this app's benchmark folder.", fontSize = 12.5.sp, color = InkMuted)
+            Text(if (running) "Scoring…" else "Scores the sound detector and transcript accuracy on recordings, labels and reference texts in this app's benchmark folder.", fontSize = 12.5.sp, color = InkMuted)
         }
     }
     report?.let { r ->
@@ -1466,6 +1478,15 @@ internal object GeminiKeyProbe {
 }
 
 /** The plan, this month's managed-cloud use, and (debug only) the closed-testing switch. */
+/** "Your phone's AI": the one row for offline setup, its subtitle live from the setup state. */
+@Composable
+private fun PhoneAiSettingsRow(onOpen: () -> Unit) {
+    val setupVm: com.craftflowtechnologies.meetingmind.feature.setup.SetupViewModel =
+        androidx.lifecycle.viewmodel.compose.viewModel(viewModelStoreOwner = LocalContext.current as androidx.activity.ComponentActivity)
+    val setup by setupVm.state.collectAsState()
+    SettingsNavRow("Your phone's AI", com.craftflowtechnologies.meetingmind.core.setup.PhoneAiGuide.settingsSubtitle(setup), onOpen)
+}
+
 @Composable
 private fun PlanAndUsageRow(onOpen: () -> Unit) {
     val context = LocalContext.current

@@ -31,7 +31,7 @@ object Circles2 {
         val manager = PushTokenManager(api, SharedPrefsPushTokenStore(app)) { currentFcmToken(app) }
         tokens = manager
         CirclesNotifier.ensureChannel(app)
-        return CirclesRepository(api, FirestoreCirclesData(app), auth, SharedPrefsLocalCircleStore(app), push = manager)
+        return CirclesRepository(api, FirestoreCirclesData(app), auth, SharedPrefsLocalCircleStore(app), push = manager, device = AndroidDeviceProof(app))
     }
 
     private suspend fun currentFcmToken(app: Context): String? = try {

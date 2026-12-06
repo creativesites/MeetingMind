@@ -161,7 +161,8 @@ object MeetingIntelligenceJsonParser {
      * recording contained nothing.
      */
     fun salvagePlainSummary(raw: String): String? {
-        val withoutFences = raw.replace("```json", "", ignoreCase = true).replace("```", "")
+        // Reasoning text is never a summary.
+        val withoutFences = ModelOutputCleaner.clean(raw).replace("```json", "", ignoreCase = true).replace("```", "")
         // Drop anything that is recognizably JSON structure rather than prose.
         val prose = withoutFences
             .replace(Regex("""[\[\]{}]"""), " ")
@@ -188,12 +189,12 @@ object MeetingIntelligenceJsonParser {
 
     /** Strips markdown code fences and any leading/trailing chatter outside the outermost braces — the standard, minimal "repair" for LLM JSON output; a real parse failure after this is treated as no evidence, never guessed at. */
     private fun extractJsonObject(raw: String): JSONObject? {
-        val cleaned = raw.replace("```json", "", ignoreCase = true).replace("```", "").trim()
+        val cleaned = ModelOutputCleaner.clean(raw).replace("```json", "", ignoreCase = true).replace("```", "").trim()
         val start = cleaned.indexOf('{')
         val end = cleaned.lastIndexOf('}')
         if (start == -1 || end == -1 || end < start) return null
         return try {
-            JSONObject(cleaned.substring(start, end + 1))
+            JSONObject(JsonRepair.dropStrayClosers(cleaned.substring(start, end + 1)))
         } catch (e: Exception) {
             null
         }
@@ -213,7 +214,8 @@ object MeetingIntelligenceJsonParser {
         if (this == null) return emptyList()
         val result = mutableListOf<String>()
         for (i in 0 until length()) {
-            val id = optString(i, "")
+            // Models often copy the marker with its brackets: "[L3]" means "L3".
+            val id = optString(i, "").trim().removePrefix("[").removeSuffix("]").trim()
             if (id.isNotBlank() && id in validSegmentIds) result.add(id)
         }
         return result

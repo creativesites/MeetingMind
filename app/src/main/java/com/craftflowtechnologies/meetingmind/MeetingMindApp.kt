@@ -9,11 +9,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.io.File
 import com.craftflowtechnologies.meetingmind.core.billing.Billing
 import com.craftflowtechnologies.meetingmind.core.billing.DisabledBillingGateway
 import com.craftflowtechnologies.meetingmind.core.billing.RevenueCatBillingGateway
 import com.craftflowtechnologies.meetingmind.core.billing.SimulatedBillingGateway
+import com.craftflowtechnologies.meetingmind.core.billing.PaywallGate
+import com.craftflowtechnologies.meetingmind.core.billing.PaywallSession
+import com.craftflowtechnologies.meetingmind.core.billing.TrialReminder
 
 /**
  * Installs the crash log before anything else runs, so a crash in a reminder, a widget, a worker
@@ -23,11 +28,17 @@ class MeetingMindApp : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this, BuildConfig.VERSION_NAME)
+        PaywallSession.start()
         Breadcrumbs.init(this)
         Breadcrumbs.log("app", "start ${BuildConfig.VERSION_NAME}")
         // The app runs in more than one process (speaker separation has its own). Only the main
         // process records exits, so the same exit is not written twice.
         if (isMainProcess()) CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { ExitHistory.record(this@MeetingMindApp) }
+        // Glow's "Where it went": the on-phone usage ledger listens to the AI meter for the app's whole life.
+        if (isMainProcess()) {
+            com.craftflowtechnologies.meetingmind.core.usage.AiUsageLedger.attach(this)
+            com.craftflowtechnologies.meetingmind.core.usage.AiUsageLedger.startRecording(CoroutineScope(SupervisorJob() + Dispatchers.IO))
+        }
         runCatching {
             if (com.google.firebase.FirebaseApp.getApps(this).isEmpty()) {
                 com.google.firebase.FirebaseApp.initializeApp(this)
@@ -48,6 +59,31 @@ class MeetingMindApp : Application() {
                 .getOrDefault(DisabledBillingGateway)
             BuildConfig.DEBUG -> SimulatedBillingGateway(this)
             else -> DisabledBillingGateway
+        }
+        if (isMainProcess()) observeEntitlements()
+    }
+
+    /**
+     * The store's entitlements drive two things: the paywall's dismissal history (a paid person starts clean) and
+     * the trial reminder, scheduled for the running trial and refreshed on every change.
+     */
+    private fun observeEntitlements() {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            Billing.gateway.entitlements.collect { entitlements ->
+                runCatching { PaywallGate.onEntitlementsChanged(this@MeetingMindApp, entitlements) }
+                runCatching { TrialReminder.sync(this@MeetingMindApp, entitlements) }
+            }
+        }
+        // A plan can arrive from outside the paywall: a promo code redeemed in the Play Store, a restore, a renewal
+        // on another phone. Whenever the paid plan changes, the AI service is asked afresh (it caches plans for
+        // 5 minutes otherwise), so Glow and the cloud allowance show it at once.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            Billing.gateway.entitlements
+                .map { it.effective(System.currentTimeMillis()).let { e -> if (e.isPaid) e.plan else null } }
+                .distinctUntilChanged()
+                .collect { plan ->
+                    if (plan != null) runCatching { com.craftflowtechnologies.meetingmind.ai.cloud.UsageMeter.refreshAfterPurchase(this@MeetingMindApp) }
+                }
         }
     }
 

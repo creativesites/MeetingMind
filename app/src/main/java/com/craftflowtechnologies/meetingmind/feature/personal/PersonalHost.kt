@@ -36,6 +36,8 @@ data class PersonalNav(
     val onPlace: (PersonalPlace) -> Unit = {},
     /** Opens the garden from elsewhere in the app (the homes' Personal card). */
     val onOpenGarden: () -> Unit = {},
+    /** Opens a route: the Sanctuary's garden pages ([com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenPlace.route]). */
+    val onOpenRoute: (String) -> Unit = {},
     /** Opens the journal on today's page; with a question, straight to writing its answer. */
     val onOpenJournal: (question: String?) -> Unit = {},
     /** The journal's kept pages. */
@@ -79,7 +81,11 @@ fun PersonalHost(nav: PersonalNav, vm: PersonalViewModel = viewModel()) {
         onTalkNotes = { youTube.open(NotebookSpace.PERSONAL) },
         onTend = { id, done -> vm.tend(id, done) },
         onOpenJournal = nav.onOpenJournalPages,
-        menuButton = { tint -> PersonalMenuButton(tint) }
+        menuButton = { tint -> PersonalMenuButton(tint) },
+        // The seed jar is Personal's own screen now; the Sanctuary's other pages stay one tap away.
+        places = com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenPlace.entries
+            .filter { it != com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenPlace.SEED_JAR },
+        onOpenPlace = { nav.onOpenRoute(it.route) }
     )
     PersonalSheetsHost(sheets, state, vm, nav.onOpenNote)
 }

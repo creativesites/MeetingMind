@@ -2,6 +2,7 @@ package com.craftflowtechnologies.meetingmind.feature.meetingdetail
 
 import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceBase
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.School
 
 import android.app.Application
 import android.content.ClipData
@@ -171,7 +172,7 @@ class MeetingDetailViewModel(
         )
         val contextTokens = ModelCatalog.entries.find { it.id == llmModelId }?.contextLengthTokens ?: 4096
         val localEngine = RealMeetingIntelligenceEngine(
-            languageModel = MediaPipeLanguageModel(getApplication(), modelStorage, modelId = llmModelId),
+            languageModel = com.craftflowtechnologies.meetingmind.ai.llm.LocalLanguageModels.create(getApplication(), modelStorage, llmModelId),
             contextLengthTokens = contextTokens
         )
         // Ask follows the processing profile like every other AI stage: Gemini in Internet mode,
@@ -817,9 +818,11 @@ fun MeetingDetailScreen(
     onOpenNote: (noteId: String) -> Unit = {},
     /** "Study this sermon": the sermon's timeline, Scripture and transcript beside its note. */
     onStudy: (noteId: String, meetingId: String) -> Unit = { _, _ -> },
+    /** Opens the Study lesson for a lecture or research recording's note. */
+    onOpenLesson: ((noteId: String) -> Unit)? = null,
     /** "✨ Brief" on a work recording: its Intelligence Brief. */
     onCreateBrief: ((meetingId: String) -> Unit)? = null,
-    onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger) -> Unit = {}
+    onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger, com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature?) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val meeting by viewModel.meeting.collectAsState()
@@ -923,8 +926,15 @@ fun MeetingDetailScreen(
     var renameSpeakerText by remember { mutableStateOf("") }
     var showAddActionDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
+    var showHandoffSheet by remember { mutableStateOf(false) }
     var showSermonCirclePackSheet by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
+    // Redo transcript: null = closed; otherwise the dialog, with this way preselected when it is available.
+    var redoTranscriptAsk by remember { mutableStateOf<RedoAsk?>(null) }
+    val redoScope = rememberCoroutineScope()
+    val openProcessing: () -> Unit = {
+        meeting?.let { m -> m.audioFilePath?.let { onTranscribe(m.id, it, m.durationMs) } }
+    }
 
     var pendingExportContentType by remember { mutableStateOf<com.craftflowtechnologies.meetingmind.core.export.ExportContentType?>(null) }
     fun writeExport(uri: android.net.Uri?, format: com.craftflowtechnologies.meetingmind.core.export.ExportFormat) {
@@ -1107,6 +1117,16 @@ fun MeetingDetailScreen(
                                 }
                             }
                         }
+                        if (onOpenLesson != null && com.craftflowtechnologies.meetingmind.feature.learn.LessonEntry.isLesson(meeting?.recordingType) && meeting?.status == MeetingStatus.READY) {
+                            Spacer(Modifier.width(6.dp))
+                            Surface(onClick = { onOpenLesson(noteId) }, shape = RoundedCornerShape(50), color = AccentWash, modifier = Modifier.testTag("meeting_lesson_btn")) {
+                                Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.School, contentDescription = null, tint = Accent, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Lesson", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Accent)
+                                }
+                            }
+                        }
                         if (meeting?.recordingType in setOf(RecordingType.SERMON, RecordingType.BIBLE_STUDY, RecordingType.DEVOTIONAL, RecordingType.TESTIMONY) && meeting?.status == MeetingStatus.READY) {
                             Spacer(Modifier.width(6.dp))
                             Surface(onClick = { meeting?.id?.let { onStudy(noteId, it) } }, shape = RoundedCornerShape(50), color = AccentWash, modifier = Modifier.testTag("meeting_study_btn")) {
@@ -1164,8 +1184,8 @@ fun MeetingDetailScreen(
         ) {
             com.craftflowtechnologies.meetingmind.feature.moments.NoteStatus(
                 outcome = noteMoment.facts?.outcome,
-                onRetry = { meeting?.let { m -> m.audioFilePath?.let { onTranscribe(m.id, it, m.durationMs) } } },
-                onRedoOnline = { meeting?.let { m -> m.audioFilePath?.let { onTranscribe(m.id, it, m.durationMs) } } },
+                onRetry = { redoTranscriptAsk = RedoAsk(null) },
+                onRedoOnline = { redoTranscriptAsk = RedoAsk(com.craftflowtechnologies.meetingmind.ai.pipeline.TranscriptRedo.Engine.INTERNET) },
                 onPlay = { audioPath?.let { viewModel.playAudio(File(it)) } }
             )
             // Bento Audio Player Card — reflects the one shared playback session, not a
@@ -1290,10 +1310,10 @@ fun MeetingDetailScreen(
                         )
                         Row(Modifier.padding(top = 6.dp)) {
                             val currentMeeting = meeting
-                            TextButton(onClick = {
-                                val audioPath = currentMeeting?.audioFilePath
-                                if (currentMeeting != null && audioPath != null) onTranscribe(currentMeeting.id, audioPath, currentMeeting.durationMs)
-                            }) { Text("Try again") }
+                            TextButton(
+                                onClick = { redoTranscriptAsk = RedoAsk(null) },
+                                modifier = Modifier.testTag("meeting_error_retry")
+                            ) { Text("Try again") }
                             val ctx = androidx.compose.ui.platform.LocalContext.current
                             TextButton(onClick = {
                                 com.craftflowtechnologies.meetingmind.ai.cloud.GeminiLog.attach(ctx)
@@ -1334,7 +1354,7 @@ fun MeetingDetailScreen(
                         com.craftflowtechnologies.meetingmind.feature.moments.FailureCompanion(modelsMissing = true)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Speech recognition model required",
+                                text = "Waiting for Hearing",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = WarningAmber
@@ -1343,7 +1363,7 @@ fun MeetingDetailScreen(
                                 text = if (asrModelInstalled) {
                                     "A speech model is installed now. Transcribe this meeting on your device."
                                 } else {
-                                    "Get a speech model, or switch to Internet mode, then try again. The audio is safe."
+                                    "Add Hearing and this recording becomes a note on its own. Or switch to Internet mode. The audio is safe."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -1351,11 +1371,16 @@ fun MeetingDetailScreen(
                         }
                         if (asrModelInstalled) {
                             val currentMeeting = meeting
+                            val ctx = androidx.compose.ui.platform.LocalContext.current
                             TextButton(
                                 onClick = {
-                                    val audioPath = currentMeeting?.audioFilePath
-                                    if (currentMeeting != null && audioPath != null) {
-                                        onTranscribe(currentMeeting.id, audioPath, currentMeeting.durationMs)
+                                    val m = currentMeeting ?: return@TextButton
+                                    redoScope.launch {
+                                        val blocked = com.craftflowtechnologies.meetingmind.ai.pipeline.TranscriptRedo.start(
+                                            ctx, m.id, com.craftflowtechnologies.meetingmind.ai.pipeline.TranscriptRedo.Engine.THIS_PHONE
+                                        )
+                                        if (blocked == null) openProcessing()
+                                        else Toast.makeText(ctx, com.craftflowtechnologies.meetingmind.ai.pipeline.TranscriptRedo.explain(blocked), Toast.LENGTH_LONG).show()
                                     }
                                 }
                             ) {
@@ -1366,15 +1391,10 @@ fun MeetingDetailScreen(
                             val currentMeeting = meeting
                             Column(horizontalAlignment = Alignment.End) {
                                 TextButton(
-                                    onClick = {
-                                        val audioPath = currentMeeting?.audioFilePath
-                                        if (currentMeeting != null && audioPath != null) {
-                                            onTranscribe(currentMeeting.id, audioPath, currentMeeting.durationMs)
-                                        }
-                                    },
+                                    onClick = { redoTranscriptAsk = RedoAsk(com.craftflowtechnologies.meetingmind.ai.pipeline.TranscriptRedo.Engine.INTERNET) },
                                     modifier = Modifier.testTag("meeting_model_retry")
                                 ) { Text("Try again") }
-                                TextButton(onClick = onNavigateToModels) { Text("Models") }
+                                TextButton(onClick = onNavigateToModels) { Text("Get Hearing") }
                             }
                         }
                     }
@@ -1464,6 +1484,20 @@ fun MeetingDetailScreen(
     }
     }
 
+    redoTranscriptAsk?.let { ask ->
+        meeting?.let { m ->
+            com.craftflowtechnologies.meetingmind.feature.meetingdetail.components.RedoTranscriptDialog(
+                meetingId = m.id,
+                preferred = ask.preferred,
+                onDismiss = { redoTranscriptAsk = null },
+                onStarted = {
+                    redoTranscriptAsk = null
+                    openProcessing()
+                }
+            )
+        }
+    }
+
     if (menuExpanded) {
         com.craftflowtechnologies.meetingmind.feature.meetingdetail.components.MeetingOptionsSheet(
             onDismiss = { menuExpanded = false },
@@ -1477,6 +1511,9 @@ fun MeetingDetailScreen(
                 }
             },
             reCleanEnabled = !isReprocessingCleanup,
+            onRedoTranscript = if (meeting?.audioFilePath != null && meeting?.status != MeetingStatus.PROCESSING) {
+                { redoTranscriptAsk = RedoAsk(null) }
+            } else null,
             onRetrySermonNotes = if (meeting?.recordingType == RecordingType.SERMON && meeting?.status == MeetingStatus.READY) {
                 {
                     viewModel.retrySermonNotes { message ->
@@ -1526,7 +1563,17 @@ fun MeetingDetailScreen(
                 ShareHelper.shareAudio(context, java.io.File(path), m.title)
             },
             shareAudioEnabled = meeting?.audioFilePath != null,
-            onExport = { showExportDialog = true }
+            onExport = { showExportDialog = true },
+            onSendToApp = if (meeting?.status == MeetingStatus.READY) {
+                { showHandoffSheet = true }
+            } else null
+        )
+    }
+
+    if (showHandoffSheet) {
+        com.craftflowtechnologies.meetingmind.feature.meetingdetail.components.MeetingHandoffSheet(
+            meetingId = viewModel.meetingId,
+            onDismiss = { showHandoffSheet = false }
         )
     }
 
@@ -1566,7 +1613,7 @@ fun MeetingDetailScreen(
             onNavigateCreateCircle = { showSermonCirclePackSheet = false },
             onNavigatePaywall = {
                 showSermonCirclePackSheet = false
-                onOpenSettings()
+                onOpenPaywall(com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger.CHURCH, com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature.CHURCH)
             },
             onPublished = { circleName, count ->
                 Toast.makeText(context, "Published $count items to $circleName", Toast.LENGTH_SHORT).show()
@@ -1598,9 +1645,9 @@ fun MeetingDetailScreen(
             com.craftflowtechnologies.meetingmind.feature.synthesis.DeepSynthesisSheet(
                 target = com.craftflowtechnologies.meetingmind.feature.synthesis.DeepSynthesisTarget.Meeting(mId),
                 onDismiss = { showDeepSynthesisSheet = false },
-                onOpenPaywall = { trigger ->
+                onOpenPaywall = { trigger, feature ->
                     showDeepSynthesisSheet = false
-                    onOpenPaywall(trigger)
+                    onOpenPaywall(trigger, feature)
                 },
                 onOpenNote = { nId ->
                     showDeepSynthesisSheet = false
@@ -1622,9 +1669,9 @@ fun MeetingDetailScreen(
             com.craftflowtechnologies.meetingmind.feature.automation.AutopilotSheet(
                 target = com.craftflowtechnologies.meetingmind.feature.automation.AutopilotTarget.Meeting(mId),
                 onDismiss = { showAutopilotSheet = false },
-                onOpenPaywall = { trigger ->
+                onOpenPaywall = { trigger, feature ->
                     showAutopilotSheet = false
-                    onOpenPaywall(trigger)
+                    onOpenPaywall(trigger, feature)
                 },
                 onOpenNote = { nId ->
                     showAutopilotSheet = false
@@ -2694,3 +2741,6 @@ private fun SceneHeader(scene: com.craftflowtechnologies.meetingmind.ai.scene.Sc
         )
     }
 }
+
+/** An open "Redo transcript" dialog, with the way to preselect when it is available. */
+private data class RedoAsk(val preferred: com.craftflowtechnologies.meetingmind.ai.pipeline.TranscriptRedo.Engine?)
