@@ -47,4 +47,22 @@ class ViewModelConstructorGuardTest {
         }
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
+
+    @Test
+    fun `every background worker has the constructor WorkManager calls`() {
+        val root = File("src/main/java")
+        val worker = Regex("""\bclass\s+([A-Z][A-Za-z0-9_]*)\s*\([^)]*\)\s*:\s*(?:CoroutineWorker|Worker|ListenableWorker)\(""")
+        val found = root.walkTopDown().filter { it.isFile && it.extension == "kt" }.flatMap { f ->
+            val text = f.readText()
+            val pkg = Regex("""^package\s+([\w.]+)""", RegexOption.MULTILINE).find(text)?.groupValues?.get(1) ?: return@flatMap emptySequence()
+            worker.findAll(text).map { "$pkg.${it.groupValues[1]}" }
+        }.toList()
+        assertTrue("found no workers; the pattern is out of date", found.size > 5)
+        val problems = found.mapNotNull { fqn ->
+            val cls = runCatching { Class.forName(fqn) }.getOrNull() ?: return@mapNotNull "$fqn: class not found"
+            if (runCatching { cls.getConstructor(android.content.Context::class.java, androidx.work.WorkerParameters::class.java) }.isSuccess) null
+            else "$fqn has no public (Context, WorkerParameters) constructor: WorkManager can't create it"
+        }
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
+    }
 }
