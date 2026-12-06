@@ -166,10 +166,14 @@ class PaywallViewModel @JvmOverloads constructor(
 
     /** Set while the person is away in the Play Store redeeming a promo code. */
     private var redeeming = false
+    /** Whether the person had a renewing subscription before opening Play's redeem page. */
+    private var redeemingOverRenewingSub = false
 
-    /** Opens Google Play's "Redeem code" page. A subscription promo code can only be redeemed there. */
+    /** Opens Google Play's "Redeem code" page. Promo and lifetime codes are redeemed in Google Play. */
     fun redeemCode(activity: Activity?) {
         Analytics.track(Events.RESTORE_TAPPED, "source" to "redeem_code")
+        val owned = gateway.entitlements.value.effective(System.currentTimeMillis())
+        redeemingOverRenewingSub = owned.isPaid && owned.willRenew
         redeeming = true
         openLink(activity, PLAY_REDEEM_URL)
     }
@@ -181,11 +185,23 @@ class PaywallViewModel @JvmOverloads constructor(
     fun returnedFromRedeem() {
         if (!redeeming || _state.value.busy) return
         redeeming = false
+        val hadRenewingSub = redeemingOverRenewingSub
+        redeemingOverRenewingSub = false
         _state.update { it.copy(busy = true, message = "Checking with Google Play…") }
         viewModelScope.launch {
             val result = runCatching { gateway.restore() }.getOrNull()
-            if (result is PurchaseResult.Success) handle(result)
-            else _state.update {
+            if (result is PurchaseResult.Success) {
+                val redeemedLifetime = result.entitlements.ownedKind == com.craftflowtechnologies.meetingmind.core.billing.OfferKind.LIFETIME
+                if (redeemedLifetime) {
+                    _state.update { s ->
+                        s.copy(
+                            selectedId = s.offers.firstOrNull { it.isLifetime }?.id ?: s.selectedId,
+                            replacedSubscription = hadRenewingSub
+                        )
+                    }
+                }
+                handle(result)
+            } else _state.update {
                 it.copy(busy = false, message = "No plan from a code yet. If you just redeemed one, it can take a minute: tap Restore purchases to check again.")
             }
         }

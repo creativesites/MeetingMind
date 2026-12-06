@@ -1,6 +1,17 @@
 # Status
 
-Updated: 2026-12-06. **Live on Google Play: v60.** **v61 Play bundle built 2026-12-06** from `709db362` (Personal fixes and new Journal included): signed with the upload key (SHA256 9C:52…08:B5), version 61 / `1.0-v61`, no raw Google key, `default_web_client_id` present, proxy URL and RevenueCat `goog_` key in. Handed to the founder; keystore and passwords deleted from the session. Full suite on `709db362`: 5,458 tests, only the 11 older failures. Room schema 35.
+Updated: 2026-12-06. **Live on Google Play: v60** (v61 tested on S20+). Next: **v62** (`1.0-v62`, version bump pending in cloud session) on `main`. Room schema 35.
+
+## v62 (2026-12-06): Journal crash fix & Redeem a code UX
+- **Journal crash on v61 fixed:** S20+ crash log (`1.0-v61`, `adb logcat -d -b crash`) hit `RuntimeException: Cannot create an instance of class rb7` / `NoSuchMethodException: rb7.<init>(Application)` because commit `b0ab9718` gave `JournalViewModel` a 2-arg default constructor without `@JvmOverloads`, so `AndroidViewModelFactory` could not find `<init>(Application)`.
+  - Added `@JvmOverloads constructor` to `feature/personal/journal/JournalViewModel.kt`, a ProGuard keep rule for `AndroidViewModel(Application)` in `app/proguard-rules.pro`, and a reflection regression test in `JournalLogicTest`. Audited all other `AndroidViewModel` subclasses — none else affected.
+- **Redeem a code UX (free users and subscribers upgrading to Lifetime):**
+  - Added a `RedeemCodeCard` on `PaywallScreen` and a guided 3-step `RedeemCodeSheet` in `PaywallSheets` (Open Google Play to redeem / I already redeemed a code, plus a subscription-cancel reminder when `owned.isPaid && owned.willRenew`).
+  - Footer "Redeem a code" link now shows for all non-lifetime users (not only free users). `PaywallViewModel.returnedFromRedeem()` selects the Lifetime offer and sets `replacedSubscription = true` when an existing renewing subscriber redeems a Lifetime code so the Welcome screen shows the cancel-old-subscription card.
+- **Verification note:** Static checks (diff audit, `Color(0x…)` / `AutoAwesome` guard scan = 0 hits) passed locally; local `:app:compileDebugKotlin` stalled on 8 GB Mac RAM, so **cloud session must compile, run targeted tests (`JournalLogicTest`, `PaywallCopyTest`, `PaywallProofTest`, `PaywallPremiumScreenshotTest`, `ColorLiteralGuardTest`, `DesignSystemGuardTest`), bump to versionCode 62 / `1.0-v62`, and build `MeetingMind-v62.aab`**.
+
+## v61 Play bundle (2026-12-06)
+- Built from `709db362` (Personal fixes and new Journal included): signed with the upload key (SHA256 9C:52…08:B5), version 61 / `1.0-v61`, no raw Google key, `default_web_client_id` present, proxy URL and RevenueCat `goog_` key in. Handed to the founder; keystore and passwords deleted from the session. Full suite on `709db362`: 5,458 tests, only the 11 older failures. Do not ship v61 to production because of the Journal crash above; ship v62 instead.
 
 ## Personal: Sky crash, Sky insights, the new Journal (2026-12-06, branch `ccr-4eced482-bn5f1l`)
 - **Zuri's read crash fixed** (4249e473): the read sent more text than the small on-device model holds (1,280 tokens) and the engine crashed. The read now fits the reflections to the model's budget (`SkyReadInput.fit`). (`main` separately made the engine refuse a prompt that does not fit: `PromptTooLongException`, `OutputBudget`.)

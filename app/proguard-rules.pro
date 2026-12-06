@@ -14,6 +14,11 @@
 -dontwarn com.google.mediapipe.**
 -dontwarn app.rive.**
 
+# AndroidViewModelFactory instantiates AndroidViewModel(Application) via reflection
+-keepclassmembers class * extends androidx.lifecycle.AndroidViewModel {
+    public <init>(android.app.Application);
+}
+
 # Room persistence & TypeConverters
 -keep class * extends androidx.room.RoomDatabase
 -keep @androidx.room.Entity class *

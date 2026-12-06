@@ -129,4 +129,21 @@
     <string name="paywall_welcome_badge">You\'re on Pro</string>
     <string name="paywall_welcome_title">Thank you! Pro is yours now.</string>
     <string name="paywall_welcome_back">Back to my notes</string>
+
+    <!-- Redeem a promo or lifetime code (feature/paywall/PaywallSheets.kt). -->
+    <string name="paywall_redeem_card_title">Have a promo or gift code?</string>
+    <string name="paywall_redeem_card_sub_free">Redeem a code in Google Play to unlock Pro or Lifetime.</string>
+    <string name="paywall_redeem_card_sub_upgrade">Redeem a Lifetime or upgrade code in Google Play.</string>
+    <string name="paywall_redeem_sheet_title">Redeem a code</string>
+    <string name="paywall_redeem_sheet_sub">Google Play handles promo and lifetime codes directly and links them to your account forever.</string>
+    <string name="paywall_redeem_step_1_title">Open Google Play</string>
+    <string name="paywall_redeem_step_1_body">Tap below to go straight to Google Play\'s redeem screen.</string>
+    <string name="paywall_redeem_step_2_title">Enter your code</string>
+    <string name="paywall_redeem_step_2_body">Paste your code and confirm — it\'s added to your Google account at $0.</string>
+    <string name="paywall_redeem_step_3_title">Come right back here</string>
+    <string name="paywall_redeem_step_3_body">MeetingMind checks Google Play automatically and unlocks your plan right away.</string>
+    <string name="paywall_redeem_upgrade_title">Upgrading from a subscription?</string>
+    <string name="paywall_redeem_upgrade_body">After redeeming a Lifetime code, cancel your old monthly or yearly subscription in Google Play so it doesn\'t renew.</string>
+    <string name="paywall_redeem_open_play">Open Google Play to redeem</string>
+    <string name="paywall_redeem_already">I already redeemed a code</string>
 </resources>

@@ -52,7 +52,7 @@ data class JournalAskState(
     val letterLoading: Boolean = false
 )
 
-class JournalViewModel(
+class JournalViewModel @JvmOverloads constructor(
     app: Application,
     private val models: JournalModelSource = JournalModelSource.device(app)
 ) : AndroidViewModel(app) {

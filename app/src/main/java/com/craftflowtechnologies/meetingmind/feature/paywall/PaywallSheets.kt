@@ -438,3 +438,104 @@ private fun CancelOldSubscriptionCard(modifier: Modifier = Modifier) {
         }
     }
 }
+
+/**
+ * Calm, guided bottom sheet for redeeming a Google Play promo or lifetime gift code.
+ * Explains the three steps cleanly, reminds existing subscribers to cancel their old renewing plan
+ * after upgrading to Lifetime, and lets anyone who already redeemed tap straight into Restore.
+ */
+@Composable
+internal fun RedeemCodeSheet(
+    owned: Entitlements,
+    canOpenStore: Boolean,
+    onOpenPlay: () -> Unit,
+    onAlreadyRedeemed: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val c = MM.colors
+    val steps = listOf(
+        Triple("1", R.string.paywall_redeem_step_1_title, R.string.paywall_redeem_step_1_body),
+        Triple("2", R.string.paywall_redeem_step_2_title, R.string.paywall_redeem_step_2_body),
+        Triple("3", R.string.paywall_redeem_step_3_title, R.string.paywall_redeem_step_3_body)
+    )
+    Box(Modifier.fillMaxSize().testTag("paywall_redeem_sheet")) {
+        Box(Modifier.fillMaxSize().background(PaywallColors.Scrim).clickable(onClick = onDismiss))
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .clip(MM.radius.sheet).background(c.background)
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = MM.space.xl).padding(top = MM.space.s, bottom = MM.space.l)
+        ) {
+            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 40.dp, height = 4.dp).clip(MM.radius.pill).background(c.line))
+            Row(Modifier.fillMaxWidth().padding(top = MM.space.s), verticalAlignment = Alignment.CenterVertically) {
+                ZuriSlot(page = CompanionPage.HOME, size = 44.dp)
+                Spacer(Modifier.width(MM.space.s))
+                Text(stringResource(R.string.paywall_redeem_sheet_title), style = MM.type.title, color = c.ink, modifier = Modifier.weight(1f))
+                IconButton(onClick = onDismiss, modifier = Modifier.testTag("paywall_redeem_close")) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close), tint = c.inkSecondary)
+                }
+            }
+            Text(
+                stringResource(R.string.paywall_redeem_sheet_sub),
+                style = MM.type.secondary, color = c.inkSecondary,
+                modifier = Modifier.padding(top = MM.space.xs)
+            )
+            Column(
+                Modifier.fillMaxWidth().padding(top = MM.space.m)
+                    .clip(MM.radius.card).background(c.surface)
+                    .border(MMSize.hairline, c.lineSoft, MM.radius.card)
+                    .padding(MM.space.m),
+                verticalArrangement = Arrangement.spacedBy(MM.space.m)
+            ) {
+                steps.forEach { (num, titleRes, bodyRes) ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                        Box(
+                            Modifier.size(28.dp).clip(MM.radius.pill).background(PaywallColors.AccentSoft),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(num, style = MM.type.caption, color = PaywallColors.AccentInk)
+                        }
+                        Spacer(Modifier.width(MM.space.m))
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(titleRes), style = MM.type.bodyStrong, color = c.ink)
+                            Text(stringResource(bodyRes), style = MM.type.caption, color = c.inkSecondary, modifier = Modifier.padding(top = 2.dp))
+                        }
+                    }
+                }
+            }
+            if (owned.isPaid && owned.willRenew) {
+                Column(
+                    Modifier.fillMaxWidth().padding(top = MM.space.m)
+                        .clip(MM.radius.card).background(PaywallColors.WarmSoft)
+                        .padding(MM.space.m)
+                        .testTag("paywall_redeem_upgrade_note")
+                ) {
+                    Text(stringResource(R.string.paywall_redeem_upgrade_title), style = MM.type.bodyStrong, color = PaywallColors.Warm)
+                    Text(
+                        stringResource(R.string.paywall_redeem_upgrade_body),
+                        style = MM.type.caption, color = c.ink,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+            }
+            GlowButton(
+                stringResource(R.string.paywall_redeem_open_play),
+                "paywall_redeem_open_play",
+                Modifier.padding(top = MM.space.l).fillMaxWidth().height(56.dp),
+                enabled = canOpenStore,
+                showArrow = false,
+                onClick = onOpenPlay
+            )
+            Box(
+                Modifier.padding(top = MM.space.s).fillMaxWidth().height(52.dp)
+                    .clip(MM.radius.pill).border(MMSize.hairline, c.line, MM.radius.pill)
+                    .clickable(role = Role.Button, onClick = onAlreadyRedeemed)
+                    .testTag("paywall_redeem_already"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(stringResource(R.string.paywall_redeem_already), style = MM.type.bodyStrong, color = c.ink)
+            }
+        }
+    }
+}
