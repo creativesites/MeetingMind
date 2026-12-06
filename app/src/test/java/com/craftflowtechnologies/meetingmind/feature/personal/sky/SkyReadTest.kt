@@ -47,4 +47,33 @@ class SkyReadTest {
     @Test fun `the paid read is allowed in closed testing, as Deep Synthesis allows it`() {
         assertTrue(SkyAccess.allows(canDeepSynthesis = false, mode = TieringMode.CLOSED_TESTING))
     }
+
+    @Test fun `twelve long reflections are cut to what the small on-device model can hold`() {
+        // The crash: twelve reflections of 1,200 characters were sent whole, far past a 1,280-token model.
+        val entries = (1..12).map { ReflectionEntry("e$it", "word ".repeat(400), createdAt = it.toLong()) }
+        val budget = SkyReadInput.budgetChars(SkyReadInput.SMALLEST_CONTEXT_TOKENS)
+        val sent = SkyReadInput.fit(SkyReadInput.select(entries), budget)
+        assertTrue("sent ${sent.sumOf { it.length }} of $budget", sent.sumOf { it.length } <= budget)
+        assertTrue(sent.isNotEmpty())
+        // The prompt, at 2.5 characters a token, leaves the reply its room.
+        val promptChars = SkyReadPrompt.prompt("Inbox", sent).length
+        assertTrue("prompt $promptChars chars", promptChars * 2 / 5 + SkyReadInput.REPLY_TOKENS <= SkyReadInput.SMALLEST_CONTEXT_TOKENS)
+    }
+
+    @Test fun `a larger model takes more of the month`() {
+        val entries = (1..12).map { ReflectionEntry("e$it", "word ".repeat(400), createdAt = it.toLong()) }
+        val small = SkyReadInput.fit(SkyReadInput.select(entries), SkyReadInput.budgetChars(1280))
+        val large = SkyReadInput.fit(SkyReadInput.select(entries), SkyReadInput.budgetChars(4096))
+        assertTrue(large.sumOf { it.length } > small.sumOf { it.length })
+        assertEquals(SkyReadInput.select(entries).first().take(small.first().length), small.first())
+    }
+
+    @Test fun `a prompt is only sent when the reply still has room`() {
+        val fit = com.craftflowtechnologies.meetingmind.ai.llm.PromptFit
+        assertTrue(fit.fits(promptTokens = 900, maxOutputTokens = 300, contextTokens = 1280))
+        assertFalse(fit.fits(promptTokens = 1100, maxOutputTokens = 300, contextTokens = 1280))
+        assertFalse(fit.fits(promptTokens = 4000, maxOutputTokens = 300, contextTokens = 4096))
+        // Even a call asking for a tiny reply keeps some room for it.
+        assertFalse(fit.fits(promptTokens = 1279, maxOutputTokens = 1, contextTokens = 1280))
+    }
 }

@@ -44,31 +44,77 @@ interface SkyReader {
 fun interface LocalSkyModel {
     suspend fun resolve(): LanguageModel?
 
+    /**
+     * The resolved model's whole token budget (prompt and reply together), read after [resolve]. The read is cut
+     * to fit it: the small on-device model holds about 1,280 tokens, and a longer prompt can crash the engine.
+     */
+    fun contextTokens(): Int = SkyReadInput.SMALLEST_CONTEXT_TOKENS
+
     /** Frees the on-device model once a read is done, as the guided sessions do. */
     suspend fun release() {}
 }
 
 /** The app's on-device summarisation model, resolved the same way the guided sessions resolve it. */
 class DeviceSkyModel(private val context: Context) : LocalSkyModel {
+    @Volatile private var tokens = SkyReadInput.SMALLEST_CONTEXT_TOKENS
+
     override suspend fun resolve(): LanguageModel? {
-        val factory = com.craftflowtechnologies.meetingmind.ai.routing.LanguageModelFactory(
-            context = context,
-            modelStorage = com.craftflowtechnologies.meetingmind.ai.modelmanagement.LocalModelStorage(context),
-            geminiTransport = com.craftflowtechnologies.meetingmind.ai.cloud.CloudAi.transport(context)
-        )
-        return runCatching { factory.resolveLocal(ModelCapability.SUMMARIZATION, ModelTier.RECOMMENDED) }
-            .getOrNull()?.languageModel
+        val resolved = runCatching {
+            val factory = com.craftflowtechnologies.meetingmind.ai.routing.LanguageModelFactory(
+                context = context,
+                modelStorage = com.craftflowtechnologies.meetingmind.ai.modelmanagement.LocalModelStorage(context),
+                geminiTransport = com.craftflowtechnologies.meetingmind.ai.cloud.CloudAi.transport(context)
+            )
+            factory.resolveLocal(ModelCapability.SUMMARIZATION, ModelTier.RECOMMENDED)
+        }.getOrNull()
+        tokens = resolved?.contextLengthTokens ?: SkyReadInput.SMALLEST_CONTEXT_TOKENS
+        return resolved?.languageModel
     }
+
+    override fun contextTokens(): Int = tokens
 
     override suspend fun release() {
         runCatching { com.craftflowtechnologies.meetingmind.ai.modelmanagement.LlmEngineManager.release() }
     }
 }
 
-/** What a paid read may send: at most [MAX_ENTRIES] reflections, each cut to [MAX_CHARS]. */
+/**
+ * What a paid read may send: at most [MAX_ENTRIES] reflections, each cut to [MAX_CHARS], and all of them together
+ * cut to what the on-device model can hold ([fit]).
+ */
 object SkyReadInput {
     const val MAX_ENTRIES = 12
     const val MAX_CHARS = 1200
+
+    /** The smallest on-device model's whole budget, assumed until the real one is known. */
+    const val SMALLEST_CONTEXT_TOKENS = 1280
+
+    /** Kept for the reply, and for the prompt's own instructions. */
+    const val REPLY_TOKENS = 300
+    const val INSTRUCTION_TOKENS = 220
+
+    /** How many characters of reflections a model with [contextTokens] can take: 2.5 characters a token, cautiously. */
+    fun budgetChars(contextTokens: Int): Int =
+        ((contextTokens - REPLY_TOKENS - INSTRUCTION_TOKENS).coerceAtLeast(200) * 5) / 2
+
+    /**
+     * [texts] (newest first) cut to [budgetChars] in all: whole entries while they fit, then the start of the next,
+     * then nothing. At least the start of the newest is always kept.
+     */
+    fun fit(texts: List<String>, budgetChars: Int): List<String> {
+        var left = budgetChars
+        val kept = mutableListOf<String>()
+        for (t in texts) {
+            if (left < MIN_PART_CHARS && kept.isNotEmpty()) break
+            val part = t.take(left.coerceAtLeast(MIN_PART_CHARS))
+            kept += part
+            left -= part.length + ENTRY_OVERHEAD_CHARS
+        }
+        return kept
+    }
+
+    private const val MIN_PART_CHARS = 80
+    private const val ENTRY_OVERHEAD_CHARS = 12
 
     /** The newest reflections first, up to [MAX_ENTRIES], each cut to [MAX_CHARS] characters. */
     fun select(entries: List<ReflectionEntry>): List<String> = entries
@@ -119,8 +165,9 @@ class ModelSkyReader(private val local: LocalSkyModel) : SkyReader {
 
     override suspend fun read(name: String, entries: List<String>): SkyReadOutcome {
         val model = local.resolve() ?: return SkyReadOutcome.NoModel
+        val fitted = SkyReadInput.fit(entries, SkyReadInput.budgetChars(local.contextTokens()))
         val raw = withTimeoutOrNull(DEVICE_TIMEOUT_MS) {
-            runCatching { model.generate(SkyReadPrompt.prompt(name, entries), maxOutputTokens = 300) }.getOrNull()
+            runCatching { model.generate(SkyReadPrompt.prompt(name, fitted), maxOutputTokens = SkyReadInput.REPLY_TOKENS) }.getOrNull()
         }
         local.release()
         val text = (raw as? AiResult.Success)?.value?.let { SkyReadPrompt.parse(it) }

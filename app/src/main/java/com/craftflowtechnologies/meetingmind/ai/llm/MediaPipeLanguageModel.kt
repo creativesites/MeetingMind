@@ -49,9 +49,14 @@ class MediaPipeLanguageModel(
             withContext(Dispatchers.Default) {
                 // Held for the whole generation, so a release() elsewhere can't close it underneath.
                 val response = LlmEngineManager.withEngine(context.applicationContext, modelId, modelFile.absolutePath, contextTokens) { engine ->
-                    engine.generateResponse(prompt)
+                    // A prompt longer than the engine's token budget is a native crash on some phones, not an
+                    // exception, so it is measured first and refused here instead of being sent.
+                    val promptTokens = runCatching { engine.sizeInTokens(prompt) }.getOrNull()
+                    if (promptTokens != null && !PromptFit.fits(promptTokens, maxOutputTokens, contextTokens)) null
+                    else engine.generateResponse(prompt)
                 }
-                AiResult.Success(response)
+                if (response == null) AiResult.Failed("This is too long for the on-device model to read in one go.", retryable = false)
+                else AiResult.Success(response)
             }
         } catch (e: OutOfMemoryError) {
             AiResult.InsufficientMemory(requiredMb = manifestEntry.recommendedRamMb, availableMb = 0)
@@ -65,5 +70,16 @@ class MediaPipeLanguageModel(
 
     private companion object {
         const val MIN_CONTEXT_TOKENS = 1024
+    }
+}
+
+/** Whether a prompt leaves room for an answer inside the engine's fixed token budget (prompt + reply). */
+object PromptFit {
+    /** The least room kept for the reply, so even a short-answer call can't leave the model no room at all. */
+    private const val MIN_REPLY_TOKENS = 64
+
+    fun fits(promptTokens: Int, maxOutputTokens: Int, contextTokens: Int): Boolean {
+        val reply = maxOutputTokens.coerceIn(MIN_REPLY_TOKENS, contextTokens / 2)
+        return promptTokens + reply <= contextTokens
     }
 }
