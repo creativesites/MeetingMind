@@ -45,11 +45,23 @@ data class PersonalNav(
 /** The Plant sheet's opening: blank, from a note's line, or a practice planted again. */
 private data class PlantDraft(val title: String, val source: PlantSource?)
 
+/**
+ * A plant to open when the garden next shows: set by Today's "To tend" before it opens the garden,
+ * and taken once by the garden, so a tap on a plant lands on that plant's sheet.
+ */
+object GardenRequests {
+    val openPlant = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+}
+
 /** Personal's home, "Your garden", with its view model and sheets, for the nav graph. */
 @Composable
 fun PersonalHost(nav: PersonalNav, vm: PersonalViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val sheets = rememberPersonalSheets()
+    val requested by GardenRequests.openPlant.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(requested) {
+        requested?.let { sheets.openId = it; GardenRequests.openPlant.value = null }
+    }
     val youTube = LocalYouTubeSheet.current
     PersonalHomeScreen(
         state = state,

@@ -86,7 +86,7 @@ fun PersonalHomeSection(data: PersonalHomeData, modifier: Modifier = Modifier) {
         val line = if (growing == 0) stringResource(R.string.garden_home_line_empty)
             else androidx.compose.ui.res.pluralStringResource(R.plurals.garden_home_line, growing, growing)
         GardenWindowTile(onClick = data.onOpenGarden, modifier = Modifier.padding(horizontal = 16.dp), height = 200.dp, line = line)
-        ToTend(s, tiles, onOpenPlant = { data.onOpenGarden() }, onPlantNew = data.onPlantNew, onOpenPractices = data.onOpenPractices, onTend = data.onTend)
+        ToTend(s, tiles, onOpenPlant = { id -> GardenRequests.openPlant.value = id; data.onOpenGarden() }, onPlantNew = data.onPlantNew, onOpenPractices = data.onOpenPractices, onTend = data.onTend)
         Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             JarTile(s, tiles, data.onOpenSeedJar, Modifier.weight(1f))
             SkyTile(s, tiles, data.onOpenSky, Modifier.weight(1f))

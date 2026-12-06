@@ -104,7 +104,7 @@ class PersonalViewModel(app: Application) : AndroidViewModel(app) {
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PersonalUiState())
 
-    fun plant(request: PlantRequest) = viewModelScope.launch {
+    fun plant(request: PlantRequest) = write {
         practices.plant(
             title = request.title,
             rhythm = PlantMapping.rhythm(request.rhythm),
@@ -115,14 +115,21 @@ class PersonalViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    fun adjust(id: String, rhythm: PlantRhythm, nudge: PlantNudge) = viewModelScope.launch {
+    fun adjust(id: String, rhythm: PlantRhythm, nudge: PlantNudge) = write {
         practices.adjust(id, PlantMapping.rhythm(rhythm), nudge.minutes)
     }
 
-    fun tend(id: String, done: Boolean) = viewModelScope.launch { if (done) practices.tendToday(id) else practices.untendToday(id) }
-    fun keepGoing(id: String) = viewModelScope.launch { practices.keepGoing(id) }
-    fun bloom(id: String) = viewModelScope.launch { practices.bloom(id) }
-    fun letGo(id: String) = viewModelScope.launch { practices.letGo(id) }
+    fun tend(id: String, done: Boolean) = write { if (done) practices.tendToday(id) else practices.untendToday(id) }
+    fun keepGoing(id: String) = write { practices.keepGoing(id) }
+    fun bloom(id: String) = write { practices.bloom(id) }
+    fun letGo(id: String) = write { practices.letGo(id) }
+
+    /** A garden write that a failing database (disk full, a bad row) cannot turn into a crash. */
+    private fun write(block: suspend () -> Unit) = viewModelScope.launch {
+        try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+            android.util.Log.w("PersonalViewModel", "A garden change was not saved", e)
+        }
+    }
 
     /** A written answer: a private journal note titled with the question, opened for typing. */
     suspend fun startWrittenAnswer(question: String): String =

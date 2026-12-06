@@ -381,7 +381,6 @@ private fun PatternCard(
                     }
                 }
             }
-            if (state.quotes.isNotEmpty()) QuotesBlock(state.quotes, p, onOpenNote)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 QuietButton(stringResource(R.string.sky_read_them), p, onClick = onRead, tag = "sky_read")
             }
@@ -390,6 +389,8 @@ private fun PatternCard(
             } else {
                 LockedCard(p, onUpgrade)
             }
+            // Below the actions, so Zuri's read is never pushed out of sight.
+            if (state.quotes.isNotEmpty()) QuotesBlock(state.quotes, p, onOpenNote)
         } else {
             Text(
                 stringResource(R.string.sky_no_patterns), color = p.ink, fontFamily = GardenSerif,

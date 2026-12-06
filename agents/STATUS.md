@@ -11,6 +11,13 @@ Updated: 2026-12-06. **Shipping branch: `release/1.0-paid-launch`** (Head: see `
   - The card scrolls. "Read them" shows each page's sentence about the theme, and its list scrolls.
   - Themes drop recording headings ("Key points", "Overview") and more filler words.
   - Zuri's read gets each page's sentences about the theme first, with the mood it was given.
+- **Personal fixes (from an audit of the garden, practices, seed jar and lantern):**
+  - "Type instead" on the lantern asks before throwing away a spoken answer, like Close.
+  - Turning the phone during the lantern's "Kept" moment no longer leaves the screen stuck on "Kept" (`LanternHandoff`).
+  - A plant tapped in Today's "To tend" opens that plant's sheet in the garden (`GardenRequests`), not just the garden.
+  - A seed packet's "Show N more" shows the rest of its seeds in place, so each can be planted.
+  - Garden and seed jar writes catch database errors instead of crashing.
+  - Left as is: planting from the New sheet has no planting animation; rotating with the Plant sheet open closes it (by design); unused `startWrittenAnswer`/`startJournal`.
 - **Journal:** the menu "Journal" opens the journal (your pages), not a new recording, and sits under the garden.
 - **Journal redesign: canvas only, waiting for approval.** "MeetingMind: The Journal" (artifact `549aa61e…`). It covers speak a page and AI writes it up, the page, the book, ask your journal, helpers you can turn off, and where it lives (Personal bar and home card). Not built yet.
 - Known: `PrivacyNoCloudPathTest` fails since 548f7331 (expects `SherpaSpeakerDiarizer`, gets `IsolatedSpeakerDiarizer`); not from this work.

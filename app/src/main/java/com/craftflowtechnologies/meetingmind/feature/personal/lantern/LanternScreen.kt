@@ -104,6 +104,12 @@ import com.craftflowtechnologies.meetingmind.ui.theme.rememberSystemAnimationSca
 import kotlin.math.PI
 import kotlin.math.sin
 
+/** A kept recording on its way to processing, held while the "Kept" ceremony plays. */
+internal object LanternHandoff {
+    data class Done(val meetingId: String, val audioPath: String, val durationMs: Long)
+    val finished = kotlinx.coroutines.flow.MutableStateFlow<Done?>(null)
+}
+
 /** What the lantern is doing. */
 enum class LanternPhase { NEEDS_MICROPHONE, STARTING, LISTENING, PAUSED, FAILED }
 
@@ -133,9 +139,13 @@ fun LanternHost(
     val durationMs by viewModel.durationMs.collectAsState()
     var started by rememberSaveable { mutableStateOf(false) }
     var confirmClose by remember { mutableStateOf(false) }
+    // Set when the person chose "Type instead" over a recording worth asking about.
+    var typeAfterDiscard by remember { mutableStateOf(false) }
     val animate = rememberSystemAnimationScale() > 0f
     var kept by rememberSaveable { mutableStateOf(false) }
-    var finished by remember { mutableStateOf<(() -> Unit)?>(null) }
+    // The finished recording waits here, outside the composition, so turning the phone during the
+    // "Kept" ceremony cannot lose it and leave the screen on "Kept".
+    val finished by LanternHandoff.finished.collectAsState()
     var ceremonyDone by remember { mutableStateOf(false) }
     LaunchedEffect(kept) {
         if (!kept) return@LaunchedEffect
@@ -143,12 +153,16 @@ fun LanternHost(
         ceremonyDone = true
     }
     LaunchedEffect(ceremonyDone, finished) {
-        val go = finished
-        if (ceremonyDone && go != null) { finished = null; go() }
+        val done = finished
+        if (ceremonyDone && done != null) {
+            LanternHandoff.finished.value = null
+            onComplete(done.meetingId, done.audioPath, done.durationMs)
+        }
     }
 
     fun start() {
         started = true
+        LanternHandoff.finished.value = null
         viewModel.startRecording(
             question,
             RecordingContext(recordingType = RecordingType.JOURNAL, speakerCountPreference = 1, title = question, language = prefs.selectedLanguage)
@@ -189,24 +203,32 @@ fun LanternHost(
             kept = true
             // The light rises to the sky while the recording is finished; then on to the note.
             viewModel.finishRecording(
-                onComplete = { id, path, ms -> finished = { onComplete(id, path, ms) } },
+                onComplete = { id, path, ms -> LanternHandoff.finished.value = LanternHandoff.Done(id, path, ms) },
                 onDiscardedOrEmpty = { kept = false; onClose() }
             )
         },
-        onTypeInstead = { if (recording) viewModel.discardRecording(); onWriteInstead() },
+        onTypeInstead = {
+            // Words already spoken are not thrown away without asking, the same as Close.
+            if (recording && durationMs >= LanternRules.SHORTEST_KEEP_MS) { typeAfterDiscard = true; confirmClose = true }
+            else { if (recording) viewModel.discardRecording(); onWriteInstead() }
+        },
         onRetry = { start() }
     )
     if (confirmClose) {
         AlertDialog(
-            onDismissRequest = { confirmClose = false },
+            onDismissRequest = { confirmClose = false; typeAfterDiscard = false },
             title = { Text(stringResource(R.string.lantern_discard_title)) },
             text = { Text(stringResource(R.string.lantern_discard_body)) },
             confirmButton = {
-                TextButton(onClick = { confirmClose = false; viewModel.discardRecording(); onClose() }, modifier = Modifier.testTag("lantern_discard_confirm")) {
+                TextButton(onClick = {
+                    confirmClose = false
+                    viewModel.discardRecording()
+                    if (typeAfterDiscard) { typeAfterDiscard = false; onWriteInstead() } else onClose()
+                }, modifier = Modifier.testTag("lantern_discard_confirm")) {
                     Text(stringResource(R.string.lantern_discard_confirm))
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmClose = false }) { Text(stringResource(R.string.lantern_discard_cancel)) } }
+            dismissButton = { TextButton(onClick = { confirmClose = false; typeAfterDiscard = false }) { Text(stringResource(R.string.lantern_discard_cancel)) } }
         )
     }
 }

@@ -95,7 +95,7 @@
     <string name="garden_packets_intro">Things to try from your talk and how-to notes. Plant one to practise it.</string>
     <string name="garden_packet_open_note">Open the note</string>
     <string name="garden_seed_plant_label">Plant “%1$s”</string>
-    <string name="garden_packet_more">+%1$d more in the note</string>
+    <string name="garden_packet_more">Show %1$d more</string>
 
     <!-- Your garden: the window on Today. -->
     <string name="window_title">YOUR GARDEN</string>

@@ -80,11 +80,18 @@ class SeedJarViewModel(app: Application) : AndroidViewModel(app) {
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SeedJarUiState())
 
-    fun moveTo(noteId: String, space: NotebookSpace) = viewModelScope.launch { repo.moveTo(noteId, space) }
+    fun moveTo(noteId: String, space: NotebookSpace) = write { repo.moveTo(noteId, space) }
 
-    fun keepHere(noteId: String) = viewModelScope.launch { repo.keepHere(noteId) }
+    fun keepHere(noteId: String) = write { repo.keepHere(noteId) }
 
-    fun makeTask(noteId: String) = viewModelScope.launch { repo.makeTask(noteId) }
+    fun makeTask(noteId: String) = write { repo.makeTask(noteId) }
+
+    /** A seed jar write that a failing database cannot turn into a crash. */
+    private fun write(block: suspend () -> Unit) = viewModelScope.launch {
+        try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+            android.util.Log.w("SeedJarViewModel", "A seed jar change was not saved", e)
+        }
+    }
 
     /** The spaces to offer as chips: the person's spaces, minus Personal (the note is there) and the suggested one. */
     private fun otherSpaces(who: AppIdentity, suggested: NotebookSpace?): List<NotebookSpace> =

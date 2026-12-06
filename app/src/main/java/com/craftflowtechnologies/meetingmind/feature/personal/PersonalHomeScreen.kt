@@ -702,8 +702,10 @@ private fun Packet(packet: SeedPacketUi, tiles: GardenTiles, onOpenNote: (String
             Text(packet.kind.uppercase(), color = tiles.packetInkSoft, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, letterSpacing = 1.sp)
             Text(packet.title, color = tiles.packetInk, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+        // "N more" opens the rest of the packet in place, so every seed can be planted from here.
+        var showAll by androidx.compose.runtime.saveable.rememberSaveable(packet.noteId) { androidx.compose.runtime.mutableStateOf(false) }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            packet.seeds.filter { !it.planted }.take(3).forEachIndexed { i, seed ->
+            packet.seeds.filter { !it.planted }.let { if (showAll) it else it.take(3) }.forEachIndexed { i, seed ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(seed.text, color = tiles.packetInk, fontFamily = InterFamily, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Box(
@@ -715,7 +717,17 @@ private fun Packet(packet: SeedPacketUi, tiles: GardenTiles, onOpenNote: (String
                 }
             }
             val more = packet.unplanted - 3
-            if (more > 0) Text(stringResource(R.string.garden_packet_more, more), color = tiles.packetInkSoft, fontFamily = InterFamily, fontSize = 12.sp)
+            if (more > 0 && !showAll) Box(
+                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp))
+                    .clickable(role = Role.Button) { showAll = true }
+                    .padding(horizontal = 4.dp).testTag("personal_packet_more_${packet.noteId}"),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Text(
+                    stringResource(R.string.garden_packet_more, more), color = tiles.packetInk, fontFamily = InterFamily,
+                    fontWeight = FontWeight.SemiBold, fontSize = 13.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
+                )
+            }
         }
     }
 }
