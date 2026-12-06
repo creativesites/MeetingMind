@@ -62,10 +62,21 @@ class JournalViewModel @JvmOverloads constructor(
     private val tasks by lazy { TaskRepository(db.taskDao(), db.peopleDao()) }
     private val zone: ZoneId = ZoneId.systemDefault()
 
+    init {
+        // Once: v61 appended recording summaries to spoken pages' text, so the summary showed inside the page.
+        viewModelScope.launch {
+            val prefs = app.getSharedPreferences(REPAIR_PREFS, android.content.Context.MODE_PRIVATE)
+            if (!prefs.getBoolean(REPAIR_SUMMARY_OUT, false)) {
+                runCatching { notes.repairJournalPageText() }
+                    .onSuccess { prefs.edit().putBoolean(REPAIR_SUMMARY_OUT, true).apply() }
+            }
+        }
+    }
+
     /** The recordings behind spoken pages, by note id. */
     private val audioByNote = db.meetingDao().getAllMeetings().map { meetings ->
         meetings.filter { it.noteId != null }.associate { m ->
-            m.noteId!! to JournalAudio(m.id, m.audioFilePath, m.durationMs, processing = m.status == "PROCESSING" || m.status == "RECORDING")
+            m.noteId!! to JournalAudio(m.id, m.audioFilePath, m.durationMs, processing = m.status in STILL_WRITING)
         }
     }
 
@@ -201,6 +212,10 @@ class JournalViewModel @JvmOverloads constructor(
     }
 
     companion object {
+        /** A recording in one of these states has not been written into its page yet. */
+        private val STILL_WRITING = setOf("RECORDING", "SAVED", "QUEUED", "PROCESSING")
+        private const val REPAIR_PREFS = "journal_repairs"
+        private const val REPAIR_SUMMARY_OUT = "v62_summary_out_of_pages"
         /** Every kind of page the journal shows: journal pages, reflections and gratitude. */
         val JOURNAL_WORKFLOWS = listOf(RecordingType.JOURNAL, RecordingType.REFLECTION, RecordingType.GRATITUDE)
 

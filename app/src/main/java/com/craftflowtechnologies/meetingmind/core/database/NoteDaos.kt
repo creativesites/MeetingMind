@@ -187,6 +187,14 @@ interface NoteDao {
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun delete(id: String)
 
+    /** Every note of one workflow, drafts and archived included (for one-off repairs). */
+    @Query("SELECT id FROM notes WHERE workflow = :workflow AND deletedAt IS NULL")
+    suspend fun idsForWorkflow(workflow: String): List<String>
+
+    /** Rewrites a note's search text without marking it edited. */
+    @Query("UPDATE notes SET plainText = :plainText WHERE id = :id")
+    suspend fun setPlainText(id: String, plainText: String)
+
     // ---- blocks ----
 
     @Query("SELECT * FROM note_blocks WHERE noteId = :noteId ORDER BY position")

@@ -106,6 +106,13 @@ fun speakStepsDone(percent: Int, finished: Boolean): Int = when {
     else -> 0
 }
 
+/** What to tell the person when the microphone can't be used: refused, or it would not start. Null: nothing to say. */
+fun speakMicNotice(refused: Boolean, startFailed: Boolean): String? = when {
+    refused -> "Zuri needs the microphone to hear you. Allow it for MeetingMind in Settings, under Permissions, then come back."
+    startFailed -> "The microphone didn't start. If another app is using it (a call or a voice recorder), close that and try again."
+    else -> null
+}
+
 /**
  * Speak a page: the person talks, Zuri listens, then writes the page from the recording (in the
  * processing worker, so leaving the screen loses nothing), and the person circles a mood and keeps it.
@@ -144,7 +151,17 @@ fun JournalSpeakHost(
             RecordingContext(recordingType = RecordingType.JOURNAL, speakerCountPreference = 1, title = question, language = prefs.selectedLanguage)
         )
     }
-    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> hasMic = granted; if (granted) start() }
+    var micRefused by rememberSaveable { mutableStateOf(false) }
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasMic = granted; micRefused = !granted
+        if (granted) start()
+    }
+    // Coming back from Settings with the microphone allowed clears the note.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (hasMic) micRefused = false
+        onPauseOrDispose { }
+    }
     LaunchedEffect(amplitude, recState) { if (recState == RecordingState.RECORDING) { waves += amplitude.coerceIn(0f, 1f); if (waves.size > 48) waves.removeAt(0) } }
 
     val job by remember(meetingId) { meetingId?.let { db.processingJobDao().getJobForMeeting(it) } ?: flowOf(null) }.collectAsState(initial = null)
@@ -152,7 +169,7 @@ fun JournalSpeakHost(
     val written = entry != null && !entry.writing && entry.paragraphs.isNotEmpty()
     val stage = when {
         failed != null || job?.isFailed == true -> SpeakStage.FAILED
-        job?.isCompleted == true && entry != null && entry.paragraphs.isEmpty() && !entry.writing -> SpeakStage.FAILED
+        job?.isCompleted == true && entry != null && entry.paragraphs.isEmpty() && entry.audio?.processing != true -> SpeakStage.FAILED
         meetingId != null && written -> SpeakStage.DONE
         meetingId != null -> SpeakStage.WRITING
         started && (recState == RecordingState.RECORDING || recState == RecordingState.PAUSED) -> SpeakStage.LISTENING
@@ -171,6 +188,15 @@ fun JournalSpeakHost(
         entry = entry,
         phoneOnly = helpers?.phoneOnly == true,
         failure = failed ?: job?.errorMessage,
+        micNotice = speakMicNotice(micRefused, started && meetingId == null && recState == RecordingState.FAILED),
+        onOpenAppSettings = {
+            runCatching {
+                context.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        },
         animate = rememberSystemAnimationScale() > 0f,
         dark = MM.colors.isDark,
         onStart = { if (hasMic) start() else askMic.launch(Manifest.permission.RECORD_AUDIO) },
@@ -223,7 +249,9 @@ fun JournalSpeakContent(
     onEdit: (String) -> Unit,
     onKeep: (JournalMood?) -> Unit,
     onOpenSetup: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    micNotice: String? = null,
+    onOpenAppSettings: () -> Unit = {}
 ) {
     val c = JournalColors.ui(dark)
     Column(modifier.fillMaxSize().background(c.desk).statusBarsPadding().navigationBarsPadding().testTag("journal_speak_${stage.name.lowercase()}")) {
@@ -233,7 +261,14 @@ fun JournalSpeakContent(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             when (stage) {
-                SpeakStage.READY, SpeakStage.LISTENING -> Listening(stage, prompt, durationMs, paused, waves, phoneOnly, animate, c, onStart, onPause, onDone)
+                SpeakStage.READY, SpeakStage.LISTENING -> {
+                    Listening(stage, prompt, durationMs, paused, waves, phoneOnly, animate, c, onStart, onPause, onDone)
+                    if (stage == SpeakStage.READY && micNotice != null) {
+                        Text(micNotice, color = c.ink, fontFamily = InterFamily, fontSize = 15.sp, lineHeight = 22.sp,
+                            modifier = Modifier.testTag("journal_speak_mic_notice").semantics { liveRegion = LiveRegionMode.Polite })
+                        JournalPill("Open settings", c, "journal_speak_open_settings", PillKind.QUIET, onClick = onOpenAppSettings)
+                    }
+                }
                 SpeakStage.WRITING -> Writing(stepsDone, phoneOnly, animate, c)
                 SpeakStage.DONE -> entry?.let { Done(it, c, onMood, onEdit, onKeep) }
                 SpeakStage.FAILED -> Failed(failure, c, onOpenSetup)

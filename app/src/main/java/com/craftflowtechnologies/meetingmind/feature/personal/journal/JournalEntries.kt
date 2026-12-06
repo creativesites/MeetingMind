@@ -83,7 +83,9 @@ object JournalEntries {
             mood = moodOf(m),
             suggestedMood = m[SpokenKeys.MOOD_SUGGESTED]?.let { s -> JournalMood.entries.firstOrNull { it.name == s } },
             fromVoice = voice,
-            writing = voice && !written && (audio?.processing == true || paragraphs.isEmpty()),
+            // Only while the recording is still being processed: one that finished with no words (or whose page step
+            // failed) is not "writing" for ever.
+            writing = voice && !written && audio?.processing == true,
             byZuri = m[SpokenKeys.BY_ZURI] == "1",
             day = JournalDay.fromJson(m[SpokenKeys.DAY]),
             wonder = m[SpokenKeys.WONDER],

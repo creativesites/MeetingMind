@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-06. **Live on Google Play: v60** (v61 tested on S20+). Next: **v62** (`1.0-v62`, version bump pending in cloud session) on `main`. Room schema 35.
+Updated: 2026-12-06. **Live on Google Play: v60** (v61 tested on S20+). Next: **v62** (`1.0-v62`, versionCode 62 set) on `main`. Room schema 35.
 
 ## v62 (2026-12-06): Journal crash fix & Redeem a code UX
 - **Journal crash on v61 fixed:** S20+ crash log (`1.0-v61`, `adb logcat -d -b crash`) hit `RuntimeException: Cannot create an instance of class rb7` / `NoSuchMethodException: rb7.<init>(Application)` because commit `b0ab9718` gave `JournalViewModel` a 2-arg default constructor without `@JvmOverloads`, so `AndroidViewModelFactory` could not find `<init>(Application)`.
@@ -8,7 +8,18 @@ Updated: 2026-12-06. **Live on Google Play: v60** (v61 tested on S20+). Next: **
 - **Redeem a code UX (free users and subscribers upgrading to Lifetime):**
   - Added a `RedeemCodeCard` on `PaywallScreen` and a guided 3-step `RedeemCodeSheet` in `PaywallSheets` (Open Google Play to redeem / I already redeemed a code, plus a subscription-cancel reminder when `owned.isPaid && owned.willRenew`).
   - Footer "Redeem a code" link now shows for all non-lifetime users (not only free users). `PaywallViewModel.returnedFromRedeem()` selects the Lifetime offer and sets `replacedSubscription = true` when an existing renewing subscriber redeems a Lifetime code so the Welcome screen shows the cancel-old-subscription card.
-- **Verification note:** Static checks (diff audit, `Color(0x…)` / `AutoAwesome` guard scan = 0 hits) passed locally; local `:app:compileDebugKotlin` stalled on 8 GB Mac RAM, so **cloud session must compile, run targeted tests (`JournalLogicTest`, `PaywallCopyTest`, `PaywallProofTest`, `PaywallPremiumScreenshotTest`, `ColorLiteralGuardTest`, `DesignSystemGuardTest`), bump to versionCode 62 / `1.0-v62`, and build `MeetingMind-v62.aab`**.
+- **Cloud review fixes (before the v62 bundle):**
+  - `ViewModelConstructorGuardTest`: every `viewModel()` screen's VM has the constructor the default factory calls, and every Worker has `(Context, WorkerParameters)`. Fails if `@JvmOverloads` is removed from `JournalViewModel`.
+  - LiteRT-LM keep rule in `proguard-rules.pro` (its JNI `FindClass` lookups break under R8 otherwise).
+  - Redeem: a subscriber coming back from the redeem page without a plan change sees "Your plan hasn't changed", not a false Welcome (`redemptionChanged`).
+  - Journal "On this phone only" now binds the pipeline: `WorkPrivacy.mustStayOnDevice` returns true for JOURNAL recordings when `JournalHelpers.phoneOnly`.
+  - Spoken journal pages: no meeting summary or model title pass (`JOURNAL_NO_SUMMARY`), summaries never appended to a JOURNAL note's `plainText`, and a one-off repair (`NoteRepository.repairJournalPageText`, run once from `JournalViewModel`) takes v61's summaries back out of saved pages.
+  - Speak no longer sticks on "writing" when a recording finished with no words or the page step failed (`writing` only while the recording is RECORDING/SAVED/QUEUED/PROCESSING).
+  - `journal_letters.xml` excluded from cloud backup and device transfer.
+  - Speak explains a refused microphone (with Open settings) and a microphone that would not start.
+  - Tests: `JournalPageTextTest` (5). Full suite on `03ef589f`: 5,462 tests, only the 11 older failures.
+- **Open product decision:** with the default journal settings (`phoneOnly = false`), Ask and letters send the week's pages through the person's processing choice (internet AI if they chose it). Founder to decide whether the journal should default to this phone only.
+- **Verification note (Mac):** Static checks (diff audit, `Color(0x…)` / `AutoAwesome` guard scan = 0 hits) passed locally; local `:app:compileDebugKotlin` stalled on 8 GB Mac RAM, so **cloud session must compile, run targeted tests (`JournalLogicTest`, `PaywallCopyTest`, `PaywallProofTest`, `PaywallPremiumScreenshotTest`, `ColorLiteralGuardTest`, `DesignSystemGuardTest`), bump to versionCode 62 / `1.0-v62`, and build `MeetingMind-v62.aab`**.
 
 ## v61 Play bundle (2026-12-06)
 - Built from `709db362` (Personal fixes and new Journal included): signed with the upload key (SHA256 9C:52…08:B5), version 61 / `1.0-v61`, no raw Google key, `default_web_client_id` present, proxy URL and RevenueCat `goog_` key in. Handed to the founder; keystore and passwords deleted from the session. Full suite on `709db362`: 5,458 tests, only the 11 older failures. Do not ship v61 to production because of the Journal crash above; ship v62 instead.

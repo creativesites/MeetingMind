@@ -14,6 +14,8 @@
         <exclude domain="database" path="meetmind_database" />
         <exclude domain="file" path="datastore/meetmind_credentials.preferences_pb" />
         <exclude domain="sharedpref" path="meetmind_credentials" />
+        <!-- Letters written to the journal: the person's private words, kept on this phone like the database. -->
+        <exclude domain="sharedpref" path="journal_letters.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="meetings/" />
@@ -22,5 +24,7 @@
         <exclude domain="database" path="meetmind_database" />
         <exclude domain="file" path="datastore/meetmind_credentials.preferences_pb" />
         <exclude domain="sharedpref" path="meetmind_credentials" />
+        <!-- Letters written to the journal: the person's private words, kept on this phone like the database. -->
+        <exclude domain="sharedpref" path="journal_letters.xml" />
     </device-transfer>
 </data-extraction-rules>

@@ -48,6 +48,10 @@ object WorkPrivacy {
         val type = (meeting?.recordingType ?: note?.workflow)?.let { runCatching { RecordingType.valueOf(it) }.getOrNull() }
         val settings = UserPreferencesManager(context).workSettings.first()
         if (type != null && Workflows.space(type) == NotebookSpace.WORK && settings.keepOnDevice) return@withContext true
+        // Journal set to "On this phone only": the spoken page, its retries and every later AI pass stay on the phone.
+        if (type == RecordingType.JOURNAL &&
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalHelpersStore.read(context).phoneOnly
+        ) return@withContext true
         val notebook = note?.notebookId?.let { db.notebookDao().getById(it) }
         if (notebook != null && confidential(notebook.propertiesJson)) return@withContext true
         if (nId != null) {
