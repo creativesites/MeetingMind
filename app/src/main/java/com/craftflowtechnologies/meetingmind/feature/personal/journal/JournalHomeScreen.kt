@@ -148,9 +148,9 @@ private fun TodayPage(
             }.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(today.format(DayLong), color = c.paperInk, fontFamily = FrauncesFamily, fontWeight = FontWeight.Medium, fontSize = 19.sp, modifier = Modifier.weight(1f))
-                weekLine?.let { Text(it, color = c.paperInkSoft, fontFamily = InterFamily, fontSize = 11.5.sp, textAlign = TextAlign.End, modifier = Modifier.width(120.dp)) }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(today.format(DayLong), color = c.paperInk, fontFamily = FrauncesFamily, fontWeight = FontWeight.Medium, fontSize = 19.sp)
+                weekLine?.let { Text(it, color = c.paperInkSoft, fontFamily = InterFamily, fontSize = 12.sp) }
             }
             if (todays.isEmpty()) {
                 Text(JournalPrompts.forDay(today), color = JournalColors.Pencil.takeUnless { c.isDark } ?: c.paperInkSoft, fontFamily = CaveatFamily, fontSize = 26.sp, lineHeight = 28.sp)
