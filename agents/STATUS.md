@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-06. **Live on Google Play: v60.** Next: **v61** (`1.0-v61`) on `main`. Room schema 35.
+Updated: 2026-12-06. **Live on Google Play: v60.** Next: **v61** (`1.0-v61`) on `main`. **Do not build the v61 bundle yet:** the founder wants the Personal fixes and the Journal redo in it first. Room schema 35.
 
 ## v61 (2026-12-05): fixes from the first day on Play
 - **Circles Google sign-in** said "isn't set up in this version": the release shrinker removed `default_web_client_id` from every bundle since 15 Nov (debug builds don't shrink). `res/raw/keep.xml` keeps it; a release bundle built here has it. Bundle check added to `docs/BUILD_PRODUCTION_AAB.md` (step 4).
@@ -12,6 +12,7 @@ Updated: 2026-12-06. **Live on Google Play: v60.** Next: **v61** (`1.0-v61`) on 
   - **Store audit 2026-12-06:** RevenueCat `meetingmind_pro` has Play `pro_mo…`, `pro_ye…`, and `pro_li…` attached; current offering `default` has `monthly`, `yearly`, `lifetime`. Play Console `pro_li…` is Active; monthly and yearly are two separate subscriptions (`pro_mo…` / `pro_ye…`).
 - **Promo codes:** "Redeem a code" on the paywall opens Play's redeem page; coming back restores purchases.
 - **UI:** model chooser sheet scrolls; the AI usage chip (`GlowChip`) is tappable everywhere (the companion overlapped it) and shows PRO for payers.
+- **"Out of AI time" said plainly:** when the month's free internet AI time is used up (proxy `allowance_used_up`), the error now says so and names Pro or the phone, instead of "try again later" (the founder's "transcription doesn't work at all" was this).
 - **Internet transcription in production verified 2026-12-06 (S20+, live Play v60):** recorded speech on Internet mode with `wrangler tail` + `adb logcat` running; full proxy flow succeeded end-to-end (`/usage`, `/upload/v1beta/files`, `/upload-session`, `/v1beta/files/…`, `gemini-3.5-transcribe:generateContent`, 4× `gemini-3.8-flash:generateContent`, `do/commit` all `Ok`; `MeetingProcessingWorker` returned `SUCCESS`). Earlier failures on this phone were due to the exhausted `free` allowance before Pro took effect.
 
 ## v60 (2026-12-03): every launch piece in, for the founder's combined test

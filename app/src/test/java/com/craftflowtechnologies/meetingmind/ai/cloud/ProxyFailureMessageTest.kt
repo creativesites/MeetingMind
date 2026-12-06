@@ -32,4 +32,14 @@ class ProxyFailureMessageTest {
     fun `a body that isn't JSON is left to the usual handling`() {
         assertNull(proxyFailureMessage("Writing", 502, "<html>Bad gateway</html>"))
     }
+
+    @Test
+    fun `a used-up month says so and names the two ways on, never just try again later`() {
+        val message = proxyFailureMessage("Transcribing", 429, """{"error":"allowance_used_up"}""")!!
+        assertTrue(message.contains("this month's internet AI time is used up"))
+        assertTrue(message.contains("Pro"))
+        assertTrue(message.contains("phone"))
+        assertTrue(!message.contains("Try again later"))
+        assertTrue(proxyFailureMessage("Writing", 402, """{"error":"upgrade_required"}""")!!.contains("Pro"))
+    }
 }

@@ -705,6 +705,11 @@ internal fun proxyFailureMessage(stage: String, code: Int, body: String): String
     return when {
         error == "entitlement_check_failed" ->
             "$stage failed: MeetingMind couldn't check your plan just now. Try again in a minute."
+        // The month's free internet AI time is spent: waiting won't help, Pro or the phone will.
+        error == "allowance_used_up" ->
+            "$stage stopped: this month's internet AI time is used up. Get Pro for more hours, or finish this recording on your phone (Settings > Your phone's AI)."
+        error == "upgrade_required" ->
+            "$stage needs MeetingMind Pro. See Plans in Settings, or finish this recording on your phone."
         error == "not_configured" ->
             "$stage failed: MeetingMind's AI service isn't available right now. Try again later, or process this recording offline."
         code in 500..599 -> "$stage failed: MeetingMind's AI service had a problem ($error). Try again shortly."
