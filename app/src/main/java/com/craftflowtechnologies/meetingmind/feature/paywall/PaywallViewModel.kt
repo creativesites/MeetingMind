@@ -55,6 +55,17 @@ data class PaywallUiState(
 fun upgradeOffer(offers: List<PlanOffer>, owned: Entitlements): PlanOffer? =
     offers.filter { it.isUpgradeFor(owned) }.minByOrNull { if (it.isYearly) 0 else if (it.isLifetime) 1 else 2 }
 
+/**
+ * True when coming back from Play's redeem page brought something new: any plan for someone who had none, or a
+ * different product or a bigger plan for someone who already paid (for example a lifetime code over a subscription).
+ */
+fun redemptionChanged(before: Entitlements, after: Entitlements): Boolean = when {
+    !after.isPaid -> false
+    !before.isPaid -> true
+    after.plan.rank > before.plan.rank -> true
+    else -> after.ownedKind != null && after.ownedKind != before.ownedKind
+}
+
 /** Picks what to preselect: the yearly individual plan if there is one, otherwise the first plan. */
 fun defaultOffer(offers: List<PlanOffer>): PlanOffer? =
     offers.firstOrNull { it.plan == com.craftflowtechnologies.meetingmind.core.billing.Plan.PRO && it.isYearly }
@@ -168,12 +179,15 @@ class PaywallViewModel @JvmOverloads constructor(
     private var redeeming = false
     /** Whether the person had a renewing subscription before opening Play's redeem page. */
     private var redeemingOverRenewingSub = false
+    /** What the person owned before opening Play's redeem page: coming back with the same plan is not a redemption. */
+    private var ownedBeforeRedeem: Entitlements = Entitlements()
 
     /** Opens Google Play's "Redeem code" page. Promo and lifetime codes are redeemed in Google Play. */
     fun redeemCode(activity: Activity?) {
         Analytics.track(Events.RESTORE_TAPPED, "source" to "redeem_code")
         val owned = gateway.entitlements.value.effective(System.currentTimeMillis())
         redeemingOverRenewingSub = owned.isPaid && owned.willRenew
+        ownedBeforeRedeem = owned
         redeeming = true
         openLink(activity, PLAY_REDEEM_URL)
     }
@@ -190,7 +204,11 @@ class PaywallViewModel @JvmOverloads constructor(
         _state.update { it.copy(busy = true, message = "Checking with Google Play…") }
         viewModelScope.launch {
             val result = runCatching { gateway.restore() }.getOrNull()
-            if (result is PurchaseResult.Success) {
+            val before = ownedBeforeRedeem
+            if (result is PurchaseResult.Success && !redemptionChanged(before, result.entitlements)) {
+                // A subscriber who looked at the redeem page and came back: nothing new, so no Welcome page.
+                _state.update { it.copy(busy = false, message = "Your plan hasn't changed. If you just redeemed a code, it can take a minute: tap Restore purchases to check again.") }
+            } else if (result is PurchaseResult.Success) {
                 val redeemedLifetime = result.entitlements.ownedKind == com.craftflowtechnologies.meetingmind.core.billing.OfferKind.LIFETIME
                 if (redeemedLifetime) {
                     _state.update { s ->

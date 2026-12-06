@@ -266,4 +266,14 @@ class PaywallCopyTest {
         assertTrue(PaywallCopy.upgradeTermsLine(lifetime).contains("cancel your subscription in Google Play"))
         assertTrue(PaywallCopy.upgradeTermsLine(yearly).contains("credits the time"))
     }
+
+    @Test fun `coming back from the redeem page counts only when the plan really changed`() {
+        val onMonthly = ownedPro.copy(ownedKind = OfferKind.MONTHLY)
+        val lifetimeOwned = Entitlements(Plan.PRO, EntitlementState.ACTIVE, null, verifiedAtMs = now, ownedKind = OfferKind.LIFETIME)
+        assertTrue(redemptionChanged(Entitlements(), onMonthly))          // free person redeemed a code
+        assertTrue(redemptionChanged(onMonthly, lifetimeOwned))           // lifetime code over a subscription
+        assertFalse(redemptionChanged(onMonthly, onMonthly))              // looked, came back, nothing new
+        assertFalse(redemptionChanged(onMonthly, onMonthly.copy(ownedKind = null))) // store not sure which product
+        assertFalse(redemptionChanged(Entitlements(), Entitlements()))    // still free
+    }
 }
