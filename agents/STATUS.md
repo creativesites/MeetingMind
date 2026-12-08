@@ -2,6 +2,10 @@
 
 Updated: 2026-12-06. **Live on Google Play: v60.** Next: **v61** (`1.0-v61`) on `main`. The Personal fixes and the new Journal are merged into `main` (2026-12-06); the founder approved the merge. The v61 bundle is not built yet, and the Journal has not been tried on a phone. Room schema 35.
 
+## Personal round 2: design for review (2026-12-08, branch `ccr-4eced482-bn5f1l`)
+- Canvas "MeetingMind: The Journal, a book you open" (artifact `0b8f272d…`): the journal as a 3D book (cover opens on its spine, contents, calendar, page riffle), photos, video, voice, stickers on pages, the shelf, shuffle a memory, seal a page, seeds with details and watering. **Waiting for the founder's review. Nothing built.**
+- The full plan, sized and ordered: `agents/PERSONAL_PLAN.md`.
+
 ## Personal: Sky crash, Sky insights, the new Journal (2026-12-06, branch `ccr-4eced482-bn5f1l`)
 - **Zuri's read crash fixed** (4249e473): the read sent more text than the small on-device model holds (1,280 tokens) and the engine crashed. The read now fits the reflections to the model's budget (`SkyReadInput.fit`). (`main` separately made the engine refuse a prompt that does not fit: `PromptTooLongException`, `OutputBudget`.)
 - **Your Sky shows more** (`sky/SkyInsights.kt`, worked out on the phone, nothing generated):
