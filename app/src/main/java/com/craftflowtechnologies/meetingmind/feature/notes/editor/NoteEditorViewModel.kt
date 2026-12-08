@@ -231,8 +231,12 @@ class NoteEditorViewModel(application: Application, val noteId: String) : Androi
             synced = doc.blocks.sortedBy { it.position }
             // AI paragraphs saved with the model's JSON wrapper read as the Markdown inside (no migration).
             // Untouched template sections of a recording's note are not shown (display only; the next save writes the note without them).
-            val shownOnLoad = com.craftflowtechnologies.meetingmind.core.notes.EmptyTemplateSections.prune(
-                com.craftflowtechnologies.meetingmind.core.notes.AiMarkdown.repairBlocks(doc.blocks.sortedBy { it.position }),
+            // Written notes drop their untouched template sections the same way (see EmptyTemplateSections.pruneWritten).
+            val shownOnLoad = com.craftflowtechnologies.meetingmind.core.notes.EmptyTemplateSections.pruneWritten(
+                com.craftflowtechnologies.meetingmind.core.notes.EmptyTemplateSections.prune(
+                    com.craftflowtechnologies.meetingmind.core.notes.AiMarkdown.repairBlocks(doc.blocks.sortedBy { it.position }),
+                    doc.note.workflow
+                ),
                 doc.note.workflow
             )
             _blocks.value = BlockEditing.ensureTrailingParagraph(shownOnLoad, noteId)
@@ -963,6 +967,21 @@ class NoteEditorViewModel(application: Application, val noteId: String) : Androi
 
     private fun encodeHistory(h: List<Pair<String, String>>) =
         org.json.JSONArray(h.map { (tool, text) -> org.json.JSONObject().put("tool", tool).put("text", text) }).toString()
+
+    /**
+     * "Use a template" on an empty written note: the template's sections replace the blank line, and
+     * the note takes that template's type. Does nothing once the note has anything typed in it.
+     */
+    fun applyTemplate(type: com.craftflowtechnologies.meetingmind.core.model.RecordingType) {
+        val note = _note.value ?: return
+        if (!_blocks.value.all { it.type.isText && it.content.isEmpty }) return
+        val sections = com.craftflowtechnologies.meetingmind.core.model.Workflows.startingBlocks(type, noteId, forRecording = false)
+        if (sections.isEmpty()) return
+        val updated = note.copy(workflow = type)
+        _note.value = updated
+        update(BlockEditing.ensureTrailingParagraph(sections, noteId))
+        viewModelScope.launch { runCatching { notes.updateNote(updated) } }
+    }
 
     /** A new, empty Markdown block, opened for writing. */
     fun insertMarkdown() {

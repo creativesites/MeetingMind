@@ -139,10 +139,10 @@ fun WorkPageScreen(
     val recentRows by viewModel.recentWork.collectAsState()
     val terms = settings.terms
     val context = LocalContext.current
+    val clipboard = rememberClipboardText()
     val scope = rememberCoroutineScope()
 
     var recordPicker by remember { mutableStateOf(false) }
-    var writePicker by remember { mutableStateOf(false) }
     var showAutopilotSheet by remember { mutableStateOf(false) }
     var showWhatWork by remember { mutableStateOf(false) }
     var newProject by remember { mutableStateOf(false) }
@@ -247,7 +247,7 @@ fun WorkPageScreen(
     } ?: WorkNow.Free(
         doneLine = WorkHomeRules.doneLine(calEvents.count { it.end < now }),
         onRecord = { recordPicker = true },
-        onWrite = { writePicker = true }
+        onWrite = { viewModel.newBlankNote(null, onOpenNote) }
     )
 
     // ---------------------------------------------------------------- needs you
@@ -382,20 +382,22 @@ fun WorkPageScreen(
         val text = page.shareText(item)
         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, item.displayTitle).putExtra(Intent.EXTRA_TEXT, text), null))
     }
-    val notesActions = remember(page) {
+    val notesActions = remember(page, clipboard) {
         NotesActions(
             onSearch = page::setSearch, onToggleChip = page::toggleChip, onPickProject = { filterPicker = true }, onSort = page::setSort,
             onOpen = { onOpenNote(it.id) }, onSelect = { n -> selectedIds = if (n.id in selectedIds) selectedIds - n.id else selectedIds + n.id },
             onPin = { page.togglePin(it) }, onMove = { moving = listOf(it) }, onShare = { share(it) }, onDelete = { page.delete(listOf(it)) },
             onLoadMore = page::loadMoreNotes, onRetry = page::retryNotes, onRefresh = page::refreshNotes, onClearFilters = page::clearFilters,
-            onRecord = { recordPicker = true }, onWriteNote = { writePicker = true }
+            onRecord = { recordPicker = true }, onWriteNote = { viewModel.newBlankNote(null, onOpenNote) },
+            onPasteNote = clipboard?.let { { ClipboardPaste.pasteAsNote(context, viewModel, null, onOpenNote) } }
         )
     }
     val selectedNotes = notes.items.filter { it.id in selectedIds }
 
-    val addActions = listOf(
+    val addActions = listOfNotNull(
         WorkMenuAction("Record meeting") { recordPicker = true },
-        WorkMenuAction("Write note") { writePicker = true },
+        WorkMenuAction("Write note") { viewModel.newBlankNote(null, onOpenNote) },
+        clipboard?.let { WorkMenuAction("Paste notes") { ClipboardPaste.pasteAsNote(context, viewModel, null, onOpenNote) } },
         WorkMenuAction("Add task") { page.select(WorkSegment.TASKS) },
         WorkMenuAction("Import", onClick = onImport),
         WorkMenuAction("Add to Inbox", onClick = onOpenInbox)
@@ -481,10 +483,6 @@ fun WorkPageScreen(
     if (recordPicker) RecordTypeSheet(
         startsFor(settings.profile).filter { Workflows.isRecordable(it.type) },
         onPick = { recordPicker = false; onRecordType(it) }, onDismiss = { recordPicker = false }
-    )
-    if (writePicker) RecordTypeSheet(
-        startsFor(settings.profile), title = "What are you writing?",
-        onPick = { writePicker = false; viewModel.newNote(it, null, onOpenNote) }, onDismiss = { writePicker = false }
     )
     if (newProject) NewProjectSheet(terms.project, terms.organisation, settings.keepOnDevice, onDismiss = { newProject = false }) { name, org, conf ->
         newProject = false; viewModel.newProject(name, org, conf, onOpenProject)

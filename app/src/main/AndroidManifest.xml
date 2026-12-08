@@ -183,6 +183,12 @@
             android:name="com.craftflowtechnologies.meetingmind.ai.diarization.DiarizationService"
             android:process=":diarizer"
             android:exported="false" />
+        <!-- "Which project?" for text shared into the app (feature/work/ShareToProjectActivity). -->
+        <activity
+            android:name=".feature.work.ShareToProjectActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 
 </manifest>

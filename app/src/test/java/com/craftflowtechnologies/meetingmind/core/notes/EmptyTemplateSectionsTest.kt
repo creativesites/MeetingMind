@@ -78,3 +78,34 @@ class EmptyTemplateSectionsTest {
         assertSame(note, EmptyTemplateSections.prune(note, RecordingType.MEETING))
     }
 }
+
+/** A written note's untouched template sections come out too (no recording needed). */
+class EmptyTemplateSectionsWrittenTest {
+
+    private var n = 0
+    private fun block(type: NoteBlockType, text: String = "", key: String? = null, edited: Boolean = false) =
+        NoteBlock("w${n++}", "note", n, type, RichText.plain(text), source = BlockSource.USER, sectionKey = key, isUserEdited = edited)
+
+    /** A meeting template applied to a written note, with the person typing under Notes only. */
+    private fun written(): List<NoteBlock> = listOf(
+        block(NoteBlockType.HEADING_2, "Agenda", "agenda"), block(NoteBlockType.BULLET, key = "agenda"),
+        block(NoteBlockType.HEADING_2, "Notes", "my_notes"), block(NoteBlockType.PARAGRAPH, "Ship on Friday", "my_notes"),
+        block(NoteBlockType.HEADING_2, "Decisions", "decisions"), block(NoteBlockType.BULLET, key = "decisions", edited = true),
+    )
+
+    @Test fun `an untouched section of a written note goes, the typed one stays`() {
+        val pruned = EmptyTemplateSections.pruneWritten(written(), RecordingType.MEETING)
+        assertEquals(setOf("my_notes", "decisions"), pruned.mapNotNull { it.sectionKey }.toSet())
+        assertEquals(false, pruned.any { it.sectionKey == "agenda" })
+    }
+
+    @Test fun `a note with a recording is left to the recording rules`() {
+        val note = written() + block(NoteBlockType.RECORDING)
+        assertSame(note, EmptyTemplateSections.pruneWritten(note, RecordingType.MEETING))
+    }
+
+    @Test fun `a note with no template sections is returned as it is`() {
+        val note = listOf(block(NoteBlockType.PARAGRAPH, "Just words"))
+        assertSame(note, EmptyTemplateSections.pruneWritten(note, RecordingType.GENERAL))
+    }
+}

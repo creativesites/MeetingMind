@@ -177,6 +177,19 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
         onCreated(notes.createNote(workflow = type, notebookId = notebookId, draft = true).id)
     }
 
+    /** "Write a note": a blank note at once, filed in [notebookId], with no template (paste-first notes, §7). */
+    fun newBlankNote(notebookId: String? = null, onCreated: (String) -> Unit) = viewModelScope.launch {
+        onCreated(notes.createBlankNote(notebookId).id)
+    }
+
+    /** "Paste notes": a note made from the pasted text, titled from its first heading, filed in [notebookId]. */
+    fun newNoteFromPaste(pasted: String, clipboardMarkdown: String?, notebookId: String? = null, onCreated: (String) -> Unit) = viewModelScope.launch {
+        val blocks = com.craftflowtechnologies.meetingmind.core.notes.PasteNotes.blocks("", pasted, clipboardMarkdown)
+        if (blocks.isEmpty()) return@launch
+        val title = com.craftflowtechnologies.meetingmind.core.notes.PasteNotes.title(blocks.first().content.text)
+        onCreated(notes.createNote(title = title, notebookId = notebookId, initialBlocks = blocks, useTemplate = false).id)
+    }
+
     /** A project is a notebook in Work that knows it's a project (§5.1). */
     fun newProject(name: String, orgName: String?, confidential: Boolean, onCreated: (String) -> Unit) = viewModelScope.launch {
         if (name.isBlank()) return@launch

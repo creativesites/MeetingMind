@@ -83,7 +83,8 @@ internal class NotesActions(
     val onRefresh: () -> Unit = {},
     val onClearFilters: () -> Unit = {},
     val onRecord: () -> Unit = {},
-    val onWriteNote: () -> Unit = {}
+    val onWriteNote: () -> Unit = {},
+    val onPasteNote: (() -> Unit)? = null
 )
 
 private const val PROJECT_CHIP = "PROJECT"
@@ -157,6 +158,7 @@ internal fun NotesContent(
                                     Row(horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
                                         PrimaryButton("Record", actions.onRecord)
                                         SecondaryButton("Write note", actions.onWriteNote)
+                                        actions.onPasteNote?.let { paste -> SecondaryButton("Paste notes", paste) }
                                     }
                                 }
                             )
