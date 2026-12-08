@@ -49,6 +49,7 @@ object ChangeSetJson {
         val label = o.text("label") ?: return null
         val source = parseSource(o.optJSONObject("source"), label)
         val id = o.text("id") ?: newId()
+        if ((kind == "CREATE_TASK" || kind == "UPDATE_TASK") && !dueReadable(o)) return null
         return try {
             when (kind) {
                 "CREATE_NOTE" -> Change.CreateNote(
@@ -60,7 +61,7 @@ object ChangeSetJson {
                 "CREATE_TASK" -> Change.CreateTask(
                     id, label, source,
                     title = o.text("title") ?: return null,
-                    dueAt = dueAt(o) ?: return null,
+                    dueAt = dueAt(o),
                     ownerPersonId = o.text("ownerPersonId"),
                     ownerName = o.text("ownerName"),
                     projectId = o.text("projectId")
@@ -68,7 +69,7 @@ object ChangeSetJson {
                 "UPDATE_TASK" -> Change.UpdateTask(
                     id, label, source,
                     taskId = o.text("taskId") ?: return null,
-                    dueAt = dueAt(o) ?: return null,
+                    dueAt = dueAt(o),
                     ownerPersonId = o.text("ownerPersonId"),
                     title = o.text("title"),
                     projectId = o.text("projectId")
@@ -150,20 +151,22 @@ object ChangeSetJson {
         )
     }
 
-    /** Absent or null is "no date". A value that is present but unreadable returns a null outer, dropping the change. */
-    private fun dueAt(o: JSONObject): Long?? {
+    /** Absent or null is "no date" (null here). A present value that is unreadable drops the change; see [dueReadable]. */
+    private fun dueAt(o: JSONObject): Long? {
         if (!o.has("dueAt") || o.isNull("dueAt")) return null
-        val raw = o.opt("dueAt")
-        return when (raw) {
+        return when (val raw = o.opt("dueAt")) {
             is Number -> raw.toLong()
             is String -> try {
                 LocalDate.parse(raw.trim()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
             } catch (e: RuntimeException) {
-                return null
+                null
             }
-            else -> return null
+            else -> null
         }
     }
+
+    /** False only when a date is present but cannot be read; an absent date is fine. */
+    private fun dueReadable(o: JSONObject): Boolean = !o.has("dueAt") || o.isNull("dueAt") || dueAt(o) != null
 
     private inline fun <reified E : Enum<E>> enumNamed(raw: String): E? =
         enumValues<E>().firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) }

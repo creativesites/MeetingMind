@@ -422,6 +422,15 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         }
     }
 
+    // "Split it into pieces" from the share sheet: open Drop it in once per offer.
+    val dropOpen by com.craftflowtechnologies.meetingmind.feature.work.drop.DropItInHandoff.openRequest.collectAsState()
+    LaunchedEffect(dropOpen) {
+        if (dropOpen) {
+            com.craftflowtechnologies.meetingmind.feature.work.drop.DropItInHandoff.consumeOpen()
+            navController.navigate(Routes.DROP_IT_IN) { launchSingleTop = true }
+        }
+    }
+
     // Notification taps.
     val deepLink by com.craftflowtechnologies.meetingmind.core.notify.DeepLinks.pending.collectAsState()
     LaunchedEffect(deepLink, prefsState?.onboardingCompleted) {
@@ -1269,7 +1278,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenPaywall = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) },
                 onHome = { navigateToPrimary(com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.HOME) },
                 onOpenTaskPage = { navController.navigate(Routes.tasksOpenRoute(taskId = it)) },
-                onOpenTaskList = { navController.navigate(Routes.tasksOpenRoute(listId = it)) }
+                onOpenTaskList = { navController.navigate(Routes.tasksOpenRoute(listId = it)) },
+                onOpenDropIt = { navController.navigate(Routes.DROP_IT_IN) }
             )
         }
         composable(Routes.WEEKLY_REVIEW) {
@@ -1421,6 +1431,11 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 startComposing = entry.arguments?.getBoolean("compose") == true,
                 onStartCircle = { navController.navigate(Routes.circleCreateRoute("work")) }
             )
+        }
+        composable(Routes.DROP_IT_IN) {
+            val app = context.applicationContext as android.app.Application
+            val dropVm: com.craftflowtechnologies.meetingmind.feature.work.drop.DropItInViewModel = viewModel(factory = com.craftflowtechnologies.meetingmind.feature.work.drop.DropItInViewModel.Factory(app))
+            com.craftflowtechnologies.meetingmind.feature.work.drop.DropItInScreen(viewModel = dropVm, onNavigateBack = { navController.popBackStack() })
         }
         composable(Routes.WORK_SETTINGS) {
             val vm = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController)

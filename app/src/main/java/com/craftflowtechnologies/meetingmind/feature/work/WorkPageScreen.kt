@@ -116,7 +116,9 @@ fun WorkPageScreen(
     /** Opens the full task page in Tasks. Null keeps the in-place task editor. */
     onOpenTaskPage: ((String) -> Unit)? = null,
     /** Opens a Tasks list (a project's tasks) in Tasks. Null opens the project page instead. */
-    onOpenTaskList: ((String) -> Unit)? = null
+    onOpenTaskList: ((String) -> Unit)? = null,
+    /** Opens "Drop it in" (paste or share a pile of text and file its pieces). */
+    onOpenDropIt: () -> Unit = {}
 ) {
     val segment by page.segment.collectAsState()
     val query by page.query.collectAsState()
@@ -398,6 +400,7 @@ fun WorkPageScreen(
         WorkMenuAction("Record meeting") { recordPicker = true },
         WorkMenuAction("Write note") { viewModel.newBlankNote(null, onOpenNote) },
         clipboard?.let { WorkMenuAction("Paste notes") { ClipboardPaste.pasteAsNote(context, viewModel, null, onOpenNote) } },
+        WorkMenuAction("Drop it in", onClick = onOpenDropIt),
         WorkMenuAction("Add task") { page.select(WorkSegment.TASKS) },
         WorkMenuAction("Import", onClick = onImport),
         WorkMenuAction("Add to Inbox", onClick = onOpenInbox)
