@@ -22,6 +22,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,7 +46,15 @@ import com.craftflowtechnologies.meetingmind.core.ui.work.DayRibbon
 import com.craftflowtechnologies.meetingmind.core.ui.work.RibbonBlock
 import com.craftflowtechnologies.meetingmind.core.ui.work.TaskCheck
 import com.craftflowtechnologies.meetingmind.core.work.WorkTask
+import com.craftflowtechnologies.meetingmind.core.work.stats.WorkByte
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
+import com.craftflowtechnologies.meetingmind.feature.work.home.BookMeetingLink
+import com.craftflowtechnologies.meetingmind.feature.work.home.DropItInBar
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkBytesSection
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkByteViewer
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkHomeStats
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkSkylineHeader
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkStatChips
 import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 import java.time.LocalTime
 
@@ -88,7 +102,9 @@ internal sealed interface WorkNow {
         /** "Then: Design review · 15:00", the meeting after this one, or null. */
         val thenLine: String?,
         val onRecord: () -> Unit,
-        val onPrepare: () -> Unit
+        val onPrepare: () -> Unit,
+        /** The project this meeting belongs to, matched by name from its title; null when none matches. */
+        val projectName: String? = null
     ) : WorkNow
 
     /** Nothing more on the calendar today. [doneLine] says what the day held ("2 meetings earlier today"). */
@@ -132,6 +148,14 @@ internal object WorkHomeRules {
     }
 }
 
+/** What the home's skyline, Bytes, meeting card and drop bar do. The screen supplies them; the defaults do nothing. */
+internal class WorkHomeActions(
+    val onOpenTower: (String) -> Unit = {},
+    val onByte: (WorkByte) -> Unit = {},
+    val onBookMeeting: () -> Unit = {},
+    val onDropItIn: () -> Unit = {}
+)
+
 @Composable
 internal fun WorkHomePane(
     model: WorkHomeModel,
@@ -139,17 +163,33 @@ internal fun WorkHomePane(
     modifier: Modifier = Modifier,
     /** Whether there is anything recent; false leaves the section out, so no empty gap is left. */
     hasRecent: Boolean = false,
+    /** The skyline, streak, momentum and Bytes. Empty until the home's figures load. */
+    stats: WorkHomeStats = WorkHomeStats(),
+    actions: WorkHomeActions = WorkHomeActions(),
     /** The Recent section, drawn by the shared card. */
     recent: @Composable () -> Unit = {}
 ) {
+    // The Needs-you list is replaced by Bytes; "See all" brings it back below them. With no Bytes it shows as before.
+    var needsOpen by rememberSaveable { mutableStateOf(false) }
+    var viewing by rememberSaveable { mutableIntStateOf(-1) }
+    val showNeeds = model.needs.isNotEmpty() && (stats.bytes.isEmpty() || needsOpen)
     LazyColumn(
         modifier.fillMaxSize().testTag("work_home_list"), state = listState,
         contentPadding = PaddingValues(start = MM.space.l, end = MM.space.l, top = MM.space.s, bottom = MM.space.xxl),
         verticalArrangement = Arrangement.spacedBy(MM.space.xl)
     ) {
-        item(key = "now") { NowCard(model.now) }
+        item(key = "sky") { WorkSkylineHeader(stats.towers, actions.onOpenTower) }
+        if (stats.loaded) item(key = "chips") { WorkStatChips(stats.streak, stats.momentum) }
+        if (stats.bytes.isNotEmpty()) item(key = "bytes") {
+            WorkBytesSection(
+                stats.bytes, onOpen = { viewing = it },
+                actionLabel = if (needsOpen) "Hide" else "See all",
+                onAction = { needsOpen = !needsOpen }
+            )
+        }
+        item(key = "now") { NowCard(model.now, actions.onBookMeeting) }
         if (hasRecent) item(key = "recent") { recent() }
-        if (model.needs.isNotEmpty()) item(key = "needs") {
+        if (showNeeds) item(key = "needs") {
             Column {
                 SectionHeader("Needs you", count = model.needsTotal)
                 MMCard(contentPadding = MM.space.s) {
@@ -185,12 +225,20 @@ internal fun WorkHomePane(
                 }
             }
         }
+        item(key = "drop") { DropItInBar(actions.onDropItIn) }
         item(key = "ask") { AskSection(model.onAsk) }
+    }
+    if (viewing >= 0 && stats.bytes.isNotEmpty()) {
+        WorkByteViewer(
+            bytes = stats.bytes, startIndex = viewing,
+            onAction = { byte -> viewing = -1; actions.onByte(byte) },
+            onClose = { viewing = -1 }
+        )
     }
 }
 
 @Composable
-private fun NowCard(now: WorkNow) {
+private fun NowCard(now: WorkNow, onBookMeeting: () -> Unit) {
     when (now) {
         is WorkNow.Next -> HeroCard(Modifier.fillMaxWidth().testTag("work_home_next")) {
             Text("NEXT · ${now.whenLabel.uppercase()}", style = MM.type.overline, color = MM.colors.accent)
@@ -198,6 +246,7 @@ private fun NowCard(now: WorkNow) {
                 now.title, style = MM.type.title, color = MM.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = MM.space.xs)
             )
+            now.projectName?.let { Text("$it project", style = MM.type.caption, color = MM.colors.accent, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             now.withLine?.let { Text(it, style = MM.type.secondary, color = MM.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             if (now.blocks.isNotEmpty()) DayRibbon(modifier = Modifier.padding(top = MM.space.m), blocks = now.blocks, now = now.now)
             now.thenLine?.let { Text(it, style = MM.type.caption, color = MM.colors.inkMuted, modifier = Modifier.padding(top = MM.space.s)) }
@@ -205,6 +254,7 @@ private fun NowCard(now: WorkNow) {
                 PrimaryButton("Record", now.onRecord, leadingIcon = Icons.Rounded.FiberManualRecord)
                 SecondaryButton("Prepare", now.onPrepare)
             }
+            BookMeetingLink(onBookMeeting, Modifier.padding(top = MM.space.xs))
         }
         is WorkNow.Free -> HeroCard(Modifier.fillMaxWidth().testTag("work_home_free")) {
             Text("TODAY", style = MM.type.overline, color = MM.colors.accent)
@@ -221,6 +271,7 @@ private fun NowCard(now: WorkNow) {
                 PrimaryButton("Record", now.onRecord, leadingIcon = Icons.Rounded.FiberManualRecord)
                 SecondaryButton("Write a note", now.onWrite)
             }
+            BookMeetingLink(onBookMeeting, Modifier.padding(top = MM.space.xs))
         }
     }
 }

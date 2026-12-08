@@ -28,8 +28,21 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
 import java.time.LocalTime
 import java.util.Calendar
+import com.craftflowtechnologies.meetingmind.core.calendar.CalendarEvent
+import com.craftflowtechnologies.meetingmind.core.work.stats.ByteAction
+import com.craftflowtechnologies.meetingmind.core.work.stats.ByteBar
+import com.craftflowtechnologies.meetingmind.core.work.stats.ByteKind
+import com.craftflowtechnologies.meetingmind.core.work.stats.Momentum
+import com.craftflowtechnologies.meetingmind.core.work.stats.ProjectHealth
+import com.craftflowtechnologies.meetingmind.core.work.stats.SkylineTower
+import com.craftflowtechnologies.meetingmind.core.work.stats.Streak
+import com.craftflowtechnologies.meetingmind.core.work.stats.WorkByte
+import com.craftflowtechnologies.meetingmind.feature.work.home.AgendaDay
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkCalendarPane
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkHomeStats
 
 /** The Work panes in light and dark, populated, quiet and empty, so the look can be reviewed and guarded. */
 @RunWith(RobolectricTestRunner::class)
@@ -141,8 +154,32 @@ class WorkPageScreenshotTest {
 
     // ---------------------------------------------------------------- tests
 
-    @Composable private fun HomeCase(m: WorkHomeModel, recent: Boolean = true) =
-        WorkHomePane(m, rememberLazyListState(), hasRecent = recent) { RecentCase() }
+    /** The skyline, streak, momentum and Bytes the populated home shows. */
+    private val homeStats = WorkHomeStats(
+        loaded = true,
+        towers = listOf(
+            SkylineTower("p1", "Atlas", 1f, 0.62f, ProjectHealth.ON_TRACK, "On track", false),
+            SkylineTower("p2", "Acme", 0.74f, 0.34f, ProjectHealth.DRIFTING, "Drifting", true),
+            SkylineTower("p3", "Billing v2", 0.6f, 0.82f, ProjectHealth.ALMOST_THERE, "Almost there", false),
+            SkylineTower("p4", "Hiring", 0.4f, 0.22f, ProjectHealth.STARTING, "Starting", false)
+        ),
+        streak = Streak(12, LocalDate.of(2025, 10, 9)),
+        momentum = Momentum(emptyList(), thisWeek = 14, lastWeek = 10, changePercent = 40),
+        bytes = listOf(
+            WorkByte("drift:p2", ByteKind.DRIFTING, "p2", "Acme", "DRIFTING", "4 tasks were settled, but they are still open.",
+                "Nobody ticked them off, so Acme looks further behind than it is.",
+                listOf(ByteBar("Open", 9), ByteBar("Settled", 4), ByteBar("Done", 3)), "Project status", "Review and close them",
+                ByteAction.TIDY_PROJECT, now),
+            WorkByte("decision:d1", ByteKind.DECISION, "p1", "Atlas", "NEW DECISION", "v1 endpoints stay alive for 90 days.",
+                "It replaces the 30 days in the design review.", emptyList(), "Decision log", "See the decision",
+                ByteAction.OPEN_DECISION, now),
+            WorkByte("focus:tomorrow", ByteKind.FOCUS, null, "Calendar", "NO FOCUS TIME", "Tomorrow has no focus time.",
+                "The longest free stretch is 40 min.", emptyList(), "Your calendar", "Find focus time", ByteAction.FIND_FOCUS, now)
+        )
+    )
+
+    @Composable private fun HomeCase(m: WorkHomeModel, recent: Boolean = true, stats: WorkHomeStats = homeStats) =
+        WorkHomePane(m, rememberLazyListState(), hasRecent = recent, stats = stats) { RecentCase() }
     @Composable private fun NotesCase(q: NotesQuery, s: PagedState<WorkNoteItem>) =
         NotesContent(q, s, now, emptyList(), emptySet(), rememberLazyListState(), NotesActions())
 
@@ -153,8 +190,14 @@ class WorkPageScreenshotTest {
     @Test fun home_populated_font13_dark() = shoot("today_populated", true, 1.3f) { HomeCase(homeModel(next, needs, listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
     @Test fun home_free_day_light() = shoot("today_free", false) { HomeCase(homeModel(WorkNow.Free("2 meetings earlier today", {}, {}), emptyList(), listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
     @Test fun home_free_day_dark() = shoot("today_free", true) { HomeCase(homeModel(WorkNow.Free("2 meetings earlier today", {}, {}), emptyList(), listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
-    @Test fun home_first_day_light() = shoot("today_empty", false) { HomeCase(homeModel(WorkNow.Free(null, {}, {}), full = false), recent = false) }
-    @Test fun home_first_day_dark() = shoot("today_empty", true) { HomeCase(homeModel(WorkNow.Free(null, {}, {}), full = false), recent = false) }
+    @Test fun home_first_day_light() = shoot("today_empty", false) { HomeCase(homeModel(WorkNow.Free(null, {}, {}), full = false), recent = false, stats = WorkHomeStats()) }
+    @Test fun home_first_day_dark() = shoot("today_empty", true) { HomeCase(homeModel(WorkNow.Free(null, {}, {}), full = false), recent = false, stats = WorkHomeStats()) }
+    @Test fun calendar_tab_light() = shoot("calendar_tab", false) {
+        WorkCalendarPane(
+            listOf(AgendaDay(LocalDate.of(2025, 10, 9), listOf(CalendarEvent(1, now + hour, now + 2 * hour, "Acme design review", "Room 4", false, "Work", null)))),
+            granted = true, nowMs = now, onBook = {}
+        )
+    }
 
     @Test fun notes_populated_light() = shoot("notes_populated", false) { NotesCase(NotesQuery(), PagedState(notes, endReached = true)) }
     @Test fun notes_populated_dark() = shoot("notes_populated", true) { NotesCase(NotesQuery(), PagedState(notes, endReached = true)) }

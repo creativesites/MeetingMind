@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -44,6 +45,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.craftflowtechnologies.meetingmind.core.work.stats.WorkByte
+import com.craftflowtechnologies.meetingmind.feature.work.home.ByteTarget
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkCalendarPane
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkHomeState
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkHomeViewModel
 import com.craftflowtechnologies.meetingmind.core.calendar.CalendarEvent
 import com.craftflowtechnologies.meetingmind.core.calendar.UpNext
 import com.craftflowtechnologies.meetingmind.core.model.RecordingType
@@ -117,7 +124,9 @@ fun WorkPageScreen(
     /** Opens the full task page in Tasks. Null keeps the in-place task editor. */
     onOpenTaskPage: ((String) -> Unit)? = null,
     /** Opens a Tasks list (a project's tasks) in Tasks. Null opens the project page instead. */
-    onOpenTaskList: ((String) -> Unit)? = null
+    onOpenTaskList: ((String) -> Unit)? = null,
+    /** Opens the Drop it in screen from the bar on Work home. Null until that screen has a route. */
+    onDropItIn: () -> Unit = {}
 ) {
     val segment by page.segment.collectAsState()
     val query by page.query.collectAsState()
@@ -138,6 +147,8 @@ fun WorkPageScreen(
     val titles by viewModel.titles.collectAsState()
     val people by viewModel.everyone.collectAsState()
     val recentRows by viewModel.recentWork.collectAsState()
+    val homeVm: WorkHomeViewModel = viewModel(factory = WorkHomeViewModel.Factory)
+    val homeStats by homeVm.state.collectAsState()
     val terms = settings.terms
     val context = LocalContext.current
     val clipboard = rememberClipboardText()
@@ -168,7 +179,7 @@ fun WorkPageScreen(
     val requestedSegment by PendingWorkSegment.request.collectAsState()
     LaunchedEffect(requestedSegment) { requestedSegment?.let { page.select(it); PendingWorkSegment.request.value = null } }
 
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { page.onResume(); today.tick() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { page.onResume(); today.tick(); homeVm.refresh() }
     // Pulse reads today's calendar to say what is still open from last time.
     LaunchedEffect(todayItems, now / 60_000) {
         viewModel.setPulseEvents(todayItems.mapNotNull { (it.target as? DeepTarget.Event)?.event }.filter { it.end >= now && !it.allDay }.map(::pulseEventOf))
@@ -214,6 +225,16 @@ fun WorkPageScreen(
         }
     }
 
+    /** A Byte's button: the project, pane, Waiting list or scheduler it names. */
+    fun openByte(b: WorkByte) {
+        when (val t = WorkHomeState.targetOf(b)) {
+            is ByteTarget.Project -> onOpenProject(t.id)
+            is ByteTarget.Pane -> page.select(t.segment)
+            ByteTarget.Waiting -> onOpenAll(WorkTab.WAITING)
+            ByteTarget.Scheduler -> onOpenScheduler()
+        }
+    }
+
     fun openRecent(row: WorkRecent.Row) {
         when (WorkRecent.targetOf(row)) {
             WorkRecent.Target.WRAP_UP -> onOpenWrapUp(row.meetingId, false)
@@ -223,10 +244,12 @@ fun WorkPageScreen(
 
     // ---------------------------------------------------------------- now: the next meeting, or a free day
     val upcoming = calEvents.filter { it.end >= now }.sortedBy { it.begin }
+    val projectPairs = projects.filter { it.notebook.isProject }.map { it.notebook.id to it.notebook.name }
     val workNow: WorkNow = nextEvent?.let { e ->
         val others = e.otherPeople
         val then = upcoming.firstOrNull { it.key != e.key && it.begin >= e.begin }
         WorkNow.Next(
+            projectName = WorkHomeState.projectFor(e.title, projectPairs)?.second,
             whenLabel = UpNext.whenLabel(e, now, java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)),
             title = e.title.ifBlank { "Untitled" },
             withLine = if (others.isNotEmpty()) {
@@ -462,7 +485,10 @@ fun WorkPageScreen(
                         onClose = { searching = false }
                     )
                     else -> when (segment) {
-                        WorkSegment.PULSE -> WorkHomePane(homeModel, pulseList, hasRecent = recentRows.isNotEmpty()) {
+                        WorkSegment.PULSE -> WorkHomePane(
+                            homeModel, pulseList, hasRecent = recentRows.isNotEmpty(), stats = homeStats,
+                            actions = WorkHomeActions(onOpenTower = onOpenProject, onByte = ::openByte, onBookMeeting = onOpenScheduler, onDropItIn = onDropItIn)
+                        ) {
                             // Every Work recording in every state, so the one just recorded is here straight away.
                             WorkRecentSection(recentRows, onOpen = ::openRecent, onAll = { page.select(WorkSegment.NOTES) })
                         }
@@ -476,6 +502,7 @@ fun WorkPageScreen(
                             onOpenProject = onOpenProject, onOpenPerson = onOpenPerson, onNewProject = { newProject = true }
                         )
                         WorkSegment.DECISIONS -> WorkDecisionsPane(viewModel = viewModel, onOpenMeeting = onOpenMeeting)
+                        WorkSegment.CALENDAR -> WorkCalendarPane(homeStats.week, homeStats.calendarGranted, now, onBook = onOpenScheduler)
                     }
                 }
             }
@@ -538,6 +565,7 @@ private fun WorkSegment.barIcon(): ImageVector = when (this) {
     WorkSegment.NOTES -> Icons.Rounded.Notes
     WorkSegment.PROJECTS -> Icons.Rounded.FolderOpen
     WorkSegment.DECISIONS -> Icons.Rounded.Flag
+    WorkSegment.CALENDAR -> Icons.Rounded.CalendarMonth
 }
 
 private fun localTimeOf(ms: Long): LocalTime = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalTime()
