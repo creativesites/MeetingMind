@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -151,6 +152,7 @@ class PlayLargeScreenShots {
         WorkSegment.NOTES -> Icons.Rounded.Notes
         WorkSegment.PROJECTS -> Icons.Rounded.FolderOpen
         WorkSegment.DECISIONS -> Icons.Rounded.Flag
+        WorkSegment.CALENDAR -> Icons.Rounded.CalendarMonth
     }
 
     // Unfolded 1:1 (1680 x 1680), unfolded 4:3 landscape (2048 x 1536), folded portrait 10:16 (1200 x 1920).
