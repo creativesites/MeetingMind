@@ -261,6 +261,13 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
         dateLabel = { com.craftflowtechnologies.meetingmind.core.work.Pulse.shortDate(it) },
         onModelFinished = { com.craftflowtechnologies.meetingmind.ai.modelmanagement.LlmEngineManager.release() }
     )
+    /** Tidy up a project (S6). Reads only; applying goes through [changeApplier]. */
+    val tidier = com.craftflowtechnologies.meetingmind.ai.work.ProjectTidier(
+        database = database,
+        models = workModels,
+        onModelFinished = { com.craftflowtechnologies.meetingmind.ai.modelmanagement.LlmEngineManager.release() }
+    )
+    val changeApplier = com.craftflowtechnologies.meetingmind.core.agent.ChangeApplier(database, notes)
 
     // ---------------------------------------------------------------- inbox (D7)
 
