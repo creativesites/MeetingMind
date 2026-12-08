@@ -2,6 +2,10 @@
 
 Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 53 (`1.0-v53`), Room schema 35.
 
+## Work agent (plan only, 2026-12-08)
+- Plan in `docs/planning/WORK_AGENT_PLAN_2026-12-08.md`: Ask and act, Tidy this project, project pages from a component library, keep tasks moving. Awaiting founder decisions (§8).
+- **Known issue (W0):** "Write a note" opens "What are you recording?" and creates a templated note; pasting notes from ChatGPT or Claude should be the easy path. Fix in plan §7.
+
 ## Play listing copy (2026-12-06)
 - Search-led title, short and full description in `docs/PLAY_LISTING.md`. Not yet entered in Play Console.
 
