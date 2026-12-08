@@ -16,6 +16,13 @@ class PageGateTest {
     }
 
     @Test
+    fun theFreePageIsComposedByZuriAndMorePagesNeedPro() {
+        assertTrue(PageGate.mayComposeWithAi(existingPages = 0, unlimited = false))
+        assertFalse(PageGate.mayComposeWithAi(existingPages = 1, unlimited = false))
+        assertTrue(PageGate.mayComposeWithAi(existingPages = 5, unlimited = true))
+    }
+
+    @Test
     fun refreshingWordsIsProOnly() {
         assertFalse(PageGate.mayRefreshWords(unlimited = false))
         assertTrue(PageGate.mayRefreshWords(unlimited = true))

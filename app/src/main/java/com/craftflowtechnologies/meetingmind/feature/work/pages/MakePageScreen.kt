@@ -72,7 +72,7 @@ fun MakePageScreen(
     LaunchedEffect(composing) {
         val audience = composing ?: return@LaunchedEffect
         error = null
-        val composed = services.composer.compose(projectId, audience, fullAccess)
+        val composed = services.composer.compose(projectId, audience, PageGate.mayComposeWithAi(existing ?: 0, fullAccess))
         if (composed == null) {
             error = "This project is no longer here."
             composing = null

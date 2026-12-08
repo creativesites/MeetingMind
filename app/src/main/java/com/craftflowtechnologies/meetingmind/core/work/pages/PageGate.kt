@@ -10,7 +10,13 @@ object PageGate {
     /** Whether a new page may be made, given how many the project already has. */
     fun mayCreate(existingPages: Int, unlimited: Boolean): Boolean = unlimited || existingPages < FREE_PAGES_PER_PROJECT
 
-    /** Whether the cloud model may write page words (Pro only; the same rule as Tidy). */
+    /**
+     * Whether Zuri composes a new page (components and words) with the cloud model: the free page is
+     * composed like any other; pages beyond it are Pro. Confidential projects are handled by the composer.
+     */
+    fun mayComposeWithAi(existingPages: Int, unlimited: Boolean): Boolean = mayCreate(existingPages, unlimited)
+
+    /** Whether the cloud model may rewrite an existing page's words (Pro only; the same rule as Tidy). */
     fun mayRefreshWords(unlimited: Boolean): Boolean = unlimited
 
     /** A confidential project's pages never leave the phone, so they can't be shared (plan §10). */
