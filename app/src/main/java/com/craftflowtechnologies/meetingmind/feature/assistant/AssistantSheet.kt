@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -97,6 +99,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantAction
 import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantMessage
+import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantSpace
 import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantToolStep
 import com.craftflowtechnologies.meetingmind.core.companion.CompanionPage
 import com.craftflowtechnologies.meetingmind.core.companion.CompanionState
@@ -235,6 +238,33 @@ fun AssistantSheet(session: AssistantSession, onOpenNote: (String) -> Unit, onOp
                     ) { Icon(Icons.Filled.DeleteOutline, "Clear conversation", tint = InkMuted) }
                 }
             }
+            // The space chip: which part of Work, Personal, Faith or Learning Zuri works in. Everything widens it.
+            val currentSpace = scope?.space ?: AssistantSpace.EVERYTHING
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 16.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                AssistantSpace.entries.forEach { space ->
+                    val selected = space == currentSpace
+                    Surface(
+                        onClick = { session.setSpace(space) },
+                        shape = RoundedCornerShape(50),
+                        color = if (selected) AccentWash else SurfaceBase,
+                        border = BorderStroke(1.dp, if (selected) Accent else LineSoft),
+                        modifier = Modifier.semantics { role = Role.Button }
+                    ) {
+                        Text(
+                            space.label,
+                            fontSize = 12.5.sp,
+                            color = if (selected) Accent else InkSecondary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (messages.isEmpty()) item {
                     Column(Modifier.padding(top = 8.dp)) {
@@ -244,6 +274,8 @@ fun AssistantSheet(session: AssistantSession, onOpenNote: (String) -> Unit, onOp
                                     "Ask me to unpack concepts, walk through formulas step-by-step, quiz you on this lecture, or generate flashcards."
                                 scope?.learning == true ->
                                     "Your Socratic study tutor across your courses, recorded lectures, concepts, and upcoming exams."
+                                scope?.projectId != null ->
+                                    "Ask where this project stands, what is overdue, or what was decided. I can also tidy its tasks and notes, with Undo."
                                 scope?.noteId != null ->
                                     "Ask about this note, or ask me to change it."
                                 else ->

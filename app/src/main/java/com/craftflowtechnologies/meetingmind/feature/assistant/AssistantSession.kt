@@ -7,6 +7,7 @@ import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantAction
 import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantEngine
 import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantMessage
 import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantScope
+import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantSpace
 import com.craftflowtechnologies.meetingmind.ai.cloud.CloudAi
 import com.craftflowtechnologies.meetingmind.ai.faith.AskSermon
 import com.craftflowtechnologies.meetingmind.ai.live.LiveSessionState
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -36,7 +38,9 @@ class AssistantSession(
     private val noteId: String?,
     private val bridge: EditorBridge?,
     private val libraryLabel: String = "Your library",
-    private val faithLibrary: Boolean = false
+    private val faithLibrary: Boolean = false,
+    /** Set when Zuri is opened from a project page: its tools and scope are that project's. */
+    private val projectId: String? = null
 ) {
     private val _messages = MutableStateFlow<List<AssistantMessage>>(emptyList())
     val messages: StateFlow<List<AssistantMessage>> = _messages.asStateFlow()
@@ -81,9 +85,32 @@ class AssistantSession(
         return AssistantScope(libraryLabel, faithLibrary, libraryLabel, today = today, learning = isLearning)
     }
 
+    /** Changes the space chip: which part of Work, Personal, Faith or Learning Zuri works in. */
+    fun setSpace(space: AssistantSpace) {
+        val current = _scope.value ?: return
+        if (current.space == space) return
+        val next = current.copy(space = space)
+        _scope.value = next
+        // Keep the same host, so pending confirmations and Undo still reach their changes.
+        host?.scope = next
+    }
+
     private suspend fun resolveScope(): AssistantScope {
         val today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy"))
         val isLearningLibrary = libraryLabel.equals("Learning", ignoreCase = true)
+        if (projectId != null) {
+            val project = MeetMindDatabase.getInstance(app).notebookDao().getById(projectId)
+            val confidential = runCatching { JSONObject(project?.propertiesJson ?: "{}").optBoolean("confidential") }.getOrDefault(false)
+            return AssistantScope(
+                title = project?.name?.ifBlank { libraryLabel } ?: libraryLabel,
+                faith = false,
+                kindLabel = "Project",
+                today = today,
+                projectId = projectId,
+                projectConfidential = confidential,
+                space = AssistantSpace.WORK
+            )
+        }
         if (noteId == null) {
             return AssistantScope(libraryLabel, faithLibrary, libraryLabel, today = today, learning = isLearningLibrary)
         }
@@ -124,6 +151,12 @@ class AssistantSession(
         val s = _scope.value
         return when {
             s == null -> emptyList()
+            s.projectId != null -> listOf(
+                AssistantSuggestion("Where does it stand?", "Read this project and tell me where it stands, what is overdue, and what needs a decision."),
+                AssistantSuggestion("Overdue tasks", "List the overdue tasks in this project with their owners."),
+                AssistantSuggestion("Open decisions and risks", "List the open decisions, risks and questions in this project, with their status."),
+                AssistantSuggestion("What was said about…", "Search this project for what was said about ")
+            )
             s.learning && s.noteId != null -> listOf(
                 AssistantSuggestion("Generate 5 flashcards", "Read this lecture note and create 5 high-yield active-recall flashcards using create_flashcards."),
                 AssistantSuggestion("Unpack hardest concepts", "Read this lecture and unpack the hardest concepts and formulas step-by-step with intuition and exam tips."),
@@ -370,6 +403,15 @@ class AssistantSession(
 }
 
 /** The assistant across the whole library, for Faith home, Learning home, and lecture sessions. */
+/** Zuri on a project page: one conversation per project, kept while the app's view model lives. */
+class WorkZuriViewModel(private val app: Application) : AndroidViewModel(app) {
+    private val projectSessions = mutableMapOf<String, AssistantSession>()
+
+    fun forProject(projectId: String): AssistantSession = projectSessions.getOrPut(projectId) {
+        AssistantSession(app, viewModelScope, noteId = null, bridge = null, libraryLabel = "Project", projectId = projectId)
+    }
+}
+
 class LibraryAssistantViewModel(private val app: Application) : AndroidViewModel(app) {
     val faith = AssistantSession(app, viewModelScope, null, null, libraryLabel = "Faith", faithLibrary = true)
     val learning = AssistantSession(app, viewModelScope, null, null, libraryLabel = "Learning", faithLibrary = false)

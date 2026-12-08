@@ -47,7 +47,7 @@ interface EditorBridge {
  */
 class AppAssistantHost(
     private val context: Context,
-    override val scope: AssistantScope,
+    override var scope: AssistantScope,
     private val editor: EditorBridge?
 ) : AssistantHost {
     private val db = MeetMindDatabase.getInstance(context)
@@ -55,10 +55,18 @@ class AppAssistantHost(
     private val learning = com.craftflowtechnologies.meetingmind.core.repository.LearningRepository(db)
     private val tasks = TaskReminders.repository(context)
     private val bible by lazy { ScriptureService.library(context) }
+    private val zuri = ZuriWorkTools(db, notes)
 
-    /** Confirmations waiting for the person, and how to undo what was applied, by action id. */
-    private val pending = mutableMapOf<String, suspend () -> Unit>()
+    /** True for a turn that goes to the cloud model; confidential project data is kept out of those. */
+    private var cloudTurn = false
+
+    /** Confirmations waiting for the person (true when something was applied), and how to undo, by action id. */
+    private val pending = mutableMapOf<String, suspend () -> Boolean>()
     private val undos = mutableMapOf<String, suspend () -> Unit>()
+
+    override suspend fun beginTurn(cloud: Boolean) {
+        cloudTurn = cloud
+    }
 
     override suspend fun outline(): String {
         val blocks = editor?.blocks()?.takeIf { it.isNotEmpty() }
@@ -75,7 +83,7 @@ class AppAssistantHost(
     }
 
     override suspend fun read(call: ToolCall): ToolResult = when (call.tool) {
-        AssistantTool.READ_NOTE -> ToolResult("Read the note", outline())
+        AssistantTool.READ_NOTE -> call.str("note_id")?.let { zuri.readNote(it, cloudTurn) } ?: ToolResult("Read the note", outline())
         AssistantTool.SEARCH_NOTES -> searchNotes(call.str("query").orEmpty())
         AssistantTool.READ_TRANSCRIPT -> readTranscript(call.str("query"))
         AssistantTool.GET_VERSES -> verses(call.str("reference"), call.str("translation"))
@@ -84,15 +92,20 @@ class AppAssistantHost(
         AssistantTool.COMPARE_TRANSLATIONS -> compare(call.str("reference"))
         AssistantTool.ORIGINAL -> original(call.str("reference"))
         AssistantTool.LIST_PRAYER_REQUESTS -> listPrayerRequests()
-        AssistantTool.LIST_TASKS -> listTasks()
         AssistantTool.LIST_UPCOMING_REMINDERS -> listUpcomingReminders()
         AssistantTool.LIST_COURSES -> listCourses()
         AssistantTool.GET_STUDY_CONCEPTS -> getStudyConcepts(call.str("query"))
-        else -> ToolResult("Skipped", "not a read tool", ok = false)
+        else -> zuri.read(call, scope, cloudTurn) ?: ToolResult("Skipped", "not a read tool", ok = false)
     }
 
     override suspend fun write(call: ToolCall): Pair<ToolResult, AssistantAction> {
         val id = "act_" + UUID.randomUUID().toString().take(8)
+        // Project-scoped tasks and notes, and every Work change, go through ChangeApplier (with Undo).
+        zuri.write(call, id, scope)?.let { w ->
+            w.undo?.let { undos[id] = it }
+            w.confirm?.let { pending[id] = it }
+            return w.result to w.action
+        }
         return when (call.tool) {
             AssistantTool.INSERT_BLOCKS -> {
                 val md = call.str("markdown") ?: return fail(id, "insert_blocks needs markdown")
@@ -138,6 +151,7 @@ class AppAssistantHost(
                     val removed = ed.remove(targets)
                     val added = if (replacing) ed.insert(before ?: FIRST, scriptureSafe(MarkdownImport.parse(md!!, ed.noteId, BlockSource.AI), ed)).toSet() else emptySet()
                     undos[id] = { ed.restore(removed, added) }
+                    true
                 }
                 val old = existing.joinToString("\n") { it.content.text.take(200) }
                 ToolResult(
@@ -168,7 +182,7 @@ class AppAssistantHost(
                         personId = person?.id, noteId = scope.noteId, meetingId = scope.meetingId
                     )
                 )
-                if (person != null && scope.noteId != null) tasks.linkNote(scope.noteId, person.id)
+                if (person != null && scope.noteId != null) tasks.linkNote(scope.noteId!!, person.id)
                 undos[id] = { tasks.delete(saved.id) }
                 val when_ = listOfNotNull(due?.toString(), remind?.toLocalTime()?.toString()?.let { "reminder $it" }).joinToString(", ")
                 ToolResult("Created a task", "created task ${saved.id} '$title' $when_") to
@@ -214,7 +228,7 @@ class AppAssistantHost(
                 val cardsArr = call.args.optJSONArray("cards")
                 val topic = call.str("topic")
                 val session = if (scope.noteId != null) {
-                    learning.ensureSessionForNote(scope.noteId, title = scope.title)
+                    learning.ensureSessionForNote(scope.noteId!!, title = scope.title)
                 } else {
                     val existing = db.learningSessionDao().getAllSessions().firstOrNull()?.toDomain()
                     if (existing != null && topic.isNullOrBlank()) {
@@ -264,7 +278,7 @@ class AppAssistantHost(
                 val domain = call.str("domain")?.let { com.craftflowtechnologies.meetingmind.core.learning.SubjectDomain.fromName(it) }
                 val course = if (scope.noteId != null) {
                     learning.createCourseFromNotes(
-                        noteIds = listOf(scope.noteId),
+                        noteIds = listOf(scope.noteId!!),
                         courseName = name,
                         courseCode = code,
                         domain = domain
@@ -305,7 +319,7 @@ class AppAssistantHost(
         }
     }
 
-    suspend fun confirm(actionId: String): Boolean = pending.remove(actionId)?.let { it(); true } ?: false
+    suspend fun confirm(actionId: String): Boolean = pending.remove(actionId)?.invoke() ?: false
     fun discard(actionId: String) { pending.remove(actionId) }
     suspend fun undo(actionId: String): Boolean = undos.remove(actionId)?.let { it(); true } ?: false
 
@@ -313,7 +327,8 @@ class AppAssistantHost(
 
     private suspend fun searchNotes(query: String): ToolResult {
         val fts = BibleStore.ftsQuery(query) ?: return ToolResult("Searched notes", "empty query", ok = false)
-        val hits = runCatching { db.searchDao().notes(fts, 8) }.getOrDefault(emptyList()).filter { it.id != scope.noteId }
+        val hits = runCatching { db.searchDao().notes(fts, 8) }.getOrDefault(emptyList())
+            .filter { it.id != scope.noteId && zuri.cloudMayReadNote(it.id, cloudTurn) }
         val text = hits.joinToString("\n") { h ->
             val date = java.time.Instant.ofEpochMilli(h.updatedAt).atZone(ZoneId.systemDefault()).toLocalDate()
             "\"${h.title.ifBlank { "Untitled" }}\" ($date, ${h.workflow.lowercase()}): ${h.snippet}"
@@ -406,17 +421,6 @@ class AppAssistantHost(
         return ToolResult("Read the prayer list · ${open.size} open", text)
     }
 
-    private suspend fun listTasks(): ToolResult {
-        val open = tasks.openTasks()
-        if (open.isEmpty()) return ToolResult("No open tasks", "no open tasks found")
-        val zone = ZoneId.systemDefault()
-        val lines = open.take(30).joinToString("\n") { t ->
-            val due = t.dueAt?.let { java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }
-            val extra = listOfNotNull(due?.let { "due $it" }, t.kind.name.lowercase()).joinToString(", ")
-            "${t.id}: ${t.title} ($extra)"
-        }
-        return ToolResult("Read ${open.size} open tasks", lines)
-    }
 
     private suspend fun listUpcomingReminders(): ToolResult {
         val scheduled = tasks.upcomingReminders()
@@ -469,7 +473,7 @@ class AppAssistantHost(
 
     private suspend fun getStudyConcepts(query: String?): ToolResult {
         val concepts = if (scope.noteId != null) {
-            val session = db.learningSessionDao().getByNoteId(scope.noteId)
+            val session = db.learningSessionDao().getByNoteId(scope.noteId!!)
             if (session != null) db.learningConceptDao().getBySession(session.id)
             else db.learningConceptDao().getAllActive()
         } else {

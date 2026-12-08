@@ -25,7 +25,7 @@ import org.json.JSONObject
  * once with Undo, replacements and deletions only after the person confirms.
  */
 enum class AssistantTool(val id: String, val kind: Kind, val signature: String, val doc: String) {
-    READ_NOTE("read_note", Kind.READ, "{}", "The open note's blocks, with ids."),
+    READ_NOTE("read_note", Kind.READ, "{\"note_id\": string|null}", "The open note's blocks, with ids. With note_id, the text of any note the person has."),
     SEARCH_NOTES("search_notes", Kind.READ, "{\"query\": string}", "Search the person's other notes; titles and excerpts."),
     READ_TRANSCRIPT("read_transcript", Kind.READ, "{\"query\": string|null}", "Passages of the note's recording with [mm:ss]; the most relevant to query, or an overview when null."),
     GET_VERSES("get_verses", Kind.READ, "{\"reference\": string, \"translation\": string|null}", "The text of a Bible passage from the app's Bible."),
@@ -37,11 +37,11 @@ enum class AssistantTool(val id: String, val kind: Kind, val signature: String, 
     INSERT_SCRIPTURE("insert_scripture", Kind.WRITE, "{\"reference\": string}", "Add a Bible passage block; the app fills in the real text."),
     REPLACE_BLOCKS("replace_blocks", Kind.CONFIRM, "{\"block_ids\": [string], \"markdown\": string}", "Replace blocks with new Markdown. The person confirms first."),
     DELETE_BLOCKS("delete_blocks", Kind.CONFIRM, "{\"block_ids\": [string]}", "Remove blocks. The person confirms first."),
-    LIST_TASKS("list_tasks", Kind.READ, "{}", "Open tasks from the person's task list, with ids, due dates and people."),
+    LIST_TASKS("list_tasks", Kind.READ, "{\"project\": string|null, \"person\": string|null, \"status\": \"open\"|\"done\"|\"all\"|null, \"overdue\": boolean|null}", "Tasks from the person's task list, with ids, due dates and people. Filter by project, person, status or overdue."),
     LIST_UPCOMING_REMINDERS("list_upcoming_reminders", Kind.READ, "{}", "Upcoming scheduled task reminders and due items sorted chronologically."),
-    CREATE_TASK("create_task", Kind.WRITE, "{\"title\": string, \"due\": \"YYYY-MM-DD\"|null, \"remind_at\": \"YYYY-MM-DDTHH:MM\"|null, \"person\": string|null, \"kind\": \"task\"|\"apply\"|\"prayer\"|\"follow_up\"|null}", "Add a task (with an optional reminder)."),
+    CREATE_TASK("create_task", Kind.WRITE, "{\"title\": string, \"due\": \"YYYY-MM-DD\"|null, \"remind_at\": \"YYYY-MM-DDTHH:MM\"|null, \"person\": string|null, \"kind\": \"task\"|\"apply\"|\"prayer\"|\"follow_up\"|null, \"project_id\": string|null}", "Add a task (with an optional reminder). With project_id, the task joins that project."),
     COMPLETE_TASK("complete_task", Kind.WRITE, "{\"task_id\": string}", "Mark an open task (an id from list_tasks) as completed."),
-    CREATE_NOTE("create_note", Kind.WRITE, "{\"title\": string, \"markdown\": string}", "Create a new note."),
+    CREATE_NOTE("create_note", Kind.WRITE, "{\"title\": string, \"markdown\": string, \"project_id\": string|null}", "Create a new note. With project_id, the note is filed in that project."),
     LIST_PRAYER_REQUESTS("list_prayer_requests", Kind.READ, "{}", "The person's open prayer requests from their prayer list, with ids."),
     CREATE_PRAYER_REQUEST("create_prayer_request", Kind.WRITE, "{\"title\": string, \"markdown\": string|null}", "Add a new prayer request to the person's prayer list."),
     MARK_PRAYER_ANSWERED("mark_prayer_answered", Kind.WRITE, "{\"request_id\": string}", "Mark an open prayer request (an id from list_prayer_requests) as answered."),
@@ -49,7 +49,19 @@ enum class AssistantTool(val id: String, val kind: Kind, val signature: String, 
     GET_STUDY_CONCEPTS("get_study_concepts", Kind.READ, "{\"query\": string|null}", "Key concepts, definitions, formulas, exam importance, and mastery states from the open lecture or across study sessions."),
     CREATE_FLASHCARDS("create_flashcards", Kind.WRITE, "{\"cards\": [{\"prompt\": string, \"answer\": string, \"type\": \"RECALL\"|\"WORKED_PROBLEM\"|\"TEACH_BACK\"}], \"topic\": string|null}", "Create active-recall flashcards or practice questions in the open lecture or a topic deck."),
     CREATE_COURSE("create_course", Kind.WRITE, "{\"name\": string, \"code\": string|null, \"domain\": string|null}", "Create a new learning course (and link the open lecture note if any)."),
-    CREATE_EXAM_GOAL("create_exam_goal", Kind.WRITE, "{\"title\": string, \"days_from_now\": string|null, \"target_grade\": string|null}", "Create an upcoming exam goal countdown.");
+    CREATE_EXAM_GOAL("create_exam_goal", Kind.WRITE, "{\"title\": string, \"days_from_now\": string|null, \"target_grade\": string|null}", "Create an upcoming exam goal countdown."),
+
+    // Work: project scope. Reads are free; writes apply at once with Undo (through ChangeApplier);
+    // CONFIRM tools only apply when the person taps the proposal.
+    READ_PROJECT("read_project", Kind.READ, "{}", "The project in view: name, status, counts, open and overdue tasks, owners and next deadline."),
+    LIST_PROJECT_ITEMS("list_project_items", Kind.READ, "{\"kind\": \"DECISION\"|\"RISK\"|\"QUESTION\"|\"REQUIREMENT\"|\"COMMITMENT\"|null}", "Decisions, risks, questions and requirements of the project, each with an id, status and source."),
+    SEARCH_PROJECT("search_project", Kind.READ, "{\"query\": string}", "Notes and items in the project that match the query, with ids and excerpts."),
+    UPDATE_TASK("update_task", Kind.WRITE, "{\"task_id\": string, \"due\": \"YYYY-MM-DD\"|null, \"owner\": string|null, \"title\": string|null, \"project_id\": string|null}", "Reschedule, reassign, rename or move a task. Only the fields given change."),
+    FILE_NOTE("file_note", Kind.WRITE, "{\"note_id\": string, \"project_id\": string}", "File an existing note into a project."),
+    APPEND_TO_NOTE("append_to_note", Kind.WRITE, "{\"note_id\": string, \"markdown\": string}", "Add Markdown to the end of any note."),
+    CLOSE_TASKS("close_tasks", Kind.CONFIRM, "{\"task_ids\": [string], \"reason\": string}", "Mark tasks done. The person taps to apply."),
+    SET_ITEM_STATUS("set_item_status", Kind.CONFIRM, "{\"item_id\": string, \"status\": \"ACTIVE\"|\"SUPERSEDED\"|\"REVERSED\"|\"ANSWERED\"|\"DROPPED\"|\"COMPLETED\"|\"CANCELLED\"|\"CLOSED\", \"reason\": string}", "Set a decision, risk, question or commitment to a new status. The person taps to apply."),
+    MERGE_TASKS("merge_tasks", Kind.CONFIRM, "{\"keep_id\": string, \"merge_ids\": [string]}", "Merge duplicate tasks into one. The person taps to apply.");
 
     enum class Kind { READ, WRITE, CONFIRM }
 
@@ -76,8 +88,49 @@ enum class AssistantTool(val id: String, val kind: Kind, val signature: String, 
                 props.put(name, JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")).put("description", desc))
                 if (req) required.put(name)
             }
+            fun bool(name: String, desc: String) {
+                props.put(name, JSONObject().put("type", "boolean").put("description", desc))
+            }
             when (tool) {
-                READ_NOTE, LIST_PRAYER_REQUESTS, LIST_COURSES, LIST_TASKS, LIST_UPCOMING_REMINDERS -> Unit
+                LIST_PRAYER_REQUESTS, LIST_COURSES, LIST_UPCOMING_REMINDERS -> Unit
+                READ_NOTE -> str("note_id", "Optional id of any note to read; omit for the open note.")
+                LIST_TASKS -> {
+                    str("project", "Optional project id or name.")
+                    str("person", "Optional person name.")
+                    str("status", "Optional: open (default), done, or all.")
+                    bool("overdue", "Optional: true for tasks past their due date only.")
+                }
+                READ_PROJECT -> Unit
+                LIST_PROJECT_ITEMS -> str("kind", "Optional kind: DECISION, RISK, QUESTION, REQUIREMENT or COMMITMENT.")
+                SEARCH_PROJECT -> str("query", "Keywords to search in the project.", req = true)
+                UPDATE_TASK -> {
+                    str("task_id", "Id returned by list_tasks.", req = true)
+                    str("due", "New due date YYYY-MM-DD.")
+                    str("owner", "New owner's name, a person already in the app.")
+                    str("title", "New task title.")
+                    str("project_id", "Project to move the task into.")
+                }
+                FILE_NOTE -> {
+                    str("note_id", "Id of the note to file.", req = true)
+                    str("project_id", "Id of the project to file it in.", req = true)
+                }
+                APPEND_TO_NOTE -> {
+                    str("note_id", "Id of the note to add to.", req = true)
+                    str("markdown", "Markdown to append.", req = true)
+                }
+                CLOSE_TASKS -> {
+                    strArr("task_ids", "Ids of the tasks to mark done.", req = true)
+                    str("reason", "Why they are done, in a few words.", req = true)
+                }
+                SET_ITEM_STATUS -> {
+                    str("item_id", "Id from list_project_items.", req = true)
+                    str("status", "The new status.", req = true)
+                    str("reason", "Why, in a few words.", req = true)
+                }
+                MERGE_TASKS -> {
+                    str("keep_id", "Id of the task to keep.", req = true)
+                    strArr("merge_ids", "Ids of the duplicate tasks to merge into it.", req = true)
+                }
                 SEARCH_NOTES -> str("query", "Keywords to search in the user's other notes.", req = true)
                 READ_TRANSCRIPT -> str("query", "Topic or question to focus on, or omit for an overview.")
                 GET_STUDY_CONCEPTS -> str("query", "Optional topic, concept name, or course filter.")
@@ -106,11 +159,13 @@ enum class AssistantTool(val id: String, val kind: Kind, val signature: String, 
                     str("remind_at", "Optional reminder ISO timestamp YYYY-MM-DDTHH:MM.")
                     str("person", "Optional owner or person involved.")
                     str("kind", "Optional task kind: task, apply, prayer, or follow_up.")
+                    str("project_id", "Optional project id to add the task to.")
                 }
                 COMPLETE_TASK -> str("task_id", "Id returned by list_tasks.", req = true)
                 CREATE_NOTE -> {
                     str("title", "Title for the new note.", req = true)
                     str("markdown", "Body content in clean Markdown.", req = true)
+                    str("project_id", "Optional project id to file the note in.")
                 }
                 CREATE_PRAYER_REQUEST -> {
                     str("title", "Short prayer request title.", req = true)
@@ -191,7 +246,13 @@ data class AssistantScope(
     val sermon: Boolean = false,
     val today: String = "",
     val learning: Boolean = false,
-    val subjectDomain: String? = null
+    val subjectDomain: String? = null,
+    /** The project Zuri works in, when opened from a project page. Enables the project tools. */
+    val projectId: String? = null,
+    /** A confidential project: its turns never reach the cloud model. */
+    val projectConfidential: Boolean = false,
+    /** The space chip: which part of Work, Personal, Faith or Learning Zuri reads and changes. */
+    val space: AssistantSpace = AssistantSpace.EVERYTHING
 )
 
 /** A change the assistant made or proposes, shown as a card under its reply. */
@@ -216,6 +277,8 @@ interface AssistantHost {
     suspend fun outline(): String
     suspend fun read(call: ToolCall): ToolResult
     suspend fun write(call: ToolCall): Pair<ToolResult, AssistantAction>
+    /** Called once per turn, before any tool runs: [cloud] is true when this turn goes to the cloud model. */
+    suspend fun beginTurn(cloud: Boolean) {}
 }
 
 /** [chip] is what the person sees ("Read John 15:1–8"); [text] is what the model gets back. */
@@ -274,6 +337,7 @@ class AssistantEngine(
                 AssistantTool.LIST_PRAYER_REQUESTS, AssistantTool.CREATE_PRAYER_REQUEST, AssistantTool.MARK_PRAYER_ANSWERED -> scope.faith
                 AssistantTool.GET_VERSES, AssistantTool.CROSS_REFERENCES, AssistantTool.COMMENTARY, AssistantTool.COMPARE_TRANSLATIONS, AssistantTool.ORIGINAL -> !scope.learning || scope.faith
                 AssistantTool.LIST_COURSES, AssistantTool.GET_STUDY_CONCEPTS, AssistantTool.CREATE_FLASHCARDS, AssistantTool.CREATE_COURSE, AssistantTool.CREATE_EXAM_GOAL -> scope.learning
+                AssistantTool.READ_PROJECT, AssistantTool.LIST_PROJECT_ITEMS, AssistantTool.SEARCH_PROJECT -> scope.projectId != null
                 else -> true
             }
         }
@@ -395,13 +459,17 @@ class AssistantEngine(
 
         emit(snapshot(text = "", streaming = true))
 
-        val canUseCloud = !forceLocal && transport.refreshConfigured()
+        // A confidential project never goes to the cloud model, whatever the profile says.
+        val canUseCloud = !forceLocal && !scope.projectConfidential && transport.refreshConfigured()
+        host.beginTurn(canUseCloud)
         if (!canUseCloud) {
             val local = localModelProvider?.invoke()
             if (local == null) {
                 emit(
                     snapshot(
-                        text = if (forceLocal) {
+                        text = if (scope.projectConfidential) {
+                            ZuriRules.CONFIDENTIAL_NO_MODEL
+                        } else if (forceLocal) {
                             "This note stays on your device, and no on-device language model is installed yet. Download one in Settings → AI Engine."
                         } else {
                             "No AI model is ready yet. Enable Internet mode or download an on-device model in Settings → AI Engine."
@@ -654,6 +722,11 @@ class AssistantEngine(
         var latestSay = ""
 
         try {
+            // The phone model takes short questions and single changes only.
+            if (!ZuriRules.phoneAcceptsQuestion(message)) {
+                emitSnapshot(ZuriRules.NEEDS_INTERNET, false, true, false)
+                return
+            }
             for (round in 1..localMaxRounds) {
                 val isLast = round == localMaxRounds
                 val prompt = buildString {
@@ -682,6 +755,12 @@ class AssistantEngine(
                     onSay(latestSay)
                 }
                 if (turn.calls.isEmpty() || isLast) break
+                if (!ZuriRules.phoneAcceptsWrites(turn.calls.count { it.tool.kind != AssistantTool.Kind.READ })) {
+                    // Several changes at once need the cloud model. Nothing is applied from this round.
+                    latestSay = ZuriRules.NEEDS_INTERNET
+                    onSay(latestSay)
+                    break
+                }
 
                 val calls = turn.calls.take(4)
                 val stepIds = calls.mapIndexed { idx, c ->
@@ -760,6 +839,15 @@ class AssistantEngine(
         AssistantTool.CREATE_FLASHCARDS -> "Creating flashcards…"
         AssistantTool.CREATE_COURSE -> "Creating course…"
         AssistantTool.CREATE_EXAM_GOAL -> "Setting exam goal…"
+        AssistantTool.READ_PROJECT -> "Reading project…"
+        AssistantTool.LIST_PROJECT_ITEMS -> "Checking decisions and risks…"
+        AssistantTool.SEARCH_PROJECT -> "Searching project…"
+        AssistantTool.UPDATE_TASK -> "Updating task…"
+        AssistantTool.FILE_NOTE -> "Filing note…"
+        AssistantTool.APPEND_TO_NOTE -> "Adding to note…"
+        AssistantTool.CLOSE_TASKS -> "Preparing task closes…"
+        AssistantTool.SET_ITEM_STATUS -> "Preparing status change…"
+        AssistantTool.MERGE_TASKS -> "Preparing merge…"
     }
 
     /**
