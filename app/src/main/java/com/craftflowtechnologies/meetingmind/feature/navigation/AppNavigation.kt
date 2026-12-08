@@ -113,6 +113,9 @@ object Routes {
     const val PROJECT = "project/{projectId}"
     const val WRAP_UP = "wrapup/{meetingId}?compose={compose}"
     const val WORK_SETTINGS = "work_settings"
+    /** The Scheduler: book a meeting from a request. [project] (optional) draws the agenda from that project. */
+    const val SCHEDULER = "scheduler?project={project}"
+    fun schedulerRoute(projectId: String? = null) = "scheduler" + (projectId?.let { "?project=" + android.net.Uri.encode(it) } ?: "")
     /** The Work Inbox: things shared into the app, waiting to be filed. */
     const val WORK_INBOX = "work_inbox"
     /** A document read on the phone (PDF or scan) from the Work Inbox, optionally opened at a page. */
