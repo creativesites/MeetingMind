@@ -75,7 +75,8 @@ class Migration34To35Test {
     @Test
     fun existingActivitiesSurviveWithNoExtras() = runBlocking {
         val db = openMigrated()
-        assertEquals(35, db.openHelper.readableDatabase.version)
+        // The chain now runs on to the current schema (36 adds project_pages); this step must still reach VERSION.
+        assertEquals(MeetMindDatabase.VERSION, db.openHelper.readableDatabase.version)
         val a = db.learningActivityDao().getById("a1")!!.toDomain()
         assertEquals("What does Km tell you?", a.prompt)
         assertEquals(ActivityExtras.NONE, a.extras)

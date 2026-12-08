@@ -138,6 +138,12 @@ object Routes {
     fun workAllRoute(tab: String) = "work_all?tab=$tab"
     fun workPersonRoute(personId: String) = "work_person/$personId"
     fun projectRoute(projectId: String) = "project/$projectId"
+    /** Make a page for a project: who it is for, then the composed page (S8). */
+    const val PROJECT_PAGE_NEW = "project/{projectId}/pages/new"
+    fun projectPageNewRoute(projectId: String) = "project/${android.net.Uri.encode(projectId)}/pages/new"
+    /** One saved page of a project (S8). */
+    const val PROJECT_PAGE = "project/{projectId}/pages/{pageId}"
+    fun projectPageRoute(projectId: String, pageId: String) = "project/${android.net.Uri.encode(projectId)}/pages/${android.net.Uri.encode(pageId)}"
     /** [compose] opens the follow-up composer straight away (Follow-ups to send). */
     fun wrapUpRoute(meetingId: String, compose: Boolean = false) = "wrapup/$meetingId" + if (compose) "?compose=true" else ""
     fun prayRoute(mode: String? = null) = "pray" + (mode?.let { "?mode=$it" } ?: "")

@@ -268,6 +268,10 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
         onModelFinished = { com.craftflowtechnologies.meetingmind.ai.modelmanagement.LlmEngineManager.release() }
     )
     val changeApplier = com.craftflowtechnologies.meetingmind.core.agent.ChangeApplier(database, notes)
+    /** Project pages (S8): saved specs, the live bindings and the composer. */
+    val pages = com.craftflowtechnologies.meetingmind.feature.work.pages.ProjectPageServices(database, workModels) {
+        com.craftflowtechnologies.meetingmind.ai.modelmanagement.LlmEngineManager.release()
+    }
 
     // ---------------------------------------------------------------- inbox (D7)
 

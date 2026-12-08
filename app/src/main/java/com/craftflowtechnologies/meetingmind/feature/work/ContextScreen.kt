@@ -85,6 +85,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import com.craftflowtechnologies.meetingmind.core.work.itemKind
 import com.craftflowtechnologies.meetingmind.core.work.itemStatus
+import com.craftflowtechnologies.meetingmind.feature.work.pages.projectPagesItems
 
 /** What a context page shows beyond the person, organisation or project's own screen. */
 data class ContextState(
@@ -184,7 +185,11 @@ fun ContextScreen(
     /** Opens the Scheduler for this project, so its agenda is drawn from the project's open items. */
     onOpenScheduler: (projectId: String) -> Unit = {},
     /** Opens Plans from the Tidy sheet's Free view. */
-    onOpenPaywall: () -> Unit = {}
+    onOpenPaywall: () -> Unit = {},
+    /** Make a page for this project (S8). */
+    onMakePage: (projectId: String) -> Unit = {},
+    /** Opens one saved page of this project (S8). */
+    onOpenPage: (projectId: String, pageId: String) -> Unit = { _, _ -> }
 ) {
     val paidTidy = DeepSynthesisWorkspace.hasPaidAccess(LocalContext.current)
     val state by remember(type, id) { viewModel.contextState(type, id) }.collectAsState(initial = null)
@@ -502,6 +507,7 @@ fun ContextScreen(
                     ContextTab.OVERVIEW -> {
                         if (type == ContextType.PROJECT) {
                             projectOverviewHeaderItems(id, page, viewModel, fullAccess = paidTidy, onOpenPaywall = onOpenPaywall)
+                            projectPagesItems(id, viewModel, onMakePage = { onMakePage(id) }, onOpenPage = { pageId -> onOpenPage(id, pageId) })
                         }
                         projectOverviewItems(page, actions)
                     }
