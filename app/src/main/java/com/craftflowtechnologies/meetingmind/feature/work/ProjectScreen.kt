@@ -172,6 +172,7 @@ internal fun LazyListScope.projectNotesItems(page: PageData, actions: PageAction
         Row(Modifier.padding(horizontal = MM.space.l).padding(top = MM.space.m), horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
             Pill("● Record", filled = true) { actions.onRecord() }
             Pill("Write a note") { actions.onWriteNote() }
+            actions.onPasteNote?.let { paste -> Pill("Paste notes") { paste() } }
         }
     }
     item(key = "nf-head") { WorkSectionTitle("Notes", if (page.notes.isEmpty()) null else "${page.notes.size}") }

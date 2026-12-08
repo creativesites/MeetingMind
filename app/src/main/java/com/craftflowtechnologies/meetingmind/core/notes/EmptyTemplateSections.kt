@@ -35,6 +35,20 @@ object EmptyTemplateSections {
         return blocks.filter { it.sectionKey !in removable }
     }
 
+    /**
+     * [blocks] without the untouched sections of a written note's template: the note has no recording,
+     * so every section of its template that was never typed into goes. A section the person has typed
+     * in, or any block with words in it, stays. [blocks] itself when none.
+     */
+    fun pruneWritten(blocks: List<NoteBlock>, workflow: RecordingType): List<NoteBlock> {
+        if (blocks.any { it.type == NoteBlockType.RECORDING }) return blocks
+        val removable = Workflows.template(workflow).sections
+            .filter { section -> isUntouched(blocks, section.key, section.title) }
+            .map { it.key }.toSet()
+        if (removable.isEmpty()) return blocks
+        return blocks.filter { it.sectionKey !in removable }
+    }
+
     private fun isUntouched(blocks: List<NoteBlock>, key: String, title: String): Boolean {
         val heading = blocks.firstOrNull { it.sectionKey == key && it.type == NoteBlockType.HEADING_2 && it.content.text == title }
             ?: return false

@@ -241,7 +241,12 @@ class MainActivity : FragmentActivity() {
         })
         val youTube = com.craftflowtechnologies.meetingmind.feature.importing.YouTubeLinks.sharedLink(intent)
         if (youTube == null) {
-            com.craftflowtechnologies.meetingmind.core.work.ShareIn.handleInBackground(applicationContext, intent, shareScope)
+            // Shared text asks which project it goes to first; anything else goes straight to the Inbox.
+            if (com.craftflowtechnologies.meetingmind.core.work.ShareIn.isTextOnly(intent)) {
+                startActivity(com.craftflowtechnologies.meetingmind.feature.work.ShareToProjectActivity.intentFor(this, intent))
+            } else {
+                com.craftflowtechnologies.meetingmind.core.work.ShareIn.handleInBackground(applicationContext, intent, shareScope)
+            }
             return
         }
         com.craftflowtechnologies.meetingmind.feature.importing.YouTubeLinkRequests.offer(youTube)

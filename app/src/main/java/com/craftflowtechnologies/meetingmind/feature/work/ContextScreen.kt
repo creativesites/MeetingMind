@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import com.craftflowtechnologies.meetingmind.BuildConfig
 import com.craftflowtechnologies.meetingmind.ai.assistant.AskScope
@@ -151,6 +152,8 @@ internal class PageActions(
     val onAddTask: (String) -> Unit,
     val onRecord: () -> Unit,
     val onWriteNote: () -> Unit,
+    /** Null when the clipboard holds no text: the "Paste notes" action is not offered then. */
+    val onPasteNote: (() -> Unit)? = null,
     val onAddMember: () -> Unit,
     val onRemoveMember: (String) -> Unit,
     val onToggleMonth: () -> Unit
@@ -213,7 +216,6 @@ fun ContextScreen(
     var removing by remember { mutableStateOf(false) }
     var addingMember by remember { mutableStateOf(false) }
     var recordPicker by remember { mutableStateOf(false) }
-    var writePicker by remember { mutableStateOf(false) }
     var nudging by remember { mutableStateOf<WorkTask?>(null) }
     var editing by remember { mutableStateOf<WorkTask?>(null) }
     var savedFilter by remember { mutableStateOf<SavedFilter?>(null) }
@@ -253,6 +255,8 @@ fun ContextScreen(
             people = orgMembers, person = person, story = story
         )
     }
+    val context = LocalContext.current
+    val clipboard = rememberClipboardText()
     val actions = PageActions(
         onOpenMeeting = onOpenMeeting,
         onOpenNote = onOpenNote,
@@ -263,7 +267,8 @@ fun ContextScreen(
         onNudge = { nudging = it },
         onAddTask = { text -> viewModel.addTask(text, noteId = notes.firstOrNull()?.id) },
         onRecord = { recordPicker = true },
-        onWriteNote = { writePicker = true },
+        onWriteNote = { viewModel.newBlankNote(id, onOpenNote) },
+        onPasteNote = clipboard?.let { { ClipboardPaste.pasteAsNote(context, viewModel, id, onOpenNote) } },
         onAddMember = { addingMember = true },
         onRemoveMember = { pid -> scope.launch { viewModel.context.removeMember(id, pid) } },
         onToggleMonth = { monthOnly = !monthOnly }
@@ -622,7 +627,6 @@ fun ContextScreen(
         },
         onDismiss = { recordPicker = false }
     )
-    if (writePicker) RecordTypeSheet(startsFor(settings.profile), onPick = { t -> writePicker = false; viewModel.newNote(t, id, onOpenNote) }, onDismiss = { writePicker = false })
     nudging?.let { NudgeSheet(it, viewModel) { nudging = null } }
     editing?.let { t ->
         WorkTaskSheet(t, viewModel, onDismiss = { editing = null }, onOpenSource = t.meetingId?.let { m -> { editing = null; onOpenMeeting(m, t.startMs) } })

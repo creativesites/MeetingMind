@@ -31,8 +31,15 @@ object ShareIn {
 
     fun isShare(intent: Intent?): Boolean = intent?.action == Intent.ACTION_SEND || intent?.action == Intent.ACTION_SEND_MULTIPLE
 
-    /** Reads the intent, stores what it carries, and asks the app to open the Inbox. Returns how many items were added. */
-    suspend fun handle(context: Context, intent: Intent): Int = withContext(Dispatchers.IO) {
+    /** A single piece of text with no file attached: it is asked which project to file in first. */
+    fun isTextOnly(intent: Intent?): Boolean = intent?.action == Intent.ACTION_SEND &&
+        intent.type?.startsWith("text/") == true && !intent.hasExtra(Intent.EXTRA_STREAM) && intent.hasExtra(Intent.EXTRA_TEXT)
+
+    /**
+     * Reads the intent, stores what it carries, and asks the app to open the Inbox. With a [projectId]
+     * the items are filed straight into that project instead. Returns how many items were added.
+     */
+    suspend fun handle(context: Context, intent: Intent, projectId: String? = null, projectName: String? = null): Int = withContext(Dispatchers.IO) {
         val streams = mutableListOf<Uri>()
         @Suppress("DEPRECATION")
         when (intent.action) {
@@ -59,9 +66,15 @@ object ShareIn {
             sourceApp = rawSource
         )
         if (parts.isEmpty()) return@withContext 0
-        val added = InboxRepository(MeetMindDatabase.getInstance(context), enqueueRead = { DocumentReading.enqueue(context, it) })
+        val database = MeetMindDatabase.getInstance(context)
+        val added = InboxRepository(database, enqueueRead = { DocumentReading.enqueue(context, it) })
             .add(parts) { copy(context, it) }
-        if (added.isNotEmpty()) DeepLinks.open(DeepLink.Inbox)
+        if (projectId != null) {
+            val filer = InboxFiler(context, database)
+            added.forEach { filer.file(it.id, Filing(FilingAction.NOTE, FilingTarget.PROJECT, projectId, projectName)) }
+        } else if (added.isNotEmpty()) {
+            DeepLinks.open(DeepLink.Inbox)
+        }
         added.size
     }
 

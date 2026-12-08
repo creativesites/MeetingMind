@@ -165,33 +165,11 @@ object BlockEditing {
      * text itself when it is already Markdown, and otherwise plain lines kept as the lines they
      * were (Markdown would run single line breaks together into one paragraph).
      */
-    internal fun markdownSource(pasted: String, clipboardMarkdown: String?): String {
-        val text = pasted.trim('\n', ' ')
-        clipboardMarkdown?.trim()?.takeIf { it.isNotEmpty() }?.let { return com.craftflowtechnologies.meetingmind.core.notes.AiPasteCleanup.clean(it).markdown }
-        val tidied = com.craftflowtechnologies.meetingmind.core.notes.AiPasteCleanup.clean(text).markdown
-        if (com.craftflowtechnologies.meetingmind.core.notes.MarkdownImport.looksLikeMarkdown(text) && !com.craftflowtechnologies.meetingmind.core.notes.AiPasteCleanup.looksLikeAiAnswer(text)) return tidied
-        return keepLines(tidied)
-    }
+    internal fun markdownSource(pasted: String, clipboardMarkdown: String?): String =
+        com.craftflowtechnologies.meetingmind.core.notes.PasteNotes.markdownSource(pasted, clipboardMarkdown)
 
-    /**
-     * Text copied from a rendered page has one line per paragraph or item; Markdown would run
-     * those together. A blank line goes between plain lines — never inside code, tables, lists or quotes.
-     */
-    internal fun keepLines(markdown: String): String {
-        val out = StringBuilder()
-        var fenced = false
-        var previousPlain = false
-        for (line in markdown.lines()) {
-            val t = line.trim()
-            if (t.startsWith("```")) fenced = !fenced
-            val plain = !fenced && t.isNotEmpty() && !t.startsWith("```") && !t.startsWith("|") && !t.startsWith(">") &&
-                !t.startsWith("#") && !Regex("^([-*+]|\\d+[.)])\\s").containsMatchIn(t)
-            if (plain && previousPlain) out.append('\n')
-            out.append(line).append('\n')
-            previousPlain = plain
-        }
-        return out.toString().replace(Regex("\n{3,}"), "\n\n").trim()
-    }
+    /** Text copied from a rendered page keeps its lines; see [com.craftflowtechnologies.meetingmind.core.notes.PasteNotes.keepLines]. */
+    internal fun keepLines(markdown: String): String = com.craftflowtechnologies.meetingmind.core.notes.PasteNotes.keepLines(markdown)
 
     /** Text blocks from [from] to [to] (inclusive) as Markdown blocks; media, recordings and AI text stay as they are. */
     fun combineIntoMarkdown(blocks: List<NoteBlock>, from: Int, to: Int): List<NoteBlock> {
