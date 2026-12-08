@@ -33,6 +33,7 @@ import androidx.lifecycle.lifecycleScope
 import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
 import com.craftflowtechnologies.meetingmind.core.database.NotebookEntity
 import com.craftflowtechnologies.meetingmind.core.ui.mm.PrimaryButton
+import com.craftflowtechnologies.meetingmind.core.ui.mm.SecondaryButton
 import com.craftflowtechnologies.meetingmind.core.work.ShareIn
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
@@ -52,6 +53,17 @@ class ShareToProjectActivity : ComponentActivity() {
         setContent {
             MeetMindTheme(darkTheme = true) {
                 SharePicker(
+                    onSplit = {
+                        val text = shared.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+                        if (text.isNotBlank()) {
+                            com.craftflowtechnologies.meetingmind.feature.work.drop.DropItInHandoff.offer(text)
+                            startActivity(Intent(this, com.craftflowtechnologies.meetingmind.MainActivity::class.java)
+                                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                        } else {
+                            toast("Nothing to split.")
+                        }
+                        finish()
+                    },
                     onSave = { project ->
                         lifecycleScope.launch {
                             val saved = runCatching {
@@ -83,7 +95,7 @@ class ShareToProjectActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SharePicker(onSave: (NotebookEntity?) -> Unit, onDismiss: () -> Unit) {
+private fun SharePicker(onSplit: () -> Unit, onSave: (NotebookEntity?) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val projects by produceState<List<NotebookEntity>>(emptyList(), context) {
         value = runCatching { MeetMindDatabase.getInstance(context).workDao().observeProjects().first() }.getOrDefault(emptyList())
@@ -100,6 +112,11 @@ private fun SharePicker(onSave: (NotebookEntity?) -> Unit, onDismiss: () -> Unit
             ProjectChoice("No project", selected = chosen == null) { chosen = null }
             projects.forEach { p -> ProjectChoice(p.name, selected = chosen?.id == p.id) { chosen = p } }
             PrimaryButton("Save", { onSave(chosen) }, Modifier.fillMaxWidth().padding(horizontal = MM.space.l).padding(top = MM.space.m))
+            SecondaryButton(
+                "Split it into pieces",
+                onSplit,
+                Modifier.fillMaxWidth().padding(horizontal = MM.space.l).padding(top = MM.space.s)
+            )
         }
     }
 }
