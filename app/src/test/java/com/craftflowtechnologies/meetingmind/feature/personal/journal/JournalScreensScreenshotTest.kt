@@ -48,29 +48,48 @@ class JournalScreensScreenshotTest {
         spoken,
         JournalEntry("w1", today.minusDays(1), 2, "Quiet evening", listOf("Tea, a book, and an early night."), mood = JournalMood.OKAY),
         JournalEntry("w2", today.minusDays(3), 1, "Heavy Monday", listOf("Too many meetings. I felt behind all day."), mood = JournalMood.HEAVY),
-        JournalEntry("w3", today.minusDays(9), 1, "Market morning", listOf("Bought mangoes and talked to Kofi for an hour."), mood = JournalMood.LIGHT),
+        JournalEntry("w3", today.minusDays(9), 1, "Market morning", listOf("Bought mangoes and talked to Kofi for an hour."), mood = JournalMood.LIGHT,
+            media = listOf(PageMedia("m_w3", PageMediaKind.PHOTO, "/nowhere.jpg"), PageMedia("v_w3", PageMediaKind.VIDEO, "/nowhere.mp4", durationMs = 12_000))),
         JournalEntry("y1", today.minusYears(1), 1, "A year ago", listOf("First snow on the hills."), mood = JournalMood.LIGHT)
     )
 
-    private fun home(dark: Boolean) {
+    private fun home(dark: Boolean, open: Boolean = false, tab: JournalTab = JournalTab.CONTENTS, day: LocalDate? = null, name: String = "home") {
         val taps = mutableListOf<String>()
         rule.setContent {
             StillFrame(dark) {
                 JournalHomeScreen(
-                    entries = entries, today = today, month = YearMonth.from(today), selectedDay = null, askOn = true, dark = dark,
-                    onBack = {}, onSpeak = { taps += "speak" }, onWrite = { taps += "write" }, onOpen = { taps += it },
-                    onBook = {}, onAsk = {}, onHelpers = {}, onMonth = {}, onSelectDay = {}
+                    entries = entries, shelf = JournalShelf(owner = "Ama"), today = today, open = open, tab = tab, month = YearMonth.from(today),
+                    selectedDay = day, askOn = true, dark = dark, animate = false,
+                    onBack = {}, onOpenBook = { taps += "open:$it" }, onTab = { taps += "tab:${it.name}" },
+                    onSpeak = { taps += "speak" }, onWrite = { taps += "write" }, onOpen = { taps += it },
+                    onShelf = { taps += "shelf" }, onMemory = { taps += "memory" }, onAsk = { taps += "ask" }, onHelpers = {}, onMonth = {}, onSelectDay = {}
                 )
             }
         }
         rule.onNodeWithTag("journal_speak").performClick()
         rule.onNodeWithTag("journal_write").performClick()
-        assertEquals(listOf("speak", "write"), taps)
-        shot("home", dark)
+        assertEquals(listOf("speak", "write"), taps.take(2))
+        if (!open) {
+            rule.onNodeWithTag("journal_cover").performClick()
+            assertEquals("open:true", taps.last())
+        } else if (tab == JournalTab.CONTENTS) {
+            rule.onNodeWithTag("journal_line_w1").performClick()
+            assertEquals("w1", taps.last())
+            rule.onNodeWithTag("journal_tab_ask").performClick()
+            assertEquals("ask", taps.last())
+            rule.onNodeWithTag("journal_tab_calendar").performClick()
+            assertEquals("tab:CALENDAR", taps.last())
+        }
+        shot(name, dark)
     }
 
     @Test fun home_light() = home(false)
     @Test fun home_dark() = home(true)
+    @Test fun home_contents_light() = home(false, open = true, name = "home_contents")
+    @Test fun home_contents_dark() = home(true, open = true, name = "home_contents")
+    @Test fun home_calendar_light() = home(false, open = true, tab = JournalTab.CALENDAR, day = today.minusDays(1), name = "home_calendar")
+    @Test fun home_calendar_dark() = home(true, open = true, tab = JournalTab.CALENDAR, day = today.minusDays(1), name = "home_calendar")
+    @Test fun home_photos_light() = home(false, open = true, tab = JournalTab.PHOTOS, name = "home_photos")
 
     private fun speak(stage: SpeakStage, name: String, dark: Boolean, entry: JournalEntry? = null, steps: Int = 0, failure: String? = null) {
         rule.setContent {

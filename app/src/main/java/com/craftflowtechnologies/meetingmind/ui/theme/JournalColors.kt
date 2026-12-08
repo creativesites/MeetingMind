@@ -65,6 +65,45 @@ object JournalColors {
         chip = Color(0xFFEFE7D8), gold = Color(0xFFF5C86B), onGold = Color(0xFF2A1F0E), danger = Color(0xFFB4473A), isDark = false
     )
 
+    /** A book's cover, top and bottom of its cloth, keyed by cover name. */
+    fun cover(name: String?): Pair<Color, Color> = when (name) {
+        "BLUE_LINEN" -> Color(0xFF3E5C8A) to Color(0xFF27395A)
+        "KRAFT" -> Color(0xFFC39B6A) to Color(0xFF9C7445)
+        "NIGHT_VELVET" -> Color(0xFF3A3354) to Color(0xFF1F1A33)
+        "CLAY" -> Color(0xFFB86A4B) to Color(0xFF8A4630)
+        else -> CoverTop to CoverBottom
+    }
+
+    /** The page colour for a paper (kraft paper is brown). */
+    fun paper(name: String?, dark: Boolean): Color = when {
+        name == "KRAFT" -> if (dark) Color(0xFF3A3024) else Color(0xFFE8D7B9)
+        dark -> Color(0xFF2B2720)
+        else -> Paper
+    }
+
+    /** Sticker ink, keyed by sticker name. */
+    fun sticker(name: String): Color = when (name) {
+        "SUN" -> Color(0xFFF2B33D)
+        "LEAF" -> Color(0xFF5E9E6B)
+        "HEART" -> Color(0xFFD9675A)
+        "RAIN" -> Color(0xFF6C8FC7)
+        "STAR" -> Color(0xFFE8C34F)
+        "TEA" -> Color(0xFFA9774F)
+        "MOON" -> Color(0xFF8C7DB5)
+        else -> Color(0xFFE38FB0)
+    }
+
+    /** Seeds: the packet green, its pale wash, and the soil. */
+    val SeedGreen = Color(0xFF2F6B45)
+    val SeedWash = Color(0xFFDCE8D6)
+    val Soil = Color(0xFF7A5A3C)
+    val Wax = Color(0xFFA8432F)
+    val WaxDeep = Color(0xFF7C2C1E)
+    val Envelope = Color(0xFFEFE3CB)
+    val PressedFlower = Color(0xFFC98AA4)
+    val Polaroid = Color(0xFFFFFDF8)
+    val Shadow = Color(0x40000000)
+
     /** Mood ink: the dot on the calendar, the bar in the year, the circle on a page. Keyed by mood name. */
     fun moodInk(mood: String?, dark: Boolean): Color = when (mood) {
         "HEAVY" -> if (dark) Color(0xFF8FA0D6) else Color(0xFF51618F)

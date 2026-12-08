@@ -24,29 +24,42 @@ data class JournalNav(
     val onBook: () -> Unit,
     val onAsk: () -> Unit,
     val onHelpers: () -> Unit,
-    val onOpenNote: (noteId: String) -> Unit
+    val onOpenNote: (noteId: String) -> Unit,
+    val onShelf: () -> Unit = {},
+    val onMemory: () -> Unit = {}
 )
 
-/** The journal's home: today's page, the month in ink, and the way into the book. */
+/** The journal's home: the book on the desk, opened to its contents, calendar or photos. */
 @Composable
 fun JournalHomeHost(journal: JournalViewModel, nav: JournalNav) {
     val state by journal.state.collectAsStateWithLifecycle()
     val helpers by journal.helpers.collectAsStateWithLifecycle()
     val today = remember { LocalDate.now() }
+    var open by rememberSaveable { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableStateOf(JournalTab.CONTENTS) }
     var month by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
     var day by rememberSaveable { mutableStateOf<String?>(null) }
+    // Closing the book with the system back, before leaving the journal.
+    androidx.activity.compose.BackHandler(enabled = open) { open = false }
     JournalHomeScreen(
-        entries = state.entries,
+        entries = state.entries.filter { it.book == null },
+        shelf = state.shelf,
         today = today,
+        open = open,
+        tab = tab,
         month = YearMonth.parse(month),
         selectedDay = day?.let(LocalDate::parse),
         askOn = helpers?.ask != false,
         dark = MM.colors.isDark,
+        animate = rememberSystemAnimationScale() > 0f,
         onBack = nav.onBack,
+        onOpenBook = { open = it },
+        onTab = { tab = it },
         onSpeak = { nav.onSpeak(JournalPrompts.forDay(today)) },
         onWrite = { nav.onWrite(JournalPrompts.forDay(today)) },
         onOpen = nav.onOpenPage,
-        onBook = nav.onBook,
+        onShelf = nav.onShelf,
+        onMemory = nav.onMemory,
         onAsk = nav.onAsk,
         onHelpers = nav.onHelpers,
         onMonth = { month = it.toString(); day = null },
