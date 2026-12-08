@@ -24,4 +24,6 @@ object SchedulerPalette {
     val BookedBody: Color = Color(0xFF064E3B)
     val BookedBorder: Color = Color(0xFFA7F3D0)
     val OnTime: Color = Color(0xFF15803D)
+    /** Text and fills on the indigo and dark prompt surfaces. */
+    val OnDark: Color = Color(0xFFFFFFFF)
 }

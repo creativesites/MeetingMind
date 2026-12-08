@@ -233,11 +233,11 @@ private fun WeekStrip(s: SchedulerState, onPick: (LocalDate) -> Unit, modifier: 
             ) {
                 Text(
                     d.date.format(dayName).take(3), style = MM.type.caption,
-                    color = (if (selected) Color.White else MM.colors.inkSecondary)
+                    color = (if (selected) SchedulerPalette.OnDark else MM.colors.inkSecondary)
                 )
                 Text(
                     d.date.dayOfMonth.toString(), style = MM.type.bodyStrong,
-                    color = if (selected) Color.White else MM.colors.ink
+                    color = if (selected) SchedulerPalette.OnDark else MM.colors.ink
                 )
                 Text(
                     "•".repeat(minOf(d.eventCount, 4)).ifEmpty { " " }, style = MM.type.caption,
@@ -351,7 +351,7 @@ private fun PromptCard(request: String, onChange: (String) -> Unit, enabled: Boo
             value = request,
             onValueChange = onChange,
             enabled = enabled,
-            textStyle = TextStyle(color = Color.White, fontSize = 14.5.sp, lineHeight = 20.sp),
+            textStyle = TextStyle(color = SchedulerPalette.OnDark, fontSize = 14.5.sp, lineHeight = 20.sp),
             cursorBrush = SolidColor(SchedulerPalette.Amber),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             modifier = Modifier.weight(1f).padding(vertical = 6.dp),
@@ -447,7 +447,7 @@ private fun DraftCard(
                 .background(SchedulerPalette.PromptCard).clickable(onClick = onBook),
             contentAlignment = Alignment.Center
         ) {
-            Text("Book it", style = MM.type.bodyStrong, color = Color.White)
+            Text("Book it", style = MM.type.bodyStrong, color = SchedulerPalette.OnDark)
         }
     }
 }
@@ -483,7 +483,7 @@ private fun BookedCard(b: BookedMeeting, s: SchedulerState, onUndo: () -> Unit) 
             )
         }
         Box(
-            Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(Color.White)
+            Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(SchedulerPalette.OnDark)
                 .border(1.dp, SchedulerPalette.BookedBorder, RoundedCornerShape(22.dp))
                 .clickable(onClick = onUndo).padding(horizontal = 18.dp),
             contentAlignment = Alignment.Center
