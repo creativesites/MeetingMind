@@ -1388,6 +1388,27 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onRecordInto = { noteId, type, title -> navController.navigate(Routes.recordEventRoute(noteId, type, title, null)) },
                 onOpenBrief = { navController.navigate(Routes.brief(it.kind, it.scope.cacheKey.second)) },
                 onOpenScheduler = { projectId -> navController.navigate(Routes.schedulerRoute(projectId)) },
+                onOpenPaywall = { navController.navigate(Routes.paywallRoute(com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger.PREMIUM_ACTION.name)) },
+                onMakePage = { pid -> navController.navigate(Routes.projectPageNewRoute(pid)) },
+                onOpenPage = { pid, pageId -> navController.navigate(Routes.projectPageRoute(pid, pageId)) }
+            )
+        }
+        composable(Routes.PROJECT_PAGE_NEW, arguments = listOf(navArgument("projectId") { type = NavType.StringType })) { entry ->
+            val vm = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController)
+            com.craftflowtechnologies.meetingmind.feature.work.pages.MakePageScreen(
+                projectId = entry.arguments?.getString("projectId").orEmpty(), viewModel = vm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenPage = { page -> navController.navigate(Routes.projectPageRoute(page.projectId, page.id)) { popUpTo(Routes.PROJECT_PAGE_NEW) { inclusive = true } } },
+                onOpenPaywall = { navController.navigate(Routes.paywallRoute(com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger.PREMIUM_ACTION.name)) }
+            )
+        }
+        composable(Routes.PROJECT_PAGE, arguments = listOf(navArgument("projectId") { type = NavType.StringType }, navArgument("pageId") { type = NavType.StringType })) { entry ->
+            val vm = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController)
+            com.craftflowtechnologies.meetingmind.feature.work.pages.ProjectPageScreen(
+                projectId = entry.arguments?.getString("projectId").orEmpty(),
+                pageId = entry.arguments?.getString("pageId").orEmpty(),
+                viewModel = vm,
+                onNavigateBack = { navController.popBackStack() },
                 onOpenPaywall = { navController.navigate(Routes.paywallRoute(com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger.PREMIUM_ACTION.name)) }
             )
         }
