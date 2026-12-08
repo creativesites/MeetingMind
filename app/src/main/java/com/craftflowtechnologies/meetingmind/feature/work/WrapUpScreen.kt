@@ -111,6 +111,7 @@ import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceBase
 import kotlinx.coroutines.launch
+import com.craftflowtechnologies.meetingmind.feature.work.changes.ChangeSetReviewSheet
 
 /** Findings below this confidence wait behind "N more found" (PLAN_PROFESSIONAL.md §1, principle 5). */
 private const val SHOW_CONFIDENCE = 0.5f
@@ -180,6 +181,10 @@ fun WrapUpScreen(
     val project = notebooks.firstOrNull { it.id == note?.notebookId }
     val pendingChanges = changes.filter { it.id !in confirmed }
     val keepCount = tasksAll.size + decisions.size + questions.size
+    val proposedUpdates by viewModel.updates.collectAsState()
+    val updatesApplied by viewModel.updatesApplied.collectAsState()
+    var updatesOpen by remember { mutableStateOf(false) }
+    val updateCount = if (updatesApplied == null) proposedUpdates?.changes?.size ?: 0 else 0
 
     fun finish(confirmAll: Boolean) {
         checkSheet = false
@@ -221,6 +226,7 @@ fun WrapUpScreen(
         theirTasks = theirs,
         questions = questions,
         changes = changes,
+        updates = updateCount,
         confirmedChanges = confirmed,
         unclear = extras.unclear.filter { it.id !in settled },
         more = extras.more,
@@ -254,6 +260,7 @@ fun WrapUpScreen(
         onFollowUp = { composing = true },
         onDone = { attemptDone() },
         onReviewFollowUp = { composing = true },
+        onReviewUpdates = { updatesOpen = true },
         onClose = { onDone(meeting?.noteId) }
     )
 
@@ -292,6 +299,17 @@ fun WrapUpScreen(
     )
     }
     com.craftflowtechnologies.meetingmind.feature.create.CreateHost(createController)
+
+    proposedUpdates?.let { set ->
+        if (updatesOpen) ChangeSetReviewSheet(
+            title = "Zuri suggests ${set.changes.size} ${if (set.changes.size == 1) "update" else "updates"}",
+            set = set,
+            appliedCount = updatesApplied,
+            onApply = { ids -> viewModel.applyUpdates(ids) },
+            onUndo = { viewModel.undoUpdates() },
+            onDismiss = { updatesOpen = false }
+        )
+    }
 
     editing?.let { current ->
         val i = items.firstOrNull { it.id == current.id } ?: current
@@ -359,6 +377,8 @@ fun WrapUpScreen(
 /** What the Wrap-up shows, as plain data, so the layout can be rendered without the database. */
 internal data class WrapUpPage(
     val title: String,
+    /** Keep it moving: updates Zuri proposed and nobody has applied yet. */
+    val updates: Int = 0,
     val eyebrow: String,
     val projectLabel: String,
     val projectName: String?,
@@ -385,6 +405,7 @@ internal data class WrapUpPage(
 /** What the Wrap-up does when the person acts. Each callback is one tap's worth of change. */
 internal class WrapUpActions(
     val onBack: () -> Unit,
+    val onReviewUpdates: () -> Unit = {},
     val onPlay: (Long?) -> Unit,
     val onOpenPerson: (String) -> Unit,
     val onChooseProject: () -> Unit,
@@ -489,6 +510,9 @@ internal fun WrapUpContent(
             }
             page.finished?.let { summary -> item(key = "completion") { WrapUpCompletion(summary) } }
             // Changes: what this recording replaces, to confirm with one tap (D6).
+            if (live && page.updates > 0) {
+                item(key = "updates") { UpdatesCard(page.updates, actions.onReviewUpdates) }
+            }
             if (live && page.changes.isNotEmpty()) {
                 item(key = "h-changes") { SectionHeader("Changes", Icons.Outlined.SwapHoriz, c.accent, page.changes.size) }
                 items(page.changes, key = { "c-" + it.id }) { ch ->
@@ -634,6 +658,22 @@ private fun CountPill(label: String, onClick: () -> Unit) {
         Row(Modifier.padding(horizontal = MM.space.m), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MM.type.secondary.copy(fontWeight = FontWeight.SemiBold), color = c.accent, maxLines = 1)
         }
+    }
+}
+
+/** Keep it moving: "Zuri suggests N updates", opening the review sheet. */
+@Composable
+private fun UpdatesCard(count: Int, onReview: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = MM.space.l, vertical = MM.space.xs)
+            .clip(MM.radius.card).background(MM.colors.accentWash).padding(MM.space.m),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Zuri suggests $count ${if (count == 1) "update" else "updates"}", style = MM.type.body, fontWeight = FontWeight.SemiBold, color = MM.colors.ink)
+            Text("Updates to work you already have. Nothing changes until you apply.", style = MM.type.caption, color = MM.colors.inkSecondary)
+        }
+        TextButton(onClick = onReview) { Text("Review", color = MM.colors.accent) }
     }
 }
 

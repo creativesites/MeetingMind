@@ -453,6 +453,12 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Learn -> navController.navigate(Routes.LEARN) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.PersonalSpace -> navController.navigate(Routes.PERSONAL) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.WeeklyReview -> navController.navigate(Routes.WEEKLY_REVIEW) { launchSingleTop = true }
+            com.craftflowtechnologies.meetingmind.core.notify.DeepLink.FridayWrap -> navController.navigate(Routes.FRIDAY_WRAP) { launchSingleTop = true }
+            // The Friday sweep's notification: the wrap opens, and the project's review sheet comes up over it.
+            is com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Sweep -> {
+                com.craftflowtechnologies.meetingmind.ai.work.PendingSweep.projectId.value = link.projectId
+                navController.navigate(Routes.FRIDAY_WRAP) { launchSingleTop = true }
+            }
             // Prepare opens the sheet on Work, over the space that owns it; the sheet reads the event from the link.
             is com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Prepare -> {
                 com.craftflowtechnologies.meetingmind.core.work.PendingPrepare.event.value = com.craftflowtechnologies.meetingmind.core.work.PulseEvent(
@@ -1266,6 +1272,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenProject = { navController.navigate(Routes.projectRoute(it)) },
                 onOpenAll = { navController.navigate(Routes.workAllRoute(it.name)) },
                 onOpenSettings = { navController.navigate(Routes.WORK_SETTINGS) },
+                onOpenFridayWrap = { navController.navigate(Routes.FRIDAY_WRAP) },
                 onSearch = openSearch,
                 onOpenProcessing = openProcessing,
                 onImport = { navController.navigate(Routes.IMPORT) },
@@ -1289,6 +1296,13 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 viewModel = vm, onNavigateBack = { navController.popBackStack() },
                 onOpenContext = { t, id -> navController.navigate(Routes.context(t, id)) },
                 onOpenBrief = { navController.navigate(Routes.brief(it.kind, it.scope.cacheKey.second)) }
+            )
+        }
+        composable(Routes.FRIDAY_WRAP) {
+            com.craftflowtechnologies.meetingmind.feature.work.FridayWrapScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
+                onOpenPaywall = { navController.navigate(Routes.paywallRoute("PREMIUM_ACTION")) }
             )
         }
         composable(Routes.WORK_INBOX) {

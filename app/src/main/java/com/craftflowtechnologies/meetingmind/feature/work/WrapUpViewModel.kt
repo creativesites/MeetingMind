@@ -7,6 +7,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.createSavedStateHandle
+import com.craftflowtechnologies.meetingmind.ai.automation.AutopilotWorkspace
+import com.craftflowtechnologies.meetingmind.ai.work.ChangeSetStore
+import com.craftflowtechnologies.meetingmind.ai.work.KeepItMoving
+import com.craftflowtechnologies.meetingmind.core.agent.ChangeSet
 import com.craftflowtechnologies.meetingmind.core.work.Direction
 import com.craftflowtechnologies.meetingmind.core.work.Settlement
 import org.json.JSONObject
@@ -33,6 +37,7 @@ import com.craftflowtechnologies.meetingmind.core.work.WorkPeople
 import com.craftflowtechnologies.meetingmind.core.work.WorkPerson
 import com.craftflowtechnologies.meetingmind.core.work.WorkRepository
 import com.craftflowtechnologies.meetingmind.core.work.WorkSettings
+import com.craftflowtechnologies.meetingmind.feature.work.changes.ChangeReviewController
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -130,6 +135,14 @@ class WrapUpViewModel(
     private val _settled = MutableStateFlow<Map<String, Settlement>>(decodeSettled(savedState.get<String>(KEY_SETTLED)))
     val settled: StateFlow<Map<String, com.craftflowtechnologies.meetingmind.core.work.Settlement>> = _settled
 
+    /** Keep it moving (spec §6): the updates Zuri proposed for this meeting, reviewed here and never applied on their own. */
+    private val updateReview = ChangeReviewController(database, notesRepo, ChangeSetStore(application), KeepItMoving.key(meetingId))
+    val updates: StateFlow<ChangeSet?> = updateReview.set
+    val updatesApplied: StateFlow<Int?> = updateReview.appliedCount
+
+    fun applyUpdates(selected: Set<String>) = viewModelScope.launch { runCatching { updateReview.apply(selected) } }
+    fun undoUpdates() = viewModelScope.launch { runCatching { updateReview.undo() } }
+
     private fun dismissedIds() = com.craftflowtechnologies.meetingmind.core.work.WrapUpSignals.dismissed(getApplication(), meetingId)
 
     private suspend fun refreshSignals() {
@@ -161,6 +174,7 @@ class WrapUpViewModel(
     fun refresh() = viewModelScope.launch {
         _findings.value = work.findings(meetingId)
         runCatching { refreshSignals() }
+        runCatching { updateReview.load(allowed = AutopilotWorkspace.isUnlocked(getApplication())) }
         val noteId = database.meetingDao().getMeetingById(meetingId)?.noteId ?: return@launch
         _with.value = database.workDao().peopleIdsFor(noteId).mapNotNull { people.get(it) }.filter { !it.isSelf }.sortedBy { it.name }
     }
