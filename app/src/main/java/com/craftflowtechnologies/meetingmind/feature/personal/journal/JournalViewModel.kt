@@ -218,8 +218,21 @@ class JournalViewModel(
     /** A file the camera, the voice recorder or the doodle pad wrote into the page's folder. */
     fun adopt(noteId: String, file: java.io.File, mime: String, caption: String? = null) = write {
         val a = importer.adopt(noteId, file, mime) ?: return@write
+        if (a.kind == com.craftflowtechnologies.meetingmind.core.model.AttachmentKind.VIDEO && (a.durationMs ?: 0) > MAX_VIDEO_MS) {
+            notes.deleteAttachment(a.id)
+            _notice.value = "Videos up to a minute fit on a page. Try a shorter one."
+            return@write
+        }
         val withCaption = if (caption != null) notes.addAttachment(a.copy(caption = caption)) else a
         appendMediaBlock(noteId, withCaption)
+    }
+
+    /** Saves a doodle as a picture on the page. */
+    fun addDoodle(noteId: String, bitmap: android.graphics.Bitmap) = write {
+        val (file, _) = importer.newCaptureTarget(noteId, "png")
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        val a = importer.adopt(noteId, file, "image/png") ?: return@write
+        appendMediaBlock(noteId, notes.addAttachment(a.copy(caption = PageMedia.DOODLE)))
     }
 
     /** Where the camera or recorder writes, inside the page's own folder. */

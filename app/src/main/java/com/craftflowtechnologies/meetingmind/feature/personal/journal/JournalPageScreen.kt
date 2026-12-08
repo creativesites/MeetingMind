@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.EditNote
@@ -89,12 +90,15 @@ fun JournalPageHost(noteId: String, journal: JournalViewModel, onBack: () -> Uni
         durationMs = if (mine && playback.durationMs > 0) playback.durationMs else entry?.audio?.durationMs ?: 0L
     )
     var sent by rememberSaveable(noteId) { mutableStateOf(listOf<String>()) }
+    val media = rememberPageMediaActions(noteId, journal)
     if (entry == null) {
         Box(Modifier.fillMaxSize().background(JournalColors.ui(MM.colors.isDark).desk))
         return
     }
+    media.Overlays(entry)
     JournalPageScreen(
         entry = entry, transcript = transcript, audio = audio, sentTodos = sent, dark = MM.colors.isDark,
+        voice = media.voiceState, onPlayVoice = media::playVoice, onOpenMedia = media::open, onAdd = media::openSheet,
         onBack = onBack,
         onPlay = {
             val f = file ?: return@JournalPageScreen
@@ -124,7 +128,11 @@ fun JournalPageScreen(
     onSendTodo: (String) -> Unit,
     onAnswer: (String, String) -> Unit,
     onEditInNotes: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    voice: ClipState = ClipState(),
+    onPlayVoice: (PageMedia) -> Unit = {},
+    onOpenMedia: (PageMedia) -> Unit = {},
+    onAdd: (() -> Unit)? = null
 ) {
     val c = JournalColors.ui(dark)
     var exact by rememberSaveable(entry.id) { mutableStateOf(false) }
@@ -134,20 +142,29 @@ fun JournalPageScreen(
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.paper).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(entry.title.ifBlank { entry.date.format(DayLong) }, color = c.paperInk, fontFamily = FrauncesFamily, fontWeight = FontWeight.Medium, fontSize = 26.sp, lineHeight = 32.sp, modifier = Modifier.testTag("journal_page_title"))
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(entry.title.ifBlank { entry.date.format(DayLong) }, color = c.paperInk, fontFamily = FrauncesFamily, fontWeight = FontWeight.Medium, fontSize = 26.sp, lineHeight = 32.sp, modifier = Modifier.weight(1f).testTag("journal_page_title"))
+                    PageStamp(entry.extras, c, Modifier.padding(start = 8.dp))
+                }
                 entry.prompt?.let { Text(it, color = if (c.isDark) c.paperInkSoft else JournalColors.Pencil, fontFamily = CaveatFamily, fontSize = 22.sp) }
                 if (entry.fromVoice && audio.available) AudioRow(audio, c, onPlay)
                 if (entry.fromVoice && transcript.isNotEmpty()) Tabs(exact, c) { exact = it }
                 if (entry.writing) Text("Zuri is writing this page…", color = c.accent, fontFamily = InterFamily, fontSize = 15.sp)
                 val paras = if (exact) listOf(transcript.joinToString(" ")) else entry.paragraphs
-                paras.forEach { p ->
+                paras.forEachIndexed { i, p ->
+                    // Keepsakes are taped in after the first paragraph, as you would in a paper journal.
+                    if (i == 1 && !exact) PageKeepsakes(entry, c, voice, onPlayVoice, onOpenMedia)
                     Text(
                         p, color = c.paperInk, fontFamily = if (entry.hand && !exact) CaveatFamily else FrauncesFamily,
                         fontSize = if (entry.hand && !exact) 22.sp else 17.sp, lineHeight = if (entry.hand && !exact) 26.sp else 27.sp,
                         fontStyle = if (exact) FontStyle.Italic else FontStyle.Normal
                     )
                 }
+                if (paras.size < 2 && !exact) PageKeepsakes(entry, c, voice, onPlayVoice, onOpenMedia)
                 if (entry.byZuri && !exact) Text("Written up by Zuri from what you said.", color = c.paperInkSoft, fontFamily = InterFamily, fontSize = 12.sp)
+                onAdd?.let { add ->
+                    JournalPill("Add to page", c.copy(ink = c.paperInk, line = c.paperRule), "journal_page_add", PillKind.QUIET, Icons.Outlined.AddPhotoAlternate, onClick = add)
+                }
             }
             JournalLabel("How it felt", c)
             MoodChips(entry.mood, entry.suggestedMood, c, "journal_page_mood", onMood)
