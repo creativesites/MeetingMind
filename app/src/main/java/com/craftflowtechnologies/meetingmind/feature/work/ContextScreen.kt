@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import com.craftflowtechnologies.meetingmind.BuildConfig
 import com.craftflowtechnologies.meetingmind.ai.assistant.AskScope
+import com.craftflowtechnologies.meetingmind.ai.synthesis.DeepSynthesisWorkspace
 import com.craftflowtechnologies.meetingmind.core.database.ItemEntity
 import com.craftflowtechnologies.meetingmind.core.model.Note
 import com.craftflowtechnologies.meetingmind.core.model.RecordingType
@@ -179,8 +180,11 @@ fun ContextScreen(
     /** Opens a brief for this page. */
     onOpenBrief: (BriefTarget) -> Unit = {},
     /** Opens the Scheduler for this project, so its agenda is drawn from the project's open items. */
-    onOpenScheduler: (projectId: String) -> Unit = {}
+    onOpenScheduler: (projectId: String) -> Unit = {},
+    /** Opens Plans from the Tidy sheet's Free view. */
+    onOpenPaywall: () -> Unit = {}
 ) {
+    val paidTidy = DeepSynthesisWorkspace.hasPaidAccess(LocalContext.current)
     val state by remember(type, id) { viewModel.contextState(type, id) }.collectAsState(initial = null)
     val pageVm: ContextPageViewModel = composeViewModel()
     val version by viewModel.itemVersion.collectAsState(initial = 0L)
@@ -489,7 +493,12 @@ fun ContextScreen(
 
             if (page != null) {
                 when (tab) {
-                    ContextTab.OVERVIEW -> projectOverviewItems(page, actions)
+                    ContextTab.OVERVIEW -> {
+                        if (type == ContextType.PROJECT) {
+                            projectOverviewHeaderItems(id, page, viewModel, fullAccess = paidTidy, onOpenPaywall = onOpenPaywall)
+                        }
+                        projectOverviewItems(page, actions)
+                    }
                     ContextTab.TIMELINE -> timelineItems(page, actions)
                     ContextTab.NOTES -> projectNotesItems(page, actions)
                     ContextTab.KANBAN -> item(key = "ctx-kanban") {

@@ -1377,7 +1377,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenMeeting = { id, at -> navController.navigate(Routes.meetingDetailRoute(id, at)) },
                 onRecordInto = { noteId, type, title -> navController.navigate(Routes.recordEventRoute(noteId, type, title, null)) },
                 onOpenBrief = { navController.navigate(Routes.brief(it.kind, it.scope.cacheKey.second)) },
-                onOpenScheduler = { projectId -> navController.navigate(Routes.schedulerRoute(projectId)) }
+                onOpenScheduler = { projectId -> navController.navigate(Routes.schedulerRoute(projectId)) },
+                onOpenPaywall = { navController.navigate(Routes.paywallRoute(com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger.PREMIUM_ACTION.name)) }
             )
         }
         composable(Routes.BRIEF, arguments = listOf(navArgument("kind") { type = NavType.StringType }, navArgument("id") { type = NavType.StringType })) { entry ->
