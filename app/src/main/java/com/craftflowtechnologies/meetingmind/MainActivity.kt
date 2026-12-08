@@ -1266,6 +1266,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenCircle = { navController.navigate(Routes.circleDetailRoute(it)) },
                 onOpenCircles = { navController.navigate(Routes.FELLOWSHIP) },
                 onStartCircle = { navController.navigate(Routes.circleCreateRoute("work")) },
+                onOpenScheduler = { navController.navigate(Routes.schedulerRoute()) },
                 onOpenPaywall = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) },
                 onHome = { navigateToPrimary(com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.HOME) },
                 onOpenTaskPage = { navController.navigate(Routes.tasksOpenRoute(taskId = it)) },
@@ -1375,7 +1376,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
                 onOpenMeeting = { id, at -> navController.navigate(Routes.meetingDetailRoute(id, at)) },
                 onRecordInto = { noteId, type, title -> navController.navigate(Routes.recordEventRoute(noteId, type, title, null)) },
-                onOpenBrief = { navController.navigate(Routes.brief(it.kind, it.scope.cacheKey.second)) }
+                onOpenBrief = { navController.navigate(Routes.brief(it.kind, it.scope.cacheKey.second)) },
+                onOpenScheduler = { projectId -> navController.navigate(Routes.schedulerRoute(projectId)) }
             )
         }
         composable(Routes.BRIEF, arguments = listOf(navArgument("kind") { type = NavType.StringType }, navArgument("id") { type = NavType.StringType })) { entry ->
@@ -1420,6 +1422,12 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenPerson = { navController.navigate(Routes.workPersonRoute(it)) },
                 startComposing = entry.arguments?.getBoolean("compose") == true,
                 onStartCircle = { navController.navigate(Routes.circleCreateRoute("work")) }
+            )
+        }
+        composable(Routes.SCHEDULER, arguments = listOf(navArgument("project") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+            com.craftflowtechnologies.meetingmind.feature.calendar.SchedulerScreen(
+                projectId = entry.arguments?.getString("project"),
+                onNavigateBack = { navController.popBackStack() }
             )
         }
         composable(Routes.WORK_SETTINGS) {

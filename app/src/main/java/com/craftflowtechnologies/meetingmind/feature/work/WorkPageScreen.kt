@@ -108,6 +108,7 @@ fun WorkPageScreen(
     onOpenCircle: (String) -> Unit = {},
     onOpenCircles: () -> Unit = {},
     onStartCircle: () -> Unit = {},
+    onOpenScheduler: () -> Unit = {},
     onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger) -> Unit = {},
     /** No longer drawn inside Work (the in-vertical bar replaces it). Kept so existing callers still compile. */
     @Suppress("UNUSED_PARAMETER") onNavigateBottomNav: ((com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination) -> Unit)? = null,
@@ -406,6 +407,7 @@ fun WorkPageScreen(
         WorkMenuAction("Ask about my work") { asking = true },
         WorkMenuAction("Weekly review", onClick = onOpenWeeklyReview),
         WorkMenuAction("Autopilot · Pro") { showAutopilotSheet = true },
+        WorkMenuAction("Calendar", onClick = onOpenScheduler),
         WorkMenuAction("Team circles", onClick = onOpenCircles),
         WorkMenuAction("Work settings", onClick = onOpenSettings),
         WorkMenuAction("What Work does") { showWhatWork = true }
@@ -417,6 +419,7 @@ fun WorkPageScreen(
             onTasks = { page.select(WorkSegment.TASKS) },
             onWeeklyReview = onOpenWeeklyReview,
             onAutopilot = { showAutopilotSheet = true },
+            onCalendar = onOpenScheduler,
             onCircles = onOpenCircles,
             onSettings = onOpenSettings,
             onWhatWork = { showWhatWork = true }
@@ -558,6 +561,7 @@ internal fun workMenuSection(
     onTasks: () -> Unit,
     onWeeklyReview: () -> Unit,
     onAutopilot: () -> Unit,
+    onCalendar: () -> Unit,
     onCircles: () -> Unit,
     onSettings: () -> Unit,
     onWhatWork: () -> Unit
@@ -571,6 +575,7 @@ internal fun workMenuSection(
             row("work.tasks", "Tasks", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.TASKS, onTasks),
             row("work.review", "Weekly review", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.REVIEW, onWeeklyReview),
             row("work.autopilot", "Autopilot", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.PLAN, onAutopilot, "Drafts after each recording · Pro"),
+            row("work.calendar", "Calendar", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.PLAN, onCalendar, "Book a meeting in your calendar, with an agenda from a project"),
             row("work.circles", "Team circles", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.CIRCLES, onCircles),
             row("work.settings", "Work settings", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.SETTINGS, onSettings, "Profile, words, rhythm, privacy"),
             row("work.about", "What Work does", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.PULSE, onWhatWork)

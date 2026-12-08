@@ -177,7 +177,9 @@ fun ContextScreen(
     onOpenMeeting: (String, Long?) -> Unit,
     onRecordInto: (noteId: String, type: RecordingType, title: String) -> Unit,
     /** Opens a brief for this page. */
-    onOpenBrief: (BriefTarget) -> Unit = {}
+    onOpenBrief: (BriefTarget) -> Unit = {},
+    /** Opens the Scheduler for this project, so its agenda is drawn from the project's open items. */
+    onOpenScheduler: (projectId: String) -> Unit = {}
 ) {
     val state by remember(type, id) { viewModel.contextState(type, id) }.collectAsState(initial = null)
     val pageVm: ContextPageViewModel = composeViewModel()
@@ -293,6 +295,7 @@ fun ContextScreen(
                                         DropdownMenuItem(text = { Text("Mark $s") }, onClick = { menu = false; project?.let { viewModel.updateProject(it, status = s) } })
                                     }
                                     DropdownMenuItem(text = { Text("Project details") }, onClick = { menu = false; detailsOpen = true })
+                                    DropdownMenuItem(text = { Text("Book a meeting") }, onClick = { menu = false; onOpenScheduler(id) })
                                 }
                                 ContextType.PERSON -> {
                                     DropdownMenuItem(text = { Text("Email or phone") }, onClick = { menu = false; contactOpen = true })
