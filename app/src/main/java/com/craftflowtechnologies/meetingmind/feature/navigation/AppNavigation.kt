@@ -132,6 +132,8 @@ object Routes {
     const val CONTEXT = "context/{type}/{id}"
     /** An Intelligence Brief: [kind] is a BriefKind name, and the id is the meeting, organisation, project or person ("-" for the weekly one). */
     const val WEEKLY_REVIEW = "work/review"
+    /** The Friday wrap (Insights): the week's numbers and the Friday sweep. */
+    const val FRIDAY_WRAP = "work/friday"
     const val BRIEF = "brief/{kind}/{id}"
     fun brief(kind: com.craftflowtechnologies.meetingmind.core.work.BriefKind, id: String = "-") = "brief/${kind.name}/${android.net.Uri.encode(id)}"
     fun context(type: com.craftflowtechnologies.meetingmind.core.work.ContextType, id: String) = "context/${type.name}/$id"

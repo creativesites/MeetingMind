@@ -110,6 +110,7 @@ fun WorkPageScreen(
     onOpenBrief: (BriefTarget) -> Unit = {},
     onOpenInbox: () -> Unit = {},
     onOpenWeeklyReview: () -> Unit = {},
+    onOpenFridayWrap: () -> Unit = {},
     onOpenPerson: (String) -> Unit = {},
     onOpenProcessing: (String) -> Unit = {},
     onOpenCircle: (String) -> Unit = {},
@@ -430,6 +431,7 @@ fun WorkPageScreen(
     val moreActions = listOf(
         WorkMenuAction("Ask about my work") { asking = true },
         WorkMenuAction("Weekly review", onClick = onOpenWeeklyReview),
+        WorkMenuAction("Friday wrap", onClick = onOpenFridayWrap),
         WorkMenuAction("Autopilot · Pro") { showAutopilotSheet = true },
         WorkMenuAction("Calendar", onClick = onOpenScheduler),
         WorkMenuAction("Team circles", onClick = onOpenCircles),
