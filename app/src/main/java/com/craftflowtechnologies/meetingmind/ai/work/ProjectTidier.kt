@@ -123,10 +123,13 @@ class ProjectTidier(
                     createdAt = i.createdAt
                 )
             }
-        // Unfiled notes only: a note already in a notebook (another project, or a Personal notebook) stays
-        // where the person put it. Private notes never.
+        // Unfiled notes only: no notebook, or the default "My Notes" every new note lands in. A note the person
+        // put in another project or notebook stays where it is. Private notes never.
         val unfiled = database.noteDao().getAll()
-            .filter { it.deletedAt == null && !it.isPrivate && it.notebookId == null }
+            .filter {
+                it.deletedAt == null && !it.isPrivate &&
+                    (it.notebookId == null || it.notebookId == MeetMindDatabase.DEFAULT_NOTEBOOK_ID)
+            }
             .map { TidyNote(it.id, it.title, it.plainText) }
         TidyInput(
             now = now,
