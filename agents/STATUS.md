@@ -3,6 +3,7 @@
 Updated: 2026-12-03. **Shipping branch: `main`** (fast-forwarded from `ccr-193c8c6b-bozoxb`; head: see `git log -1`). Version 53 (`1.0-v53`), Room schema 35.
 
 ## Work agent (plan only, 2026-12-08)
+- **Design canvas for review:** "MeetingMind — Agents, Work and Scheduler redesign" (artifact `4a86c504-667a-4904-b765-39e5550970c2`): Zuri everywhere plus a specialist per space, Drop it in, paste-first notes, Work home skyline and Bytes, project page, Tidy up, Make a page, Friday wrap, Scheduler. Cloud first; heavy agent work is Pro. Awaiting founder approval; supersedes §8 of the plan where they differ.
 - Plan in `docs/planning/WORK_AGENT_PLAN_2026-12-08.md`: Ask and act, Tidy this project, project pages from a component library, keep tasks moving. Awaiting founder decisions (§8).
 - **Known issue (W0):** "Write a note" opens "What are you recording?" and creates a templated note; pasting notes from ChatGPT or Claude should be the easy path. Fix in plan §7.
 
