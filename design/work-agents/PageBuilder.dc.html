@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Make a page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+@keyframes drop{from{opacity:0;transform:translateY(-14px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.drop{animation:drop .45s cubic-bezier(.2,.8,.2,1) both}.grow{transform-origin:50% 100%;animation:grow .8s cubic-bezier(.2,.8,.2,1) both}
+</style>
+</helmet>
+<div style="width: 390px; height: 1200px; box-sizing: border-box; background: #F6F6FA; font-family: Inter, system-ui, sans-serif; color: #111114; display: flex; flex-direction: column; gap: 14px; padding: 18px 16px">
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <span style="font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #4338CA">ATLAS REDESIGN · MAKE A PAGE</span>
+    <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 26px; line-height: 1.15; font-weight: 700">Who is it for?</span>
+    <span style="font-size: 14px; line-height: 1.5; color: #44444F">I pick the parts and write the words. The numbers come from your data and stay live.</span>
+  </div>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap">
+    <sc-for list="{{auds}}" as="a" hint-placeholder-count="4">
+      <button onClick="{{a.pick}}" style="height: 44px; padding: 0 16px; border-radius: 22px; border: {{a.border}}; background: {{a.bg}}; color: {{a.fg}}; font-size: 14px; font-weight: 700">{{a.label}}</button>
+    </sc-for>
+  </div>
+
+  <sc-if value="{{none}}" hint-placeholder-val="{{ true }}">
+    <div style="border: 2px dashed #C9C9D6; border-radius: 22px; height: 300px; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; font-size: 14.5px; line-height: 1.5; color: #6B6B78">Pick who it's for and watch the page build itself.</div>
+  </sc-if>
+
+  <sc-if value="{{some}}" hint-placeholder-val="{{ false }}">
+    <div style="background: #FFFFFF; border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 8px 30px rgba(17,17,39,.08)">
+      <sc-for list="{{parts}}" as="p" hint-placeholder-count="5">
+        <div class="drop" style="animation-delay: {{p.d}}; display: flex; flex-direction: column; gap: 8px; border-radius: 16px; padding: 12px; background: {{p.bg}}; position: relative">
+          <span style="position: absolute; right: 10px; top: 10px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.06em; color: {{p.badgeFg}}">{{p.badge}}</span>
+          <sc-if value="{{p.isHeader}}" hint-placeholder-val="{{ false }}">
+            <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 22px; font-weight: 700">{{p.title}}</span>
+            <span style="font-size: 13px; color: #3F3F4A">{{p.text}}</span>
+          </sc-if>
+          <sc-if value="{{p.isTiles}}" hint-placeholder-val="{{ false }}">
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+              <div style="background: #FFFFFF; border-radius: 12px; padding: 10px; display: flex; flex-direction: column"><b style="font-size: 22px">62%</b><span style="font-size: 11.5px; color: #6B6B78">done</span></div>
+              <div style="background: #FFFFFF; border-radius: 12px; padding: 10px; display: flex; flex-direction: column"><b style="font-size: 22px; color: #B91C1C">1</b><span style="font-size: 11.5px; color: #6B6B78">high risk</span></div>
+              <div style="background: #FFFFFF; border-radius: 12px; padding: 10px; display: flex; flex-direction: column"><b style="font-size: 22px">5 d</b><span style="font-size: 11.5px; color: #6B6B78">to cut-over</span></div>
+            </div>
+          </sc-if>
+          <sc-if value="{{p.isChart}}" hint-placeholder-val="{{ false }}">
+            <b style="font-size: 14px">{{p.title}}</b>
+            <div style="display: flex; gap: 8px; align-items: flex-end; height: 80px">
+              <span class="grow" style="flex: 1; height: 20px; border-radius: 6px; background: #C7C7F0"></span>
+              <span class="grow" style="flex: 1; height: 34px; border-radius: 6px; background: #A5B4FC; animation-delay: .1s"></span>
+              <span class="grow" style="flex: 1; height: 52px; border-radius: 6px; background: #818CF8; animation-delay: .2s"></span>
+              <span class="grow" style="flex: 1; height: 74px; border-radius: 6px; background: #4F46E5; animation-delay: .3s"></span>
+            </div>
+            <span style="font-size: 12px; color: #6B6B78">{{p.text}}</span>
+          </sc-if>
+          <sc-if value="{{p.isText}}" hint-placeholder-val="{{ false }}">
+            <b style="font-size: 14px">{{p.title}}</b>
+            <span style="font-size: 13.5px; line-height: 1.5; color: #2A2A33">{{p.text}}</span>
+          </sc-if>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #5B5B66">ADD A PART</span>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap">
+        <span style="font-size: 12.5px; font-weight: 700; background: #FFFFFF; border: 1px solid #E6E6EC; border-radius: 12px; padding: 7px 11px">Chart</span>
+        <span style="font-size: 12.5px; font-weight: 700; background: #FFFFFF; border: 1px solid #E6E6EC; border-radius: 12px; padding: 7px 11px">Metric tiles</span>
+        <span style="font-size: 12.5px; font-weight: 700; background: #FFFFFF; border: 1px solid #E6E6EC; border-radius: 12px; padding: 7px 11px">Task list</span>
+        <span style="font-size: 12.5px; font-weight: 700; background: #FFFFFF; border: 1px solid #E6E6EC; border-radius: 12px; padding: 7px 11px">Decision log</span>
+        <span style="font-size: 12.5px; font-weight: 700; background: #FFFFFF; border: 1px solid #E6E6EC; border-radius: 12px; padding: 7px 11px">Risks</span>
+        <span style="font-size: 12.5px; font-weight: 700; background: #FFFFFF; border: 1px solid #E6E6EC; border-radius: 12px; padding: 7px 11px">Timeline</span>
+        <span style="font-size: 12.5px; font-weight: 700; background: #FFFFFF; border: 1px solid #E6E6EC; border-radius: 12px; padding: 7px 11px">People</span>
+        <span style="font-size: 12.5px; font-weight: 700; background: #FFFFFF; border: 1px solid #E6E6EC; border-radius: 12px; padding: 7px 11px">Quote</span>
+        <span style="font-size: 12.5px; font-weight: 700; background: #FFFFFF; border: 1px solid #E6E6EC; border-radius: 12px; padding: 7px 11px">Table</span>
+        <span style="font-size: 12.5px; font-weight: 700; background: #FFFFFF; border: 1px solid #E6E6EC; border-radius: 12px; padding: 7px 11px">Text</span>
+      </div>
+      <span style="font-size: 12.5px; line-height: 1.5; color: #6B6B78">Hold a part to move it; tap a chart to switch bar, line or donut. None of that uses AI.</span>
+    </div>
+    <div style="display: flex; gap: 8px">
+      <button style="flex: 1; height: 50px; border-radius: 25px; border: 0; background: #111127; color: #FFFFFF; font-size: 14.5px; font-weight: 800">Save page</button>
+      <button style="flex: 1; height: 50px; border-radius: 25px; border: 1px solid #E6E6EC; background: #FFFFFF; font-size: 14.5px; font-weight: 700">Share as PDF</button>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1200}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { a: -1 }; }
+  renderVals() {
+    const H = (title, text) => ({ type: 'header', title, text, badge: 'BY ZURI', bg: '#EEF0FF' });
+    const T = () => ({ type: 'tiles', badge: 'LIVE', bg: '#F7F7FA' });
+    const C = (title, text) => ({ type: 'chart', title, text, badge: 'LIVE', bg: '#F7F7FA' });
+    const X = (title, text, live) => ({ type: 'text', title, text, badge: live ? 'LIVE' : 'BY ZURI, CITED', bg: live ? '#F7F7FA' : '#FFF7E8' });
+    const L = [
+      { label: 'Me', parts: [H('Atlas · my view', 'What I owe, what’s late, what’s next'), X('My open tasks', 'Book the cut-over window · Mon', true), X('Waiting on others', 'Priya: load-test fix · Sam: rollback script', true), C('My week', 'Tasks I closed per day')] },
+      { label: 'The team', parts: [H('Atlas · team board', 'Cut-over Sunday 13 Dec'), T(), C('Done per week', 'Done tasks per week, last 4 weeks'), X('Who’s carrying what', 'Sam 5 open (1 late) · Priya 3 · Amara 1', true), X('Decisions this week', 'v1 endpoints stay 90 days · three pricing tiers', true)] },
+      { label: 'The client', parts: [H('Atlas · update for Acme', 'Week of 7 December'), X('Where it stands', 'Migration is on plan for Sunday. We’re tuning one endpoint’s speed before go-live.', false), C('Progress', 'Milestones reached, last 4 weeks'), X('What we need from you', 'A decision on the legacy plan by Friday', false)] },
+      { label: 'The board', parts: [H('Atlas · board status', 'On track · 62% · cut-over in 5 days'), T(), C('Done against scope', 'Scope grew by 7 tasks; done rose to 14'), X('Risks', 'Auth endpoint speed under load (high) · owner Priya', true), X('Ask of the board', 'None this month.', false)] }
+    ];
+    const a = this.state.a;
+    const auds = L.map((l, i) => ({ label: l.label, pick: () => this.setState({ a: i }),
+      bg: i === a ? '#4F46E5' : '#FFFFFF', fg: i === a ? '#FFFFFF' : '#111114', border: i === a ? '0' : '1px solid #E6E6EC' }));
+    const parts = a < 0 ? [] : L[a].parts.map((p, i) => Object.assign({}, p, {
+      d: (i * 0.22) + 's', isHeader: p.type === 'header', isTiles: p.type === 'tiles', isChart: p.type === 'chart', isText: p.type === 'text',
+      badgeFg: p.badge === 'LIVE' ? '#15803D' : '#92400E'
+    }));
+    return { auds, parts, none: a < 0, some: a >= 0 };
+  }
+}
+</script>
+</body>
+</html>

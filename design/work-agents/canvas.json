@@ -1,0 +1,150 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-08T21:28:05Z"
+ },
+ "title": "MeetingMind — Agents, Work and Scheduler redesign",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 2900,
+   "title": "The plan: agents everywhere, Work that moves"
+  },
+  "Agent.dc.html": {
+   "x": 0,
+   "y": 3380,
+   "w": 390,
+   "h": 1180,
+   "title": "Zuri, everywhere · ask and it acts (tap a suggestion)",
+   "is_interactive": true
+  },
+  "DropZone.dc.html": {
+   "x": 470,
+   "y": 3380,
+   "w": 390,
+   "h": 1180,
+   "title": "Drop it in · paste from Claude or ChatGPT, Zuri files it (tap Paste)",
+   "is_interactive": true
+  },
+  "PasteNote.dc.html": {
+   "x": 940,
+   "y": 3380,
+   "w": 390,
+   "h": 1180,
+   "title": "Write a note · no template gate"
+  },
+  "SpaceAgents.dc.html": {
+   "x": 1410,
+   "y": 3380,
+   "w": 1280,
+   "h": 1180,
+   "title": "One companion, four specialists · what each can do, and on which plan"
+  },
+  "WorkHome.dc.html": {
+   "x": 0,
+   "y": 4920,
+   "w": 390,
+   "h": 1360,
+   "title": "Work home · the skyline, Bytes and your momentum",
+   "is_interactive": true
+  },
+  "Bytes.dc.html": {
+   "x": 470,
+   "y": 4920,
+   "w": 390,
+   "h": 844,
+   "title": "Bytes · what you need to know, one tap each (tap to go on)",
+   "is_interactive": true
+  },
+  "Insights.dc.html": {
+   "x": 940,
+   "y": 4920,
+   "w": 390,
+   "h": 1480,
+   "title": "Your week in Work · Friday wrap"
+  },
+  "Project.dc.html": {
+   "x": 0,
+   "y": 6920,
+   "w": 390,
+   "h": 1680,
+   "title": "A project · the building grows as work gets done"
+  },
+  "Tidy.dc.html": {
+   "x": 470,
+   "y": 6920,
+   "w": 390,
+   "h": 1340,
+   "title": "Tidy up · Zuri reads it all, you tap Apply (tap Tidy up)",
+   "is_interactive": true
+  },
+  "PageBuilder.dc.html": {
+   "x": 940,
+   "y": 6920,
+   "w": 390,
+   "h": 1200,
+   "title": "Make a page · built from the component library (pick who it's for)",
+   "is_interactive": true
+  },
+  "Scheduler.dc.html": {
+   "x": 0,
+   "y": 9120,
+   "w": 390,
+   "h": 1300,
+   "title": "Schedule a meeting · say it, Zuri finds the time (tap a slot)",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Agent.dc.html",
+  "DropZone.dc.html",
+  "PasteNote.dc.html",
+  "SpaceAgents.dc.html",
+  "WorkHome.dc.html",
+  "Bytes.dc.html",
+  "Insights.dc.html",
+  "Project.dc.html",
+  "Tidy.dc.html",
+  "PageBuilder.dc.html",
+  "Scheduler.dc.html"
+ ],
+ "notes": {
+  "row1": {
+   "x": 0,
+   "y": 3100,
+   "text": "Zuri, everywhere: ask, drop, write",
+   "kind": "title1",
+   "maxW": 2690
+  },
+  "row2": {
+   "x": 0,
+   "y": 4640,
+   "text": "Work home: see everything move",
+   "kind": "title1",
+   "maxW": 1330
+  },
+  "row3": {
+   "x": 0,
+   "y": 6640,
+   "text": "Projects: tidy, pages, progress",
+   "kind": "title1",
+   "maxW": 1330
+  },
+  "row4": {
+   "x": 0,
+   "y": 8840,
+   "text": "Scheduler",
+   "kind": "title1",
+   "maxW": 390
+  }
+ },
+ "designSystems": []
+}

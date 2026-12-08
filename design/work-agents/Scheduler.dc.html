@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Schedule a meeting</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(245,184,75,.55)}50%{box-shadow:0 0 0 8px rgba(245,184,75,0)}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.1)}100%{transform:scale(1);opacity:1}}
+.pulse{animation:pulse 1.6s ease-out infinite}.rise{animation:rise .35s ease-out both}.pop{animation:pop .5s ease-out both}
+</style>
+</helmet>
+<div style="width: 390px; height: 1300px; box-sizing: border-box; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #111114; display: flex; flex-direction: column">
+  <div style="padding: 20px 18px 14px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 28px; font-weight: 700">Calendar</span>
+      <span style="font-size: 13px; font-weight: 700; color: #4F46E5">December</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{week}}" as="d" hint-placeholder-count="7">
+        <div style="border-radius: 16px; padding: 8px 0; background: {{d.bg}}; color: {{d.fg}}; display: flex; flex-direction: column; align-items: center; gap: 3px">
+          <span style="font-size: 11px; font-weight: 700; opacity: .8">{{d.n}}</span>
+          <b style="font-size: 16px">{{d.date}}</b>
+          <span style="font-size: 9px; letter-spacing: 1px; color: {{d.dots}}">{{d.load}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="margin: 0 18px; position: relative; height: 380px; border-radius: 22px; background: #F7F7FA; overflow: hidden">
+    <sc-for list="{{hours}}" as="h" hint-placeholder-count="9">
+      <div style="position: absolute; left: 0; right: 0; top: {{h.top}}; height: 1px; background: #E6E6EC"></div>
+      <span style="position: absolute; left: 10px; top: {{h.labelTop}}; font-size: 10.5px; color: #8A8A99">{{h.label}}</span>
+    </sc-for>
+    <sc-for list="{{blocks}}" as="b" hint-placeholder-count="4">
+      <div style="position: absolute; left: 50px; right: 12px; top: {{b.top}}; height: {{b.h}}; border-radius: 12px; background: {{b.bg}}; color: {{b.fg}}; border: {{b.border}}; box-sizing: border-box; padding: 6px 10px; display: flex; flex-direction: column; justify-content: center">
+        <b style="font-size: 12.5px">{{b.title}}</b>
+        <span style="font-size: 11px; opacity: .85">{{b.meta}}</span>
+      </div>
+    </sc-for>
+    <sc-if value="{{hasPick}}" hint-placeholder-val="{{ false }}">
+      <div class="pulse" style="position: absolute; left: 50px; right: 12px; top: {{pickTop}}; height: 40px; border-radius: 12px; background: #F5B84B; color: #2A1B05; box-sizing: border-box; padding: 6px 10px; display: flex; flex-direction: column; justify-content: center">
+        <b style="font-size: 12.5px">Design sync · Thandi</b><span style="font-size: 11px">{{pickTime}} · 30 min</span>
+      </div>
+    </sc-if>
+  </div>
+
+  <div style="padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; gap: 10px; align-items: center; background: #111127; color: #FFFFFF; border-radius: 22px; padding: 12px 14px">
+      <span style="width: 36px; height: 36px; border-radius: 18px; flex: none; background: radial-gradient(circle at 35% 30%, #FFE2A8, #F5B84B 60%, #D98E1F)" aria-hidden="true"></span>
+      <span style="flex: 1; font-size: 14.5px; line-height: 1.4">“Design sync with Thandi this week, 30 minutes”</span>
+    </div>
+
+    <sc-if value="{{notBooked}}" hint-placeholder-val="{{ true }}">
+      <span style="font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #5B5B66">TIMES THAT WORK</span>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <sc-for list="{{slots}}" as="s" hint-placeholder-count="3">
+          <button onClick="{{s.pick}}" style="text-align: left; display: flex; gap: 12px; align-items: center; border: {{s.border}}; background: {{s.bg}}; border-radius: 16px; padding: 12px 14px">
+            <b style="font-size: 15px; width: 104px; color: #111114">{{s.when}}</b>
+            <span style="flex: 1; font-size: 13px; color: #5B5B66">{{s.why}}</span>
+          </button>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{showDraft}}" hint-placeholder-val="{{ false }}">
+      <div class="rise" style="border: 1px solid #E6E6EC; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+        <b style="font-size: 17px">Design sync · {{pickTime}}</b>
+        <span style="font-size: 13px; color: #5B5B66">30 min · Google Meet · Thandi Moyo · Atlas redesign</span>
+        <span style="font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: #4338CA">AGENDA · FROM ATLAS'S OPEN ITEMS</span>
+        <span style="font-size: 14px; line-height: 1.6; color: #2A2A33">1. Legacy plan: decide (open 9 days)<br>2. Q1 numbers for the pricing page<br>3. Mock-ups for the upgrade screen</span>
+        <div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+          <span style="display: flex; justify-content: space-between">Record when it starts <b style="color: #15803D">On</b></span>
+          <span style="display: flex; justify-content: space-between">Brief me 10 minutes before <b style="color: #15803D">On</b></span>
+          <span style="display: flex; justify-content: space-between">Send Thandi the agenda <b style="color: #15803D">On</b></span>
+        </div>
+        <button onClick="{{book}}" style="height: 52px; border-radius: 26px; border: 0; background: #111127; color: #FFFFFF; font-size: 15.5px; font-weight: 800">Book it</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{booked}}" hint-placeholder-val="{{ false }}">
+      <div class="pop" style="background: #ECFDF5; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+        <b style="font-size: 17px; color: #065F46">Booked for {{pickTime}}</b>
+        <span style="font-size: 14px; line-height: 1.5; color: #064E3B">Your calendar sent Thandi the invite with the agenda. I'll brief you 10 minutes before and start recording when you join.</span>
+        <button onClick="{{reset}}" style="align-self: flex-start; height: 44px; padding: 0 18px; border-radius: 22px; border: 1px solid #A7F3D0; background: #FFFFFF; font-size: 14px; font-weight: 700">Undo</button>
+      </div>
+    </sc-if>
+    <span style="font-size: 12.5px; line-height: 1.5; color: #6B6B78">Booked through the calendar already on your phone (Google, Samsung, Outlook), so invites come from you. No extra account.</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1300}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { pick: -1, booked: false }; }
+  renderVals() {
+    const st = this.state;
+    const startH = 9; const px = 42; const y = h => Math.round((h - startH) * px + 4) + 'px';
+    const W = [['Mon', 7, '••'], ['Tue', 8, '•••'], ['Wed', 9, '••'], ['Thu', 10, '••••'], ['Fri', 11, '•'], ['Sat', 12, ''], ['Sun', 13, '•']];
+    const week = W.map((d, i) => ({ n: d[0], date: d[1], load: d[2], bg: i === 3 ? '#111127' : '#F7F7FA', fg: i === 3 ? '#FFFFFF' : '#111114', dots: i === 3 ? '#F5B84B' : '#4F46E5' }));
+    const hours = [9, 10, 11, 12, 13, 14, 15, 16, 17].map(h => ({ top: y(h), labelTop: Math.round((h - startH) * px + 7) + 'px', label: h + ':00' }));
+    const B = [[9.5, 0.5, 'Standup', 'Atlas team', '#E0E7FF', '#312E81', '0'], [10, 2, 'Focus · cut-over prep', 'Protected by Zuri', '#FFFFFF', '#92400E', '2px dashed #F5B84B'], [12.5, 1, 'Acme review', 'Priya, Sam +1', '#E0E7FF', '#312E81', '0'], [15.5, 0.75, 'Vendor call', 'Payments provider', '#E0E7FF', '#312E81', '0']];
+    const blocks = B.map(b => ({ top: y(b[0]), h: Math.round(b[1] * px - 4) + 'px', title: b[2], meta: b[3], bg: b[4], fg: b[5], border: b[6] }));
+    const S = [['Thu 14:00', 'You’re both free', 14], ['Wed 16:30', 'Right after your focus block', 16.5], ['Fri 10:00', 'Thandi prefers mornings', 10]];
+    const slots = S.map((s, i) => ({ when: s[0], why: s[1], pick: () => this.setState({ pick: i, booked: false }),
+      bg: i === st.pick ? '#FFF7E8' : '#FFFFFF', border: i === st.pick ? '2px solid #F5B84B' : '1px solid #E6E6EC' }));
+    const p = st.pick >= 0 ? S[st.pick] : null;
+    return {
+      week, hours, blocks, slots, hasPick: !!p && st.pick === 0, pickTop: p ? y(p[2]) : '0px', pickTime: p ? p[0] : '',
+      notBooked: !st.booked, showDraft: !!p && !st.booked, booked: st.booked,
+      book: () => this.setState({ booked: true }), reset: () => this.setState({ pick: -1, booked: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

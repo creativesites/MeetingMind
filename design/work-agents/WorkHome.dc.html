@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes rain{from{transform:translateY(-4px);opacity:1}to{transform:translateY(10px);opacity:0}}
+@keyframes twinkle{0%,100%{opacity:.25}50%{opacity:1}}
+.grow{transform-origin:50% 100%;animation:grow 1s cubic-bezier(.2,.8,.2,1) both}
+.float{animation:float 3.6s ease-in-out infinite}.rain{animation:rain .8s linear infinite}.tw{animation:twinkle 2.6s ease-in-out infinite}
+.lit{background-image:radial-gradient(circle,#FDE68A 2.2px,transparent 2.8px);background-size:11px 13px;background-position:3px 4px}
+.dim{background-image:radial-gradient(circle,#3B3B6E 2.2px,transparent 2.8px);background-size:11px 13px;background-position:3px 4px}
+</style>
+</helmet>
+<div style="width: 390px; height: 1360px; box-sizing: border-box; background: #F6F6FA; font-family: Inter, system-ui, sans-serif; color: #111114; position: relative">
+
+  <div style="background: linear-gradient(180deg, #0B0B22 0%, #1E1B4B 62%, #3B2F7A 100%); color: #FFFFFF; padding: 20px 18px 0; border-radius: 0 0 32px 32px; display: flex; flex-direction: column; gap: 6px; position: relative; overflow: hidden">
+    <span class="tw" style="position: absolute; left: 60px; top: 40px; width: 3px; height: 3px; border-radius: 2px; background: #FFFFFF"></span>
+    <span class="tw" style="position: absolute; left: 250px; top: 86px; width: 2px; height: 2px; border-radius: 1px; background: #FFFFFF; animation-delay: 1s"></span>
+    <span class="tw" style="position: absolute; left: 330px; top: 30px; width: 3px; height: 3px; border-radius: 2px; background: #FFFFFF; animation-delay: .5s"></span>
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <span style="font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #A5B4FC">WORK · TUE 8 DEC</span>
+      <span style="display: flex; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 800; color: #2A1B05; background: #F5B84B; border-radius: 12px; padding: 5px 10px"><svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M6 0c1 3 5 4.5 5 8.5A5 5 0 0 1 1 8.5C1 6 3 5 3 3c1.5 1 2 2.5 2 3.5C6 5 6.5 2.5 6 0z" fill="#2A1B05"></path></svg>12-day streak</span>
+    </div>
+    <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 28px; font-weight: 700; line-height: 1.12">Good evening, Amara</span>
+    <span style="font-size: 14.5px; color: #D4D4F5">3 projects moved today. Acme needs you.</span>
+
+    <div style="position: relative; height: 270px; margin-top: 4px">
+      <div class="float" style="position: absolute; left: 178px; top: 6px; display: flex; gap: 8px; align-items: center">
+        <span style="width: 40px; height: 40px; border-radius: 20px; flex: none; background: radial-gradient(circle at 35% 30%, #FFE2A8, #F5B84B 60%, #D98E1F); box-shadow: 0 6px 18px rgba(245,184,75,.5)" aria-hidden="true"></span>
+        <span style="background: #FFFFFF; color: #111114; font-size: 12.5px; font-weight: 600; line-height: 1.35; border-radius: 14px 14px 14px 4px; padding: 7px 10px; max-width: 130px">Acme drifted. Want me to tidy it?</span>
+      </div>
+      <div style="position: absolute; left: 108px; top: 48px; width: 64px; height: 24px" aria-hidden="true">
+        <span style="position: absolute; left: 6px; top: 6px; width: 52px; height: 18px; border-radius: 10px; background: #64648C"></span>
+        <span style="position: absolute; left: 16px; top: 0; width: 26px; height: 20px; border-radius: 12px; background: #64648C"></span>
+        <span class="rain" style="position: absolute; left: 18px; top: 26px; width: 2px; height: 8px; background: #A5B4FC"></span>
+        <span class="rain" style="position: absolute; left: 32px; top: 26px; width: 2px; height: 8px; background: #A5B4FC; animation-delay: .3s"></span>
+        <span class="rain" style="position: absolute; left: 46px; top: 26px; width: 2px; height: 8px; background: #A5B4FC; animation-delay: .55s"></span>
+      </div>
+      <sc-for list="{{towers}}" as="b" hint-placeholder-count="4">
+        <div class="grow" style="position: absolute; left: {{b.x}}; bottom: 30px; width: {{b.w}}; height: {{b.h}}; animation-delay: {{b.delay}}">
+          <span style="position: absolute; left: 100%; bottom: 0; width: 18px; height: 100%; background: {{b.side}}; transform: skewY(-40deg); transform-origin: 0 100%"></span>
+          <span style="position: absolute; left: 0; bottom: 100%; width: 100%; height: 15px; background: {{b.top}}; transform: skewX(-50deg); transform-origin: 0 100%"></span>
+          <span class="dim" style="position: absolute; inset: 0; background-color: {{b.front}}"></span>
+          <span class="lit" style="position: absolute; left: 0; right: 0; bottom: 0; height: {{b.litH}}"></span>
+          <span style="position: absolute; inset: -3px; border-radius: 2px; border: 2px solid {{b.ring}}"></span>
+          <button onClick="{{b.pick}}" aria-label="{{b.name}}" style="position: absolute; inset: 0; background: transparent; border: 0"></button>
+        </div>
+      </sc-for>
+      <div style="position: absolute; left: -18px; right: -18px; bottom: 0; height: 32px; background: #2A245E"></div>
+      <sc-for list="{{towers}}" as="b" hint-placeholder-count="4">
+        <span style="position: absolute; left: {{b.x}}; bottom: 8px; font-size: 11px; font-weight: 700; color: #C7C7F0">{{b.name}}</span>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="padding: 16px 18px 0; display: flex; flex-direction: column; gap: 16px">
+    <div style="background: #FFFFFF; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 6px 22px rgba(17,17,39,.06)">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <b style="font-size: 17px">{{p.name}}</b>
+        <span style="font-size: 12.5px; font-weight: 800; color: {{p.healthFg}}; background: {{p.healthBg}}; border-radius: 10px; padding: 4px 9px">{{p.health}}</span>
+      </div>
+      <span style="height: 8px; border-radius: 4px; background: #EEF0FF; position: relative; display: block"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: {{p.pct}}; border-radius: 4px; background: #4F46E5"></span></span>
+      <span style="font-size: 13.5px; line-height: 1.5; color: #3F3F4A">{{p.line}}</span>
+      <div style="display: flex; gap: 8px">
+        <a href="Project.dc.html" style="flex: 1; height: 44px; border-radius: 22px; background: #111127; color: #FFFFFF; font-size: 14px; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center">Open</a>
+        <a href="Tidy.dc.html" style="flex: 1; height: 44px; border-radius: 22px; border: 1px solid #E6E6EC; background: #FFFFFF; color: #111114; font-size: 14px; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box">Tidy up</a>
+      </div>
+      <span style="font-size: 12px; color: #6B6B78">Tap a building. Height is the project's scope; lit windows are work done.</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><b style="font-size: 17px">Bytes</b><a href="Bytes.dc.html" style="font-size: 13.5px; font-weight: 700; text-decoration: none">6 new · Play all</a></div>
+      <div style="display: flex; gap: 14px">
+        <sc-for list="{{bytes}}" as="y" hint-placeholder-count="5">
+          <a href="Bytes.dc.html" style="text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 58px">
+            <span style="width: 58px; height: 58px; border-radius: 29px; padding: 3px; box-sizing: border-box; background: {{y.ring}}; display: block"><span style="width: 100%; height: 100%; border-radius: 50%; border: 3px solid #F6F6FA; box-sizing: border-box; background: {{y.bg}}; color: {{y.fg}}; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{y.tag}}</span></span>
+            <span style="font-size: 11.5px; font-weight: 600; color: #3F3F4A; text-align: center">{{y.label}}</span>
+          </a>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="background: #EEEDFF; border-radius: 22px; padding: 16px; display: flex; gap: 14px; align-items: center">
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: #4338CA">NEXT · IN 25 MIN</span>
+        <b style="font-size: 17px">Acme design review</b>
+        <span style="font-size: 13px; color: #3F3F4A">Priya, Sam +1 · Zuri prepared 3 things to raise</span>
+        <div style="display: flex; gap: 8px; margin-top: 6px">
+          <button style="height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: #4F46E5; color: #FFFFFF; font-size: 13.5px; font-weight: 800">Record</button>
+          <button style="height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid #C7C7F0; background: #FFFFFF; font-size: 13.5px; font-weight: 700">Brief me</button>
+        </div>
+      </div>
+      <span style="width: 74px; height: 74px; border-radius: 37px; background: conic-gradient(#4F46E5 0 58%, #D6D6F5 58% 100%); display: flex; align-items: center; justify-content: center; flex: none"><span style="width: 58px; height: 58px; border-radius: 29px; background: #EEEDFF; display: flex; flex-direction: column; align-items: center; justify-content: center"><b style="font-size: 18px">25</b><span style="font-size: 10.5px; color: #4338CA">min</span></span></span>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 22px rgba(17,17,39,.06)">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><b style="font-size: 17px">Momentum</b><span style="font-size: 13px; color: #15803D; font-weight: 700">+38% on last week</span></div>
+      <div style="display: flex; gap: 10px; align-items: flex-end; height: 96px">
+        <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+          <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px">
+            <span class="grow" style="width: 100%; height: {{d.h}}; border-radius: 8px; background: {{d.bg}}; animation-delay: {{d.delay}}"></span>
+            <span style="font-size: 11px; font-weight: 700; color: #6B6B78">{{d.day}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <span style="font-size: 13px; color: #5B5B66">Tasks done and decisions made, per day. Today: 7 done, 2 decided.</span>
+    </div>
+
+    <a href="DropZone.dc.html" style="text-decoration: none; color: #FFFFFF; background: #111127; border-radius: 22px; padding: 14px 16px; display: flex; gap: 12px; align-items: center">
+      <span style="width: 40px; height: 40px; border-radius: 14px; border: 2px dashed #818CF8; box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: center; color: #A5B4FC; font-size: 22px; font-weight: 700">+</span>
+      <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><b style="font-size: 15px">Drop it in</b><span style="font-size: 12.5px; color: #C7C7F0">Paste from Claude, ChatGPT or an email. I'll file it.</span></span>
+    </a>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; background: #FFFFFF; border-top: 1px solid #ECECF2; display: flex; align-items: center; justify-content: space-around; padding: 0 8px">
+    <span style="font-size: 12px; font-weight: 800; color: #4F46E5">Home</span>
+    <span style="font-size: 12px; font-weight: 600; color: #5B5B66">Projects</span>
+    <span style="width: 56px; height: 56px; border-radius: 28px; margin-top: -26px; background: radial-gradient(circle at 35% 30%, #FFE2A8, #F5B84B 60%, #D98E1F); box-shadow: 0 8px 22px rgba(245,184,75,.5)" aria-hidden="true"></span>
+    <span style="font-size: 12px; font-weight: 600; color: #5B5B66">Tasks</span>
+    <span style="font-size: 12px; font-weight: 600; color: #5B5B66">Calendar</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1360}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: 1 }; }
+  renderVals() {
+    const P = [
+      { name: 'Atlas', x: 18, w: 62, h: 190, done: 0.62, health: 'On track', healthFg: '#15803D', healthBg: '#ECFDF5', line: '14 of 23 tasks done · 2 decisions this week · cut-over Sun 13 Dec', front: '#2B2A63', side: '#1C1B47', top: '#4744A0' },
+      { name: 'Acme', x: 112, w: 56, h: 142, done: 0.34, health: 'Drifting', healthFg: '#B45309', healthBg: '#FFF7E8', line: '4 tasks a meeting already settled · pricing question open 9 days', front: '#3A3354', side: '#27223D', top: '#5B527E' },
+      { name: 'Billing v2', x: 196, w: 62, h: 116, done: 0.82, health: 'Almost there', healthFg: '#15803D', healthBg: '#ECFDF5', line: '9 of 11 tasks done · ships Friday if QA passes', front: '#2B2A63', side: '#1C1B47', top: '#4744A0' },
+      { name: 'Hiring', x: 288, w: 46, h: 86, done: 0.22, health: 'Starting', healthFg: '#3730A3', healthBg: '#EEF0FF', line: '2 of 9 tasks · first interviews next week', front: '#2B2A63', side: '#1C1B47', top: '#4744A0' }
+    ];
+    const sel = this.state.sel;
+    const towers = P.map((b, i) => ({
+      name: b.name, x: b.x + 'px', w: b.w + 'px', h: b.h + 'px', litH: Math.round(b.h * b.done) + 'px',
+      front: b.front, side: b.side, top: b.top, delay: (i * 0.15) + 's',
+      ring: i === sel ? '#F5B84B' : 'transparent', pick: () => this.setState({ sel: i })
+    }));
+    const s = P[sel];
+    const bytes = [
+      { tag: 'AC', label: 'Acme', bg: '#FFF7E8', fg: '#92400E', ring: 'conic-gradient(#F5B84B, #F97316, #F5B84B)' },
+      { tag: 'AT', label: 'Atlas', bg: '#EEF0FF', fg: '#3730A3', ring: 'conic-gradient(#818CF8, #4F46E5, #818CF8)' },
+      { tag: 'BV', label: 'Billing', bg: '#ECFDF5', fg: '#047857', ring: 'conic-gradient(#34D399, #059669, #34D399)' },
+      { tag: 'CC', label: 'Agents', bg: '#F4F4F7', fg: '#3F3F4A', ring: 'conic-gradient(#818CF8, #4F46E5, #818CF8)' },
+      { tag: 'PR', label: 'Priya', bg: '#FDF2F8', fg: '#BE185D', ring: '#D4D4DE' }
+    ];
+    const vals = [40, 62, 30, 78, 92, 0, 0]; const names = ['Wed', 'Thu', 'Fri', 'Mon', 'Tue', 'Wed', 'Thu'];
+    const days = vals.map((v, i) => ({ day: names[i], h: Math.max(v, 6) + 'px', bg: i === 4 ? '#4F46E5' : v === 0 ? '#ECECF2' : '#C7C7F0', delay: (0.3 + i * 0.07) + 's' }));
+    return { towers, p: { name: s.name, health: s.health, healthFg: s.healthFg, healthBg: s.healthBg, line: s.line, pct: Math.round(s.done * 100) + '%' }, bytes, days };
+  }
+}
+</script>
+</body>
+</html>

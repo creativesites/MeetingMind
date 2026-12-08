@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bytes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes drift{0%,100%{transform:translate(0,0)}50%{transform:translate(10px,-14px)}}
+.grow{transform-origin:50% 100%;animation:grow .7s cubic-bezier(.2,.8,.2,1) both}.drift{animation:drift 7s ease-in-out infinite}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: {{bg}}; font-family: Inter, system-ui, sans-serif; color: #FFFFFF; position: relative; overflow: hidden; transition: background .4s">
+  <span class="drift" style="position: absolute; right: -80px; top: 120px; width: 260px; height: 260px; border-radius: 50%; background: {{blob}}; opacity: .5" aria-hidden="true"></span>
+
+  <div style="position: absolute; left: 14px; right: 14px; top: 14px; display: flex; gap: 4px">
+    <sc-for list="{{segs}}" as="g" hint-placeholder-count="6">
+      <span style="flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.3); position: relative; display: block"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: {{g.w}}; border-radius: 2px; background: #FFFFFF"></span></span>
+    </sc-for>
+  </div>
+
+  <div style="position: absolute; left: 20px; right: 20px; top: 34px; display: flex; gap: 10px; align-items: center">
+    <span style="width: 36px; height: 36px; border-radius: 18px; flex: none; background: radial-gradient(circle at 35% 30%, #FFE2A8, #F5B84B 60%, #D98E1F)" aria-hidden="true"></span>
+    <div style="flex: 1; display: flex; flex-direction: column"><b style="font-size: 14px">{{kicker}}</b><span style="font-size: 12px; opacity: .8">{{when}}</span></div>
+    <a href="WorkHome.dc.html" aria-label="Close" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></a>
+  </div>
+
+  <div style="position: absolute; left: 24px; right: 24px; top: 150px; display: flex; flex-direction: column; gap: 18px">
+    <span style="font-size: 12px; font-weight: 800; letter-spacing: 0.1em; opacity: .85">{{label}}</span>
+    <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 33px; line-height: 1.1; font-weight: 700; letter-spacing: -0.01em">{{headline}}</span>
+    <span style="font-size: 16px; line-height: 1.5; opacity: .9">{{why}}</span>
+
+    <div style="background: rgba(255,255,255,.12); border-radius: 20px; padding: 14px; display: flex; gap: 8px; align-items: flex-end; height: 120px; box-sizing: border-box">
+      <sc-for list="{{bars}}" as="b" hint-placeholder-count="5">
+        <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; height: 100%; justify-content: flex-end">
+          <span class="grow" style="width: 100%; height: {{b.h}}; border-radius: 6px; background: {{b.c}}; animation-delay: {{b.d}}"></span>
+          <span style="font-size: 10.5px; font-weight: 700; opacity: .85">{{b.l}}</span>
+        </div>
+      </sc-for>
+    </div>
+
+    <span style="align-self: flex-start; display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,.16); border-radius: 14px; padding: 8px 12px; font-size: 13px; font-weight: 600"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5l7 4.5-7 4.5z" fill="#FFFFFF"></path></svg>{{source}}</span>
+  </div>
+
+  <button onClick="{{prev}}" aria-label="Previous" style="position: absolute; left: 0; top: 100px; width: 90px; bottom: 190px; background: transparent; border: 0"></button>
+  <button onClick="{{next}}" aria-label="Next" style="position: absolute; right: 0; top: 100px; width: 120px; bottom: 190px; background: transparent; border: 0"></button>
+
+  <div style="position: absolute; left: 20px; right: 20px; bottom: 28px; display: flex; flex-direction: column; gap: 10px">
+    <button onClick="{{next}}" style="height: 54px; border-radius: 27px; border: 0; background: #FFFFFF; color: #111127; font-size: 15.5px; font-weight: 800">{{action}}</button>
+    <div style="display: flex; gap: 8px">
+      <button onClick="{{next}}" style="flex: 1; height: 46px; border-radius: 23px; border: 1px solid rgba(255,255,255,.4); background: transparent; color: #FFFFFF; font-size: 14px; font-weight: 700">Later</button>
+      <a href="Agent.dc.html" style="flex: 1; height: 46px; border-radius: 23px; border: 1px solid rgba(255,255,255,.4); color: #FFFFFF; font-size: 14px; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box">Ask about this</a>
+    </div>
+    <span style="font-size: 12px; text-align: center; opacity: .75">{{count}} · tap the right side for the next one</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { i: 0 }; }
+  renderVals() {
+    const B = [
+      { kicker: 'Acme', when: 'From Monday’s client call', label: 'DRIFTING', bg: '#7C2D12', blob: '#F97316',
+        headline: '4 tasks were settled on Monday, but they’re still open.', why: 'Priya confirmed the SSO scope and the quote. Nobody ticked them off, so Acme looks further behind than it is.',
+        bars: [['Open', 9, '#FDBA74'], ['Settled', 4, '#FFFFFF'], ['Done', 3, '#FED7AA']], source: 'Client call · 18:22 · Priya', action: 'Review and close them' },
+      { kicker: 'Atlas', when: 'From a Claude Code session you dropped in', label: 'NEW DECISION', bg: '#1E1B4B', blob: '#6366F1',
+        headline: 'v1 endpoints stay alive for 90 days after cut-over.', why: 'It replaces the 30 days in the Design review. Sam’s rollback task now needs a longer window.',
+        bars: [['Before', 30, '#A5B4FC'], ['Now', 90, '#FFFFFF']], source: 'Atlas API migration plan · Risks', action: 'Tell Sam and update his task' },
+      { kicker: 'Billing v2', when: 'From QA, an hour ago', label: 'SHIPPING', bg: '#064E3B', blob: '#10B981',
+        headline: 'QA passed 41 of 43 checks. Friday is still on.', why: 'Both failures are in refunds over 30 days. Small, but on the release list.',
+        bars: [['Mon', 22, '#6EE7B7'], ['Tue', 30, '#6EE7B7'], ['Wed', 37, '#6EE7B7'], ['Today', 41, '#FFFFFF']], source: 'QA report · pasted from email', action: 'See the 2 failures' },
+      { kicker: 'Atlas', when: 'From Priya’s load test', label: 'NEEDS A FIX', bg: '#4C1D95', blob: '#A855F7',
+        headline: 'The new auth endpoint is slow: 840 ms where the target is 500.', why: 'It only shows above 200 requests a second. Cut-over is Sunday.',
+        bars: [['p50', 210, '#DDD6FE'], ['p95', 840, '#FFFFFF'], ['Target', 500, '#C4B5FD']], source: 'Load test notes · Priya', action: 'Make it a task for Priya' },
+      { kicker: 'Priya', when: 'Waiting on you', label: 'YOU PROMISED', bg: '#831843', blob: '#EC4899',
+        headline: 'You said you’d send the Q1 numbers by Thursday.', why: 'That’s in two days. I can draft the email from last week’s figures.',
+        bars: [['Asked', 1, '#FBCFE8'], ['Reminded', 2, '#FBCFE8'], ['Due', 3, '#FFFFFF']], source: '1:1 with Priya · 07:10', action: 'Draft the email' },
+      { kicker: 'Calendar', when: 'Tomorrow', label: 'NO FOCUS TIME', bg: '#0C4A6E', blob: '#0EA5E9',
+        headline: 'Tomorrow is all meetings. I can free two hours.', why: 'Move standup to 9:30 and the vendor call to Friday, and you get 10:00–12:00 for the cut-over.',
+        bars: [['Meet', 6, '#7DD3FC'], ['Focus', 0, '#FFFFFF'], ['After', 2, '#FFFFFF']], source: 'Your calendar', action: 'Move them' }
+    ];
+    const i = this.state.i; const b = B[i];
+    const max = Math.max.apply(null, b.bars.map(x => x[1])) || 1;
+    return {
+      bg: b.bg, blob: b.blob, kicker: b.kicker, when: b.when, label: b.label, headline: b.headline, why: b.why, source: b.source, action: b.action,
+      bars: b.bars.map((x, k) => ({ l: x[0], h: Math.max(4, Math.round(x[1] / max * 70)) + 'px', c: x[2], d: (k * 0.1) + 's' })),
+      segs: B.map((_, k) => ({ w: k < i ? '100%' : k === i ? '50%' : '0%' })),
+      count: (i + 1) + ' of ' + B.length,
+      next: () => this.setState({ i: (i + 1) % B.length }), prev: () => this.setState({ i: (i + B.length - 1) % B.length })
+    };
+  }
+}
+</script>
+</body>
+</html>

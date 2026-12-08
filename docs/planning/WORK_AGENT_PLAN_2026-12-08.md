@@ -7,7 +7,7 @@ project from a library of components (charts and more). Also fix note writing: a
 shouldn't stand between a person and the notes they already have, often written in ChatGPT or
 Claude and just pasted in.
 
-Status: **plan, not approved.** Open decisions are in §8.
+Status: **approved 2026-12-08** with the design canvas in `design/work-agents/` (artifact `4a86c504-667a-4904-b765-39e5550970c2`). Where this text and the canvas differ, the canvas and §10 win. Calendar write is approved.
 
 ## 1. The idea, cleaned up
 
@@ -168,3 +168,27 @@ are dropped, as in Study Studio.
 
 Each slice: unit tests with a fake transport (as the assistant tests do now), Roborazzi shots for
 new UI, and a design canvas for founder approval before W2–W4 UI is built.
+
+## 10. Approved build (2026-12-08)
+
+Founder decisions: the app is cloud first and paid. Agents run on the cloud AI; the phone's model only
+answers short questions and makes single changes and says "This needs Internet mode" for the rest.
+The plan split is the table on the canvas's Main board (`design/work-agents/Main.dc.html`). Pro gates
+use existing capabilities: Tidy, pages beyond one, unlimited drops = `DEEP_SYNTHESIS`; keep-it-moving and
+the Friday sweep = `AUTOMATION_RECIPES`. Free: drops 3 a month, one page, Tidy shows the count and two
+examples. Confidential projects never go to the cloud. Nothing big applies without a tap. The scheduler
+writes to the phone's calendar provider (`WRITE_CALENDAR`), so invites come from the person's own
+account. Bytes replace Needs you on Work home (the list stays one tap away). The skyline is Work's signature.
+
+| Slice | What | Canvas board |
+|---|---|---|
+| S1 | Paste-first notes: Write opens a blank note (no type sheet, no template), Paste notes action, title from first heading, "Use a template" chip, shared text asks which project | PasteNote |
+| F1 | Change sets: `core/agent/ChangeSet` (typed changes with a source each), `ChangeApplier` (apply, undo all, `item_events` "By Zuri"), Work operations (create/update/close/merge tasks, file notes, item status) | Tidy, DropZone |
+| S9 | Scheduler: calendar write, free-slot finder, agenda from open items, Calendar screen, book and undo | Scheduler |
+| S5a | Work stats: project health, done-vs-scope series, owners, streak, momentum, Bytes builder (deterministic, AI wording optional) | WorkHome, Bytes, Project |
+| S2 | Zuri everywhere: Work tools and project scope in `AssistantEngine`, one global entry on every screen, space chip and Everything | Agent, SpaceAgents |
+| S4 | Drop it in: split pasted or shared text into pieces, review, file; Free 3 a month | DropZone |
+| S5b | Work home: skyline, streak, Bytes row and viewer, next meeting, momentum, Drop it in bar, Calendar tab | WorkHome, Bytes |
+| S6 | Project page and Tidy up | Project, Tidy |
+| S8 | Make a page: component library, live bindings, AI composer, edit, PDF (Room 36) | PageBuilder |
+| S10 | Keep it moving after meetings, Friday sweep, Friday wrap | Insights |

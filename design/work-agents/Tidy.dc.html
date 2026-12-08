@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tidy up</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+@keyframes sweep{from{transform:translateY(-10px)}to{transform:translateY(250px)}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.1)}100%{transform:scale(1);opacity:1}}
+.sweep{animation:sweep 1.2s ease-in-out infinite alternate}.rise{animation:rise .35s ease-out both}.pop{animation:pop .6s ease-out both}
+</style>
+</helmet>
+<div style="width: 390px; height: 1340px; box-sizing: border-box; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #111114; display: flex; flex-direction: column">
+  <div style="background: #111127; color: #FFFFFF; padding: 20px 18px 22px; border-radius: 0 0 30px 30px; display: flex; flex-direction: column; gap: 12px">
+    <span style="font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #A5B4FC">ATLAS REDESIGN · TIDY UP</span>
+    <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 26px; line-height: 1.15; font-weight: 700">{{title}}</span>
+    <span style="font-size: 14.5px; line-height: 1.5; color: #D4D4F5">{{sub}}</span>
+
+    <sc-if value="{{isStart}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <span style="font-size: 12.5px; font-weight: 700; background: #2E2E5C; border-radius: 12px; padding: 6px 10px">23 notes</span>
+        <span style="font-size: 12.5px; font-weight: 700; background: #2E2E5C; border-radius: 12px; padding: 6px 10px">4 recordings</span>
+        <span style="font-size: 12.5px; font-weight: 700; background: #2E2E5C; border-radius: 12px; padding: 6px 10px">2 agent sessions</span>
+        <span style="font-size: 12.5px; font-weight: 700; background: #2E2E5C; border-radius: 12px; padding: 6px 10px">23 tasks</span>
+      </div>
+      <button onClick="{{start}}" style="height: 52px; border-radius: 26px; border: 0; background: #F5B84B; color: #2A1B05; font-size: 15.5px; font-weight: 800">Tidy up</button>
+    </sc-if>
+
+    <sc-if value="{{isScan}}" hint-placeholder-val="{{ false }}">
+      <div style="position: relative; height: 230px; overflow: hidden; border-radius: 18px; background: #1A1A3A">
+        <div style="position: absolute; inset: 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+          <sc-for list="{{tiles}}" as="t" hint-placeholder-count="16">
+            <span style="height: 42px; border-radius: 8px; background: {{t.bg}}; transition: background .3s"></span>
+          </sc-for>
+        </div>
+        <span class="sweep" style="position: absolute; left: 0; right: 0; top: 0; height: 3px; background: #F5B84B; box-shadow: 0 0 18px 4px rgba(245,184,75,.6)"></span>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}">
+      <div class="pop" style="display: flex; gap: 14px; align-items: center; background: #1A1A3A; border-radius: 18px; padding: 16px">
+        <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 40px; font-weight: 700; color: #6EE7B7">74%</span>
+        <span style="font-size: 14px; line-height: 1.5; color: #D4D4F5">Up from 62%. Atlas's building gained two lit floors. Everything is on the timeline as “By Zuri”.</span>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <a href="Project.dc.html" style="flex: 1; height: 48px; border-radius: 24px; background: #FFFFFF; color: #111127; font-size: 14.5px; font-weight: 800; text-decoration: none; display: flex; align-items: center; justify-content: center">Back to Atlas</a>
+        <button onClick="{{reset}}" style="flex: 1; height: 48px; border-radius: 24px; border: 1px solid #4B4B7A; background: transparent; color: #FFFFFF; font-size: 14.5px; font-weight: 700">Undo all</button>
+      </div>
+    </sc-if>
+  </div>
+
+  <div style="padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+    <sc-if value="{{isStart}}" hint-placeholder-val="{{ true }}">
+      <span style="font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #5B5B66">WHAT I LOOK FOR</span>
+      <span style="font-size: 14.5px; line-height: 1.6; color: #2A2A33">Tasks a later meeting settled · dates that moved · tasks with no owner · duplicates · decisions that were replaced · questions that got answered · notes filed in the wrong place · a stale Where it stands.</span>
+      <span style="font-size: 13px; line-height: 1.55; color: #5B5B66">Nothing changes until you tap Apply. Every change shows the moment it came from.</span>
+    </sc-if>
+
+    <sc-if value="{{isScan}}" hint-placeholder-val="{{ false }}">
+      <span style="font-size: 14.5px; color: #3F3F4A">{{scanLine}}</span>
+    </sc-if>
+
+    <sc-if value="{{isReview}}" hint-placeholder-val="{{ false }}">
+      <sc-for list="{{changes}}" as="c" hint-placeholder-count="8">
+        <button onClick="{{c.toggle}}" class="rise" style="text-align: left; display: flex; gap: 12px; align-items: flex-start; border: 1px solid #E6E6EC; background: #FFFFFF; border-radius: 16px; padding: 12px; animation-delay: {{c.d}}">
+          <span style="width: 24px; height: 24px; margin-top: 2px; border-radius: 8px; background: {{c.boxBg}}; border: 2px solid {{c.boxBorder}}; box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.2 2.2 4.8-5" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"></path></svg></span>
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 3px">
+            <span style="font-size: 11.5px; font-weight: 800; letter-spacing: 0.05em; color: {{c.fg}}">{{c.kind}}</span>
+            <b style="font-size: 14px; color: #111114; line-height: 1.35">{{c.text}}</b>
+            <span style="font-size: 12.5px; color: #4F46E5; font-weight: 600">{{c.source}}</span>
+          </div>
+        </button>
+      </sc-for>
+    </sc-if>
+  </div>
+
+  <sc-if value="{{isReview}}" hint-placeholder-val="{{ false }}">
+    <div style="margin-top: auto; padding: 12px 18px 22px; display: flex; gap: 8px; border-top: 1px solid #ECECF2">
+      <button onClick="{{apply}}" style="flex: 1; height: 54px; border-radius: 27px; border: 0; background: #111127; color: #FFFFFF; font-size: 15.5px; font-weight: 800">{{applyLabel}}</button>
+      <button onClick="{{reset}}" style="height: 54px; padding: 0 18px; border-radius: 27px; border: 1px solid #E6E6EC; background: #FFFFFF; font-size: 14.5px; font-weight: 700">Not now</button>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1340}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { step: 'start', n: 0, off: {} }; }
+  componentWillUnmount() { clearInterval(this.timer); }
+  start() {
+    clearInterval(this.timer);
+    this.setState({ step: 'scan', n: 0, off: {} });
+    this.timer = setInterval(() => {
+      const n = this.state.n + 1;
+      if (n >= 16) { clearInterval(this.timer); this.setState({ step: 'review', n }); } else this.setState({ n });
+    }, 160);
+  }
+  renderVals() {
+    const st = this.state; const s = st.step;
+    const C = [
+      ['CLOSE · SETTLED', '#15803D', 'Send the revised quote to Acme', 'Client call · 18:22 · “I sent it this morning”'],
+      ['CLOSE · SETTLED', '#15803D', 'Confirm the SSO scope with Priya', 'Client call · 21:05'],
+      ['NEW DATE', '#4338CA', 'Rollback script: Fri 11 → Wed 16 Dec', 'Migration plan · the 90-day window'],
+      ['OWNER', '#4338CA', 'Book the cut-over window → you', 'Design review · 22:10 · “Amara books it”'],
+      ['MERGE', '#92400E', '“Send quote” into “Send Acme the revised quote”', 'Same task, written twice'],
+      ['REPLACED', '#92400E', '“v1 endpoints stay 30 days” → replaced by 90 days', 'Claude Code session · today'],
+      ['FILE', '#6D28D9', '2 notes about Atlas filed under Misc', '“Auth load test”, “Cut-over checklist”'],
+      ['REFRESH', '#6D28D9', 'Rewrite Where it stands', 'It is 6 days old and misses the load test']
+    ];
+    const off = st.off;
+    const changes = C.map((c, i) => ({ kind: c[0], fg: c[1], text: c[2], source: c[3], d: (i * 0.06) + 's',
+      boxBg: off[i] ? '#FFFFFF' : '#4F46E5', boxBorder: off[i] ? '#C9C9D6' : '#4F46E5',
+      toggle: () => this.setState({ off: Object.assign({}, off, { [i]: !off[i] }) }) }));
+    const n = C.filter((_, i) => !off[i]).length;
+    const copy = {
+      start: ['Let me read everything in Atlas', 'I’ll come back with one list of changes. You choose what to apply.'],
+      scan: ['Reading Atlas…', 'Checking each task against what was said after it.'],
+      review: ['8 things to tidy', 'Each one shows where it came from. Untick anything you disagree with.'],
+      done: ['Atlas is tidy', n + ' changes applied.']
+    }[s];
+    const tiles = Array.from({ length: 16 }, (_, i) => ({ bg: i < st.n ? (i % 5 === 2 ? '#F5B84B' : '#4F46E5') : '#2E2E5C' }));
+    return {
+      title: copy[0], sub: copy[1], isStart: s === 'start', isScan: s === 'scan', isReview: s === 'review', isDone: s === 'done',
+      tiles, scanLine: 'Read ' + Math.min(st.n * 2, 29) + ' of 29 sources · found ' + Math.floor(st.n / 2) + ' things so far',
+      changes, applyLabel: n === 0 ? 'Nothing to apply' : 'Apply ' + n + (n === 1 ? ' change' : ' changes'),
+      start: () => this.start(), apply: () => this.setState({ step: 'done' }),
+      reset: () => { clearInterval(this.timer); this.setState({ step: 'start', n: 0, off: {} }); }
+    };
+  }
+}
+</script>
+</body>
+</html>
