@@ -27,6 +27,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -76,7 +77,9 @@ fun JournalBookScreen(
     onBack: () -> Unit,
     onOpen: (String) -> Unit,
     onWrite: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    title: String = "All pages",
+    onWriteHere: (() -> Unit)? = null
 ) {
     val c = JournalColors.ui(dark)
     var query by rememberSaveable { mutableStateOf("") }
@@ -94,7 +97,11 @@ fun JournalBookScreen(
         contentPadding = PaddingValues(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item(key = "bar") { JournalTopBar("All pages", c, onBack) }
+        item(key = "bar") {
+            JournalTopBar(title, c, onBack) {
+                onWriteHere?.let { JournalIconAction(Icons.Outlined.Edit, "Write in this book", c, "journal_volume_write", it) }
+            }
+        }
         item(key = "search") {
             OutlinedTextField(
                 value = query, onValueChange = { query = it }, singleLine = true,

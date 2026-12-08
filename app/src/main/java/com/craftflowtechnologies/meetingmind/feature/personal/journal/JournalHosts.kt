@@ -25,8 +25,11 @@ data class JournalNav(
     val onAsk: () -> Unit,
     val onHelpers: () -> Unit,
     val onOpenNote: (noteId: String) -> Unit,
-    val onShelf: () -> Unit = {},
-    val onMemory: () -> Unit = {}
+    val onShelf: () -> Unit,
+    val onMemory: () -> Unit,
+    val onSeal: (noteId: String) -> Unit,
+    /** A volume on the shelf: a year, or a book for one thing. */
+    val onVolume: (year: Int?, book: String?) -> Unit
 )
 
 /** The journal's home: the book on the desk, opened to its contents, calendar or photos. */
@@ -55,8 +58,8 @@ fun JournalHomeHost(journal: JournalViewModel, nav: JournalNav) {
         onBack = nav.onBack,
         onOpenBook = { open = it },
         onTab = { tab = it },
-        onSpeak = { nav.onSpeak(JournalPrompts.forDay(today)) },
-        onWrite = { nav.onWrite(JournalPrompts.forDay(today)) },
+        onSpeak = { JournalShelfStore.writingInto = null; nav.onSpeak(JournalPrompts.forDay(today)) },
+        onWrite = { JournalShelfStore.writingInto = null; nav.onWrite(JournalPrompts.forDay(today)) },
         onOpen = nav.onOpenPage,
         onShelf = nav.onShelf,
         onMemory = nav.onMemory,
@@ -71,14 +74,15 @@ fun JournalHomeHost(journal: JournalViewModel, nav: JournalNav) {
 @Composable
 fun JournalBookHost(journal: JournalViewModel, nav: JournalNav) {
     val state by journal.state.collectAsStateWithLifecycle()
+    val today = remember { LocalDate.now() }
     JournalBookScreen(
-        entries = state.entries,
-        today = remember { LocalDate.now() },
+        entries = state.entries.filterNot { it.isSealed(today) },
+        today = today,
         dark = MM.colors.isDark,
         animate = rememberSystemAnimationScale() > 0f,
         onBack = nav.onBack,
         onOpen = nav.onOpenPage,
-        onWrite = { nav.onWrite(null) }
+        onWrite = { JournalShelfStore.writingInto = null; nav.onWrite(null) }
     )
 }
 
@@ -108,4 +112,93 @@ fun JournalAskHost(journal: JournalViewModel, nav: JournalNav) {
 fun JournalHelpersHost(journal: JournalViewModel, nav: JournalNav) {
     val helpers by journal.helpers.collectAsStateWithLifecycle()
     JournalHelpersScreen(h = helpers ?: JournalHelpers(), dark = MM.colors.isDark, onBack = nav.onBack, onChange = journal::setHelpers)
+}
+
+/** One volume from the shelf: a year's pages, or a book for one thing, with Write in this book. */
+@Composable
+fun JournalVolumeHost(year: Int?, book: String?, journal: JournalViewModel, nav: JournalNav) {
+    val state by journal.state.collectAsStateWithLifecycle()
+    val today = remember { LocalDate.now() }
+    val topic = state.shelf.book(book)
+    val pages = JournalEntries.inBook(state.entries, year = year, book = book).filterNot { it.isSealed(today) }
+        .let { if (book == null) it.filter { e -> e.book == null } else it }
+    JournalBookScreen(
+        entries = pages,
+        today = today,
+        dark = MM.colors.isDark,
+        animate = rememberSystemAnimationScale() > 0f,
+        onBack = nav.onBack,
+        onOpen = nav.onOpenPage,
+        onWrite = { JournalShelfStore.writingInto = book; nav.onWrite(null) },
+        title = topic?.name ?: year?.toString() ?: "All pages",
+        onWriteHere = topic?.let { { JournalShelfStore.writingInto = it.id; nav.onWrite(null) } }
+    )
+}
+
+/** The shelf: year volumes, books for one thing, binding a new one, and the cover. */
+@Composable
+fun JournalShelfHost(journal: JournalViewModel, nav: JournalNav) {
+    val state by journal.state.collectAsStateWithLifecycle()
+    JournalShelfScreen(
+        entries = state.entries,
+        shelf = state.shelf,
+        today = remember { LocalDate.now() },
+        dark = MM.colors.isDark,
+        onBack = nav.onBack,
+        onOpenYear = { nav.onVolume(it, null) },
+        onOpenBook = { nav.onVolume(null, it) },
+        onSearch = nav.onBook,
+        onOpenSealed = nav.onOpenPage,
+        onCover = { owner, cover -> journal.saveShelf { it.copy(owner = owner, cover = cover) } },
+        onBind = { name, cover, paper -> journal.bindBook(name, cover, paper) }
+    )
+}
+
+/** Shuffle a memory. */
+@Composable
+fun JournalMemoryHost(journal: JournalViewModel, nav: JournalNav) {
+    val state by journal.state.collectAsStateWithLifecycle()
+    val today = remember { LocalDate.now() }
+    var filter by rememberSaveable { mutableStateOf(MemoryFilter.ANY) }
+    var seed by rememberSaveable { mutableStateOf((System.nanoTime() % 100_000).toInt()) }
+    var shown by rememberSaveable { mutableStateOf<String?>(null) }
+    val pool = JournalMemories.candidates(state.entries, filter, today)
+    // Keep the shown page while it is still a candidate (a mood change elsewhere shouldn't swap it).
+    val memory = pool.firstOrNull { it.id == shown } ?: JournalMemories.pick(pool, null, seed)
+    LaunchedEffect(memory?.id) { shown = memory?.id }
+    JournalMemoryScreen(
+        memory = memory,
+        pageNumber = memory?.let { JournalEntries.pageNumbers(state.entries.filter { e -> e.book == memory.book })[it.id] },
+        filter = filter,
+        sunday = state.shelf.sundayMemories,
+        today = today,
+        dark = MM.colors.isDark,
+        onBack = nav.onBack,
+        onFilter = { filter = it; shown = null },
+        onAnother = {
+            val next = JournalMemories.pick(pool, shown, ++seed)
+            shown = next?.id
+        },
+        onTurn = nav.onOpenPage,
+        onHide = { id -> journal.setResurface(id, false); shown = null; seed++ },
+        onSunday = { on -> journal.saveShelf { it.copy(sundayMemories = on) } }
+    )
+}
+
+/** Seal a page for later. */
+@Composable
+fun JournalSealHost(noteId: String, journal: JournalViewModel, nav: JournalNav) {
+    val state by journal.state.collectAsStateWithLifecycle()
+    val today = remember { LocalDate.now() }
+    val entry = state.entries.firstOrNull { it.id == noteId } ?: return
+    JournalSealScreen(
+        entry = entry,
+        waiting = state.entries.filter { it.isSealed(today) && it.id != noteId }.sortedBy { it.sealedUntil },
+        today = today,
+        dark = MM.colors.isDark,
+        animate = rememberSystemAnimationScale() > 0f,
+        onBack = nav.onBack,
+        onSeal = { until, line -> journal.seal(noteId, until, line); nav.onBack() },
+        onOpenSealed = nav.onOpenPage
+    )
 }

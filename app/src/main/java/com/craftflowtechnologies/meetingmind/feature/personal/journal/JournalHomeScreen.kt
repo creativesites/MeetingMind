@@ -382,7 +382,7 @@ private fun IndexTabs(tab: JournalTab, askOn: Boolean, c: JournalUi, onTab: (Jou
 }
 
 /** Lays text on its side, reading top to bottom, taking the rotated size. */
-private fun Modifier.sideways(): Modifier = layout { measurable, _ ->
+internal fun Modifier.sideways(): Modifier = layout { measurable, _ ->
     val p = measurable.measure(Constraints())
     layout(p.height, p.width) { p.place(-(p.width - p.height) / 2, (p.width - p.height) / 2) }
 }.rotate(90f)

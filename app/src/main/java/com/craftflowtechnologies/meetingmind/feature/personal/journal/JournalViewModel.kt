@@ -119,7 +119,7 @@ class JournalViewModel(
         if (q.isEmpty() || _ask.value.asking) return
         _ask.value = _ask.value.copy(question = q, asking = true, answer = null, error = null)
         viewModelScope.launch {
-            val r = runCatching { JournalAsk.ask(q, state.value.entries, today, models) }
+            val r = runCatching { JournalAsk.ask(q, state.value.entries.filterNot { it.isSealed(today) }, today, models) }
                 .getOrElse { AiResult.Failed("Zuri couldn't read your pages just now.", it, retryable = true) }
             _ask.value = when (r) {
                 is AiResult.Success -> _ask.value.copy(asking = false, answer = r.value)
@@ -137,7 +137,7 @@ class JournalViewModel(
         prefs.getString(week, null)?.let { _ask.value = _ask.value.copy(letter = it); return }
         _ask.value = _ask.value.copy(letterLoading = true)
         viewModelScope.launch {
-            val text = runCatching { JournalAsk.letter(state.value.entries, today, models) }.getOrNull()
+            val text = runCatching { JournalAsk.letter(state.value.entries.filterNot { it.isSealed(today) }, today, models) }.getOrNull()
             if (text != null) prefs.edit().putString(week, text).apply()
             _ask.value = _ask.value.copy(letter = text, letterLoading = false)
         }
@@ -165,6 +165,7 @@ class JournalViewModel(
     fun keepSpoken(noteId: String, mood: JournalMood?) = write {
         mood?.let { notes.setMetadata(noteId, JournalKeys.MOOD, it.name) }
         notes.setMetadata(noteId, SpokenKeys.KEPT, "1")
+        JournalShelfStore.writingInto?.let { notes.setMetadata(noteId, PageKeys.BOOK, it) }
         notes.keepDraft(noteId)
     }
 
@@ -314,10 +315,11 @@ class JournalViewModel(
     /** Keeps the page as a private journal note and returns its id; a blank page is not kept. */
     suspend fun keep(draft: JournalPageDraft, page: Int, today: LocalDate = LocalDate.now(zone)): String? {
         if (draft.isEmpty) return null
+        val book = JournalShelfStore.writingInto
         return notes.createNote(
             workflow = RecordingType.JOURNAL,
             title = JournalDates.title(today),
-            metadata = JournalNote.metadata(draft, page),
+            metadata = JournalNote.metadata(draft, page) + (book?.let { mapOf(PageKeys.BOOK to it) } ?: emptyMap()),
             initialBlocks = JournalNote.blocks(draft),
             useTemplate = false
         ).id

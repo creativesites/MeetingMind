@@ -477,7 +477,11 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             onBook = { navController.navigate(Routes.PERSONAL_JOURNAL_BOOK) { launchSingleTop = true } },
             onAsk = { navController.navigate(Routes.PERSONAL_JOURNAL_ASK) { launchSingleTop = true } },
             onHelpers = { navController.navigate(Routes.PERSONAL_JOURNAL_HELPERS) { launchSingleTop = true } },
-            onOpenNote = { navController.navigate(Routes.noteRoute(it)) }
+            onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+            onShelf = { navController.navigate(Routes.PERSONAL_JOURNAL_SHELF) { launchSingleTop = true } },
+            onMemory = { navController.navigate(Routes.PERSONAL_JOURNAL_MEMORY) { launchSingleTop = true } },
+            onSeal = { id -> navController.navigate(Routes.journalSealRoute(id)) },
+            onVolume = { year, book -> navController.navigate(Routes.journalVolumeRoute(year, book)) }
         )
     }
     // Personal ("Your garden"): one set of destinations shared by the garden and its lists.
@@ -925,7 +929,30 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 noteId = entry.arguments?.getString("noteId").orEmpty(),
                 journal = viewModel(),
                 onBack = { navController.popBackStack() },
-                onOpenNote = { navController.navigate(Routes.noteRoute(it)) }
+                onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                onSeal = journalNav.onSeal
+            )
+        }
+        composable(Routes.PERSONAL_JOURNAL_SHELF) {
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalShelfHost(viewModel(), journalNav)
+        }
+        composable(Routes.PERSONAL_JOURNAL_MEMORY) {
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalMemoryHost(viewModel(), journalNav)
+        }
+        composable(route = Routes.PERSONAL_JOURNAL_SEAL, arguments = listOf(navArgument("noteId") { type = NavType.StringType })) { entry ->
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalSealHost(entry.arguments?.getString("noteId").orEmpty(), viewModel(), journalNav)
+        }
+        composable(
+            route = Routes.PERSONAL_JOURNAL_VOLUME,
+            arguments = listOf(
+                navArgument("year") { type = NavType.IntType; defaultValue = -1 },
+                navArgument("book") { type = NavType.StringType; nullable = true; defaultValue = null }
+            )
+        ) { entry ->
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVolumeHost(
+                year = entry.arguments?.getInt("year")?.takeIf { it > 0 },
+                book = entry.arguments?.getString("book")?.takeIf { it.isNotBlank() },
+                journal = viewModel(), nav = journalNav
             )
         }
         composable(Routes.PERSONAL_JOURNAL_BOOK) {

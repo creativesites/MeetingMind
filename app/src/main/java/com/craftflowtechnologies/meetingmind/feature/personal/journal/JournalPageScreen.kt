@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Icon
@@ -72,7 +73,7 @@ data class PageAudioUi(val available: Boolean, val playing: Boolean, val positio
 
 /** One page of the journal, for the nav graph: the page, its recording and what Zuri found in it. */
 @Composable
-fun JournalPageHost(noteId: String, journal: JournalViewModel, onBack: () -> Unit, onOpenNote: (String) -> Unit) {
+fun JournalPageHost(noteId: String, journal: JournalViewModel, onBack: () -> Unit, onOpenNote: (String) -> Unit, onSeal: (String) -> Unit = {}) {
     val context = LocalContext.current
     val state by journal.state.collectAsStateWithLifecycle()
     val entry = state.entries.firstOrNull { it.id == noteId }
@@ -95,10 +96,16 @@ fun JournalPageHost(noteId: String, journal: JournalViewModel, onBack: () -> Uni
         Box(Modifier.fillMaxSize().background(JournalColors.ui(MM.colors.isDark).desk))
         return
     }
+    val today = remember { java.time.LocalDate.now() }
+    if (entry.isSealed(today)) {
+        JournalSealedPage(entry, today, MM.colors.isDark, onBack)
+        return
+    }
     media.Overlays(entry)
     JournalPageScreen(
         entry = entry, transcript = transcript, audio = audio, sentTodos = sent, dark = MM.colors.isDark,
         voice = media.voiceState, onPlayVoice = media::playVoice, onOpenMedia = media::open, onAdd = media::openSheet,
+        onSeal = { onSeal(entry.id) },
         onBack = onBack,
         onPlay = {
             val f = file ?: return@JournalPageScreen
@@ -132,12 +139,14 @@ fun JournalPageScreen(
     voice: ClipState = ClipState(),
     onPlayVoice: (PageMedia) -> Unit = {},
     onOpenMedia: (PageMedia) -> Unit = {},
-    onAdd: (() -> Unit)? = null
+    onAdd: (() -> Unit)? = null,
+    onSeal: (() -> Unit)? = null
 ) {
     val c = JournalColors.ui(dark)
     var exact by rememberSaveable(entry.id) { mutableStateOf(false) }
     Column(modifier.fillMaxSize().background(c.desk).statusBarsPadding().navigationBarsPadding().testTag("journal_page")) {
         JournalTopBar(entry.date.format(DayLong), c, onBack) {
+            onSeal?.let { JournalIconAction(Icons.Outlined.Mail, "Seal it for later", c, "journal_page_seal", it) }
             JournalIconAction(Icons.Outlined.EditNote, "Edit in notes", c, "journal_page_edit", onEditInNotes)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {

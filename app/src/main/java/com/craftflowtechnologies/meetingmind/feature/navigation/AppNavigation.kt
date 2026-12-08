@@ -53,6 +53,14 @@ object Routes {
     fun journalPageRoute(noteId: String) = "personal/journal_page/" + android.net.Uri.encode(noteId)
     const val PERSONAL_JOURNAL_BOOK = "personal/journal_book"
     const val PERSONAL_JOURNAL_ASK = "personal/journal_ask"
+    const val PERSONAL_JOURNAL_SHELF = "personal/journal_shelf"
+    const val PERSONAL_JOURNAL_MEMORY = "personal/journal_memory"
+    const val PERSONAL_JOURNAL_SEAL = "personal/journal_seal/{noteId}"
+    fun journalSealRoute(noteId: String) = "personal/journal_seal/" + android.net.Uri.encode(noteId)
+    /** One book on the shelf: a year's volume, or a book for one thing. */
+    const val PERSONAL_JOURNAL_VOLUME = "personal/journal_volume?year={year}&book={book}"
+    fun journalVolumeRoute(year: Int? = null, book: String? = null) =
+        "personal/journal_volume?year=${year ?: -1}" + (book?.let { "&book=" + android.net.Uri.encode(it) } ?: "")
     const val PERSONAL_JOURNAL_HELPERS = "personal/journal_helpers"
     const val LANTERN = "personal/lantern?q={q}"
     fun lanternRoute(question: String? = null) = "personal/lantern" + (question?.let { "?q=" + android.net.Uri.encode(it) } ?: "")

@@ -166,6 +166,9 @@ object JournalShelfStore {
     private const val KEY = "shelf"
     private val cache = MutableStateFlow<JournalShelf?>(null)
 
+    /** The book a new page goes into, while the person writes from inside it (null: the main journal). */
+    @Volatile var writingInto: String? = null
+
     fun read(context: Context): JournalShelf = cache.value ?: JournalShelf.fromJson(
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY, null)
     ).also { cache.value = it }
