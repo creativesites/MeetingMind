@@ -198,8 +198,9 @@ class KeepItMovingRunnerTest {
             noteId = "n1", createdAt = now, updatedAt = now))
     }
 
+    private var ids = 0
     private fun runner(stayOnDevice: Boolean = false) = KeepItMovingRunner(
-        db, models, mustStayOnDevice = { _, _ -> stayOnDevice }, clock = { now }, newId = { "chg_fixed" }
+        db, models, mustStayOnDevice = { _, _ -> stayOnDevice }, clock = { now }, newId = { "chg_${++ids}" }
     )
 
     @Test fun `a normal project asks the cloud model and validates what comes back`() = runBlocking {

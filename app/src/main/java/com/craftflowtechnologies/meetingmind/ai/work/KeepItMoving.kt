@@ -195,7 +195,10 @@ class KeepItMovingRunner(
         if (lines.isEmpty()) return@withContext null
 
         val projectNoteIds = db.noteDao().getActiveOnce().filter { it.notebookId == projectId }.map { it.id }.toSet()
-        val tasks = db.taskDao().getOpen().filter { it.noteId != null && it.noteId in projectNoteIds }.take(KeepItMovingRules.MAX_TASKS)
+        // A project's tasks: filed in its list, or made from one of its notes.
+        val tasks = db.taskDao().getOpen()
+            .filter { it.listId == projectId || (it.noteId != null && it.noteId in projectNoteIds) }
+            .take(KeepItMovingRules.MAX_TASKS)
         val items = db.itemDao().allLive().filter { it.projectId == projectId && !it.itemStatus.isEnd }.take(KeepItMovingRules.MAX_ITEMS)
         val people = db.peopleDao().getAll().filter { !it.isSelf && it.deletedAt == null }
 
