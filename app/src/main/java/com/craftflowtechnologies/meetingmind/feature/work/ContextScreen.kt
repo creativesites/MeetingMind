@@ -52,6 +52,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import com.craftflowtechnologies.meetingmind.BuildConfig
+import com.craftflowtechnologies.meetingmind.feature.assistant.AssistantSheet
+import com.craftflowtechnologies.meetingmind.feature.assistant.WorkZuriViewModel
 import com.craftflowtechnologies.meetingmind.ai.assistant.AskScope
 import com.craftflowtechnologies.meetingmind.core.database.ItemEntity
 import com.craftflowtechnologies.meetingmind.core.model.Note
@@ -208,6 +210,7 @@ fun ContextScreen(
     val tabs = ContextTab.forType(type, projectViews)
     var tab by rememberSaveable(type, id) { mutableStateOf(tabs.first()) }
     var overlay by remember { mutableStateOf<ContextOverlay?>(null) }
+    var zuriOpen by remember { mutableStateOf(false) }
     var sourceRef by remember { mutableStateOf<SourceRef?>(null) }
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -412,7 +415,10 @@ fun ContextScreen(
                     Modifier.fillMaxWidth().padding(top = MM.space.m).horizontalScroll(rememberScrollState()).padding(horizontal = MM.space.l),
                     horizontalArrangement = Arrangement.spacedBy(MM.space.s)
                 ) {
-                    Chip("Ask", selected = true, color = MM.colors.accent) { overlay = ContextOverlay.ASK }
+                    // A project's Ask opens Zuri in that project's scope; other pages keep the scoped Ask.
+                    Chip("Ask", selected = true, color = MM.colors.accent) {
+                        if (type == ContextType.PROJECT) { zuriOpen = true } else { overlay = ContextOverlay.ASK }
+                    }
                     Chip(if (confidential) "Brief (on this phone)" else "Brief") { onOpenBrief(briefTarget(type, id)) }
                     Chip("Prepare next") { overlay = ContextOverlay.PREPARE }
                     if (type == ContextType.PROJECT) Chip("Record") { recordPicker = true }
@@ -531,6 +537,10 @@ fun ContextScreen(
             onOpenNote = { n -> overlay = null; onOpenNote(n) },
             onRecordInto = { n, t, title -> overlay = null; onRecordInto(n, t, title) }
         )
+    }
+    if (zuriOpen && type == ContextType.PROJECT) {
+        val zuri = composeViewModel<WorkZuriViewModel>()
+        AssistantSheet(session = zuri.forProject(id), onOpenNote = onOpenNote, onOpenTasks = {}, onDismiss = { zuriOpen = false })
     }
     if (overlay == ContextOverlay.ASK) FullScreenOverlay(onDismiss = { overlay = null }) {
         AskScreen(
