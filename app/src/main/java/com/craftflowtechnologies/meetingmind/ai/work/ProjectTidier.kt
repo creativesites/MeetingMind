@@ -123,9 +123,10 @@ class ProjectTidier(
                     createdAt = i.createdAt
                 )
             }
-        // Notes not already in this project: unfiled ones, and ones filed to another project. Private notes never.
+        // Unfiled notes only: a note already in a notebook (another project, or a Personal notebook) stays
+        // where the person put it. Private notes never.
         val unfiled = database.noteDao().getAll()
-            .filter { it.deletedAt == null && !it.isPrivate && it.notebookId != projectId }
+            .filter { it.deletedAt == null && !it.isPrivate && it.notebookId == null }
             .map { TidyNote(it.id, it.title, it.plainText) }
         TidyInput(
             now = now,

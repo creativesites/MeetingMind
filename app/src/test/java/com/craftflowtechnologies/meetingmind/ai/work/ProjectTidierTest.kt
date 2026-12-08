@@ -147,6 +147,15 @@ class ProjectTidierTest {
         assertTrue(plan.count > 0)
     }
 
+    @Test fun aNoteAlreadyFiledElsewhereIsNeverSuggestedForFiling() = runBlocking {
+        db.notebookDao().upsert(project("beta", "Beta"))
+        val elsewhere = notes.createNote(title = "Acme notes kept in Beta", notebookId = "beta", isPrivate = false, useTemplate = false)
+        val plan = tidier(null).plan("acme", fullAccess = false)!!
+        val filed = plan.set.changes.filterIsInstance<Change.FileNote>().map { it.noteId }
+        assertEquals(1, filed.size)
+        assertFalse(elsewhere.id in filed)
+    }
+
     @Test fun aMissingProjectHasNoPlan() = runBlocking {
         assertNull(tidier(null).plan("nope", fullAccess = true))
     }
