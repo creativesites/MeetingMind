@@ -43,6 +43,8 @@ sealed interface DeepLink {
     data object PersonalSpace : DeepLink
     /** The journal's home (a sealed page is ready, or a memory came back). */
     data object Journal : DeepLink
+    /** The seed jar (a seed is due a check). */
+    data object Seeds : DeepLink
     /** The paywall's plans, opened from Settings (the trial reminder's tap target). */
     data object Paywall : DeepLink
 }
@@ -82,6 +84,7 @@ object DeepLinks {
             "learn" -> DeepLink.Learn
             "personal" -> DeepLink.PersonalSpace
             "journal" -> DeepLink.Journal
+            "seeds" -> DeepLink.Seeds
             "paywall" -> DeepLink.Paywall
             "review" -> DeepLink.WeeklyReview
             "prepare" -> DeepLink.Prepare(intent.getStringExtra("k").orEmpty(), intent.getStringExtra("t").orEmpty(), intent.getLongExtra("b", 0), intent.getLongExtra("e", 0), intent.getStringExtra("p").orEmpty(), intent.getStringExtra("m").orEmpty())
@@ -108,6 +111,7 @@ object DeepLinks {
             DeepLink.Learn -> "learn" to null
             DeepLink.PersonalSpace -> "personal" to null
             DeepLink.Journal -> "journal" to null
+            DeepLink.Seeds -> "seeds" to null
             DeepLink.Paywall -> "paywall" to null
             DeepLink.WeeklyReview -> "review" to null
             is DeepLink.Prepare -> "prepare" to link.eventKey

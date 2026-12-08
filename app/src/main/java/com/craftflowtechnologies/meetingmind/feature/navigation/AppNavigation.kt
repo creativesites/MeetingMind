@@ -41,6 +41,9 @@ object Routes {
     const val PERSONAL_PRACTICES = "personal/practices"
     const val PERSONAL_SKY = "personal/sky"
     const val PERSONAL_SEEDS = "personal/seeds"
+    const val PERSONAL_SEED_PLANT = "personal/seed_plant"
+    const val PERSONAL_SEED = "personal/seed/{noteId}"
+    fun seedRoute(noteId: String) = "personal/seed/" + android.net.Uri.encode(noteId)
     /** The lantern: answering the day's question out loud. No question means today's. */
     const val PERSONAL_JOURNAL = "personal/journal?q={q}"
     fun journalRoute(question: String? = null) = "personal/journal" + (question?.let { "?q=" + android.net.Uri.encode(it) } ?: "")

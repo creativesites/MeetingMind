@@ -2,7 +2,7 @@
 <resources>
     <string name="seeds_title">Seed jar</string>
     <string name="seeds_back">Back to your garden</string>
-    <string name="seeds_new_idea">New idea</string>
+    <string name="seeds_new_idea">Plant a seed</string>
     <string name="seeds_tab_ideas">Ideas · %1$d</string>
     <string name="seeds_tab_sort">To sort · %1$d</string>
     <plurals name="seeds_jar_count">

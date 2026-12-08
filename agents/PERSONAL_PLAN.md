@@ -1,6 +1,13 @@
 # Personal: the plan (round 2)
 
-Written 2026-12-08. **Status: design for review, nothing built yet.** Design canvas: "MeetingMind: The Journal, a book you open" (artifact `0b8f272d-9878-410b-a600-797003f85714`). Board numbers below refer to it. Sizes: S is a day or less, M a few days, L a week or more.
+Written 2026-12-08. **Status: sections 1–3 built on branch `ccr-4eced482-bn5f1l` (2026-12-08), not on `main` yet; sections 4–6 not started.** Design canvas: "MeetingMind: The Journal, a book you open" (artifact `0b8f272d-9878-410b-a600-797003f85714`). Board numbers below refer to it. Sizes: S is a day or less, M a few days, L a week or more.
+
+## Built, and where it differs from the canvas
+
+- **Built:** the 3D book home (cover, opening, contents, calendar with photo corners, photos, riffle to a page); photos, video (a minute), voice notes, doodles, tickets, stickers, postmark, song on pages; the shelf (year spines, books for one thing, bind a book, the cover and its owner's name); shuffle a memory with the Sunday reminder; seal a page with a notification on its day; seeds with details, watering, grow / task / let go, and a check-on-it notification.
+- **Differs:** the sheet opens the system photo picker instead of a strip of today's photos (no gallery permission); 8 drawn stickers, not a seasonal sheet; a ticket is a photo, not a scan; "On my birthday" is "In six months" (the app keeps no birthday); every page can come back as a memory unless you tap "Don't bring this one back"; seals live on the page, not in Keepsakes.
+- **Not built from 1–3:** swiping one page at a time on the home book (the riffle goes straight to a page; All pages keeps its page curl), pressed flowers, a year as a PDF, seeds shared in from other apps. The `SkyHeader` empty slot in the seed jar is the To sort tab, which has no jar by design: not a bug.
+- **Code:** `feature/personal/journal/` (`JournalHomeScreen`, `JournalPageMedia`, `JournalMedia`, `JournalShelfScreens`) and `feature/personal/seeds/` (`SeedDetails`, `SeedScreens`, `SeedHosts`, `SeedViewModel`).
 
 ## Order
 

@@ -439,6 +439,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Learn -> navController.navigate(Routes.LEARN) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.PersonalSpace -> navController.navigate(Routes.PERSONAL) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Journal -> navController.navigate(Routes.PERSONAL_JOURNAL_HOME) { launchSingleTop = true }
+            com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Seeds -> navController.navigate(Routes.PERSONAL_SEEDS) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Paywall -> navController.navigate(Routes.paywallRoute("SETTINGS")) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.WeeklyReview -> navController.navigate(Routes.WEEKLY_REVIEW) { launchSingleTop = true }
             // Prepare opens the sheet on Work, over the space that owns it; the sheet reads the event from the link.
@@ -855,10 +856,24 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             com.craftflowtechnologies.meetingmind.feature.personal.PersonalSpace(com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.SEEDS, personalNav) {
                 com.craftflowtechnologies.meetingmind.feature.personal.seeds.SeedJarHost(
                     onBack = { navController.popBackStack() },
-                    onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
-                    onCaptureIdea = { navController.navigate(Routes.recordTypeRoute(RecordingType.IDEA)) }
+                    onOpenNote = { navController.navigate(Routes.seedRoute(it)) },
+                    onCaptureIdea = { navController.navigate(Routes.PERSONAL_SEED_PLANT) }
                 )
             }
+        }
+        composable(Routes.PERSONAL_SEED_PLANT) {
+            com.craftflowtechnologies.meetingmind.feature.personal.seeds.PlantSeedHost(
+                onBack = { navController.popBackStack() },
+                onPlanted = { id -> navController.navigate(Routes.seedRoute(id)) { popUpTo(Routes.PERSONAL_SEED_PLANT) { inclusive = true } } }
+            )
+        }
+        composable(route = Routes.PERSONAL_SEED, arguments = listOf(navArgument("noteId") { type = NavType.StringType })) { entry ->
+            com.craftflowtechnologies.meetingmind.feature.personal.seeds.SeedCardHost(
+                noteId = entry.arguments?.getString("noteId").orEmpty(),
+                onBack = { navController.popBackStack() },
+                onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                onGrow = { navController.navigate(Routes.PERSONAL) { launchSingleTop = true } }
+            )
         }
         composable(Routes.PERSONAL_SKY) {
             com.craftflowtechnologies.meetingmind.feature.personal.PersonalSpace(com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.SKY, personalNav) {

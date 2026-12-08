@@ -31,7 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -235,7 +235,7 @@ private fun TopBar(p: GardenPalette, onBack: () -> Unit, onCaptureIdea: () -> Un
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(Icons.Outlined.Mic, contentDescription = null, tint = GardenColors.OnGold, modifier = Modifier.size(18.dp))
+            Icon(Icons.Outlined.Spa, contentDescription = null, tint = GardenColors.OnGold, modifier = Modifier.size(18.dp))
             Text(
                 stringResource(R.string.seeds_new_idea),
                 color = GardenColors.OnGold, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp
