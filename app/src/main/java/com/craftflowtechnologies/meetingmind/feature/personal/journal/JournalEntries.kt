@@ -33,8 +33,21 @@ data class JournalEntry(
     val marginQuestion: String? = null,
     val bloom: String? = null,
     val hand: Boolean = false,
-    val audio: JournalAudio? = null
+    val audio: JournalAudio? = null,
+    /** Photos, video, voice notes, doodles and tickets, oldest first. */
+    val media: List<PageMedia> = emptyList(),
+    val extras: PageExtras = PageExtras(),
+    /** A sealed page can't be read before this day. */
+    val sealedUntil: LocalDate? = null,
+    val sealLine: String? = null,
+    /** The book for one thing this page belongs to (null: only the main journal). */
+    val book: String? = null,
+    /** The person asked for this page never to come back as a memory. */
+    val noResurface: Boolean = false
 ) {
+    fun isSealed(today: LocalDate): Boolean = sealedUntil?.isAfter(today) == true
+    val pictures: List<PageMedia> get() = media.filter { it.isPicture }
+
     val text: String get() = paragraphs.joinToString("\n\n")
     val wordCount: Int get() = paragraphs.sumOf { p -> p.split(Regex("\\s+")).count { it.isNotBlank() } }
     /** The mood to show: the person's own, else Zuri's suggestion. */
@@ -65,7 +78,7 @@ object JournalEntries {
         JournalMoodVibe.PEACEFUL, JournalMoodVibe.GRATEFUL, JournalMoodVibe.JOYFUL, JournalMoodVibe.CELEBRATORY -> JournalMood.LIGHT
     }
 
-    fun from(note: Note, audio: JournalAudio?, zone: ZoneId): JournalEntry {
+    fun from(note: Note, audio: JournalAudio?, zone: ZoneId, media: List<PageMedia> = emptyList()): JournalEntry {
         val m = note.metadata
         val prompt = m[JournalKeys.PROMPT]?.trim()
         val title = note.title.trim()
@@ -90,7 +103,13 @@ object JournalEntries {
             marginQuestion = m[JournalKeys.MARGIN],
             bloom = m[JournalKeys.BLOOM],
             hand = m[JournalKeys.HAND] == "1",
-            audio = audio
+            audio = audio,
+            media = media,
+            extras = PageKeys.extras(m),
+            sealedUntil = PageKeys.sealedUntil(m),
+            sealLine = m[PageKeys.SEAL_LINE]?.trim()?.takeIf { it.isNotEmpty() },
+            book = m[PageKeys.BOOK]?.takeIf { it.isNotEmpty() },
+            noResurface = m[PageKeys.NO_RESURFACE] == "1"
         )
     }
 
@@ -135,5 +154,29 @@ object JournalEntries {
                 .any { it.lowercase().contains(q) }
             f && moodOk && qOk
         }
+    }
+
+    /** The pages of one book: a year volume ([year]), a book for one thing ([book]), or everything. */
+    fun inBook(entries: List<JournalEntry>, year: Int? = null, book: String? = null): List<JournalEntry> =
+        entries.filter { (year == null || it.date.year == year) && (book == null || it.book == book) }
+
+    /** Page numbers in a book: the oldest page is 1. */
+    fun pageNumbers(entries: List<JournalEntry>): Map<String, Int> =
+        entries.sortedWith(compareBy<JournalEntry> { it.date }.thenBy { it.createdAt }).mapIndexed { i, e -> e.id to i + 1 }.toMap()
+
+    /** Each day of [month] with a picture on it: the first picture's path. */
+    fun monthPhotos(entries: List<JournalEntry>, month: YearMonth): Map<Int, String> =
+        entries.filter { YearMonth.from(it.date) == month && it.pictures.isNotEmpty() }
+            .groupBy { it.date.dayOfMonth }.mapValues { (_, d) -> d.first().pictures.first().path }
+
+    /** The years that have pages, newest first, with how many pages each holds. */
+    fun years(entries: List<JournalEntry>): List<Pair<Int, Int>> =
+        entries.groupingBy { it.date.year }.eachCount().toList().sortedByDescending { it.first }
+
+    /** The moods of a year, in order, for the spine's stripes (at most [max]). */
+    fun spineInk(entries: List<JournalEntry>, max: Int = 6): List<JournalMood> {
+        val moods = entries.sortedBy { it.date }.mapNotNull { it.shownMood }
+        if (moods.size <= max) return moods
+        return (0 until max).map { i -> moods[i * moods.size / max] }
     }
 }
