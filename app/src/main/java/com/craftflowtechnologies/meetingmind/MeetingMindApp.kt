@@ -31,7 +31,7 @@ class MeetingMindApp : Application() {
         PaywallSession.start()
         Breadcrumbs.init(this)
         Breadcrumbs.log("app", "start ${BuildConfig.VERSION_NAME}")
-        // The app runs in more than one process (speaker separation has its own). Only the main
+        // The app runs in more than one process (speaker separation and Zuri's read have their own). Only the main
         // process records exits, so the same exit is not written twice.
         if (isMainProcess()) CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { ExitHistory.record(this@MeetingMindApp) }
         // Glow's "Where it went": the on-phone usage ledger listens to the AI meter for the app's whole life.
@@ -119,7 +119,7 @@ class MeetingMindApp : Application() {
         }
     }
 
-    /** True in the app's own process; false in the speaker-separation process. */
+    /** True in the app's own process; false in the speaker-separation and Zuri's read processes. */
     private fun isMainProcess(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.P || getProcessName() == packageName
 }

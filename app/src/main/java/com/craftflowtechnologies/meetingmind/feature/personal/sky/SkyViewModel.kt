@@ -91,7 +91,7 @@ data class SkyUiState(
 class SkyViewModel(
     app: Application,
     private val source: ReflectionSource = RoomReflectionSource(app),
-    private val reader: SkyReader = ModelSkyReader(DeviceSkyModel(app)),
+    private val reader: SkyReader = IsolatedSkyReader(app),
     private val access: SkyAccess = SkyAccess.gate(app),
     private val zone: ZoneId = ZoneId.systemDefault(),
     initialMonth: YearMonth = YearMonth.now(zone)

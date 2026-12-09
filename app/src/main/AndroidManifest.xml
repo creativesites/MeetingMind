@@ -191,6 +191,11 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Zuri's read in Your sky runs the on-device model here, so a crash in it cannot take down the app. -->
+        <service
+            android:name="com.craftflowtechnologies.meetingmind.feature.personal.sky.SkyReadService"
+            android:process=":zuri"
+            android:exported="false" />
     </application>
 
 </manifest>
