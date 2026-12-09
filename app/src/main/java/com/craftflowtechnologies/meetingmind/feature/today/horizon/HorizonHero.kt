@@ -408,9 +408,10 @@ fun HorizonHero(
 @Composable
 private fun HeroAction(label: String, recording: Boolean, onClick: () -> Unit) {
     val colors = MM.colors
-    Box(Modifier.defaultMinSize(minHeight = 48.dp).testTag("horizon_hero_action"), contentAlignment = Alignment.Center) {
+    Box(Modifier.defaultMinSize(minHeight = 48.dp), contentAlignment = Alignment.Center) {
         Row(
             Modifier
+                .testTag("horizon_hero_action")
                 .height(48.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(colors.ink)

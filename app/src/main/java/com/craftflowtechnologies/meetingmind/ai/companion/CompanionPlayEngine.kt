@@ -72,7 +72,7 @@ class CompanionPlayEngine(
                 (result as? AiResult.Success)?.value to PlayOrigin.CLOUD
             }
             localModel != null -> {
-                val model = runCatching { localModel.invoke() }.getOrNull()
+                val model = runCatching { localModel?.invoke() }.getOrNull()
                 val result = model?.let { m -> runCatching { m.generate("$system\n\n$prompt", maxOutputTokens = 320) }.getOrNull() }
                 runCatching { onLocalFinished?.invoke() }
                 (result as? AiResult.Success)?.value to PlayOrigin.PHONE_MODEL

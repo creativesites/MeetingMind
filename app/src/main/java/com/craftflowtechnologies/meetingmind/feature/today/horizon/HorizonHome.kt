@@ -337,8 +337,9 @@ fun HorizonHome(
             if (p?.lastNoteId != null) add(HorizonLine(
                 "prep:${u.event.key}",
                 "${HorizonText.short(u.event.title, 40)} is ${UpNext.whenLabel(u.event, now, fmt).lowercase(Locale.getDefault())}. Last time: ${p.lastTitle ?: "with " + p.sharedPeople.joinToString()}.",
-                EntryPoints.everydayPrepare.label
-            ) { onOpenNote(p.lastNoteId) })
+                EntryPoints.everydayPrepare.label,
+                onCta = { onOpenNote(p.lastNoteId) }
+            ))
         }
         nudge?.takeIf { it.kind == NudgeKind.TIP }?.let { add(nudgeLine(it)) }
         if (closeDay != null) add(HorizonLine("kept", HorizonText.keptLine(captured.size), closeDay.secondaryLabel, closeDay.onSecondary))

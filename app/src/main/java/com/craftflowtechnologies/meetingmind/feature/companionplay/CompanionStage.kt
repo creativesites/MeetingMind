@@ -62,6 +62,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -274,7 +276,17 @@ fun CompanionStageContent(
             // The conversation, as a script.
             LazyColumn(
                 state = list,
-                modifier = Modifier.weight(1f).fillMaxWidth().testTag("stage_script"),
+                modifier = Modifier.weight(1f).fillMaxWidth().testTag("stage_script")
+                    // Earlier lines fade out under the name rather than stop on a hard edge.
+                    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        val fade = 28.dp.toPx()
+                        drawRect(
+                            Brush.verticalGradient(0f to Color.Transparent, fade / size.height.coerceAtLeast(fade) to Color.Black),
+                            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+                        )
+                    },
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 12.dp)
             ) {
                 val lastCompanion = state.turns.lastOrNull { !it.fromUser }?.id

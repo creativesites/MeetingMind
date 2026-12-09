@@ -117,7 +117,7 @@ class CompanionStageScreenshotTest {
     fun whereTheWordsCameFromIsAlwaysSaid() {
         compose.setContent { Stage(false, conversation.copy(turns = conversation.turns.take(3)), Calls()) }
         compose.onNodeWithText(PlayOrigin.NOTES.label, substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Pricing review", substring = true, useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Pricing review ·", substring = true, useUnmergedTree = true).assertExists()
     }
 
     @Test
