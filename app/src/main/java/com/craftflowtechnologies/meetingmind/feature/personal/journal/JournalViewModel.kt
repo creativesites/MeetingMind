@@ -34,7 +34,10 @@ data class JournalUiState(
     val pages: List<JournalPageUi> = emptyList(),
     /** Every page, newest first: written, spoken and from the Living journal. */
     val entries: List<JournalEntry> = emptyList(),
+    /** Titles of bloomed practices, the one to press first at the front (today's bloom, else the latest). */
     val blooms: List<String> = emptyList(),
+    /** Every bloomed practice and the day it bloomed, the most recent first. */
+    val bloomed: List<JournalBloom> = emptyList(),
     val shelf: JournalShelf = JournalShelf(),
     val loaded: Boolean = false
 ) {
@@ -94,15 +97,16 @@ class JournalViewModel(
                 date = Instant.ofEpochMilli(note.eventDate ?: note.createdAt).atZone(zone).toLocalDate(),
                 excerpt = excerpt.ifBlank { note.title },
                 mood = JournalEntries.moodOf(note.metadata),
-                bloom = note.metadata[JournalKeys.BLOOM],
+                bloom = note.metadata[JournalKeys.BLOOM]?.takeIf { it.isNotBlank() },
                 marginQuestion = note.metadata[JournalKeys.MARGIN],
                 fromVoice = audio[note.id] != null || note.metadata[SpokenKeys.VOICE] == "1",
                 voiceLength = audio[note.id]?.durationMs?.takeIf { it > 0 }?.let(::clock)
             )
         }
         val entries = JournalEntries.newestFirst(kept.map { JournalEntries.from(it, audio[it.id], zone, media[it.id].orEmpty()) })
+        val bloomed = JournalBlooms.of(garden.filter { it.state == PracticeState.BLOOMED }.map { it.title to it.endedAt }, zone)
         JournalUiState(
-            pages = pages, entries = entries, blooms = garden.filter { it.state == PracticeState.BLOOMED }.map { it.title },
+            pages = pages, entries = entries, blooms = JournalBlooms.forNewPage(bloomed, LocalDate.now(zone)), bloomed = bloomed,
             shelf = shelfNow ?: JournalShelf(), loaded = true
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), JournalUiState())
@@ -271,6 +275,9 @@ class JournalViewModel(
         notes.setMetadata(noteId, PageKeys.WEATHER, weather?.name.orEmpty())
         notes.setMetadata(noteId, PageKeys.TEMPERATURE, temperature?.trim()?.take(8).orEmpty())
     }
+
+    /** Presses a bloomed practice's flower into the page, or takes it out (null). */
+    fun setBloom(noteId: String, title: String?) = write { notes.setMetadata(noteId, JournalKeys.BLOOM, title?.trim()?.take(80).orEmpty()) }
 
     fun setSong(noteId: String, song: String?) = write { notes.setMetadata(noteId, PageKeys.SONG, song?.trim()?.take(80).orEmpty()) }
 

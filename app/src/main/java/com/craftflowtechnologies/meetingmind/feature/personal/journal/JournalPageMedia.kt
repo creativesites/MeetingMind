@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Draw
+import androidx.compose.material.icons.outlined.LocalFlorist
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Pause
@@ -165,7 +166,7 @@ internal fun PageKeepsakes(
 
 /** A photo, doodle or ticket on a polaroid, taped on with washi tape. */
 @Composable
-private fun TapedPicture(m: PageMedia, tilt: Float, onClick: () -> Unit) {
+internal fun TapedPicture(m: PageMedia, tilt: Float, onClick: () -> Unit) {
     val ticket = m.kind == PageMediaKind.TICKET
     Box(Modifier.rotate(tilt)) {
         Column(
@@ -456,7 +457,8 @@ enum class AddKind(val label: String, val icon: ImageVector) {
     PLACE("Place", Icons.Outlined.Place),
     WEATHER("Weather", Icons.Outlined.WbSunny),
     SONG("Song", Icons.Outlined.MusicNote),
-    TICKET("Ticket", Icons.Outlined.ConfirmationNumber)
+    TICKET("Ticket", Icons.Outlined.ConfirmationNumber),
+    FLOWER("Flower", Icons.Outlined.LocalFlorist)
 }
 
 /** The voice recorder's state, shown in the sheet. */
@@ -476,11 +478,13 @@ internal fun JournalAddSheet(
     onStickers: (List<JournalSticker>) -> Unit,
     onStamp: (String?, JournalWeather?, String?) -> Unit,
     onSong: (String?) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    blooms: List<JournalBloom> = emptyList(),
+    onBloom: (String?) -> Unit = {}
 ) {
     val c = JournalColors.ui(MM.colors.isDark)
     ModalBottomSheet(onDismissRequest = { if (!voice.recording) onDismiss() }, containerColor = c.paper) {
-        JournalAddContent(entry, voice, c, onPick, onStopVoice, onStickers, onStamp, onSong)
+        JournalAddContent(entry, voice, c, onPick, onStopVoice, onStickers, onStamp, onSong, blooms = blooms, onBloom = onBloom)
     }
 }
 
@@ -496,7 +500,9 @@ internal fun JournalAddContent(
     onStickers: (List<JournalSticker>) -> Unit,
     onStamp: (String?, JournalWeather?, String?) -> Unit,
     onSong: (String?) -> Unit,
-    startPanel: AddKind? = null
+    startPanel: AddKind? = null,
+    blooms: List<JournalBloom> = emptyList(),
+    onBloom: (String?) -> Unit = {}
 ) {
     var panel by rememberSaveable { mutableStateOf(startPanel) }
     Column(
@@ -512,19 +518,20 @@ internal fun JournalAddContent(
         } else when (panel) {
             AddKind.PLACE, AddKind.WEATHER -> StampPanel(entry.extras, c, { p, w, t -> onStamp(p, w, t); panel = null }) { panel = null }
             AddKind.SONG -> SongPanel(entry.extras.song, c, { onSong(it); panel = null }) { panel = null }
+            AddKind.FLOWER -> FlowerPanel(entry, blooms, c, { onBloom(it); panel = null }) { panel = null }
             else -> {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 5) {
-                    AddKind.entries.forEach { k ->
+                    AddKind.entries.filter { it != AddKind.FLOWER || blooms.isNotEmpty() }.forEach { k ->
                         Column(
                             Modifier.width(58.dp).clip(RoundedCornerShape(14.dp))
                                 .clickable(role = Role.Button, onClickLabel = "Add ${k.label.lowercase()}") {
-                                    if (k == AddKind.PLACE || k == AddKind.WEATHER || k == AddKind.SONG) panel = k else onPick(k)
+                                    if (k in Panels) panel = k else onPick(k)
                                 }
                                 .testTag("journal_add_${k.name.lowercase()}").padding(vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             val tint = when (k) {
-                                AddKind.DOODLE -> JournalColors.Ribbon
+                                AddKind.DOODLE, AddKind.FLOWER -> JournalColors.Ribbon
                                 AddKind.PLACE, AddKind.WEATHER -> JournalColors.SeedGreen
                                 AddKind.SONG, AddKind.TICKET -> JournalColors.moodInk("TIRED", false)
                                 else -> JournalColors.Indigo
@@ -560,6 +567,43 @@ internal fun JournalAddContent(
                 )
             }
         }
+    }
+}
+
+/** The kinds that open a panel in the sheet rather than a picker. */
+private val Panels = setOf(AddKind.PLACE, AddKind.WEATHER, AddKind.SONG, AddKind.FLOWER)
+
+private val BloomDay: java.time.format.DateTimeFormatter = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH)
+
+/** Press a flower from the garden: each practice that bloomed, the one from this page's day first. */
+@Composable
+private fun FlowerPanel(entry: JournalEntry, blooms: List<JournalBloom>, c: JournalUi, onPress: (String?) -> Unit, onCancel: () -> Unit) {
+    val ordered = blooms.sortedByDescending { it.day == entry.date }
+    Column(Modifier.fillMaxWidth().testTag("journal_flower_panel"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Press a flower from your garden", color = c.paperInkSoft, fontFamily = InterFamily, fontSize = 13.sp)
+        ordered.take(8).forEachIndexed { i, b ->
+            val on = entry.bloom == b.title
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp))
+                    .background(if (on) c.accentSoft else c.chip)
+                    .selectable(selected = on, role = Role.RadioButton) { onPress(if (on) null else b.title) }
+                    .testTag("journal_flower_$i").padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                PressedBloom(b.title, small = true)
+                Column(Modifier.weight(1f)) {
+                    Text(b.title, color = c.paperInk, fontFamily = FrauncesFamily, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val when_ = when {
+                        b.day == entry.date -> "bloomed this day"
+                        b.day != null -> "bloomed " + b.day.format(BloomDay)
+                        else -> "bloomed"
+                    }
+                    Text(when_, color = if (b.day == entry.date) c.accent else c.paperInkSoft, fontFamily = CaveatFamily, fontSize = 17.sp)
+                }
+                if (on) Text("Take it out", color = c.paperInkSoft, fontFamily = InterFamily, fontSize = 12.sp)
+            }
+        }
+        JournalPill("Back", c.copy(ink = c.paperInk), "journal_flower_back", PillKind.QUIET, onClick = onCancel)
     }
 }
 
@@ -767,7 +811,7 @@ internal class PageMediaActions(
     }
 
     @Composable
-    fun Overlays(entry: JournalEntry) {
+    fun Overlays(entry: JournalEntry, blooms: List<JournalBloom> = emptyList()) {
         LaunchedEffect(rec.recording) {
             val started = System.currentTimeMillis()
             while (rec.recording) {
@@ -781,7 +825,9 @@ internal class PageMediaActions(
             onStickers = { journal.setStickers(noteId, it) },
             onStamp = { p, w, t -> journal.setStamp(noteId, p, w, t) },
             onSong = { journal.setSong(noteId, it) },
-            onDismiss = { sheet = false }
+            onDismiss = { sheet = false },
+            blooms = blooms,
+            onBloom = { journal.setBloom(noteId, it) }
         )
         viewing?.let { m -> MediaViewer(m, onClose = { viewing = null }) { journal.removeMedia(noteId, m.id); viewing = null } }
         if (doodling) DoodlePad(onKeep = { journal.addDoodle(noteId, it); doodling = false }, onCancel = { doodling = false })

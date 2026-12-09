@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -79,7 +80,8 @@ fun JournalBookScreen(
     onWrite: () -> Unit,
     modifier: Modifier = Modifier,
     title: String = "All pages",
-    onWriteHere: (() -> Unit)? = null
+    onWriteHere: (() -> Unit)? = null,
+    onPrint: (() -> Unit)? = null
 ) {
     val c = JournalColors.ui(dark)
     var query by rememberSaveable { mutableStateOf("") }
@@ -99,6 +101,7 @@ fun JournalBookScreen(
     ) {
         item(key = "bar") {
             JournalTopBar(title, c, onBack) {
+                onPrint?.let { JournalIconAction(Icons.Outlined.PictureAsPdf, "Save as a PDF", c, "journal_volume_pdf", it) }
                 onWriteHere?.let { JournalIconAction(Icons.Outlined.Edit, "Write in this book", c, "journal_volume_write", it) }
             }
         }

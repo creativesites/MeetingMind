@@ -101,7 +101,7 @@ object JournalEntries {
             day = JournalDay.fromJson(m[SpokenKeys.DAY]),
             wonder = m[SpokenKeys.WONDER],
             marginQuestion = m[JournalKeys.MARGIN],
-            bloom = m[JournalKeys.BLOOM],
+            bloom = m[JournalKeys.BLOOM]?.takeIf { it.isNotBlank() },
             hand = m[JournalKeys.HAND] == "1",
             audio = audio,
             media = media,
@@ -179,4 +179,29 @@ object JournalEntries {
         if (moods.size <= max) return moods
         return (0 until max).map { i -> moods[i * moods.size / max] }
     }
+}
+
+/** A practice that bloomed in the garden, and the day it bloomed: a flower that can be pressed into a page. */
+data class JournalBloom(val title: String, val day: LocalDate?)
+
+/** Pressed flowers. Pure, so it is tested on the JVM. */
+object JournalBlooms {
+    /** Bloomed practices, the most recent bloom first. [endedAt] is when each bloomed. */
+    fun of(bloomed: List<Pair<String, Long?>>, zone: ZoneId): List<JournalBloom> =
+        bloomed.sortedByDescending { it.second ?: 0L }
+            .map { (title, at) -> JournalBloom(title, at?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }) }
+
+    /**
+     * The flower waiting to be pressed into [page]: one that bloomed on the page's day and isn't
+     * pressed into any page of that day yet. Null when the page already holds a flower.
+     */
+    fun waiting(page: JournalEntry, blooms: List<JournalBloom>, entries: List<JournalEntry>): JournalBloom? {
+        if (page.bloom != null) return null
+        val pressed = entries.filter { it.date == page.date }.mapNotNull { it.bloom }.toSet()
+        return blooms.firstOrNull { it.day == page.date && it.title !in pressed }
+    }
+
+    /** The flower a new page today would press first: today's bloom, else the most recent. */
+    fun forNewPage(blooms: List<JournalBloom>, today: LocalDate): List<String> =
+        (blooms.filter { it.day == today } + blooms.filterNot { it.day == today }).map { it.title }.distinct()
 }

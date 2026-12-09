@@ -42,6 +42,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LibraryBooks
+import androidx.compose.material.icons.outlined.LocalFlorist
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -63,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -135,7 +137,10 @@ fun JournalHomeScreen(
     onHelpers: () -> Unit,
     onMonth: (YearMonth) -> Unit,
     onSelectDay: (LocalDate?) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** The page the open book is turned to: 0 is the contents, then each page, newest first. */
+    leaf: Int = 0,
+    onLeaf: (Int) -> Unit = {}
 ) {
     val c = JournalColors.ui(dark)
     val desk = JournalColors.desk(dark)
@@ -153,8 +158,8 @@ fun JournalHomeScreen(
             .statusBarsPadding().navigationBarsPadding().testTag("journal_home")
     ) {
         JournalTopBar(
-            if (open) tab.label else "Your journal", c.copy(ink = desk.ink),
-            onBack = { if (open) onOpenBook(false) else onBack() }
+            if (!open) "Your journal" else if (tab == JournalTab.CONTENTS && leaf > 0) "Your pages" else tab.label, c.copy(ink = desk.ink),
+            onBack = { if (open && tab == JournalTab.CONTENTS && leaf > 0) onLeaf(0) else if (open) onOpenBook(false) else onBack() }
         ) {
             JournalIconAction(Icons.Outlined.LibraryBooks, "Your shelf", c.copy(ink = desk.ink), "journal_open_shelf", onShelf)
             JournalIconAction(Icons.Outlined.Tune, "Journal helpers", c.copy(ink = desk.ink), "journal_open_helpers", onHelpers)
@@ -166,6 +171,7 @@ fun JournalHomeScreen(
                     entries, todays, today, tab, month, selectedDay, askOn, c,
                     onTab = { if (it == JournalTab.ASK) onAsk() else onTab(it) }, onPick = openPage,
                     onMemory = onMemory, onMonth = onMonth, onSelectDay = onSelectDay,
+                    leaf = leaf, onLeaf = onLeaf, animate = animate, onOpenLeaf = onOpen,
                     modifier = Modifier.graphicsLayer { alpha = ((progress - 0.45f) / 0.55f).coerceIn(0f, 1f) }
                 )
             }
@@ -335,14 +341,16 @@ private fun Riffle(c: JournalUi, onDone: () -> Unit) {
 private fun OpenBook(
     entries: List<JournalEntry>, todays: List<JournalEntry>, today: LocalDate, tab: JournalTab, month: YearMonth, selectedDay: LocalDate?,
     askOn: Boolean, c: JournalUi, onTab: (JournalTab) -> Unit, onPick: (String) -> Unit, onMemory: () -> Unit,
-    onMonth: (YearMonth) -> Unit, onSelectDay: (LocalDate?) -> Unit, modifier: Modifier = Modifier
+    onMonth: (YearMonth) -> Unit, onSelectDay: (LocalDate?) -> Unit,
+    leaf: Int, onLeaf: (Int) -> Unit, animate: Boolean, onOpenLeaf: (String) -> Unit, modifier: Modifier = Modifier
 ) {
     Row(modifier.fillMaxSize().padding(start = 14.dp, end = 4.dp, top = 4.dp)) {
         Box(
             Modifier.weight(1f).fillMaxHeight().shadow(10.dp, RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp, topStart = 4.dp, bottomStart = 4.dp))
                 .clip(RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp, topStart = 4.dp, bottomStart = 4.dp)).background(c.paper)
-                .drawBehind {
-                    // The gutter's shade along the spine.
+                .drawWithContent {
+                    drawContent()
+                    // The gutter's shade along the spine, over the pages.
                     drawRect(Brush.horizontalGradient(listOf(JournalColors.PaperShade, Color.Transparent), 0f, 18.dp.toPx()), size = Size(18.dp.toPx(), size.height))
                 }
                 .testTag("journal_open_book")
@@ -350,7 +358,15 @@ private fun OpenBook(
             when (tab) {
                 JournalTab.CALENDAR -> CalendarPage(entries, today, month, selectedDay, c, onPick, onMonth, onSelectDay)
                 JournalTab.PHOTOS -> PhotosPage(entries, today, c, onPick)
-                else -> ContentsPage(entries, todays, today, c, onPick, onMemory)
+                else -> {
+                    // Contents, then each page that can be read, one leaf at a time.
+                    val leaves = remember(entries, today) { entries.filterNot { it.isSealed(today) } }
+                    val numbers = remember(entries) { JournalEntries.pageNumbers(entries) }
+                    TurningPages(leaves.size + 1, leaf, animate, c, onLeaf) { i ->
+                        if (i == 0) ContentsPage(entries, todays, today, c, onPick, onMemory)
+                        else leaves[i - 1].let { e -> LeafPage(e, numbers[e.id] ?: i, entries.size, today, c) { onOpenLeaf(e.id) } }
+                    }
+                }
             }
         }
         IndexTabs(tab, askOn, c, onTab)
@@ -395,7 +411,7 @@ private fun ContentsPage(entries: List<JournalEntry>, todays: List<JournalEntry>
     val numbers = remember(entries) { JournalEntries.pageNumbers(entries) }
     val years = remember(entries) { entries.map { it.date.year }.distinct().sorted() }
     val volume = (years.indexOf(today.year).takeIf { it >= 0 } ?: years.size) + 1
-    LazyColumn(Modifier.fillMaxSize().testTag("journal_contents"), contentPadding = PaddingValues(start = 26.dp, end = 16.dp, top = 22.dp, bottom = 20.dp)) {
+    LazyColumn(Modifier.fillMaxSize().background(c.paper).testTag("journal_contents"), contentPadding = PaddingValues(start = 26.dp, end = 16.dp, top = 22.dp, bottom = 56.dp)) {
         item(key = "head") {
             Column(Modifier.padding(bottom = 10.dp)) {
                 Text("VOLUME $volume · ${today.year}", color = c.paperInkSoft, fontFamily = InterFamily, fontSize = 11.sp, letterSpacing = 1.5.sp)
@@ -416,7 +432,7 @@ private fun ContentsPage(entries: List<JournalEntry>, todays: List<JournalEntry>
             Row(Modifier.padding(top = 16.dp)) { JournalPill("Shuffle a memory", c.copy(ink = c.paperInk), "journal_shuffle", PillKind.QUIET, Icons.Outlined.Shuffle, onClick = onMemory) }
         }
         item(key = "hint") {
-            Text("Tap a line to turn to it.", color = c.paperInkSoft, fontFamily = CaveatFamily, fontSize = 18.sp, modifier = Modifier.padding(top = 14.dp))
+            Text(if (entries.isEmpty()) "Tap a line to turn to it." else "Tap a line to open it, or swipe to turn the pages.", color = c.paperInkSoft, fontFamily = CaveatFamily, fontSize = 18.sp, modifier = Modifier.padding(top = 14.dp))
         }
     }
 }
@@ -468,6 +484,7 @@ private fun MediaMarks(e: JournalEntry, sealed: Boolean, c: JournalUi) {
             if (e.pictures.isNotEmpty()) add(Icons.Outlined.PhotoCamera)
             if (e.media.any { it.kind == PageMediaKind.VIDEO }) add(Icons.Outlined.Videocam)
             if (e.fromVoice || e.media.any { it.kind == PageMediaKind.VOICE }) add(Icons.Outlined.Mic)
+            if (e.bloom != null) add(Icons.Outlined.LocalFlorist)
         }
     }
     marks.forEach { Icon(it, contentDescription = null, tint = c.paperInkSoft, modifier = Modifier.padding(start = 2.dp).size(13.dp)) }

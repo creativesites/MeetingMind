@@ -1,13 +1,19 @@
 package com.craftflowtechnologies.meetingmind.feature.personal.journal
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.rememberSystemAnimationScale
 import java.time.LocalDate
@@ -42,8 +48,9 @@ fun JournalHomeHost(journal: JournalViewModel, nav: JournalNav) {
     var tab by rememberSaveable { mutableStateOf(JournalTab.CONTENTS) }
     var month by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
     var day by rememberSaveable { mutableStateOf<String?>(null) }
-    // Closing the book with the system back, before leaving the journal.
-    androidx.activity.compose.BackHandler(enabled = open) { open = false }
+    var leaf by rememberSaveable { mutableStateOf(0) }
+    // Back turns to the contents, then closes the book, before leaving the journal.
+    androidx.activity.compose.BackHandler(enabled = open) { if (tab == JournalTab.CONTENTS && leaf > 0) leaf = 0 else open = false }
     JournalHomeScreen(
         entries = state.entries.filter { it.book == null },
         shelf = state.shelf,
@@ -56,8 +63,8 @@ fun JournalHomeHost(journal: JournalViewModel, nav: JournalNav) {
         dark = MM.colors.isDark,
         animate = rememberSystemAnimationScale() > 0f,
         onBack = nav.onBack,
-        onOpenBook = { open = it },
-        onTab = { tab = it },
+        onOpenBook = { open = it; if (!it) leaf = 0 },
+        onTab = { tab = it; leaf = 0 },
         onSpeak = { JournalShelfStore.writingInto = null; nav.onSpeak(JournalPrompts.forDay(today)) },
         onWrite = { JournalShelfStore.writingInto = null; nav.onWrite(JournalPrompts.forDay(today)) },
         onOpen = nav.onOpenPage,
@@ -66,7 +73,9 @@ fun JournalHomeHost(journal: JournalViewModel, nav: JournalNav) {
         onAsk = nav.onAsk,
         onHelpers = nav.onHelpers,
         onMonth = { month = it.toString(); day = null },
-        onSelectDay = { day = it?.toString() }
+        onSelectDay = { day = it?.toString() },
+        leaf = leaf,
+        onLeaf = { leaf = it }
     )
 }
 
@@ -82,8 +91,31 @@ fun JournalBookHost(journal: JournalViewModel, nav: JournalNav) {
         animate = rememberSystemAnimationScale() > 0f,
         onBack = nav.onBack,
         onOpen = nav.onOpenPage,
-        onWrite = { JournalShelfStore.writingInto = null; nav.onWrite(null) }
+        onWrite = { JournalShelfStore.writingInto = null; nav.onWrite(null) },
+        onPrint = rememberPrintVolume(state.entries.filter { it.book == null }, JournalYearPdf.title(null, null), state.shelf.owner, today)
     )
+}
+
+/**
+ * Saves a volume as a PDF: the system's save dialog picks where, then the pages are written there.
+ * Returns null when there is nothing to print.
+ */
+@Composable
+internal fun rememberPrintVolume(entries: List<JournalEntry>, title: String, owner: String, today: LocalDate): (() -> Unit)? {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val latest = androidx.compose.runtime.rememberUpdatedState(entries)
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        Toast.makeText(context, "Printing your pages…", Toast.LENGTH_SHORT).show()
+        scope.launch {
+            val message = runCatching { JournalYearPdf.write(context, uri, latest.value, title, owner, today) }
+                .fold({ n -> "Saved $n ${if (n == 1) "page" else "pages"} as a PDF." }, { "Couldn't save the PDF." })
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
+    if (JournalYearPdf.pages(entries, today).isEmpty()) return null
+    return { save.launch(JournalYearPdf.fileName(title)) }
 }
 
 /** Ask your journal, and this week's letter. */
@@ -131,7 +163,8 @@ fun JournalVolumeHost(year: Int?, book: String?, journal: JournalViewModel, nav:
         onOpen = nav.onOpenPage,
         onWrite = { JournalShelfStore.writingInto = book; nav.onWrite(null) },
         title = topic?.name ?: year?.toString() ?: "All pages",
-        onWriteHere = topic?.let { { JournalShelfStore.writingInto = it.id; nav.onWrite(null) } }
+        onWriteHere = topic?.let { { JournalShelfStore.writingInto = it.id; nav.onWrite(null) } },
+        onPrint = rememberPrintVolume(pages, JournalYearPdf.title(year, topic?.name), state.shelf.owner, today)
     )
 }
 

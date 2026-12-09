@@ -101,11 +101,13 @@ fun JournalPageHost(noteId: String, journal: JournalViewModel, onBack: () -> Uni
         JournalSealedPage(entry, today, MM.colors.isDark, onBack)
         return
     }
-    media.Overlays(entry)
+    media.Overlays(entry, state.bloomed)
     JournalPageScreen(
         entry = entry, transcript = transcript, audio = audio, sentTodos = sent, dark = MM.colors.isDark,
         voice = media.voiceState, onPlayVoice = media::playVoice, onOpenMedia = media::open, onAdd = media::openSheet,
         onSeal = { onSeal(entry.id) },
+        waitingBloom = JournalBlooms.waiting(entry, state.bloomed, state.entries),
+        onPressBloom = { journal.setBloom(entry.id, it) },
         onBack = onBack,
         onPlay = {
             val f = file ?: return@JournalPageScreen
@@ -140,7 +142,10 @@ fun JournalPageScreen(
     onPlayVoice: (PageMedia) -> Unit = {},
     onOpenMedia: (PageMedia) -> Unit = {},
     onAdd: (() -> Unit)? = null,
-    onSeal: (() -> Unit)? = null
+    onSeal: (() -> Unit)? = null,
+    /** A practice that bloomed on this page's day, its flower not pressed in yet. */
+    waitingBloom: JournalBloom? = null,
+    onPressBloom: (String) -> Unit = {}
 ) {
     val c = JournalColors.ui(dark)
     var exact by rememberSaveable(entry.id) { mutableStateOf(false) }
@@ -170,6 +175,8 @@ fun JournalPageScreen(
                     )
                 }
                 if (paras.size < 2 && !exact) PageKeepsakes(entry, c, voice, onPlayVoice, onOpenMedia)
+                entry.bloom?.let { PressedBloom(it, Modifier.padding(top = 4.dp)) }
+                waitingBloom?.let { b -> WaitingBloom(b, c) { onPressBloom(b.title) } }
                 if (entry.byZuri && !exact) Text("Written up by Zuri from what you said.", color = c.paperInkSoft, fontFamily = InterFamily, fontSize = 12.sp)
                 onAdd?.let { add ->
                     JournalPill("Add to page", c.copy(ink = c.paperInk, line = c.paperRule), "journal_page_add", PillKind.QUIET, Icons.Outlined.AddPhotoAlternate, onClick = add)
@@ -180,6 +187,24 @@ fun JournalPageScreen(
             entry.day?.takeUnless { it.isEmpty }?.let { d -> DayDrawnOut(d, sentTodos, c, onSendTodo) }
             entry.wonder?.takeIf { entry.marginQuestion != it }?.let { q -> Wonder(q, c) { a -> onAnswer(q, a) } }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** A practice bloomed in the garden on this page's day: its flower, waiting to be pressed in. */
+@Composable
+private fun WaitingBloom(b: JournalBloom, c: JournalUi, onPress: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .border(1.5.dp, c.paperRule, RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClickLabel = "Press the flower into this page", onClick = onPress)
+            .testTag("journal_press_waiting").padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PressedBloom(b.title, small = true)
+        Column(Modifier.weight(1f)) {
+            Text("“${b.title}” bloomed this day", color = c.paperInk, fontFamily = FrauncesFamily, fontSize = 16.sp)
+            Text("Tap to press its flower into this page", color = if (c.isDark) c.paperInkSoft else JournalColors.Pencil, fontFamily = CaveatFamily, fontSize = 18.sp)
         }
     }
 }
