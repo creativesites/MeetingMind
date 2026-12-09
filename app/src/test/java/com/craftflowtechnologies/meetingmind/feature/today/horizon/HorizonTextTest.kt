@@ -33,15 +33,44 @@ class HorizonTextTest {
     }
 
     @Test
-    fun lanternsWalkLeftToRightAndStayOnTheHill() {
-        val morning = lanternPoint(8f)
-        val noon = lanternPoint(13f)
-        val night = lanternPoint(23f)
-        assertTrue(morning.first < noon.first && noon.first < night.first)
-        // The path arcs upward in the middle of the day (smaller y is higher).
-        assertTrue(noon.second < morning.second && noon.second < night.second)
-        // Before 6:00 and after midnight are clamped to the edges, not drawn off-screen.
-        assertEquals(lanternPoint(2f), lanternPoint(5f))
-        assertTrue(lanternPoint(30f).first <= 412f)
+    fun theLightCrossesLeftToRightAndStaysInTheSky() {
+        // The sun or moon moves with its arc, and never leaves the part of the sky kept clear for it.
+        assertTrue(lightX(0f) < lightX(0.5f) && lightX(0.5f) < lightX(1f))
+        assertTrue(lightX(0f) >= 0.25f && lightX(1f) <= 0.8f)
+        // Higher in the sky is a smaller y.
+        assertTrue(lightY(1f) < lightY(0f))
+    }
+
+    @Test
+    fun theHeadlineNeverSaysMorningAtNight() {
+        assertEquals("Good morning, Thandi.", HorizonText.headline(8, "Thandi"))
+        assertEquals("Good afternoon.", HorizonText.headline(13, null))
+        assertEquals("Good evening, Thandi.", HorizonText.headline(19, " Thandi "))
+        assertEquals("Still up, Thandi?", HorizonText.headline(23, "Thandi"))
+        assertEquals("Still up?", HorizonText.headline(2, ""))
+        assertEquals("Good morning.", HorizonText.headline(5, null))
+    }
+
+    @Test
+    fun anEventAboutToStartIsSaidPlainly() {
+        assertEquals("“Budget review” starts in 12 minutes.", HorizonText.soonLine("Budget review", 12))
+        assertEquals("“Budget review” starts in a minute.", HorizonText.soonLine("Budget review", 1))
+        assertEquals("“Budget review” has started.", HorizonText.soonLine("Budget review", 0))
+        assertEquals("“Budget review” has started.", HorizonText.soonLine("Budget review", -7))
+    }
+
+    @Test
+    fun whatWasKeptIsCountedInWords() {
+        assertEquals("One thing kept today.", HorizonText.keptLine(1))
+        assertEquals("Two things kept today.", HorizonText.keptLine(2))
+        assertEquals("Ten things kept today.", HorizonText.keptLine(10))
+        assertEquals("14 things kept today.", HorizonText.keptLine(14))
+    }
+
+    @Test
+    fun theThirdReasonNamesTheCompanionOnlyWhenOneIsShown() {
+        assertEquals(3, HorizonText.reasons("Zuri").size)
+        assertTrue(HorizonText.reasons("Zuri")[2].title.startsWith("Zuri"))
+        assertTrue(HorizonText.reasons(null).none { "Zuri" in it.title || "null" in it.title || "null" in it.line })
     }
 }

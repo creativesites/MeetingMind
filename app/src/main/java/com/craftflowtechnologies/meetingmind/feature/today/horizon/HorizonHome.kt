@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -42,6 +41,8 @@ import com.craftflowtechnologies.meetingmind.core.calendar.CalendarEvent
 import com.craftflowtechnologies.meetingmind.core.calendar.UpNext
 import com.craftflowtechnologies.meetingmind.core.companion.CompanionPage
 import com.craftflowtechnologies.meetingmind.core.companion.CompanionState
+import com.craftflowtechnologies.meetingmind.core.companion.play.PlayKind
+import com.craftflowtechnologies.meetingmind.core.companion.play.PlayWhen
 import com.craftflowtechnologies.meetingmind.core.identity.Avatar
 import com.craftflowtechnologies.meetingmind.core.identity.LocalAppLook
 import com.craftflowtechnologies.meetingmind.core.identity.LookAndFeel
@@ -62,6 +63,8 @@ import com.craftflowtechnologies.meetingmind.core.ui.EntryPoints
 import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.displayName
 import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.rememberCompanionSettings
 import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.rememberCompanionVisible
+import com.craftflowtechnologies.meetingmind.feature.companionplay.CompanionPlayViewModel
+import com.craftflowtechnologies.meetingmind.feature.companionplay.CompanionStage
 import com.craftflowtechnologies.meetingmind.feature.importing.LocalYouTubeSheet
 import com.craftflowtechnologies.meetingmind.feature.tasks.TasksViewModel
 import com.craftflowtechnologies.meetingmind.feature.tasks.describeDue
@@ -89,6 +92,7 @@ import com.craftflowtechnologies.meetingmind.feature.today.timeFormat
 import com.craftflowtechnologies.meetingmind.feature.today.timeLabel
 import com.craftflowtechnologies.meetingmind.feature.work.noteTimeLabel
 import com.craftflowtechnologies.meetingmind.feature.work.previewOf
+import com.craftflowtechnologies.meetingmind.ui.theme.FirstLightColors
 import com.craftflowtechnologies.meetingmind.ui.theme.HomeSection
 import com.craftflowtechnologies.meetingmind.ui.theme.HorizonColors
 import com.craftflowtechnologies.meetingmind.ui.theme.LocalAppearance
@@ -104,10 +108,14 @@ import java.util.Locale
 
 // ---------------------------------------------------------------------------------------------
 // The Horizon home, the default home (founder, 2026-12-02; design: canvas "MeetingMind: Today
-// home, reimagined"). The page rises out of a living sky: the day's events are lanterns on the
-// horizon, the companion lives in the sky and speaks, and under the hills come Up next (or, after
-// dark, Close the day), Needs you, the space portals, Stories, the Faith tiles and Circles, what
-// was recently captured, the week, and the calendar in five views. One orb captures.
+// home, reimagined"; the hero and the order below it: design/home-first-light).
+//
+// The page opens on the First Light hero: the sky for this hour and theme, one headline, the one
+// sentence that matters now and the action it needs, with the companion inside the light. Someone
+// new gets what the app is for, three reasons and the other ways to begin. Everyone else gets Up
+// next (or, after dark, Close the day), today's thread, Needs you, a line from their own notes with
+// the companion's plays, their recent notes, the space portals, Stories, the Faith tiles, Circles,
+// the week, and the calendar in five views. One orb captures; the companion's stage is one tap away.
 // ---------------------------------------------------------------------------------------------
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -225,65 +233,20 @@ fun HorizonHome(
     // Today's captures (not events) that have happened: the night's stars and the "close the day" lines.
     val captured = remember(todayItems, now / 60_000) { todayItems.filter { it.kind != ItemKind.EVENT && it.start <= now }.takeLast(6) }
 
-    val sky = HorizonSkyModel(
-        hour = hour, minute = minute,
-        warm = identity.look == LookAndFeel.SANCTUARY,
-        greeting = remember(identity, now / 3_600_000) { Greetings.pick(identity) },
-        contextLine = contextLine,
-        dateLine = SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date(now)) + " · " + fmt.format(Date(now)),
-        verse = if (showsFaith) devotional?.devotional?.let { d ->
-            val ref = d.scripture.firstOrNull()?.display()
-            val text = d.keyText?.let { HorizonText.short(it, 90) }
-            when {
-                text != null && ref != null -> "“$text” $ref"
-                ref != null -> ref
-                else -> null
-            }
-        } else null,
-        onVerse = onOpenDevotional,
-        lanterns = todayItems.filter { !it.allDay }.take(8).map { item ->
-            HorizonLantern(
-                key = item.id, hour = HorizonText.hourOf(item.start), time = fmt.format(Date(item.start)), title = item.title,
-                color = Color(item.accent), past = item.start <= now, onClick = { open(item) }
-            )
-        },
-        stars = captured.map { item ->
-            HorizonStar(item.id, item.layer.label + " · " + fmt.format(Date(item.start)), item.title, Color(item.accent)) { open(item) }
-        },
-        lines = buildList {
-            nudge?.let { n ->
-                add(HorizonLine(n.key, n.text, n.actionLabel, n.action?.let { a ->
-                    {
-                        when (a) {
-                            NudgeAction.Record -> onRecord()
-                            NudgeAction.YouTube -> youTube.open()
-                            NudgeAction.Search -> onSearch()
-                            is NudgeAction.OpenNote -> onOpenNote(a.noteId)
-                            is NudgeAction.OpenRecording -> onOpenProcessing(a.meetingId)
-                        }
-                        if (n.kind != NudgeKind.PROCESSING) { companionVm.done(n); nudgeVersion++ }
-                    }
-                }))
-            }
-            (upNext as? UpNextTile.Event)?.let { u ->
-                val p = u.prep
-                if (p?.lastNoteId != null) add(HorizonLine(
-                    "prep:${u.event.key}",
-                    "${HorizonText.short(u.event.title, 40)} is ${UpNext.whenLabel(u.event, now, fmt).lowercase(Locale.getDefault())}. Last time: ${p.lastTitle ?: "with " + p.sharedPeople.joinToString()}.",
-                    EntryPoints.everydayPrepare.label
-                ) { onOpenNote(p.lastNoteId) })
-            }
-            val due = tasks.count { t -> !t.done && t.dueAt?.let { it <= TimelineDays.addDays(TimelineDays.startOfDay(now), 1) } == true }
-            if (due > 0) add(HorizonLine("tasks", HorizonText.dueLine(due), "See tasks", onOpenTasks))
-            if (showsFaith) devotional?.devotional?.let { d -> add(HorizonLine("devotional", "Today's reading is “${d.title}”.", "Read it", onOpenDevotional)) }
-            if (isEmpty()) add(HorizonLine("quiet", "Nothing pressing. Hold the orb whenever something is worth keeping.", EntryPoints.everydayRecord.label, onRecord))
-        },
-        companionState = when {
-            jobs.isNotEmpty() -> CompanionState.THINKING
-            hour >= 22 || hour < 5 -> CompanionState.SLEEPY
-            else -> CompanionState.IDLE
-        }
-    )
+    val isNew = facts?.isNew == true
+    val dateLine = SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date(now)) + " · " + fmt.format(Date(now))
+    val recordLabel = EntryPoints.everydayRecord.label
+
+    // The companion's stage, and today's line from the person's own notes.
+    val playVm: CompanionPlayViewModel = viewModel()
+    val spark by playVm.spark.collectAsState()
+    var stage by remember { mutableStateOf<StageRequest?>(null) }
+    val stageForm = companionSettings.form.takeIf { companionShown }
+
+    // Today's events and captures, as stops on the day's thread.
+    val stops = todayItems.filter { !it.allDay }.take(8).map { item ->
+        HorizonStop(item.id, fmt.format(Date(item.start)), item.title, Color(item.accent), past = item.start <= now) { open(item) }
+    }
 
     val upNextCard: HorizonUpNext? = when (val u = upNext) {
         is UpNextTile.Event -> {
@@ -340,6 +303,95 @@ fun HorizonHome(
         secondaryLabel = "See the day",
         onSecondary = { viewModel.goToday(); showCalendar(CalendarView.DAY) }
     ) else null
+
+    // What the hero could say, most pressing first. It says the first; the rest have their own places below.
+    val lines = buildList {
+        fun nudgeLine(n: com.craftflowtechnologies.meetingmind.feature.today.companion.HomeNudge) = HorizonLine(
+            n.key, n.text, n.actionLabel,
+            n.action?.let { a ->
+                {
+                    when (a) {
+                        NudgeAction.Record -> onRecord()
+                        NudgeAction.YouTube -> youTube.open()
+                        NudgeAction.Search -> onSearch()
+                        is NudgeAction.OpenNote -> onOpenNote(a.noteId)
+                        is NudgeAction.OpenRecording -> onOpenProcessing(a.meetingId)
+                    }
+                    if (n.kind != NudgeKind.PROCESSING) { companionVm.done(n); nudgeVersion++ }
+                }
+            },
+            records = n.action == NudgeAction.Record
+        )
+        val event = (upNext as? UpNextTile.Event)
+        nudge?.takeIf { it.kind == NudgeKind.NOTE_READY }?.let { add(nudgeLine(it)) }
+        event?.let { u ->
+            val minutes = ((u.event.begin - now) / 60_000).toInt()
+            if (minutes in -10..15) add(HorizonLine(
+                "soon:${u.event.key}", HorizonText.soonLine(HorizonText.short(u.event.title, 40), minutes),
+                recordLabel, { recordEvent(u.event) }, records = true
+            ))
+        }
+        nudge?.takeIf { it.kind == NudgeKind.PROCESSING || it.kind == NudgeKind.WELCOME_BACK }?.let { add(nudgeLine(it)) }
+        event?.let { u ->
+            val p = u.prep
+            if (p?.lastNoteId != null) add(HorizonLine(
+                "prep:${u.event.key}",
+                "${HorizonText.short(u.event.title, 40)} is ${UpNext.whenLabel(u.event, now, fmt).lowercase(Locale.getDefault())}. Last time: ${p.lastTitle ?: "with " + p.sharedPeople.joinToString()}.",
+                EntryPoints.everydayPrepare.label
+            ) { onOpenNote(p.lastNoteId) })
+        }
+        nudge?.takeIf { it.kind == NudgeKind.TIP }?.let { add(nudgeLine(it)) }
+        if (closeDay != null) add(HorizonLine("kept", HorizonText.keptLine(captured.size), closeDay.secondaryLabel, closeDay.onSecondary))
+        val due = tasks.count { t -> !t.done && t.dueAt?.let { it <= TimelineDays.addDays(TimelineDays.startOfDay(now), 1) } == true }
+        if (due > 0) add(HorizonLine("tasks", HorizonText.dueLine(due), "See tasks", onOpenTasks))
+        if (showsFaith) devotional?.devotional?.let { d -> add(HorizonLine("devotional", "Today's reading is “${d.title}”.", "Read it", onOpenDevotional)) }
+        if (isEmpty()) add(HorizonLine("quiet", HorizonText.QUIET_LINE))
+    }
+
+    val companionState = when {
+        jobs.isNotEmpty() -> CompanionState.THINKING
+        hour >= 22 || hour < 5 -> CompanionState.SLEEPY
+        isNew -> CompanionState.CURIOUS
+        else -> CompanionState.IDLE
+    }
+    // Until the facts are read, the hero says nothing it might have to take back a moment later.
+    val lead = lines.firstOrNull().takeIf { facts != null }
+    val hero = if (isNew) HorizonHeroModel(
+        hour = hour, minute = minute, eyebrow = dateLine,
+        headline = HorizonText.FIRST_HEADLINE, lead = HorizonText.FIRST_LEAD, leadIsVoice = false,
+        primaryLabel = recordLabel, primaryRecords = true, onPrimary = onRecord,
+        companionLabel = companionName?.takeIf { stageForm != null }?.let { "Meet $it" },
+        onCompanion = { stage = StageRequest(null) }, companionState = companionState
+    ) else HorizonHeroModel(
+        hour = hour, minute = minute, eyebrow = dateLine,
+        headline = HorizonText.headline(hour, identity.firstName), lead = lead?.text, leadIsVoice = true,
+        primaryLabel = lead?.cta ?: recordLabel, primaryRecords = lead?.cta == null || lead.records,
+        onPrimary = lead?.onCta ?: onRecord,
+        companionLabel = companionName?.takeIf { stageForm != null }?.let { "Talk to $it" },
+        onCompanion = { stage = StageRequest(null) }, companionState = companionState
+    )
+
+    // Someone new: what makes the app different, and the other ways to begin.
+    val reasons = HorizonText.reasons(companionName.takeIf { stageForm != null })
+    val starts = listOf(
+        HorizonStart("note", "Write a note", "Start with your own words.", onNewNote),
+        HorizonStart("import", "Bring in a recording", "Audio you already have, turned into notes.", onImport)
+    )
+
+    // A real line from a real note, with the plays it can start. Only where the companion is shown.
+    val sparkModel = spark?.takeIf { stageForm != null && !isNew }?.let { sp ->
+        HorizonSpark(
+            quote = sp.quote,
+            source = HorizonText.short(sp.source.title, 36) + " · " + PlayWhen.chip(sp.source.at, now),
+            onOpen = { onOpenNote(sp.source.noteId) },
+            plays = listOf(
+                "Surprise me" to { stage = StageRequest(PlayKind.SURPRISE) },
+                "Quiz me" to { stage = StageRequest(PlayKind.QUIZ) },
+                "Challenge me" to { stage = StageRequest(PlayKind.CHALLENGE) }
+            )
+        )
+    }
+    LaunchedEffect(recentNotes.firstOrNull()?.id, recentNotes.size) { playVm.refreshNotes() }
 
     val zone = ZoneId.systemDefault()
     val localToday = LocalDate.now()
@@ -444,53 +496,68 @@ fun HorizonHome(
                 contentPadding = PaddingValues(bottom = 112.dp)
             ) {
                 var index = 0
-                item(key = "sky") {
+                item(key = "hero") {
                     // Edge to edge: the sky's own top colour runs up behind the status bar.
-                    val skyTop = remember(hour, minute, sky.warm) { Color(TimeOfDaySky.at(hour, minute, sky.warm).skyTop) }
-                    Box(Modifier.fillMaxWidth().background(skyTop)) { HorizonSky(
+                    val skyTop = FirstLightColors.sky(phase, colors.isDark).top
+                    Box(Modifier.fillMaxWidth().background(skyTop)) { HorizonHero(
                         modifier = Modifier.statusBarsPadding(),
-                        model = sky,
+                        model = hero,
                         scrollOffset = { if (listState.firstVisibleItemIndex > 0) Int.MAX_VALUE / 4 else listState.firstVisibleItemScrollOffset },
                         onSearch = onSearch,
                         // The full app menu, not a letter avatar (founder, 2026-12-03).
-                        avatar = {
-                            com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(
-                                focus = null, tint = com.craftflowtechnologies.meetingmind.ui.theme.HorizonColors.SkyInk
-                            )
-                        },
+                        menu = { com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null, tint = colors.ink) },
                         glow = { com.craftflowtechnologies.meetingmind.feature.aitime.GlowHeaderButton() }
                     ) }
                 }; index++
 
-                // The card that rises out of the horizon: it overlaps the front hill a little.
+                // Someone new: three reasons and the other ways to begin, before anything else asks for attention.
+                if (isNew) {
+                    item(key = "first_steps") { HorizonFirstSteps(reasons, starts, Modifier.padding(top = 4.dp, bottom = 8.dp)) }; index++
+                }
+
+                // The card under the ridge: the next event, or after dark, the day in a few lines.
                 if (closeDay != null || upNextCard != null) {
                     item(key = "horizon_card") {
-                        Box(Modifier.fillMaxWidth().offset(y = (-22).dp).padding(horizontal = 16.dp)) {
+                        Box(Modifier.fillMaxWidth().padding(horizontal = HorizonMargin).padding(top = 4.dp)) {
                             if (closeDay != null) HorizonCloseDayCard(closeDay) else upNextCard?.let { HorizonUpNextCard(it) }
                         }
                     }; index++
                 }
 
+                // Today as one thread of times: what the lanterns on the old sky were.
+                if (stops.isNotEmpty()) {
+                    item(key = "thread") { HorizonDayThread(stops, Modifier.padding(top = 20.dp)) }; index++
+                }
+
                 // A free trial in its last two days, or a payment to fix: shown under the sky, above the rest of Home.
                 item(key = "billing") {
-                    HorizonBillingCard(entitlements, now, companionSettings.form, Modifier.padding(horizontal = 16.dp).padding(top = 12.dp))
+                    HorizonBillingCard(entitlements, now, companionSettings.form, Modifier.padding(horizontal = HorizonMargin).padding(top = 12.dp))
                 }; index++
 
                 // Your phone's AI: the guide shows only when there is something to say (it draws nothing otherwise).
                 item(key = "phone_ai") {
-                    Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp)) { phoneAiGuide() }
+                    Box(Modifier.fillMaxWidth().padding(start = HorizonMargin, end = HorizonMargin, top = 4.dp)) { phoneAiGuide() }
                 }; index++
 
                 if (needs.isNotEmpty()) {
                     item(key = "needs") {
-                        HorizonNeedsDeck(needs, Modifier.padding(horizontal = 16.dp).padding(top = 16.dp), onAll = onOpenTasks)
+                        HorizonNeedsDeck(needs, Modifier.padding(horizontal = HorizonMargin).padding(top = 16.dp), onAll = onOpenTasks)
                     }; index++
                 }
 
-                item(key = "portals") { HorizonPortals(portals, Modifier.padding(top = 20.dp)) }; index++
+                // A line from the person's own notes, and the companion's plays.
+                if (sparkModel != null) {
+                    item(key = "spark") { HorizonSparkSection(sparkModel, Modifier.padding(top = 24.dp)) }; index++
+                }
+
+                if (shelf.isNotEmpty()) {
+                    item(key = "shelf") { HorizonShelf(shelf, Modifier.padding(top = 24.dp), onAll = { onNavigateBottomNav(BottomNavDestination.NOTES) }) }; index++
+                }
+
+                item(key = "portals") { HorizonPortals(portals, Modifier.padding(top = 24.dp)) }; index++
                 // Notes from a YouTube video, as on every home (founder, 2026-12-03).
                 item(key = "youtube") {
-                    androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)) {
+                    androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = HorizonMargin).padding(top = 12.dp)) {
                         com.craftflowtechnologies.meetingmind.feature.importing.YouTubeClipboardBanner(Modifier.padding(bottom = 10.dp))
                         com.craftflowtechnologies.meetingmind.feature.importing.YouTubeHomeCard()
                     }
@@ -500,8 +567,8 @@ fun HorizonHome(
                 val dev = devotional?.devotional
                 if (appearance.shows(HomeSection.STORIES) && (storyKinds.isNotEmpty() || (dev != null && showsFaith))) {
                     item(key = "stories") {
-                        Column(Modifier.padding(top = 8.dp)) {
-                            HorizonSectionHeader("Stories", Modifier.padding(horizontal = 16.dp))
+                        Column(Modifier.padding(top = 24.dp)) {
+                            HorizonSectionHeader("Stories", Modifier.padding(horizontal = HorizonMargin).padding(bottom = 12.dp))
                             if (storyKinds.isNotEmpty()) StoryRings(storyKinds, onOpenStories)
                             if (dev != null && showsFaith) StoryCards(devotionalStoryCards(dev, onOpenStories), onShareAll = { onOpenStories(null) }, modifier = Modifier.padding(top = 16.dp))
                         }
@@ -511,15 +578,15 @@ fun HorizonHome(
                 // Faith: the streak, the devotional and prayer tiles, as on Today.
                 if (showsFaith) {
                     item(key = "faith") {
-                        Column(Modifier.padding(horizontal = 16.dp).padding(top = 24.dp)) {
-                            HorizonSectionHeader("Faith", actionLabel = "Open", onAction = onOpenFaith)
+                        Column(Modifier.padding(horizontal = HorizonMargin).padding(top = 24.dp)) {
+                            HorizonSectionHeader("Faith", Modifier.padding(bottom = 14.dp), actionLabel = "Open", onAction = onOpenFaith)
                             FaithSection(faithBentoData(stats.weekCount, devotional), onOpenFaith, onOpenDevotional, onOpenPrayer, index = 0)
                         }
                     }; index++
                 }
 
                 item(key = "circles") {
-                    Column(Modifier.padding(horizontal = 16.dp).padding(top = 24.dp)) {
+                    Column(Modifier.padding(horizontal = HorizonMargin).padding(top = 24.dp)) {
                         CirclesCard(
                             circles = homeCircles, onOpenCircles = onOpenCircles, onOpenCircle = onOpenCircle,
                             onStartCircle = onStartCircle, onRetry = onRetryCircles
@@ -527,19 +594,15 @@ fun HorizonHome(
                     }
                 }; index++
 
-                if (shelf.isNotEmpty()) {
-                    item(key = "shelf") { HorizonShelf(shelf, Modifier.padding(top = 24.dp), onAll = { onNavigateBottomNav(BottomNavDestination.NOTES) }) }; index++
-                }
-
                 if (memory != null || week != null) {
-                    item(key = "week") { HorizonMemoryAndWeek(memory, week, Modifier.padding(horizontal = 16.dp).padding(top = 20.dp)) }; index++
+                    item(key = "week") { HorizonMemoryAndWeek(memory, week, Modifier.padding(horizontal = HorizonMargin).padding(top = 20.dp)) }; index++
                 }
 
                 // The map of your days: the calendar in five views, shared with Today.
                 if (appearance.shows(HomeSection.TIMELINE)) {
                     item(key = "calendar_title") {
                         HorizonSectionHeader(
-                            "Your calendar", Modifier.padding(horizontal = 16.dp).padding(top = 28.dp),
+                            "Your calendar", Modifier.padding(horizontal = HorizonMargin).padding(top = 28.dp),
                             actionLabel = if (calendarOn == false) "Connect" else null,
                             onAction = if (calendarOn == false) ({ calendarPermission.launch(android.Manifest.permission.READ_CALENDAR) }) else null
                         )
@@ -558,7 +621,7 @@ fun HorizonHome(
 
         HorizonCompactHeader(
             title = "Today",
-            subtitle = sky.dateLine,
+            subtitle = dateLine,
             visible = { headerVisible },
             onSearch = onSearch,
             modifier = Modifier.align(Alignment.TopCenter)
@@ -573,6 +636,16 @@ fun HorizonHome(
             val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
             listState.canScrollBackward && info.totalItemsCount > 0 && last >= info.totalItemsCount - 3
         }.collect { near -> if (near) viewModel.loadMore() }
+    }
+
+    // The companion's stage, over Home. Closing it keeps the conversation.
+    stage?.let { request ->
+        val form = stageForm
+        if (form == null || companionName == null) stage = null
+        else CompanionStage(
+            form = form, companionName = companionName, userName = identity.firstName, startWith = request.startWith,
+            onOpenNote = onOpenNote, onRecord = onRecord, onDismiss = { stage = null }, viewModel = playVm
+        )
     }
 
     quick?.let { item ->
@@ -605,8 +678,49 @@ fun HorizonHome(
     }
 }
 
+/** The stage was asked for: from the hero ([startWith] null) or from one of the plays under "From your notes". */
+private data class StageRequest(val startWith: PlayKind?)
+
 /** The Horizon home's words and small sums, kept pure so they are tested. */
 internal object HorizonText {
+    /** For someone new: what the app is for, in five words. */
+    const val FIRST_HEADLINE = "Be here.\nI'll remember."
+    const val FIRST_LEAD = "Record a meeting, a sermon or a lecture. MeetingMind writes the notes, and they stay on your phone."
+    const val QUIET_LINE = "Nothing pressing. I'm here when something is worth keeping."
+
+    /** The hero's greeting for the actual hour: it never says morning at night. */
+    fun headline(hour: Int, name: String?): String {
+        val n = name?.trim()?.takeIf { it.isNotEmpty() }
+        return when (hour) {
+            in 5..11 -> if (n != null) "Good morning, $n." else "Good morning."
+            in 12..16 -> if (n != null) "Good afternoon, $n." else "Good afternoon."
+            in 17..21 -> if (n != null) "Good evening, $n." else "Good evening."
+            else -> if (n != null) "Still up, $n?" else "Still up?"
+        }
+    }
+
+    /** An event about to start, or just started: the hero offers to record it. */
+    fun soonLine(title: String, minutes: Int): String = when {
+        minutes <= 0 -> "“$title” has started."
+        minutes == 1 -> "“$title” starts in a minute."
+        else -> "“$title” starts in $minutes minutes."
+    }
+
+    /** After dark, with something captured today. */
+    fun keptLine(count: Int): String = when (count) {
+        1 -> "One thing kept today."
+        in 2..10 -> listOf("Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten")[count - 2] + " things kept today."
+        else -> "$count things kept today."
+    }
+
+    /** What makes the app different, for someone new. The third names the companion when one is shown. */
+    fun reasons(companionName: String?): List<HorizonReason> = listOf(
+        HorizonReason("Yours alone", "Your notes are kept on this phone. You decide what leaves it."),
+        HorizonReason("Already written", "A summary and the points worth keeping, written for you after each recording."),
+        if (companionName != null) HorizonReason("$companionName has read it", "$companionName knows your notes, and will talk them over, quiz you or push back.")
+        else HorizonReason("Ask anything", "Ask a question across everything you have kept.")
+    )
+
     /** The ring's number and unit for an event [minutes] away: "Now", "78 min", "3h 6 min". */
     /** "6:30 am" -> ("6:30", "am"); "18:30" -> ("18:30", ""): the ring's number and its small unit line. */
     fun clockParts(time: String): Pair<String, String> {
@@ -624,11 +738,6 @@ internal object HorizonText {
 
     /** The ring fills over the last three hours before an event. */
     fun ringProgress(minutes: Int): Float = (1f - minutes / 180f).coerceIn(0.04f, 1f)
-
-    fun hourOf(millis: Long): Float {
-        val c = Calendar.getInstance().apply { timeInMillis = millis }
-        return c.get(Calendar.HOUR_OF_DAY) + c.get(Calendar.MINUTE) / 60f
-    }
 
     fun dueLine(count: Int): String = if (count == 1) "One thing is due today. It's waiting in Needs you." else "$count things are due today. They're waiting in Needs you."
 

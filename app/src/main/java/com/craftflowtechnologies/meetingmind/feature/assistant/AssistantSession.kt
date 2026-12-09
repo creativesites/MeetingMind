@@ -40,7 +40,9 @@ class AssistantSession(
     private val libraryLabel: String = "Your library",
     private val faithLibrary: Boolean = false,
     /** Set when Zuri is opened from a project page: its tools and scope are that project's. */
-    private val projectId: String? = null
+    private val projectId: String? = null,
+    /** Added to the spoken conversation's instructions: who is speaking, and how (the companion's stage). */
+    private val voicePersona: (() -> String?)? = null
 ) {
     private val _messages = MutableStateFlow<List<AssistantMessage>>(emptyList())
     val messages: StateFlow<List<AssistantMessage>> = _messages.asStateFlow()
@@ -352,7 +354,8 @@ class AssistantSession(
                 launch { bridge.error.collect { _liveError.value = it } }
             }
             val voiceInstruction = engine.systemPrompt() +
-                "\n\nVoice mode instructions: Keep spoken responses concise and natural (1-3 sentences when conversational), call tools immediately when asked about notes or tasks, and confirm clearly when a write succeeds."
+                "\n\nVoice mode instructions: Keep spoken responses concise and natural (1-3 sentences when conversational), call tools immediately when asked about notes or tasks, and confirm clearly when a write succeeds." +
+                voicePersona?.invoke()?.takeIf { it.isNotBlank() }?.let { "\n\n$it" }.orEmpty()
             bridge.start(voiceInstruction)
         }
     }
