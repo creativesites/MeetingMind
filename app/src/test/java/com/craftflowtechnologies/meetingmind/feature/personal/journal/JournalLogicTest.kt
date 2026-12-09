@@ -219,4 +219,10 @@ class JournalLogicTest {
         assertEquals(3, speakStepsDone(96, false))
         assertEquals(4, speakStepsDone(10, true))
     }
+
+    @Test fun `JournalViewModel exposes single-Application constructor for AndroidViewModelFactory`() {
+        // viewModel() uses AndroidViewModelFactory reflection: getConstructor(Application::class.java).
+        val ctor = JournalViewModel::class.java.getConstructor(android.app.Application::class.java)
+        assertTrue(java.lang.reflect.Modifier.isPublic(ctor.modifiers))
+    }
 }

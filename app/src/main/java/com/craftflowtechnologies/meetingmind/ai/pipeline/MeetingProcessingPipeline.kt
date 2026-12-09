@@ -789,8 +789,13 @@ class MeetingProcessingPipeline(
             )
             // No words means no model call at all: a language model given an empty transcript can
             // only invent a summary, and this app never fabricates one.
+            // A journal page is written by JournalPageStep (page, title, mood). The meeting summary and title passes
+            // would send the person's private words to a model again and mix a third-person summary into the page.
+            val journalPage = recordingType == com.craftflowtechnologies.meetingmind.core.model.RecordingType.JOURNAL
             val summaryResult = if (noSpeech) {
                 AiResult.Failed(NO_SPEECH_MESSAGE)
+            } else if (journalPage) {
+                AiResult.Failed(JOURNAL_NO_SUMMARY)
             } else {
                 effectiveIntelligenceEngine.processMeeting(
                     transcriptDomain,
@@ -835,7 +840,7 @@ class MeetingProcessingPipeline(
             val titleLocked = (desiredExistingSource == com.craftflowtechnologies.meetingmind.core.model.TitleSource.USER ||
                 desiredExistingSource == com.craftflowtechnologies.meetingmind.core.model.TitleSource.IMPORT) &&
                 existingMeeting.title.isNotBlank()
-            val modelTitle = if (!noSpeech && !titleLocked) {
+            val modelTitle = if (!noSpeech && !titleLocked && !journalPage) {
                 when (val titleResult = effectiveIntelligenceEngine.suggestTitle(transcriptDomain, recordingType)) {
                     is AiResult.Success -> titleResult.value
                     else -> {
@@ -1117,6 +1122,7 @@ class MeetingProcessingPipeline(
                 completed = true,
                 error = when {
                     noSpeech -> NO_SPEECH_MESSAGE
+                    journalPage -> null
                     summary == null -> "Transcript ready. " + (summaryResult.describeFailure() ?: "No local meeting intelligence model is installed.")
                     else -> null
                 }

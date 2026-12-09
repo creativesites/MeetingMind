@@ -48,6 +48,9 @@ const val PROCESSING_INTERRUPTED_MESSAGE = "Processing was interrupted — tap t
 class RecordingDeletedException(meetingId: String) :
     kotlinx.coroutines.CancellationException("Recording $meetingId was deleted while it was processing")
 
+/** Why a journal recording has no meeting summary: its page is written by the journal step instead. */
+const val JOURNAL_NO_SUMMARY = "Journal pages are written by the journal, not summarised."
+
 /** Shown on a finished recording whose audio contained no words the recognizer could hear. */
 const val NO_SPEECH_MESSAGE = "No speech was detected in this recording, so there is no transcript or summary. The audio is saved."
 

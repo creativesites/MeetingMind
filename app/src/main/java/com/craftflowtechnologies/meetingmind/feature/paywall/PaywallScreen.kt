@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,8 +37,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudQueue
@@ -131,6 +134,7 @@ private fun PaywallContent(trigger: PaywallTrigger, onClose: () -> Unit, feature
     var exitShown by rememberSaveable { mutableStateOf(false) }
     var exitOpen by rememberSaveable { mutableStateOf(false) }
     var moreOpen by rememberSaveable { mutableStateOf(false) }
+    var redeemOpen by rememberSaveable { mutableStateOf(false) }
     var plansRevealed by rememberSaveable { mutableStateOf(feature == null) }
 
     // Nothing to sell in this build: say so plainly instead of a page that cannot complete.
@@ -156,6 +160,7 @@ private fun PaywallContent(trigger: PaywallTrigger, onClose: () -> Unit, feature
     }
     BackHandler {
         when {
+            redeemOpen -> redeemOpen = false
             moreOpen -> moreOpen = false
             exitOpen -> { exitOpen = false; leave() }
             else -> close()
@@ -178,7 +183,8 @@ private fun PaywallContent(trigger: PaywallTrigger, onClose: () -> Unit, feature
                 vm = vm,
                 onClose = ::close,
                 onEngaged = { engaged = true },
-                onMore = { moreOpen = true }
+                onMore = { moreOpen = true },
+                onRedeem = { redeemOpen = true }
             )
         }
 
@@ -198,6 +204,21 @@ private fun PaywallContent(trigger: PaywallTrigger, onClose: () -> Unit, feature
                 vm = vm,
                 onDismiss = { moreOpen = false },
                 onPicked = { engaged = true; moreOpen = false }
+            )
+        }
+        if (redeemOpen) {
+            RedeemCodeSheet(
+                owned = owned,
+                canOpenStore = activity != null,
+                onOpenPlay = {
+                    redeemOpen = false
+                    vm.redeemCode(activity)
+                },
+                onAlreadyRedeemed = {
+                    redeemOpen = false
+                    vm.restore()
+                },
+                onDismiss = { redeemOpen = false }
             )
         }
         val exit = PaywallCopy.exitOffer(state.offers)
@@ -225,10 +246,12 @@ private fun MainPlans(
     vm: PaywallViewModel,
     onClose: () -> Unit,
     onEngaged: () -> Unit,
-    onMore: () -> Unit
+    onMore: () -> Unit,
+    onRedeem: () -> Unit
 ) {
     val c = MM.colors
     val scroll = rememberScrollState()
+    val canRedeem = vm.configured && !vm.isTestStore && owned.ownedKind != OfferKind.LIFETIME
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
             PaywallSkyBlock(state)
@@ -247,9 +270,42 @@ private fun MainPlans(
                 state.selected?.let { offer ->
                     if (PaywallCopy.trialDays(offer) != null) TrialSteps(offer)
                 }
+                if (canRedeem) RedeemCodeCard(owned = owned, onClick = onRedeem)
             }
         }
-        PinnedFooter(state, owned, activity, vm, onClose = onClose)
+        PinnedFooter(state, owned, activity, vm, canRedeem = canRedeem, onRedeem = onRedeem, onClose = onClose)
+    }
+}
+
+/** Calm card for promo and lifetime gift codes; shown to free users and non-lifetime subscribers. */
+@Composable
+private fun RedeemCodeCard(owned: Entitlements, onClick: () -> Unit) {
+    val c = MM.colors
+    Row(
+        Modifier.fillMaxWidth().padding(top = MM.space.m)
+            .clip(MM.radius.card).background(c.surface)
+            .border(MMSize.hairline, c.lineSoft, MM.radius.card)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = MM.space.m, vertical = MM.space.m)
+            .testTag("paywall_redeem_card"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(38.dp).clip(MM.radius.small).background(PaywallColors.WarmSoft),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.CardGiftcard, contentDescription = null, tint = PaywallColors.Warm, modifier = Modifier.size(MMSize.iconSmall))
+        }
+        Spacer(Modifier.width(MM.space.m))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.paywall_redeem_card_title), style = MM.type.bodyStrong, color = c.ink)
+            Text(
+                stringResource(if (owned.isPaid) R.string.paywall_redeem_card_sub_upgrade else R.string.paywall_redeem_card_sub_free),
+                style = MM.type.caption, color = c.inkSecondary,
+                modifier = Modifier.padding(top = 1.dp)
+            )
+        }
+        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = c.inkMuted, modifier = Modifier.size(MMSize.iconSmall))
     }
 }
 
@@ -464,7 +520,15 @@ private fun TrialSteps(offer: PlanOffer) {
 /** Pinned: the one button, what it commits to, and the ways out. The surface runs under the navigation bar. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PinnedFooter(state: PaywallUiState, owned: Entitlements, activity: Activity?, vm: PaywallViewModel, onClose: () -> Unit) {
+private fun PinnedFooter(
+    state: PaywallUiState,
+    owned: Entitlements,
+    activity: Activity?,
+    vm: PaywallViewModel,
+    canRedeem: Boolean,
+    onRedeem: () -> Unit,
+    onClose: () -> Unit
+) {
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.returnedFromRedeem() }
     val c = MM.colors
     Box(Modifier.fillMaxWidth().height(MMSize.hairline).background(c.lineSoft))
@@ -511,8 +575,8 @@ private fun PinnedFooter(state: PaywallUiState, owned: Entitlements, activity: A
             // so the plans themselves carry nothing that says "test".
             SmallLink(stringResource(R.string.paywall_restore), "paywall_restore", onLongClick = if (vm.isTestStore) ({ vm.resetTestStore() }) else null) { vm.restore() }
             if (owned.isPaid) SmallLink(stringResource(R.string.paywall_manage), "paywall_manage") { manageSubscription(activity) }
-            // A promo code is redeemed in the Play Store; coming back here checks for the plan it gave.
-            else if (vm.configured && !vm.isTestStore) SmallLink(stringResource(R.string.paywall_redeem_code), "paywall_redeem_code") { vm.redeemCode(activity) }
+            // Promo and lifetime codes are redeemed in Google Play; shown to free users and non-lifetime subscribers.
+            if (canRedeem) SmallLink(stringResource(R.string.paywall_redeem_code), "paywall_redeem_code", onClick = onRedeem)
             // Google Play requires these for subscriptions; they appear once the URLs are configured.
             if (BuildConfig.TERMS_OF_USE_URL.isNotBlank()) SmallLink(stringResource(R.string.paywall_terms), "paywall_terms") { openLink(activity, BuildConfig.TERMS_OF_USE_URL) }
             if (BuildConfig.PRIVACY_POLICY_URL.isNotBlank()) SmallLink(stringResource(R.string.paywall_privacy), "paywall_privacy") { openLink(activity, BuildConfig.PRIVACY_POLICY_URL) }

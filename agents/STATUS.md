@@ -1,12 +1,37 @@
 # Status
 
-Updated: 2026-12-09. **Live on Google Play: v60.** Next: **v61** (`1.0-v61`) on `main`. The Personal fixes and the new Journal are merged into `main` (2026-12-06); the founder approved the merge. The v61 bundle is not built yet, and the Journal has not been tried on a phone. Room schema 35.
+Updated: 2026-12-09. **Live on Google Play: v60.** **v62** (`1.0-v62`, from `main`) bundle built and handed over; replaces v61. Room schema 35.
 
 ## Personal round 2: built (2026-12-08, branch `ccr-4eced482-bn5f1l`, not on `main`)
 - The founder approved the canvas (artifact `0b8f272d…`) and asked for it end to end. Built: the journal as a 3D book (cover opens to Contents, Calendar, Photos, Ask; riffle to a page); photos, video, voice notes, doodles, tickets, stickers, postmark and song on pages; the shelf and books for one thing; shuffle a memory (+ Sunday reminder); seal a page (+ notification); seeds with details, watering, grow / task / let go (+ check-on-it notification). New routes: `journal_shelf`, `journal_memory`, `journal_seal/{id}`, `journal_volume`, `seed_plant`, `seed/{id}`.
 - What differs from the canvas and what is left: top of `agents/PERSONAL_PLAN.md`.
 - Added 2026-12-09: swipe one page at a time in the open book, pressed flowers, a volume as a PDF (see the plan).
 - Tests: `JournalRound2LogicTest`, `JournalRound2ScreenshotTest`, `JournalRound3LogicTest`, `JournalRound3ScreenshotTest`, `SeedDetailsTest`, `SeedScreensScreenshotTest`; home screenshots re-recorded. **Not tried on a phone yet** (camera, recorder, video length, notifications). Bundle not built.
+
+## v62 (2026-12-06): Journal crash fix & Redeem a code UX
+- **Journal crash on v61 fixed:** S20+ crash log (`1.0-v61`, `adb logcat -d -b crash`) hit `RuntimeException: Cannot create an instance of class rb7` / `NoSuchMethodException: rb7.<init>(Application)` because commit `b0ab9718` gave `JournalViewModel` a 2-arg default constructor without `@JvmOverloads`, so `AndroidViewModelFactory` could not find `<init>(Application)`.
+  - Added `@JvmOverloads constructor` to `feature/personal/journal/JournalViewModel.kt`, a ProGuard keep rule for `AndroidViewModel(Application)` in `app/proguard-rules.pro`, and a reflection regression test in `JournalLogicTest`. Audited all other `AndroidViewModel` subclasses — none else affected.
+- **Redeem a code UX (free users and subscribers upgrading to Lifetime):**
+  - Added a `RedeemCodeCard` on `PaywallScreen` and a guided 3-step `RedeemCodeSheet` in `PaywallSheets` (Open Google Play to redeem / I already redeemed a code, plus a subscription-cancel reminder when `owned.isPaid && owned.willRenew`).
+  - Footer "Redeem a code" link now shows for all non-lifetime users (not only free users). `PaywallViewModel.returnedFromRedeem()` selects the Lifetime offer and sets `replacedSubscription = true` when an existing renewing subscriber redeems a Lifetime code so the Welcome screen shows the cancel-old-subscription card.
+- **Cloud review fixes (before the v62 bundle):**
+  - `ViewModelConstructorGuardTest`: every `viewModel()` screen's VM has the constructor the default factory calls, and every Worker has `(Context, WorkerParameters)`. Fails if `@JvmOverloads` is removed from `JournalViewModel`.
+  - LiteRT-LM keep rule in `proguard-rules.pro` (its JNI `FindClass` lookups break under R8 otherwise).
+  - Redeem: a subscriber coming back from the redeem page without a plan change sees "Your plan hasn't changed", not a false Welcome (`redemptionChanged`).
+  - Journal "On this phone only" now binds the pipeline: `WorkPrivacy.mustStayOnDevice` returns true for JOURNAL recordings when `JournalHelpers.phoneOnly`.
+  - Spoken journal pages: no meeting summary or model title pass (`JOURNAL_NO_SUMMARY`), summaries never appended to a JOURNAL note's `plainText`, and a one-off repair (`NoteRepository.repairJournalPageText`, run once from `JournalViewModel`) takes v61's summaries back out of saved pages.
+  - Speak no longer sticks on "writing" when a recording finished with no words or the page step failed (`writing` only while the recording is RECORDING/SAVED/QUEUED/PROCESSING).
+  - `journal_letters.xml` excluded from cloud backup and device transfer.
+  - Speak explains a refused microphone (with Open settings) and a microphone that would not start.
+  - Tests: `JournalPageTextTest` (5). Full suite on `03ef589f`: 5,462 tests, only the 11 older failures.
+- **Open product decision:** with the default journal settings (`phoneOnly = false`), Ask and letters send the week's pages through the person's processing choice (internet AI if they chose it). Founder to decide whether the journal should default to this phone only.
+- **Verification note (Mac):** Static checks (diff audit, `Color(0x…)` / `AutoAwesome` guard scan = 0 hits) passed locally; local `:app:compileDebugKotlin` stalled on 8 GB Mac RAM, so **cloud session must compile, run targeted tests (`JournalLogicTest`, `PaywallCopyTest`, `PaywallProofTest`, `PaywallPremiumScreenshotTest`, `ColorLiteralGuardTest`, `DesignSystemGuardTest`), bump to versionCode 62 / `1.0-v62`, and build `MeetingMind-v62.aab`**.
+
+## v62 Play bundle (2026-12-06)
+- Built from `b7546211`: signed with the upload key (SHA256 9C:52…08:B5), version 62 / `1.0-v62`, no raw Google key, `default_web_client_id` present, proxy URL and RevenueCat `goog_` key in, LiteRT-LM classes kept. Sent to the founder as `MeetingMind-v62.aab`; keystore and passwords deleted from the session. Upload to internal testing first and open Journal, Speak a page and the paywall on a phone before production.
+
+## v61 Play bundle (2026-12-06)
+- Built from `709db362` (Personal fixes and new Journal included): signed with the upload key (SHA256 9C:52…08:B5), version 61 / `1.0-v61`, no raw Google key, `default_web_client_id` present, proxy URL and RevenueCat `goog_` key in. Handed to the founder; keystore and passwords deleted from the session. Full suite on `709db362`: 5,458 tests, only the 11 older failures. Do not ship v61 to production because of the Journal crash above; ship v62 instead.
 
 ## Personal: Sky crash, Sky insights, the new Journal (2026-12-06, branch `ccr-4eced482-bn5f1l`)
 - **Zuri's read crash fixed** (4249e473): the read sent more text than the small on-device model holds (1,280 tokens) and the engine crashed. The read now fits the reflections to the model's budget (`SkyReadInput.fit`). (`main` separately made the engine refuse a prompt that does not fit: `PromptTooLongException`, `OutputBudget`.)

@@ -463,8 +463,26 @@ class NoteRepository(
     }
 
     private suspend fun plainTextWithRecordings(noteId: String, blocks: List<NoteBlock>): String {
-        val summaries = noteDao.getMeetingsForNote(noteId).mapNotNull { it.summaryText?.takeIf { s -> s.isNotBlank() } }
+        // A journal page is the person's own words: the journal reads its paragraphs from this text, so a
+        // recording's summary must never be added to it (v61 did, and the summary showed up inside the page).
+        val journal = noteDao.getById(noteId)?.workflow == RecordingType.JOURNAL.name
+        val summaries = if (journal) emptyList()
+        else noteDao.getMeetingsForNote(noteId).mapNotNull { it.summaryText?.takeIf { s -> s.isNotBlank() } }
         return (listOf(NoteCodec.plainTextOf(blocks)) + summaries).filter { it.isNotBlank() }.joinToString("\n")
+    }
+
+    /**
+     * Takes recording summaries back out of journal pages saved by v61, whose text had them appended.
+     * Rewrites only the search text, from the page's own blocks; the page is not marked edited. Returns how many changed.
+     */
+    suspend fun repairJournalPageText(): Int = withContext(Dispatchers.IO) {
+        var changed = 0
+        for (id in noteDao.idsForWorkflow(RecordingType.JOURNAL.name)) {
+            val note = noteDao.getById(id) ?: continue
+            val text = NoteCodec.plainTextOf(noteDao.getBlocks(id).map { it.toDomain() })
+            if (text != note.plainText) { noteDao.setPlainText(id, text); changed++ }
+        }
+        changed
     }
 
     // ---------------------------------------------------------------- prayer lifecycle

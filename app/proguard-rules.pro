@@ -11,8 +11,17 @@
 }
 -keep class app.rive.** { *; }
 -keep class com.google.mediapipe.** { *; }
+# LiteRT-LM (Gemma on the phone) ships no shrinker rules, and its native code finds InputData$Text/$Audio/$Image,
+# BenchmarkInfo and LiteRtLmJniException by name. Renamed, on-phone Gemma would fail only in the Play build.
+-keep class com.google.ai.edge.litertlm.** { *; }
+-dontwarn com.google.ai.edge.litertlm.**
 -dontwarn com.google.mediapipe.**
 -dontwarn app.rive.**
+
+# AndroidViewModelFactory instantiates AndroidViewModel(Application) via reflection
+-keepclassmembers class * extends androidx.lifecycle.AndroidViewModel {
+    public <init>(android.app.Application);
+}
 
 # Room persistence & TypeConverters
 -keep class * extends androidx.room.RoomDatabase
