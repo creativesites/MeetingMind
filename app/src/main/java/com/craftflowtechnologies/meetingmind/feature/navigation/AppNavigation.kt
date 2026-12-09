@@ -140,8 +140,13 @@ object Routes {
     const val PROJECT = "project/{projectId}"
     const val WRAP_UP = "wrapup/{meetingId}?compose={compose}"
     const val WORK_SETTINGS = "work_settings"
+    /** The Scheduler: book a meeting from a request. [project] (optional) draws the agenda from that project. */
+    const val SCHEDULER = "scheduler?project={project}"
+    fun schedulerRoute(projectId: String? = null) = "scheduler" + (projectId?.let { "?project=" + android.net.Uri.encode(it) } ?: "")
     /** The Work Inbox: things shared into the app, waiting to be filed. */
     const val WORK_INBOX = "work_inbox"
+    /** Drop it in: split pasted or shared text into pieces, review, file. */
+    const val DROP_IT_IN = "work_drop"
     /** A document read on the phone (PDF or scan) from the Work Inbox, optionally opened at a page. */
     const val DOCUMENT = "work/document/{itemId}?page={page}"
     fun documentRoute(itemId: String, page: Int? = null) = "work/document/$itemId" + (page?.let { "?page=$it" } ?: "")
@@ -154,12 +159,20 @@ object Routes {
     const val CONTEXT = "context/{type}/{id}"
     /** An Intelligence Brief: [kind] is a BriefKind name, and the id is the meeting, organisation, project or person ("-" for the weekly one). */
     const val WEEKLY_REVIEW = "work/review"
+    /** The Friday wrap (Insights): the week's numbers and the Friday sweep. */
+    const val FRIDAY_WRAP = "work/friday"
     const val BRIEF = "brief/{kind}/{id}"
     fun brief(kind: com.craftflowtechnologies.meetingmind.core.work.BriefKind, id: String = "-") = "brief/${kind.name}/${android.net.Uri.encode(id)}"
     fun context(type: com.craftflowtechnologies.meetingmind.core.work.ContextType, id: String) = "context/${type.name}/$id"
     fun workAllRoute(tab: String) = "work_all?tab=$tab"
     fun workPersonRoute(personId: String) = "work_person/$personId"
     fun projectRoute(projectId: String) = "project/$projectId"
+    /** Make a page for a project: who it is for, then the composed page (S8). */
+    const val PROJECT_PAGE_NEW = "project/{projectId}/pages/new"
+    fun projectPageNewRoute(projectId: String) = "project/${android.net.Uri.encode(projectId)}/pages/new"
+    /** One saved page of a project (S8). */
+    const val PROJECT_PAGE = "project/{projectId}/pages/{pageId}"
+    fun projectPageRoute(projectId: String, pageId: String) = "project/${android.net.Uri.encode(projectId)}/pages/${android.net.Uri.encode(pageId)}"
     /** [compose] opens the follow-up composer straight away (Follow-ups to send). */
     fun wrapUpRoute(meetingId: String, compose: Boolean = false) = "wrapup/$meetingId" + if (compose) "?compose=true" else ""
     fun prayRoute(mode: String? = null) = "pray" + (mode?.let { "?mode=$it" } ?: "")

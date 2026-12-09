@@ -37,6 +37,10 @@ sealed interface DeepLink {
     data class RecordEvent(val eventKey: String, val title: String, val workflow: String) : DeepLink
     /** The weekly review. */
     data object WeeklyReview : DeepLink
+    /** The Friday wrap (Insights): the week's numbers, and the Friday sweep's review. */
+    data object FridayWrap : DeepLink
+    /** The Friday sweep's prepared updates for one project, shown in the review sheet. */
+    data class Sweep(val projectId: String) : DeepLink
     /** The Learning vertical. */
     data object Learn : DeepLink
     /** The Personal vertical (Sanctuary Home & Routines). */
@@ -87,6 +91,8 @@ object DeepLinks {
             "seeds" -> DeepLink.Seeds
             "paywall" -> DeepLink.Paywall
             "review" -> DeepLink.WeeklyReview
+            "friday" -> DeepLink.FridayWrap
+            "sweep" -> meeting?.let { DeepLink.Sweep(it) }
             "prepare" -> DeepLink.Prepare(intent.getStringExtra("k").orEmpty(), intent.getStringExtra("t").orEmpty(), intent.getLongExtra("b", 0), intent.getLongExtra("e", 0), intent.getStringExtra("p").orEmpty(), intent.getStringExtra("m").orEmpty())
             "record_event" -> DeepLink.RecordEvent(intent.getStringExtra("k").orEmpty(), intent.getStringExtra("t").orEmpty(), intent.getStringExtra("w").orEmpty())
             else -> null
@@ -114,6 +120,8 @@ object DeepLinks {
             DeepLink.Seeds -> "seeds" to null
             DeepLink.Paywall -> "paywall" to null
             DeepLink.WeeklyReview -> "review" to null
+            DeepLink.FridayWrap -> "friday" to null
+            is DeepLink.Sweep -> "sweep" to link.projectId
             is DeepLink.Prepare -> "prepare" to link.eventKey
             is DeepLink.RecordEvent -> "record_event" to link.eventKey
         }
@@ -298,6 +306,8 @@ object AppNotifications {
 
     const val CHANNEL_REMINDERS = "meetmind_reminders"
     const val CHANNEL_WORK_RHYTHM = "meetmind_work_rhythm"
+    const val CHANNEL_SWEEP = "meetmind_friday_sweep"
+    const val ID_SWEEP = 7300
     const val CHANNEL_PERSONAL_RHYTHM = "meetmind_personal_rhythm"
 
     /**
@@ -348,6 +358,30 @@ object AppNotifications {
                 .setAutoCancel(true)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setContentIntent(DeepLinks.pendingIntent(context, n.link))
+                .build()
+        )
+    }
+
+    /** The Friday sweep's one quiet line. Low importance: no sound, no heads-up. */
+    fun sweepReady(context: Context, text: String, link: DeepLink) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+                NotificationChannel(CHANNEL_SWEEP, "Friday sweep", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "The Friday sweep: updates Zuri prepared for your projects. Nothing is changed until you review it."
+                }
+            )
+        }
+        post(
+            context, ID_SWEEP,
+            NotificationCompat.Builder(context, CHANNEL_SWEEP)
+                .setSmallIcon(android.R.drawable.ic_popup_reminder)
+                .setContentTitle("Friday sweep")
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setAutoCancel(true)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setContentIntent(DeepLinks.pendingIntent(context, link))
                 .build()
         )
     }

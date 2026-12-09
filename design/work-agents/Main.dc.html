@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agents, Work and Scheduler: the plan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4F46E5}a:hover{color:#3730A3}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;background:#F2F2F6;border-radius:6px;padding:1px 5px}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #E6E6EC;border-radius:18px}
+.t th,.t td{border-bottom:1px solid #EEEEF3;padding:12px 14px;text-align:left;vertical-align:top}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+</style>
+</helmet>
+<div style="width: 1280px; height: 2900px; box-sizing: border-box; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #111114; padding: 72px 80px; display: flex; flex-direction: column; gap: 48px">
+
+  <div style="display: flex; flex-direction: column; gap: 16px; max-width: 980px">
+    <span style="font-size: 13px; font-weight: 800; letter-spacing: 0.08em; color: #4F46E5">MEETINGMIND · AGENTS, WORK AND SCHEDULER · DESIGN FOR REVIEW</span>
+    <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 60px; line-height: 1.02; font-weight: 700; letter-spacing: -0.03em">Drop anything in. Zuri sorts it, keeps it moving, and tells you what matters.</h1>
+    <p style="margin: 0; font-size: 19px; line-height: 1.55; color: #44444F">You work across several projects and several AI agents, and information arrives faster than anyone can file it. MeetingMind becomes the place it lands: one companion that can act in every space, a Work space as alive as Personal, projects you can watch move, and a scheduler that books the meeting and prepares it.</p>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+    <div style="border-radius: 22px; padding: 22px; background: #F5F4FF; display: flex; flex-direction: column; gap: 8px"><span style="font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: #4338CA">1 · CLOUD FIRST</span><b style="font-size: 17px">Built for the paid cloud AI, with the phone as a fallback</b><span style="font-size: 14.5px; line-height: 1.55; color: #3F3F4A">Testing showed people don't want downloads. Agents, Tidy, pages and the scheduler run on the cloud AI. Where the phone's model can do a small part (ask, single changes), it does, and says what needs Internet mode.</span></div>
+    <div style="border-radius: 22px; padding: 22px; background: #FFF7E8; display: flex; flex-direction: column; gap: 8px"><span style="font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: #92400E">2 · ONE COMPANION, FOUR SPECIALISTS</span><b style="font-size: 17px">A global agent, and a space agent where you are</b><span style="font-size: 14.5px; line-height: 1.55; color: #3F3F4A">Zuri is one presence, reached the same way from anywhere. In each space it gains that space's tools: projects and tasks in Work, courses in Learning, prayer and Scripture in Faith, journal and routines in Personal.</span></div>
+    <div style="border-radius: 22px; padding: 22px; background: #ECFDF5; display: flex; flex-direction: column; gap: 8px"><span style="font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: #047857">3 · A PLACE YOU OPEN DAILY</span><b style="font-size: 17px">Work as good as Personal: serious, and fun</b><span style="font-size: 14.5px; line-height: 1.55; color: #3F3F4A">Your projects stand as a small 3D skyline that grows as work gets done. Bytes tell you what changed in seconds. A momentum streak and a Friday wrap give a reason to come back every day.</span></div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 18px">
+    <h2 style="margin: 0; font-size: 28px; font-weight: 800">How the agents fit together</h2>
+    <div style="position: relative; height: 330px">
+      <div style="position: absolute; left: 360px; top: 0; width: 400px; height: 104px; box-sizing: border-box; border-radius: 22px; background: #111127; color: #FFFFFF; padding: 18px 22px; display: flex; gap: 14px; align-items: center">
+        <span style="width: 54px; height: 54px; border-radius: 27px; background: radial-gradient(circle at 35% 30%, #FFE2A8, #F5B84B 60%, #D98E1F); flex: none" aria-hidden="true"></span>
+        <div style="display: flex; flex-direction: column; gap: 4px"><b style="font-size: 18px">Zuri, everywhere</b><span style="font-size: 13.5px; line-height: 1.45; color: #C9C9E3">Search all notes · create notes and tasks · schedule · remember what you asked · Undo</span></div>
+      </div>
+      <div style="position: absolute; left: 558px; top: 104px; width: 4px; height: 40px; background: #D4D4E6"></div>
+      <div style="position: absolute; left: 130px; top: 142px; width: 858px; height: 4px; background: #D4D4E6"></div>
+      <div style="position: absolute; left: 128px; top: 142px; width: 4px; height: 30px; background: #D4D4E6"></div>
+      <div style="position: absolute; left: 415px; top: 142px; width: 4px; height: 30px; background: #D4D4E6"></div>
+      <div style="position: absolute; left: 702px; top: 142px; width: 4px; height: 30px; background: #D4D4E6"></div>
+      <div style="position: absolute; left: 985px; top: 142px; width: 4px; height: 30px; background: #D4D4E6"></div>
+      <div style="position: absolute; left: 0; top: 172px; width: 262px; height: 150px; box-sizing: border-box; border-radius: 20px; border: 2px solid #4F46E5; padding: 16px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 16px; color: #3730A3">Work agent</b><span style="font-size: 13.5px; line-height: 1.5; color: #3F3F4A">Projects, tasks, decisions, risks, people. Tidy up, make a page, schedule and prepare meetings, sort what you drop in.</span></div>
+      <div style="position: absolute; left: 287px; top: 172px; width: 262px; height: 150px; box-sizing: border-box; border-radius: 20px; border: 1px solid #E6E6EC; padding: 16px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 16px">Learning agent</b><span style="font-size: 13.5px; line-height: 1.5; color: #3F3F4A">Courses, lectures, concepts. Flashcards, exam goals, study plans. Tutors by asking, never just answering.</span></div>
+      <div style="position: absolute; left: 574px; top: 172px; width: 262px; height: 150px; box-sizing: border-box; border-radius: 20px; border: 1px solid #E6E6EC; padding: 16px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 16px">Faith agent</b><span style="font-size: 13.5px; line-height: 1.5; color: #3F3F4A">Bible, commentaries, sermons, prayer list. Never interprets Scripture or speaks for God.</span></div>
+      <div style="position: absolute; left: 858px; top: 172px; width: 262px; height: 150px; box-sizing: border-box; border-radius: 20px; border: 1px solid #E6E6EC; padding: 16px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 16px">Personal agent</b><span style="font-size: 13.5px; line-height: 1.5; color: #3F3F4A">Journal, ideas, routines, keepsakes. Gentle: suggests, rarely changes things on its own.</span></div>
+    </div>
+    <p style="margin: 0; font-size: 15px; line-height: 1.55; color: #44444F; max-width: 980px">Built on the engine we already have (<code>AssistantEngine</code>: tool calling, confirm before replacing or deleting, Undo). Each space adds its tools; the global layer adds search across everything, the scheduler and memory. Every change says where it came from, and nothing big happens without a tap.</p>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 16px">
+    <h2 style="margin: 0; font-size: 28px; font-weight: 800">What's on this canvas</h2>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; font-size: 14px; line-height: 1.5">
+      <a href="Agent.dc.html" style="text-decoration: none; color: #111114; border: 1px solid #E6E6EC; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 4px"><b>Zuri, everywhere</b><span style="color: #55556A">Ask from any screen; watch it work; Undo.</span></a>
+      <a href="DropZone.dc.html" style="text-decoration: none; color: #111114; border: 1px solid #E6E6EC; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 4px"><b>Drop it in</b><span style="color: #55556A">Paste agent output; it's split and filed.</span></a>
+      <a href="PasteNote.dc.html" style="text-decoration: none; color: #111114; border: 1px solid #E6E6EC; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 4px"><b>Write a note</b><span style="color: #55556A">Blank or pasted, never a template gate.</span></a>
+      <a href="SpaceAgents.dc.html" style="text-decoration: none; color: #111114; border: 1px solid #E6E6EC; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 4px"><b>Four specialists</b><span style="color: #55556A">Tools per space, and what's Pro.</span></a>
+      <a href="WorkHome.dc.html" style="text-decoration: none; color: #111114; border: 1px solid #E6E6EC; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 4px"><b>Work home</b><span style="color: #55556A">Skyline, Bytes, momentum, next meeting.</span></a>
+      <a href="Bytes.dc.html" style="text-decoration: none; color: #111114; border: 1px solid #E6E6EC; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 4px"><b>Bytes</b><span style="color: #55556A">What changed, one card at a time.</span></a>
+      <a href="Project.dc.html" style="text-decoration: none; color: #111114; border: 1px solid #E6E6EC; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 4px"><b>A project</b><span style="color: #55556A">Health, charts, decisions, its own agent.</span></a>
+      <a href="Tidy.dc.html" style="text-decoration: none; color: #111114; border: 1px solid #E6E6EC; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 4px"><b>Tidy up</b><span style="color: #55556A">One list of changes, each with its source.</span></a>
+      <a href="PageBuilder.dc.html" style="text-decoration: none; color: #111114; border: 1px solid #E6E6EC; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 4px"><b>Make a page</b><span style="color: #55556A">Component library; numbers stay live.</span></a>
+      <a href="Insights.dc.html" style="text-decoration: none; color: #111114; border: 1px solid #E6E6EC; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 4px"><b>Friday wrap</b><span style="color: #55556A">Your week in charts, worth sharing.</span></a>
+      <a href="Scheduler.dc.html" style="text-decoration: none; color: #111114; border: 1px solid #E6E6EC; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 4px"><b>Scheduler</b><span style="color: #55556A">Say it; Zuri finds a time and an agenda.</span></a>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 16px">
+    <h2 style="margin: 0; font-size: 28px; font-weight: 800">Who gets what</h2>
+    <table class="t" style="width: 1120px; font-size: 14px; line-height: 1.45">
+      <thead><tr style="background: #F7F7FA">
+        <th scope="col" style="width: 34%">Capability</th>
+        <th scope="col" style="width: 22%">Free</th>
+        <th scope="col" style="width: 22%; color: #3730A3">Pro</th>
+        <th scope="col" style="width: 22%">On the phone only</th>
+      </tr></thead>
+      <tbody>
+        <tr><th scope="row">Ask Zuri, search everything, single changes with Undo</th><td>Yes, within the monthly allowance</td><td style="color: #3730A3">Yes, much more</td><td>Short answers and single changes</td></tr>
+        <tr><th scope="row">Drop it in: split and file what you paste or share</th><td>3 a month, to try it</td><td style="color: #3730A3">Unlimited</td><td>Files as one note, no split</td></tr>
+        <tr><th scope="row">Bytes and the skyline</th><td>Yes</td><td style="color: #3730A3">Yes</td><td>Yes (counts are local)</td></tr>
+        <tr><th scope="row">Tidy up a project</th><td>Sees the count and two examples</td><td style="color: #3730A3">Yes</td><td>No</td></tr>
+        <tr><th scope="row">Make a page</th><td>One page to try</td><td style="color: #3730A3">Yes</td><td>Pages refresh numbers; no new words</td></tr>
+        <tr><th scope="row">Scheduler: find a time, agenda, prep brief</th><td>Book by hand; agenda by AI within allowance</td><td style="color: #3730A3">Yes</td><td>Book by hand</td></tr>
+        <tr><th scope="row">Keep it moving after meetings, Friday sweep</th><td>No</td><td style="color: #3730A3">Yes</td><td>No</td></tr>
+      </tbody>
+    </table>
+    <span style="font-size: 13.5px; color: #55556A">Confidential projects never go to the cloud: there, only what runs on the phone works, and Zuri says so plainly.</span>
+  </div>
+
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px">
+    <div style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 28px; font-weight: 800">Build order</h2>
+      <div style="display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.5; color: #2A2A33">
+        <span><b>W0</b> · Write and paste notes without the template gate.</span>
+        <span><b>W1</b> · Zuri everywhere: one entry on every screen; Work tools (projects, tasks, decisions).</span>
+        <span><b>W2</b> · Drop it in: share or paste, split, file, confirm.</span>
+        <span><b>W3</b> · Work home: skyline, Bytes, momentum.</span>
+        <span><b>W4</b> · Project page and Tidy up (change list, Apply, Undo all).</span>
+        <span><b>W5</b> · Make a page: component library, live numbers, PDF.</span>
+        <span><b>W6</b> · Scheduler: calendar write, slots, agenda, prep.</span>
+        <span><b>W7</b> · Keep it moving, and the Friday wrap.</span>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 28px; font-weight: 800">Your calls</h2>
+      <div style="display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.5; color: #2A2A33">
+        <span><b>1.</b> The plan split in the table above.</span>
+        <span><b>2.</b> The skyline as Work's signature (Personal has the garden and the sky).</span>
+        <span><b>3.</b> Scheduler books into the calendar already on the phone (Google or Samsung), which sends the invites. No separate account.</span>
+        <span><b>4.</b> Tidy and the Friday sweep never apply anything without your tap.</span>
+        <span><b>5.</b> Bytes replace the Needs you list on Work home; the full list stays one tap away.</span>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

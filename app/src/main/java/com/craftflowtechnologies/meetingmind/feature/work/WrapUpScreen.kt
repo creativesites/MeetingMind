@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -91,6 +92,7 @@ import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceBase
 import kotlinx.coroutines.launch
+import com.craftflowtechnologies.meetingmind.feature.work.changes.ChangeSetReviewSheet
 
 /** Findings below this confidence wait behind "N less certain" (PLAN_PROFESSIONAL.md §1, principle 5). */
 private const val SHOW_CONFIDENCE = 0.5f
@@ -157,6 +159,11 @@ fun WrapUpScreen(
     val unnamed = viewModel.unnamed(speakers)
     val project = notebooks.firstOrNull { it.id == note?.notebookId }
     val keptCount = decided.values.count { it }
+    // Keep it moving: updates to work the person already has, proposed after a project meeting.
+    val proposedUpdates by viewModel.updates.collectAsState()
+    val updatesApplied by viewModel.updatesApplied.collectAsState()
+    var updatesOpen by remember { mutableStateOf(false) }
+    val updateCount = if (updatesApplied == null) proposedUpdates?.changes?.size ?: 0 else 0
 
     /** Done: what was saved is summarised, then the ViewModel saves it. Every card was checked by now. */
     fun finish() {
@@ -190,6 +197,7 @@ fun WrapUpScreen(
         myTasks = myTasks,
         theirTasks = theirs,
         questions = questions,
+        updates = updateCount,
         changes = changes,
         confirmedChanges = confirmed,
         unclear = extras.unclear.filter { it.id !in settled },
@@ -225,6 +233,7 @@ fun WrapUpScreen(
         onFollowUp = { composing = true },
         onDone = { finish() },
         onReviewFollowUp = { composing = true },
+        onReviewUpdates = { updatesOpen = true },
         onClose = { onDone(meeting?.noteId) },
         // Keep and drop go through the ViewModel: a finding is dismissed, a change confirmed or rejected, a signal kept or dismissed.
         onKeepCard = { card ->
@@ -286,6 +295,17 @@ fun WrapUpScreen(
     )
     }
     com.craftflowtechnologies.meetingmind.feature.create.CreateHost(createController)
+
+    proposedUpdates?.let { set ->
+        if (updatesOpen) ChangeSetReviewSheet(
+            title = "Zuri suggests ${set.changes.size} ${if (set.changes.size == 1) "update" else "updates"}",
+            set = set,
+            appliedCount = updatesApplied,
+            onApply = { ids -> viewModel.applyUpdates(ids) },
+            onUndo = { viewModel.undoUpdates() },
+            onDismiss = { updatesOpen = false }
+        )
+    }
 
     editing?.let { current ->
         val i = items.firstOrNull { it.id == current.id } ?: current
@@ -349,6 +369,8 @@ fun WrapUpScreen(
 /** What the Wrap-up shows, as plain data, so the layout can be rendered without the database. */
 internal data class WrapUpPage(
     val title: String,
+    /** Keep it moving: updates Zuri proposed and nobody has applied yet. */
+    val updates: Int = 0,
     val eyebrow: String,
     val projectLabel: String,
     val projectName: String?,
@@ -377,6 +399,7 @@ internal data class WrapUpPage(
 /** What the Wrap-up does when the person acts. Each callback is one tap's worth of change. */
 internal class WrapUpActions(
     val onBack: () -> Unit,
+    val onReviewUpdates: () -> Unit = {},
     val onPlay: (Long?) -> Unit,
     val onOpenPerson: (String) -> Unit,
     val onChooseProject: () -> Unit,
@@ -540,6 +563,11 @@ internal fun WrapUpContent(
                         label = page.projectName?.let { "$it · Change" } ?: "Choose a ${page.projectLabel.lowercase()}",
                         onClick = actions.onChooseProject,
                         icon = Icons.Outlined.Folder
+                    )
+                    if (page.updates > 0) AliveChip(
+                        label = "Zuri suggests ${page.updates} ${if (page.updates == 1) "update" else "updates"}",
+                        onClick = actions.onReviewUpdates,
+                        icon = Icons.Outlined.SwapHoriz
                     )
                     if (page.speakerCount > 0) AliveChip(label = speakerChipLabel(page), onClick = actions.onNameSpeakers)
                     page.people.forEach { p -> AliveChip(label = p.name, onClick = { actions.onOpenPerson(p.id) }) }

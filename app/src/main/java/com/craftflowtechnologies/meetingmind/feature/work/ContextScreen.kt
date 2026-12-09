@@ -53,9 +53,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import com.craftflowtechnologies.meetingmind.BuildConfig
+import com.craftflowtechnologies.meetingmind.feature.assistant.AssistantSheet
+import com.craftflowtechnologies.meetingmind.feature.assistant.WorkZuriViewModel
 import com.craftflowtechnologies.meetingmind.ai.assistant.AskScope
+import com.craftflowtechnologies.meetingmind.ai.synthesis.DeepSynthesisWorkspace
 import com.craftflowtechnologies.meetingmind.core.database.ItemEntity
 import com.craftflowtechnologies.meetingmind.core.database.PersonEntity
 import com.craftflowtechnologies.meetingmind.core.model.Note
@@ -87,6 +91,9 @@ import com.craftflowtechnologies.meetingmind.ui.theme.SurfaceBase
 import com.craftflowtechnologies.meetingmind.ui.theme.WorkAliveColors
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import com.craftflowtechnologies.meetingmind.core.work.itemKind
+import com.craftflowtechnologies.meetingmind.core.work.itemStatus
+import com.craftflowtechnologies.meetingmind.feature.work.pages.projectPagesItems
 
 /** What a context page shows beyond the person, organisation or project's own screen. */
 data class ContextState(
@@ -157,6 +164,8 @@ internal class PageActions(
     val onAddTask: (String) -> Unit,
     val onRecord: () -> Unit,
     val onWriteNote: () -> Unit,
+    /** Null when the clipboard holds no text: the "Paste notes" action is not offered then. */
+    val onPasteNote: (() -> Unit)? = null,
     val onAddMember: () -> Unit,
     val onRemoveMember: (String) -> Unit,
     val onToggleMonth: () -> Unit,
@@ -182,8 +191,17 @@ fun ContextScreen(
     onOpenMeeting: (String, Long?) -> Unit,
     onRecordInto: (noteId: String, type: RecordingType, title: String) -> Unit,
     /** Opens a brief for this page. */
-    onOpenBrief: (BriefTarget) -> Unit = {}
+    onOpenBrief: (BriefTarget) -> Unit = {},
+    /** Opens the Scheduler for this project, so its agenda is drawn from the project's open items. */
+    onOpenScheduler: (projectId: String) -> Unit = {},
+    /** Opens Plans from the Tidy sheet's Free view. */
+    onOpenPaywall: () -> Unit = {},
+    /** Make a page for this project (S8). */
+    onMakePage: (projectId: String) -> Unit = {},
+    /** Opens one saved page of this project (S8). */
+    onOpenPage: (projectId: String, pageId: String) -> Unit = { _, _ -> }
 ) {
+    val paidTidy = DeepSynthesisWorkspace.hasPaidAccess(LocalContext.current)
     val state by remember(type, id) { viewModel.contextState(type, id) }.collectAsState(initial = null)
     val pageVm: ContextPageViewModel = composeViewModel()
     val version by viewModel.itemVersion.collectAsState(initial = 0L)
@@ -211,6 +229,7 @@ fun ContextScreen(
     val tabs = ContextTab.forType(type, projectViews)
     var tab by rememberSaveable(type, id) { mutableStateOf(tabs.first()) }
     var overlay by remember { mutableStateOf<ContextOverlay?>(null) }
+    var zuriOpen by remember { mutableStateOf(false) }
     var sourceRef by remember { mutableStateOf<SourceRef?>(null) }
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -221,7 +240,6 @@ fun ContextScreen(
     var removing by remember { mutableStateOf(false) }
     var addingMember by remember { mutableStateOf(false) }
     var recordPicker by remember { mutableStateOf(false) }
-    var writePicker by remember { mutableStateOf(false) }
     var nudging by remember { mutableStateOf<WorkTask?>(null) }
     var editing by remember { mutableStateOf<WorkTask?>(null) }
     var savedFilter by remember { mutableStateOf<SavedFilter?>(null) }
@@ -262,6 +280,8 @@ fun ContextScreen(
             people = orgMembers, person = person, story = story
         )
     }
+    val context = LocalContext.current
+    val clipboard = rememberClipboardText()
 
     // The hero. A project reads from its counts; an organisation and a person from theirs.
     val projectStatus: ProjectStatus? = page?.takeIf { type == ContextType.PROJECT }?.let { projectStatusFor(it) }
@@ -306,6 +326,7 @@ fun ContextScreen(
                                 DropdownMenuItem(text = { Text("Mark $s") }, onClick = { menu = false; project?.let { viewModel.updateProject(it, status = s) } })
                             }
                             DropdownMenuItem(text = { Text("Project details") }, onClick = { menu = false; detailsOpen = true })
+                            DropdownMenuItem(text = { Text("Book a meeting") }, onClick = { menu = false; onOpenScheduler(id) })
                         }
                         ContextType.PERSON -> {
                             DropdownMenuItem(text = { Text("Email or phone") }, onClick = { menu = false; contactOpen = true })
@@ -343,7 +364,8 @@ fun ContextScreen(
         onNudge = { nudging = it },
         onAddTask = { text -> viewModel.addTask(text, noteId = notes.firstOrNull()?.id) },
         onRecord = { recordPicker = true },
-        onWriteNote = { writePicker = true },
+        onWriteNote = { viewModel.newBlankNote(id, onOpenNote) },
+        onPasteNote = clipboard?.let { { ClipboardPaste.pasteAsNote(context, viewModel, id, onOpenNote) } },
         onAddMember = { addingMember = true },
         onRemoveMember = { pid -> scope.launch { viewModel.context.removeMember(id, pid) } },
         onToggleMonth = { monthOnly = !monthOnly },
@@ -426,7 +448,8 @@ fun ContextScreen(
 
             if (type != ContextType.PERSON) item(key = "ctx-actions") {
                 AliveChipRow(Modifier.padding(top = 14.dp)) {
-                    AliveChip("Ask", onClick = { overlay = ContextOverlay.ASK }, tone = AliveChipTone.ACCENT)
+                    // A project's Ask opens Zuri in that project's scope; other pages keep the scoped Ask.
+                    AliveChip("Ask", onClick = { if (type == ContextType.PROJECT) zuriOpen = true else overlay = ContextOverlay.ASK }, tone = AliveChipTone.ACCENT)
                     AliveChip(if (confidential) "Brief (on this phone)" else "Brief", onClick = { onOpenBrief(briefTarget(type, id)) })
                     AliveChip("Prepare next", onClick = { overlay = ContextOverlay.PREPARE })
                     if (type == ContextType.PROJECT) AliveChip(
@@ -489,7 +512,13 @@ fun ContextScreen(
 
             if (page != null) {
                 when (tab) {
-                    ContextTab.OVERVIEW -> aliveProjectOverview(page, actions)
+                    ContextTab.OVERVIEW -> {
+                        if (type == ContextType.PROJECT) {
+                            projectOverviewHeaderItems(id, page, viewModel, fullAccess = paidTidy, onOpenPaywall = onOpenPaywall)
+                            projectPagesItems(id, viewModel, onMakePage = { onMakePage(id) }, onOpenPage = { pageId -> onOpenPage(id, pageId) })
+                        }
+                        aliveProjectOverview(page, actions)
+                    }
                     ContextTab.TIMELINE -> aliveProjectTimeline(page, actions)
                     ContextTab.NOTES -> aliveProjectNotes(page, actions)
                     ContextTab.KANBAN -> item(key = "ctx-kanban") {
@@ -531,6 +560,10 @@ fun ContextScreen(
             onOpenNote = { n -> overlay = null; onOpenNote(n) },
             onRecordInto = { n, t, title -> overlay = null; onRecordInto(n, t, title) }
         )
+    }
+    if (zuriOpen && type == ContextType.PROJECT) {
+        val zuri = composeViewModel<WorkZuriViewModel>()
+        AssistantSheet(session = zuri.forProject(id), onOpenNote = onOpenNote, onOpenTasks = {}, onDismiss = { zuriOpen = false })
     }
     if (overlay == ContextOverlay.ASK) FullScreenOverlay(onDismiss = { overlay = null }) {
         AskScreen(
@@ -630,7 +663,6 @@ fun ContextScreen(
         },
         onDismiss = { recordPicker = false }
     )
-    if (writePicker) RecordTypeSheet(startsFor(settings.profile), onPick = { t -> writePicker = false; viewModel.newNote(t, id, onOpenNote) }, onDismiss = { writePicker = false })
     nudging?.let { NudgeSheet(it, viewModel) { nudging = null } }
     editing?.let { t ->
         WorkTaskSheet(t, viewModel, onDismiss = { editing = null }, onOpenSource = t.meetingId?.let { m -> { editing = null; onOpenMeeting(m, t.startMs) } })

@@ -21,8 +21,8 @@ class WorkPageLogicTest {
         id, title, "", null, RecordingType.MEETING, at, false, false, false, NoteTranscriptStatus.None, 0, Cursor(at, id)
     )
 
-    @Test fun `the panes follow the in-vertical bar order, after Home`() {
-        assertEquals(listOf("pulse", "tasks", "notes", "projects", "decisions"), WorkSegment.entries.map { it.barKey })
+    @Test fun `the panes follow the in-vertical bar order, after Home, with Calendar last`() {
+        assertEquals(listOf("pulse", "tasks", "notes", "projects", "decisions", "calendar"), WorkSegment.entries.map { it.barKey })
         assertEquals(WorkSegment.PULSE, WorkSegment.entries.first())
     }
 

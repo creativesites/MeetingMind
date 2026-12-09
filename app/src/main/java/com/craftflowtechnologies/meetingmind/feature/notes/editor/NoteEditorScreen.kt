@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.notes.editor
 
+import com.craftflowtechnologies.meetingmind.feature.work.RecordTypeSheet
+import com.craftflowtechnologies.meetingmind.feature.work.WorkStarts
 import com.craftflowtechnologies.meetingmind.ui.theme.Danger
 import com.craftflowtechnologies.meetingmind.ui.theme.forTheme
 import com.craftflowtechnologies.meetingmind.ui.theme.OnInk
@@ -255,6 +257,7 @@ fun NoteEditorScreen(
     var showLink by remember { mutableStateOf(false) }
     var showTags by remember { mutableStateOf(false) }
     var showNotebooks by remember { mutableStateOf(false) }
+    var showTemplates by remember { mutableStateOf(false) }
     var showExport by remember { mutableStateOf(false) }
     var showShareToCircle by remember { mutableStateOf(false) }
     var noteStayOnDevice by remember(note?.id, note?.notebookId) { mutableStateOf(false) }
@@ -538,7 +541,10 @@ fun NoteEditorScreen(
 
     LaunchedEffect(loaded) {
         if (loaded && note?.title.isNullOrBlank() && blocks.all { it.type == NoteBlockType.PARAGRAPH && it.content.isEmpty } && !startWithMediaPicker) {
-            runCatching { titleFocus.requestFocus() }
+            // A note opened to write in ("Write a note", a draft) starts with the cursor in its body.
+            val writing = note?.metadata?.containsKey(com.craftflowtechnologies.meetingmind.core.repository.NoteContent.DRAFT) == true
+            if (writing) blocks.firstOrNull()?.let { viewModel.focusBlock(it.id, 0) }
+            else runCatching { titleFocus.requestFocus() }
         }
     }
 
@@ -815,7 +821,9 @@ fun NoteEditorScreen(
                         currentNote.metadata["participants"]?.let { p -> "With " + p.split(", ").let { if (it.size <= 3) it.joinToString(", ") else it.take(2).joinToString(", ") + " +${it.size - 2}" } },
                         currentNote.metadata["location"]
                     ),
-                    onDetails = { if (currentNote.workflow == com.craftflowtechnologies.meetingmind.core.model.RecordingType.SERMON) showDetails = true }
+                    onDetails = { if (currentNote.workflow == com.craftflowtechnologies.meetingmind.core.model.RecordingType.SERMON) showDetails = true },
+                    // Offered on a written note with nothing in it yet; a template only ever fills a blank note.
+                    onUseTemplate = if (blocks.all { it.type.isText && it.content.isEmpty } && currentNote.workflow == com.craftflowtechnologies.meetingmind.core.model.RecordingType.GENERAL) ({ showTemplates = true }) else null
                 )
             }
             dockCard?.let { card ->
@@ -1121,6 +1129,7 @@ fun NoteEditorScreen(
     if (showInsert) InsertSheet(hasRecordings = recordings.isNotEmpty(), onPick = ::onInsert, onDismiss = { showInsert = false })
     if (showLink) LinkDialog(initial = viewModel.currentLink(), onSave = { viewModel.setLink(it); showLink = false }, onDismiss = { showLink = false })
     if (showPeople) PeopleSheet(notePeople, allPeople, onAdd = { viewModel.addPersonToNote(it) }, onLink = { viewModel.linkPerson(it) }, onUnlink = { viewModel.unlinkPerson(it) }, onDismiss = { showPeople = false })
+    if (showTemplates) RecordTypeSheet(WorkStarts, title = "Use a template", onPick = { t -> showTemplates = false; viewModel.applyTemplate(t) }, onDismiss = { showTemplates = false })
     if (showTags) TagSheet(tags, allTags, onAdd = { viewModel.addTag(it) }, onRemove = { viewModel.removeTag(it.id) }, onDismiss = { showTags = false })
     if (showNotebooks) NotebookSheet(
         notebooks = notebooks,
@@ -1536,7 +1545,8 @@ private fun NoteMeta(
     offerPeople: Boolean = false,
     onPeople: () -> Unit = {},
     details: List<String> = emptyList(),
-    onDetails: () -> Unit = {}
+    onDetails: () -> Unit = {},
+    onUseTemplate: (() -> Unit)? = null
 ) {
     // Chips here are compact; the whole row is the touch area people aim for.
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 0.dp) {
@@ -1551,6 +1561,7 @@ private fun NoteMeta(
         details.forEach { MetaChip(it, Icons.Outlined.PersonOutline, onDetails) }
         if (isPrivate) MetaChip("Private", Icons.Filled.Lock, null)
         people.forEach { MetaChip(it, Icons.Outlined.PersonOutline, onPeople, accent = true) }
+        onUseTemplate?.let { MetaChip("Use a template", null, it) }
         if (offerPeople && people.isEmpty()) MetaChip(if (workflowLabel == "Prayer request") "Praying for…" else "Add person", Icons.Outlined.PersonOutline, onPeople)
         tags.forEach { MetaChip("#$it", null, onTags, accent = true) }
         MetaChip(if (tags.isEmpty()) "Add tag" else "+", Icons.Outlined.Tag.takeIf { tags.isEmpty() }, onTags)

@@ -13,6 +13,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.craftflowtechnologies.meetingmind.core.ui.work.RibbonBlock
@@ -23,6 +26,15 @@ import com.craftflowtechnologies.meetingmind.feature.work.alive.aliveRise
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import java.time.DayOfWeek
 import java.time.Instant
+import com.craftflowtechnologies.meetingmind.core.work.stats.WorkByte
+import com.craftflowtechnologies.meetingmind.feature.work.home.BookMeetingLink
+import com.craftflowtechnologies.meetingmind.feature.work.home.DropItInBar
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkBytesSection
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkByteViewer
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkHomeStats
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkSkylineHeader
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkStatChips
+import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 import java.time.LocalTime
 import java.time.ZoneId
 
@@ -92,7 +104,9 @@ internal sealed interface WorkNow {
         /** It is happening now. */
         val live: Boolean = false,
         /** Minutes until it starts, for the time ring; null once it is live. */
-        val minutesToGo: Int? = null
+        val minutesToGo: Int? = null,
+        /** The project this meeting belongs to, matched by name from its title; null when none matches. */
+        val projectName: String? = null
     ) : WorkNow
 
     /** Nothing more on the calendar today. [doneLine] says what the day held ("2 meetings earlier today"). */
@@ -196,6 +210,14 @@ internal object WorkHomeRules {
     private fun clock(m: Int): String = "%d:%02d".format(m / 60, m % 60)
 }
 
+/** What the home's skyline, Bytes, meeting card and drop bar do. The screen supplies them; the defaults do nothing. */
+internal class WorkHomeActions(
+    val onOpenTower: (String) -> Unit = {},
+    val onByte: (WorkByte) -> Unit = {},
+    val onBookMeeting: () -> Unit = {},
+    val onDropItIn: () -> Unit = {}
+)
+
 @Composable
 internal fun WorkHomePane(
     model: WorkHomeModel,
@@ -205,6 +227,9 @@ internal fun WorkHomePane(
     hasRecent: Boolean = false,
     /** The top row drawn on the sky: search, Inbox and the menus. */
     topBar: @Composable () -> Unit = {},
+    /** The project skyline, streak, momentum and Bytes. Empty until the home's figures load. */
+    stats: WorkHomeStats = WorkHomeStats(),
+    actions: WorkHomeActions = WorkHomeActions(),
     /** The Recent section, drawn by the shared card. */
     recent: @Composable () -> Unit = {}
 ) {
@@ -213,6 +238,10 @@ internal fun WorkHomePane(
     var dismissed by remember { mutableStateOf(emptySet<String>()) }
     var side by remember { mutableStateOf(PromiseSide.YOU_OWE) }
     val needs = model.needs.filter { it.key != WorkHomeRules.INBOX_NEED_KEY && it.key !in dismissed }
+    // Bytes stand in for the Needs-you list; "See all" brings the list back. With no Bytes it shows as before.
+    var needsOpen by rememberSaveable { mutableStateOf(false) }
+    var viewing by rememberSaveable { mutableIntStateOf(-1) }
+    val showNeeds = needs.isNotEmpty() && (stats.bytes.isEmpty() || needsOpen)
     val gutter = Modifier.fillMaxWidth().padding(horizontal = MM.space.l)
 
     LazyColumn(
@@ -236,6 +265,22 @@ internal fun WorkHomePane(
                     week = model.week,
                     onWeeklyReview = model.onWeeklyReview
                 )
+                BookMeetingLink(actions.onBookMeeting, Modifier.padding(top = MM.space.xs))
+            }
+        }
+        if (stats.towers.isNotEmpty()) item(key = "skyline") {
+            Column(gutter.aliveRise(1)) { WorkSkylineHeader(stats.towers, actions.onOpenTower) }
+        }
+        if (stats.loaded) item(key = "chips") {
+            Column(gutter.aliveRise(1)) { WorkStatChips(stats.streak, stats.momentum) }
+        }
+        if (stats.bytes.isNotEmpty()) item(key = "bytes") {
+            Column(gutter.aliveRise(1)) {
+                WorkBytesSection(
+                    stats.bytes, onOpen = { viewing = it },
+                    actionLabel = if (needsOpen) "Hide" else "See all",
+                    onAction = { needsOpen = !needsOpen }
+                )
             }
         }
         item(key = "promises") {
@@ -247,7 +292,7 @@ internal fun WorkHomePane(
                 )
             }
         }
-        if (needs.isNotEmpty()) item(key = "needs") {
+        if (showNeeds) item(key = "needs") {
             Column(gutter.aliveRise(2)) {
                 NeedsSection(needs = needs, total = model.needsTotal, onDismiss = { key -> dismissed = dismissed + key })
             }
@@ -264,8 +309,18 @@ internal fun WorkHomePane(
         if (hasRecent) item(key = "recent") {
             Column(gutter.aliveRise(4)) { recent() }
         }
+        item(key = "drop") {
+            Column(gutter.aliveRise(5)) { DropItInBar(actions.onDropItIn) }
+        }
         item(key = "ask") {
             Column(gutter.aliveRise(5)) { AskCard(onAsk = model.onAsk) }
         }
+    }
+    if (viewing >= 0 && stats.bytes.isNotEmpty()) {
+        WorkByteViewer(
+            bytes = stats.bytes, startIndex = viewing,
+            onAction = { byte -> viewing = -1; actions.onByte(byte) },
+            onClose = { viewing = -1 }
+        )
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -43,6 +44,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.craftflowtechnologies.meetingmind.core.work.stats.WorkByte
+import com.craftflowtechnologies.meetingmind.feature.work.home.ByteTarget
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkCalendarPane
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkHomeState
+import com.craftflowtechnologies.meetingmind.feature.work.home.WorkHomeViewModel
 import com.craftflowtechnologies.meetingmind.core.calendar.CalendarEvent
 import com.craftflowtechnologies.meetingmind.core.calendar.UpNext
 import com.craftflowtechnologies.meetingmind.core.model.RecordingType
@@ -107,11 +114,13 @@ fun WorkPageScreen(
     onOpenBrief: (BriefTarget) -> Unit = {},
     onOpenInbox: () -> Unit = {},
     onOpenWeeklyReview: () -> Unit = {},
+    onOpenFridayWrap: () -> Unit = {},
     onOpenPerson: (String) -> Unit = {},
     onOpenProcessing: (String) -> Unit = {},
     onOpenCircle: (String) -> Unit = {},
     onOpenCircles: () -> Unit = {},
     onStartCircle: () -> Unit = {},
+    onOpenScheduler: () -> Unit = {},
     onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger, com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature?) -> Unit = { _, _ -> },
     /** No longer drawn inside Work (the in-vertical bar replaces it). Kept so existing callers still compile. */
     @Suppress("UNUSED_PARAMETER") onNavigateBottomNav: ((com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination) -> Unit)? = null,
@@ -120,7 +129,9 @@ fun WorkPageScreen(
     /** Opens the full task page in Tasks. Null keeps the in-place task editor. */
     onOpenTaskPage: ((String) -> Unit)? = null,
     /** Opens a Tasks list (a project's tasks) in Tasks. Null opens the project page instead. */
-    onOpenTaskList: ((String) -> Unit)? = null
+    onOpenTaskList: ((String) -> Unit)? = null,
+    /** Opens "Drop it in" (paste or share a pile of text and file its pieces). */
+    onOpenDropIt: () -> Unit = {}
 ) {
     val segment by page.segment.collectAsState()
     val query by page.query.collectAsState()
@@ -142,12 +153,14 @@ fun WorkPageScreen(
     val titles by viewModel.titles.collectAsState()
     val people by viewModel.everyone.collectAsState()
     val recentRows by viewModel.recentWork.collectAsState()
+    val homeVm: WorkHomeViewModel = viewModel(factory = WorkHomeViewModel.Factory)
+    val homeStats by homeVm.state.collectAsState()
     val terms = settings.terms
     val context = LocalContext.current
+    val clipboard = rememberClipboardText()
     val scope = rememberCoroutineScope()
 
     var recordPicker by remember { mutableStateOf(false) }
-    var writePicker by remember { mutableStateOf(false) }
     var showAutopilotSheet by remember { mutableStateOf(false) }
     var showWhatWork by remember { mutableStateOf(false) }
     var newProject by remember { mutableStateOf(false) }
@@ -174,7 +187,7 @@ fun WorkPageScreen(
     val requestedSegment by PendingWorkSegment.request.collectAsState()
     LaunchedEffect(requestedSegment) { requestedSegment?.let { page.select(it); PendingWorkSegment.request.value = null } }
 
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { page.onResume(); today.tick() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { page.onResume(); today.tick(); homeVm.refresh() }
     // Pulse reads today's calendar to say what is still open from last time.
     LaunchedEffect(todayItems, now / 60_000) {
         viewModel.setPulseEvents(todayItems.mapNotNull { (it.target as? DeepTarget.Event)?.event }.filter { it.end >= now && !it.allDay }.map(::pulseEventOf))
@@ -220,6 +233,16 @@ fun WorkPageScreen(
         }
     }
 
+    /** A Byte's button: the project, pane, Waiting list or scheduler it names. */
+    fun openByte(b: WorkByte) {
+        when (val t = WorkHomeState.targetOf(b)) {
+            is ByteTarget.Project -> onOpenProject(t.id)
+            is ByteTarget.Pane -> page.select(t.segment)
+            ByteTarget.Waiting -> onOpenAll(WorkTab.WAITING)
+            ByteTarget.Scheduler -> onOpenScheduler()
+        }
+    }
+
     fun openRecent(row: WorkRecent.Row) {
         when (WorkRecent.targetOf(row)) {
             WorkRecent.Target.WRAP_UP -> onOpenWrapUp(row.meetingId, false)
@@ -229,10 +252,12 @@ fun WorkPageScreen(
 
     // ---------------------------------------------------------------- now: the next meeting, or a free day
     val upcoming = calEvents.filter { it.end >= now }.sortedBy { it.begin }
+    val projectPairs = projects.filter { it.notebook.isProject }.map { it.notebook.id to it.notebook.name }
     val workNow: WorkNow = nextEvent?.let { e ->
         val others = e.otherPeople
         val then = upcoming.firstOrNull { it.key != e.key && it.begin >= e.begin }
         WorkNow.Next(
+            projectName = WorkHomeState.projectFor(e.title, projectPairs)?.second,
             whenLabel = UpNext.whenLabel(e, now, java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)),
             title = e.title.ifBlank { "Untitled" },
             withLine = if (others.isNotEmpty()) {
@@ -256,7 +281,7 @@ fun WorkPageScreen(
     } ?: WorkNow.Free(
         doneLine = WorkHomeRules.doneLine(calEvents.count { it.end < now }),
         onRecord = { recordPicker = true },
-        onWrite = { writePicker = true }
+        onWrite = { viewModel.newBlankNote(null, onOpenNote) }
     )
 
     // ---------------------------------------------------------------- needs you
@@ -444,20 +469,23 @@ fun WorkPageScreen(
         val text = page.shareText(item)
         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, item.displayTitle).putExtra(Intent.EXTRA_TEXT, text), null))
     }
-    val notesActions = remember(page) {
+    val notesActions = remember(page, clipboard) {
         NotesActions(
             onSearch = page::setSearch, onToggleChip = page::toggleChip, onPickProject = { filterPicker = true }, onSort = page::setSort,
             onOpen = { onOpenNote(it.id) }, onSelect = { n -> selectedIds = if (n.id in selectedIds) selectedIds - n.id else selectedIds + n.id },
             onPin = { page.togglePin(it) }, onMove = { moving = listOf(it) }, onShare = { share(it) }, onDelete = { page.delete(listOf(it)) },
             onLoadMore = page::loadMoreNotes, onRetry = page::retryNotes, onRefresh = page::refreshNotes, onClearFilters = page::clearFilters,
-            onRecord = { recordPicker = true }, onWriteNote = { writePicker = true }
+            onRecord = { recordPicker = true }, onWriteNote = { viewModel.newBlankNote(null, onOpenNote) },
+            onPasteNote = clipboard?.let { { ClipboardPaste.pasteAsNote(context, viewModel, null, onOpenNote) } }
         )
     }
     val selectedNotes = notes.items.filter { it.id in selectedIds }
 
-    val addActions = listOf(
+    val addActions = listOfNotNull(
         WorkMenuAction("Record meeting") { recordPicker = true },
-        WorkMenuAction("Write note") { writePicker = true },
+        WorkMenuAction("Write note") { viewModel.newBlankNote(null, onOpenNote) },
+        clipboard?.let { WorkMenuAction("Paste notes") { ClipboardPaste.pasteAsNote(context, viewModel, null, onOpenNote) } },
+        WorkMenuAction("Drop it in", onClick = onOpenDropIt),
         WorkMenuAction("Add task") { page.select(WorkSegment.TASKS) },
         WorkMenuAction("Import", onClick = onImport),
         WorkMenuAction("Add to Inbox", onClick = onOpenInbox)
@@ -465,7 +493,9 @@ fun WorkPageScreen(
     val moreActions = listOf(
         WorkMenuAction("Ask about my work") { asking = true },
         WorkMenuAction("Weekly review", onClick = onOpenWeeklyReview),
+        WorkMenuAction("Friday wrap", onClick = onOpenFridayWrap),
         WorkMenuAction("Autopilot · Pro") { showAutopilotSheet = true },
+        WorkMenuAction("Calendar", onClick = onOpenScheduler),
         WorkMenuAction("Team circles", onClick = onOpenCircles),
         WorkMenuAction("Work settings", onClick = onOpenSettings),
         WorkMenuAction("What Work does") { showWhatWork = true }
@@ -477,6 +507,7 @@ fun WorkPageScreen(
             onTasks = { page.select(WorkSegment.TASKS) },
             onWeeklyReview = onOpenWeeklyReview,
             onAutopilot = { showAutopilotSheet = true },
+            onCalendar = onOpenScheduler,
             onCircles = onOpenCircles,
             onSettings = onOpenSettings,
             onWhatWork = { showWhatWork = true }
@@ -528,7 +559,9 @@ fun WorkPageScreen(
                                     inboxCount = inboxCount, onOpenInbox = onOpenInbox,
                                     addActions = addActions, moreActions = moreActions, menuSection = workMenu
                                 )
-                            }
+                            },
+                            stats = homeStats,
+                            actions = WorkHomeActions(onOpenTower = onOpenProject, onByte = ::openByte, onBookMeeting = onOpenScheduler, onDropItIn = onOpenDropIt)
                         ) {
                             // Every Work recording in every state, so the one just recorded is here straight away.
                             WorkRecentSection(recentRows, onOpen = ::openRecent, onAll = { page.select(WorkSegment.NOTES) })
@@ -543,6 +576,7 @@ fun WorkPageScreen(
                             onOpenProject = onOpenProject, onOpenPerson = onOpenPerson, onNewProject = { newProject = true }
                         )
                         WorkSegment.DECISIONS -> WorkDecisionsPane(viewModel = viewModel, onOpenMeeting = onOpenMeeting)
+                        WorkSegment.CALENDAR -> WorkCalendarPane(homeStats.week, homeStats.calendarGranted, now, onBook = onOpenScheduler)
                     }
                 }
             }
@@ -553,10 +587,6 @@ fun WorkPageScreen(
     if (recordPicker) RecordTypeSheet(
         startsFor(settings.profile).filter { Workflows.isRecordable(it.type) },
         onPick = { recordPicker = false; onRecordType(it) }, onDismiss = { recordPicker = false }
-    )
-    if (writePicker) RecordTypeSheet(
-        startsFor(settings.profile), title = "What are you writing?",
-        onPick = { writePicker = false; viewModel.newNote(it, null, onOpenNote) }, onDismiss = { writePicker = false }
     )
     if (newProject) NewProjectSheet(terms.project, terms.organisation, settings.keepOnDevice, onDismiss = { newProject = false }) { name, org, conf ->
         newProject = false; viewModel.newProject(name, org, conf, onOpenProject)
@@ -609,6 +639,7 @@ private fun WorkSegment.barIcon(): ImageVector = when (this) {
     WorkSegment.NOTES -> Icons.Rounded.Notes
     WorkSegment.PROJECTS -> Icons.Rounded.FolderOpen
     WorkSegment.DECISIONS -> Icons.Rounded.Flag
+    WorkSegment.CALENDAR -> Icons.Rounded.CalendarMonth
 }
 
 private fun localTimeOf(ms: Long): LocalTime = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalTime()
@@ -635,6 +666,7 @@ internal fun workMenuSection(
     onTasks: () -> Unit,
     onWeeklyReview: () -> Unit,
     onAutopilot: () -> Unit,
+    onCalendar: () -> Unit,
     onCircles: () -> Unit,
     onSettings: () -> Unit,
     onWhatWork: () -> Unit
@@ -648,6 +680,7 @@ internal fun workMenuSection(
             row("work.tasks", "Tasks", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.TASKS, onTasks),
             row("work.review", "Weekly review", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.REVIEW, onWeeklyReview),
             row("work.autopilot", "Autopilot", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.PLAN, onAutopilot, "Drafts after each recording · Pro"),
+            row("work.calendar", "Calendar", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.PLAN, onCalendar, "Book a meeting in your calendar, with an agenda from a project"),
             row("work.circles", "Team circles", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.CIRCLES, onCircles),
             row("work.settings", "Work settings", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.SETTINGS, onSettings, "Profile, words, rhythm, privacy"),
             row("work.about", "What Work does", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.PULSE, onWhatWork)

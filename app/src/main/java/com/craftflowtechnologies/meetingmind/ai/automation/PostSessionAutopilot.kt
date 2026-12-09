@@ -783,6 +783,9 @@ object AutopilotWorkspace {
      * In REVIEW mode (the default) the tasks go to the Wrap-up; [commitTasks] runs only in CREATE mode.
      */
     suspend fun maybeAutoRunForReadyMeeting(context: Context, meetingId: String): AutopilotExecutionReport? {
+        // Keep it moving (spec §6): proposes updates to the project's existing work for the wrap-up. It only stores
+        // a proposal, and it runs whatever the Autopilot switches say, so it comes first. Its own gate applies.
+        runCatching { com.craftflowtechnologies.meetingmind.ai.work.KeepItMoving.proposeForMeeting(context, meetingId) }
         if (!isUnlocked(context)) return null
         val appWide = AutopilotPreferences.isAutoRunEnabled(context)
         val studyPack = AutopilotPreferences.isStudyPackAfterLectureEnabled(context)

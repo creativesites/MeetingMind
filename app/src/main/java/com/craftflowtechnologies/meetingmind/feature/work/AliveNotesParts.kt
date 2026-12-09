@@ -271,7 +271,10 @@ internal fun AliveNotesEmpty(query: NotesQuery, actions: NotesActions) {
                 action = "Record",
                 onAction = actions.onRecord
             )
-            AliveRowAction("Write note", actions.onWriteNote)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AliveRowAction("Write note", actions.onWriteNote)
+                actions.onPasteNote?.let { paste -> AliveRowAction("Paste notes", paste) }
+            }
         }
     }
 }

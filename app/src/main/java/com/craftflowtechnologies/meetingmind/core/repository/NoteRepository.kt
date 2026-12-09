@@ -179,6 +179,13 @@ class NoteRepository(
         withText
     }
 
+    /**
+     * "Write a note": a blank note with no template blocks, filed in [notebookId] (paste-first notes,
+     * PLAN work agents §7). Opened for the person to write in, and discarded if left empty.
+     */
+    suspend fun createBlankNote(notebookId: String? = null): Note =
+        createNote(notebookId = notebookId, useTemplate = false, draft = true)
+
     /** Saves title, pin, privacy, notebook, dates and metadata. Blocks are saved by [saveBlocks]. */
     suspend fun updateNote(note: Note) = withContext(Dispatchers.IO) {
         val existing = noteDao.getById(note.id) ?: return@withContext

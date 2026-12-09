@@ -241,7 +241,12 @@ class MainActivity : FragmentActivity() {
         })
         val youTube = com.craftflowtechnologies.meetingmind.feature.importing.YouTubeLinks.sharedLink(intent)
         if (youTube == null) {
-            com.craftflowtechnologies.meetingmind.core.work.ShareIn.handleInBackground(applicationContext, intent, shareScope)
+            // Shared text asks which project it goes to first; anything else goes straight to the Inbox.
+            if (com.craftflowtechnologies.meetingmind.core.work.ShareIn.isTextOnly(intent)) {
+                startActivity(com.craftflowtechnologies.meetingmind.feature.work.ShareToProjectActivity.intentFor(this, intent))
+            } else {
+                com.craftflowtechnologies.meetingmind.core.work.ShareIn.handleInBackground(applicationContext, intent, shareScope)
+            }
             return
         }
         com.craftflowtechnologies.meetingmind.feature.importing.YouTubeLinkRequests.offer(youTube)
@@ -417,6 +422,15 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         }
     }
 
+    // "Split it into pieces" from the share sheet: open Drop it in once per offer.
+    val dropOpen by com.craftflowtechnologies.meetingmind.feature.work.drop.DropItInHandoff.openRequest.collectAsState()
+    LaunchedEffect(dropOpen) {
+        if (dropOpen) {
+            com.craftflowtechnologies.meetingmind.feature.work.drop.DropItInHandoff.consumeOpen()
+            navController.navigate(Routes.DROP_IT_IN) { launchSingleTop = true }
+        }
+    }
+
     // Notification taps.
     val deepLink by com.craftflowtechnologies.meetingmind.core.notify.DeepLinks.pending.collectAsState()
     LaunchedEffect(deepLink, prefsState?.onboardingCompleted) {
@@ -442,6 +456,12 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Seeds -> navController.navigate(Routes.PERSONAL_SEEDS) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Paywall -> navController.navigate(Routes.paywallRoute("SETTINGS")) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.WeeklyReview -> navController.navigate(Routes.WEEKLY_REVIEW) { launchSingleTop = true }
+            com.craftflowtechnologies.meetingmind.core.notify.DeepLink.FridayWrap -> navController.navigate(Routes.FRIDAY_WRAP) { launchSingleTop = true }
+            // The Friday sweep's notification: the wrap opens, and the project's review sheet comes up over it.
+            is com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Sweep -> {
+                com.craftflowtechnologies.meetingmind.ai.work.PendingSweep.projectId.value = link.projectId
+                navController.navigate(Routes.FRIDAY_WRAP) { launchSingleTop = true }
+            }
             // Prepare opens the sheet on Work, over the space that owns it; the sheet reads the event from the link.
             is com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Prepare -> {
                 com.craftflowtechnologies.meetingmind.core.work.PendingPrepare.event.value = com.craftflowtechnologies.meetingmind.core.work.PulseEvent(
@@ -1422,6 +1442,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenProject = { navController.navigate(Routes.projectRoute(it)) },
                 onOpenAll = { navController.navigate(Routes.workAllRoute(it.name)) },
                 onOpenSettings = { navController.navigate(Routes.WORK_SETTINGS) },
+                onOpenFridayWrap = { navController.navigate(Routes.FRIDAY_WRAP) },
                 onSearch = openSearch,
                 onOpenProcessing = openProcessing,
                 onImport = { navController.navigate(Routes.IMPORT) },
@@ -1431,10 +1452,12 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenCircle = { navController.navigate(Routes.circleDetailRoute(it)) },
                 onOpenCircles = { navController.navigate(Routes.FELLOWSHIP) },
                 onStartCircle = { navController.navigate(Routes.circleCreateRoute("work")) },
+                onOpenScheduler = { navController.navigate(Routes.schedulerRoute()) },
                 onOpenPaywall = { trigger, feature -> navController.navigate(Routes.paywallRoute(trigger.name, feature?.name)) },
                 onHome = { navigateToPrimary(com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.HOME) },
                 onOpenTaskPage = { navController.navigate(Routes.tasksOpenRoute(taskId = it)) },
-                onOpenTaskList = { navController.navigate(Routes.tasksOpenRoute(listId = it)) }
+                onOpenTaskList = { navController.navigate(Routes.tasksOpenRoute(listId = it)) },
+                onOpenDropIt = { navController.navigate(Routes.DROP_IT_IN) }
             )
         }
         composable(Routes.WEEKLY_REVIEW) {
@@ -1444,6 +1467,13 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenContext = { t, id -> navController.navigate(Routes.context(t, id)) },
                 onOpenBrief = { navController.navigate(Routes.brief(it.kind, it.scope.cacheKey.second)) },
                 onOpenPro = { navController.navigate(Routes.paywallRoute("WEEKLY_REVIEW")) { launchSingleTop = true } }
+            )
+        }
+        composable(Routes.FRIDAY_WRAP) {
+            com.craftflowtechnologies.meetingmind.feature.work.FridayWrapScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
+                onOpenPaywall = { navController.navigate(Routes.paywallRoute("PREMIUM_ACTION")) }
             )
         }
         composable(Routes.WORK_INBOX) {
@@ -1541,7 +1571,30 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
                 onOpenMeeting = { id, at -> navController.navigate(Routes.meetingDetailRoute(id, at)) },
                 onRecordInto = { noteId, type, title -> navController.navigate(Routes.recordEventRoute(noteId, type, title, null)) },
-                onOpenBrief = { navController.navigate(Routes.brief(it.kind, it.scope.cacheKey.second)) }
+                onOpenBrief = { navController.navigate(Routes.brief(it.kind, it.scope.cacheKey.second)) },
+                onOpenScheduler = { projectId -> navController.navigate(Routes.schedulerRoute(projectId)) },
+                onOpenPaywall = { navController.navigate(Routes.paywallRoute(com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger.PREMIUM_ACTION.name)) },
+                onMakePage = { pid -> navController.navigate(Routes.projectPageNewRoute(pid)) },
+                onOpenPage = { pid, pageId -> navController.navigate(Routes.projectPageRoute(pid, pageId)) }
+            )
+        }
+        composable(Routes.PROJECT_PAGE_NEW, arguments = listOf(navArgument("projectId") { type = NavType.StringType })) { entry ->
+            val vm = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController)
+            com.craftflowtechnologies.meetingmind.feature.work.pages.MakePageScreen(
+                projectId = entry.arguments?.getString("projectId").orEmpty(), viewModel = vm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenPage = { page -> navController.navigate(Routes.projectPageRoute(page.projectId, page.id)) { popUpTo(Routes.PROJECT_PAGE_NEW) { inclusive = true } } },
+                onOpenPaywall = { navController.navigate(Routes.paywallRoute(com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger.PREMIUM_ACTION.name)) }
+            )
+        }
+        composable(Routes.PROJECT_PAGE, arguments = listOf(navArgument("projectId") { type = NavType.StringType }, navArgument("pageId") { type = NavType.StringType })) { entry ->
+            val vm = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController)
+            com.craftflowtechnologies.meetingmind.feature.work.pages.ProjectPageScreen(
+                projectId = entry.arguments?.getString("projectId").orEmpty(),
+                pageId = entry.arguments?.getString("pageId").orEmpty(),
+                viewModel = vm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenPaywall = { navController.navigate(Routes.paywallRoute(com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger.PREMIUM_ACTION.name)) }
             )
         }
         composable(Routes.BRIEF, arguments = listOf(navArgument("kind") { type = NavType.StringType }, navArgument("id") { type = NavType.StringType })) { entry ->
@@ -1587,6 +1640,17 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 startComposing = entry.arguments?.getBoolean("compose") == true,
                 onStartCircle = { navController.navigate(Routes.circleCreateRoute("work")) }
             )
+        }
+        composable(Routes.SCHEDULER, arguments = listOf(navArgument("project") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
+            com.craftflowtechnologies.meetingmind.feature.calendar.SchedulerScreen(
+                projectId = entry.arguments?.getString("project"),
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+        composable(Routes.DROP_IT_IN) {
+            val app = context.applicationContext as android.app.Application
+            val dropVm: com.craftflowtechnologies.meetingmind.feature.work.drop.DropItInViewModel = viewModel(factory = com.craftflowtechnologies.meetingmind.feature.work.drop.DropItInViewModel.Factory(app))
+            com.craftflowtechnologies.meetingmind.feature.work.drop.DropItInScreen(viewModel = dropVm, onNavigateBack = { navController.popBackStack() })
         }
         composable(Routes.WORK_SETTINGS) {
             val vm = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController)
