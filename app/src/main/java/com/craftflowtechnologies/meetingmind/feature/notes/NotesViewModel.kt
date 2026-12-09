@@ -76,6 +76,13 @@ class NotesViewModel(application: Application, val scope: NotesScope = NotesScop
     /** Loads the first page from the saved choices. [onResume] keeps the Faith lock in step. */
     fun attach(handle: SavedStateHandle) { library.start(handle); onResume() }
 
+    init {
+        // Locked means locked everywhere: journal pages leave the library while the journal lock is locked.
+        viewModelScope.launch {
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hidden.collect { library.setHideJournal(it) }
+        }
+    }
+
     private val prefs = com.craftflowtechnologies.meetingmind.core.datastore.UserPreferencesManager(application)
 
     /** The Faith lock is on and still locked: private and Faith notes drop out of search and their previews blank. */

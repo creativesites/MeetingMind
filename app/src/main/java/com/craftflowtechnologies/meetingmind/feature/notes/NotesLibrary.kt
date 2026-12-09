@@ -48,10 +48,11 @@ class NotesLibrary(
 ) {
     private var saved: SavedStateHandle = saved ?: SavedStateHandle()
     private var hideLocked = hideLocked
+    private var hideJournal = com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hiddenNow()
     private var started = false
     private var searchJob: Job? = null
 
-    private val _query = MutableStateFlow(LibraryQuery(mode = mode, notebookId = notebookId, hideLocked = hideLocked))
+    private val _query = MutableStateFlow(LibraryQuery(mode = mode, notebookId = notebookId, hideLocked = hideLocked, hideJournal = hideJournal))
     /** What is being listed right now (the search text lags the field by the debounce). */
     val query: StateFlow<LibraryQuery> = _query.asStateFlow()
 
@@ -84,7 +85,7 @@ class NotesLibrary(
     }
 
     private fun read(): LibraryQuery = LibraryQuery(
-        mode = mode, notebookId = notebookId, hideLocked = hideLocked,
+        mode = mode, notebookId = notebookId, hideLocked = hideLocked, hideJournal = hideJournal,
         chips = saved.get<ArrayList<String>>(KEY_CHIPS).orEmpty().mapNotNull { n -> LibraryChip.entries.firstOrNull { it.name == n } }.toSet(),
         types = saved.get<ArrayList<String>>(KEY_TYPES).orEmpty().mapNotNull { n -> RecordingType.entries.firstOrNull { it.name == n } }.toSet(),
         tagId = saved[KEY_TAG],
@@ -134,6 +135,15 @@ class NotesLibrary(
         if (hide == hideLocked) return
         hideLocked = hide
         apply(_query.value.copy(hideLocked = hide))
+    }
+
+    /** The journal lock changed: relist so journal pages appear or disappear. */
+    fun setHideJournal(hide: Boolean) {
+        if (hide == hideJournal) return
+        hideJournal = hide
+        // Before [start] nothing loads yet: [read] picks the flag up when it does.
+        if (!started) { _query.value = _query.value.copy(hideJournal = hide); return }
+        apply(_query.value.copy(hideJournal = hide))
     }
 
     fun loadMore() = pager.value.loadMore()

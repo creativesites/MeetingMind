@@ -36,7 +36,9 @@ data class LibraryQuery(
     val search: String = "",
     val sort: NoteSort = NoteSort.UPDATED,
     val includeTranscripts: Boolean = false,
-    val hideLocked: Boolean = false
+    val hideLocked: Boolean = false,
+    /** The journal lock is on and still locked: journal pages, reflections and gratitude are left out. */
+    val hideJournal: Boolean = false
 ) {
     /** The FTS MATCH expression for [search], or null when the text holds nothing searchable. */
     val match: String? get() = NoteSearch.match(search)

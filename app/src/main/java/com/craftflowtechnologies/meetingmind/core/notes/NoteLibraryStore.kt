@@ -25,6 +25,10 @@ interface LibraryData {
  * The Notes library's reads (U-2): keyset pages over the notes table, or a ranked, offset-paged full-text search
  * (FTS4 has no sortable rank, and a search is a short list). Nothing here loads the whole table.
  */
+/** Journal pages, reflections and gratitude: what the journal lock keeps out of the library. */
+private val JournalTypeNames: List<String> =
+    com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.KINDS.toList()
+
 class NoteLibraryStore(private val database: MeetMindDatabase) : LibraryData {
     private val dao = database.noteDao()
     private val faithTypes = Workflows.faith.map { it.name }
@@ -77,20 +81,20 @@ class NoteLibraryStore(private val database: MeetMindDatabase) : LibraryData {
     private suspend fun byDate(q: LibraryQuery, after: Cursor?, limit: Int): List<NoteEntity> = dao.libraryByDate(
         mode(q), q.notebookId, spaceAny(q), flag(LibraryChip.WORK, q), flag(LibraryChip.FAITH, q), flag(LibraryChip.BIBLE, q),
         flag(LibraryChip.RECORDINGS, q), flag(LibraryChip.PINNED, q), anyType(q), typeNames(q), q.tagId, 0,
-        WorkTypeNames, faithTypes, if (q.sort == NoteSort.CREATED) 1 else 0, if (q.pinFirst) 1 else 0,
+        WorkTypeNames, faithTypes, if (q.hideJournal) 1 else 0, JournalTypeNames, if (q.sort == NoteSort.CREATED) 1 else 0, if (q.pinFirst) 1 else 0,
         after?.longKey ?: Long.MAX_VALUE, after?.id ?: HIGH_ID, limit
     )
 
     private suspend fun byTitle(q: LibraryQuery, after: Cursor?, limit: Int): List<NoteEntity> = dao.libraryByTitle(
         mode(q), q.notebookId, spaceAny(q), flag(LibraryChip.WORK, q), flag(LibraryChip.FAITH, q), flag(LibraryChip.BIBLE, q),
         flag(LibraryChip.RECORDINGS, q), flag(LibraryChip.PINNED, q), anyType(q), typeNames(q), q.tagId, 0,
-        WorkTypeNames, faithTypes, if (after == null) 0 else 1, after?.textKey ?: "", after?.id ?: "", limit
+        WorkTypeNames, faithTypes, if (q.hideJournal) 1 else 0, JournalTypeNames, if (after == null) 0 else 1, after?.textKey ?: "", after?.id ?: "", limit
     )
 
     private suspend fun search(q: LibraryQuery, limit: Int, offset: Int): List<NoteEntity> = dao.librarySearch(
         mode(q), q.notebookId, spaceAny(q), flag(LibraryChip.WORK, q), flag(LibraryChip.FAITH, q), flag(LibraryChip.BIBLE, q),
         flag(LibraryChip.RECORDINGS, q), flag(LibraryChip.PINNED, q), anyType(q), typeNames(q), q.tagId, if (q.hideLocked) 1 else 0,
-        WorkTypeNames, faithTypes, q.match!!, if (q.includeTranscripts) 1 else 0, limit, offset
+        WorkTypeNames, faithTypes, if (q.hideJournal) 1 else 0, JournalTypeNames, q.match!!, if (q.includeTranscripts) 1 else 0, limit, offset
     )
 
     private fun mode(q: LibraryQuery) = when (q.mode) { LibraryMode.ACTIVE -> 0; LibraryMode.ARCHIVED -> 1; LibraryMode.TRASH -> 2 }

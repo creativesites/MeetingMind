@@ -191,6 +191,18 @@ fun NoteEditorScreen(
         com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = onNavigateBack) { LaunchedEffect(Unit) { faithUnlocked = true } }
         return
     }
+    // A journal page opened from anywhere (search, a link, a notification) asks for the journal lock first.
+    // While the lock is locked, nothing is drawn until the note is known, so a journal page never flashes.
+    val journalHidden by com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLock.hidesJournal.collectAsState()
+    val noteGone by viewModel.gone.collectAsState()
+    if (journalHidden && note == null && !noteGone) {
+        Box(Modifier.fillMaxSize().background(com.craftflowtechnologies.meetingmind.ui.theme.MM.colors.background))
+        return
+    }
+    if (journalHidden && com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.isJournal(note?.workflow)) {
+        com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLockGate(onBack = onNavigateBack) {}
+        return
+    }
     val blocks by viewModel.blocks.collectAsState()
     val loaded by viewModel.loaded.collectAsState()
     val gone by viewModel.gone.collectAsState()

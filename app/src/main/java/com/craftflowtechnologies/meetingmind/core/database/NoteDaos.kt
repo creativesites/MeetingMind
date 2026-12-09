@@ -52,7 +52,8 @@ data class NoteTagName(val noteId: String, val name: String)
  * The Notes library's one filter (U-2). [mode]: 0 = active, 1 = archived, 2 = trash. Space chips (Work, Faith, Bible)
  * are OR-ed with each other ([spaceAny] = 1 turns them on); Recordings and Pinned narrow further; [anyType] narrows to
  * [types]. A Work-workflow note is Work wherever it sits (the W-3 rule), so it is never Faith. [hideLocked] = 1 leaves
- * out private notes and Faith-workflow notes (the Faith lock is on and still locked).
+ * out private notes and Faith-workflow notes (the Faith lock is on and still locked). [hideJournal] = 1 leaves out
+ * journal pages, reflections and gratitude (the journal lock is on and still locked: locked means locked everywhere).
  */
 private const val LIBRARY_SCOPE = """(
     (:mode = 0 AND n.archivedAt IS NULL AND n.deletedAt IS NULL AND n.isDraft = 0)
@@ -67,7 +68,8 @@ private const val LIBRARY_SCOPE = """(
     AND (:onlyPinned = 0 OR n.pinned = 1)
     AND (:anyType = 0 OR n.workflow IN (:types))
     AND (:tagId IS NULL OR n.id IN (SELECT nt.noteId FROM note_tags nt WHERE nt.tagId = :tagId))
-    AND (:hideLocked = 0 OR (n.isPrivate = 0 AND n.workflow NOT IN (:faithTypes)))"""
+    AND (:hideLocked = 0 OR (n.isPrivate = 0 AND n.workflow NOT IN (:faithTypes)))
+    AND (:hideJournal = 0 OR n.workflow NOT IN (:journalTypes))"""
 
 /** Pinned notes float above everything else by this much (far above any epoch-millis timestamp). */
 const val LIBRARY_PIN_BOOST = 1_152_921_504_606_846_976L
@@ -328,7 +330,7 @@ interface NoteDao {
     suspend fun libraryByDate(
         mode: Int, notebookId: String?, spaceAny: Int, inWork: Int, inFaith: Int, inBible: Int,
         onlyRecordings: Int, onlyPinned: Int, anyType: Int, types: List<String>, tagId: String?, hideLocked: Int,
-        workTypes: List<String>, faithTypes: List<String>, sortMode: Int, pinFirst: Int, sortKey: Long, id: String, limit: Int
+        workTypes: List<String>, faithTypes: List<String>, hideJournal: Int, journalTypes: List<String>, sortMode: Int, pinFirst: Int, sortKey: Long, id: String, limit: Int
     ): List<NoteEntity>
 
     /** A to Z, case-insensitive; untitled last. [hasCursor] 0 = first page. Pinned first is not applied to a title sort. */
@@ -339,7 +341,7 @@ interface NoteDao {
     suspend fun libraryByTitle(
         mode: Int, notebookId: String?, spaceAny: Int, inWork: Int, inFaith: Int, inBible: Int,
         onlyRecordings: Int, onlyPinned: Int, anyType: Int, types: List<String>, tagId: String?, hideLocked: Int,
-        workTypes: List<String>, faithTypes: List<String>, hasCursor: Int, sortKey: String, id: String, limit: Int
+        workTypes: List<String>, faithTypes: List<String>, hideJournal: Int, journalTypes: List<String>, hasCursor: Int, sortKey: String, id: String, limit: Int
     ): List<NoteEntity>
 
     /**
@@ -360,7 +362,7 @@ interface NoteDao {
     suspend fun librarySearch(
         mode: Int, notebookId: String?, spaceAny: Int, inWork: Int, inFaith: Int, inBible: Int,
         onlyRecordings: Int, onlyPinned: Int, anyType: Int, types: List<String>, tagId: String?, hideLocked: Int,
-        workTypes: List<String>, faithTypes: List<String>, match: String, withTranscripts: Int, limit: Int, offset: Int
+        workTypes: List<String>, faithTypes: List<String>, hideJournal: Int, journalTypes: List<String>, match: String, withTranscripts: Int, limit: Int, offset: Int
     ): List<NoteEntity>
 
     @Query("SELECT COUNT(*) FROM notes WHERE archivedAt IS NOT NULL AND deletedAt IS NULL AND isDraft = 0")

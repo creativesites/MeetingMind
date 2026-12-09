@@ -79,6 +79,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.combine
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -95,6 +98,17 @@ object JournalLock {
     val controller = AppLockController(now = SystemClock::elapsedRealtime)
 
     private val started = AtomicBoolean(false)
+    /** True once the app's screens have started the lock: background work (no screens) is never filtered. */
+    private val startedState = MutableStateFlow(false)
+
+    /**
+     * Whether journal content must stay out of sight everywhere in the app right now: the lock is on and not
+     * unlocked (and, until the preference has loaded, assume it might be: fail closed). False in a process
+     * whose screens never started the lock, such as background work.
+     */
+    val hidesJournal: StateFlow<Boolean> = combine(startedState, controller.ready, controller.state) { on, ready, state ->
+        on && (!ready || state.isContentHidden)
+    }.stateIn(CoroutineScope(SupervisorJob() + Dispatchers.Default), SharingStarted.Eagerly, false)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** How many journal screens are open with the lock on: their content stays out of the recents preview. */
@@ -105,6 +119,7 @@ object JournalLock {
     /** Follows the saved preference for the rest of the process. Safe to call more than once. */
     fun start(context: Context) {
         if (!started.compareAndSet(false, true)) return
+        startedState.value = true
         val prefs = UserPreferencesManager(context.applicationContext)
         scope.launch {
             prefs.preferencesFlow.map { it.journalLockEnabled }.distinctUntilChanged().collect { controller.onPreferenceLoaded(it) }
