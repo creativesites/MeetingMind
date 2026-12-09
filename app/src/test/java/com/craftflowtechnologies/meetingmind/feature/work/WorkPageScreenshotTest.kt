@@ -200,6 +200,9 @@ class WorkPageScreenshotTest {
     // 1.3x font: the Today home must not clip at the largest common setting.
     @Test fun home_populated_font13_light() = shoot("today_populated", false, 1.3f) { HomeCase(homeModel(next, needs, listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
     @Test fun home_populated_font13_dark() = shoot("today_populated", true, 1.3f) { HomeCase(homeModel(next, needs, listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
+    // The whole home at once (a tall window), so every section the home can show is reviewed together.
+    @Config(qualifiers = "w411dp-h2600dp-xxhdpi")
+    @Test fun home_full_length_light() = shoot("today_full_length", false) { HomeCase(homeModel(next, needs, listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
     @Test fun home_free_day_light() = shoot("today_free", false) { HomeCase(homeModel(WorkNow.Free("2 meetings earlier today", {}, {}), emptyList(), listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
     @Test fun home_free_day_dark() = shoot("today_free", true) { HomeCase(homeModel(WorkNow.Free("2 meetings earlier today", {}, {}), emptyList(), listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
     @Test fun home_first_day_light() = shoot("today_empty", false) { HomeCase(homeModel(WorkNow.Free(null, {}, {}), full = false), recent = false, stats = WorkHomeStats()) }

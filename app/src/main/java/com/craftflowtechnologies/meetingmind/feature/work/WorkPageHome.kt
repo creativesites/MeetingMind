@@ -268,11 +268,14 @@ internal fun WorkHomePane(
                 BookMeetingLink(actions.onBookMeeting, Modifier.padding(top = MM.space.xs))
             }
         }
-        if (stats.towers.isNotEmpty()) item(key = "skyline") {
-            Column(gutter.aliveRise(1)) { WorkSkylineHeader(stats.towers, actions.onOpenTower) }
-        }
-        if (stats.loaded) item(key = "chips") {
-            Column(gutter.aliveRise(1)) { WorkStatChips(stats.streak, stats.momentum) }
+        item(key = "promises") {
+            Column(gutter.aliveRise(1)) {
+                PromisesCard(
+                    side = side, onSide = { side = it },
+                    owe = model.tasks, oweTotal = model.tasksTotal, onAllTasks = model.onAllTasks,
+                    owed = model.owed, owedTotal = model.owedTotal, waitingLine = model.waitingLine, onWaiting = model.onWaiting
+                )
+            }
         }
         if (stats.bytes.isNotEmpty()) item(key = "bytes") {
             Column(gutter.aliveRise(1)) {
@@ -283,19 +286,16 @@ internal fun WorkHomePane(
                 )
             }
         }
-        item(key = "promises") {
-            Column(gutter.aliveRise(1)) {
-                PromisesCard(
-                    side = side, onSide = { side = it },
-                    owe = model.tasks, oweTotal = model.tasksTotal, onAllTasks = model.onAllTasks,
-                    owed = model.owed, owedTotal = model.owedTotal, waitingLine = model.waitingLine, onWaiting = model.onWaiting
-                )
-            }
-        }
         if (showNeeds) item(key = "needs") {
             Column(gutter.aliveRise(2)) {
                 NeedsSection(needs = needs, total = model.needsTotal, onDismiss = { key -> dismissed = dismissed + key })
             }
+        }
+        if (stats.towers.isNotEmpty()) item(key = "skyline") {
+            Column(gutter.aliveRise(1)) { WorkSkylineHeader(stats.towers, actions.onOpenTower) }
+        }
+        if (stats.loaded) item(key = "chips") {
+            Column(gutter.aliveRise(1)) { WorkStatChips(stats.streak, stats.momentum) }
         }
         if (model.inboxCount > 0) item(key = "inbox") {
             Column(gutter.aliveRise(3)) { InboxTray(count = model.inboxCount, onOpen = model.onInbox) }
