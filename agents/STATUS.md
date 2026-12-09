@@ -26,6 +26,11 @@ Updated: 2026-12-09. **Live on Google Play: v60** (v61 tested on S20+). **v62** 
 - Added 2026-12-09: swipe one page at a time in the open book, pressed flowers, a volume as a PDF (see the plan).
 - Tests: `JournalRound2LogicTest`, `JournalRound2ScreenshotTest`, `JournalRound3LogicTest`, `JournalRound3ScreenshotTest`, `SeedDetailsTest`, `SeedScreensScreenshotTest`; home screenshots re-recorded. **Not tried on a phone yet** (camera, recorder, video length, notifications). Bundle not built.
 
+## Journal lock (2026-12-09, branch `ccr-4eced482-bn5f1l`, merged for v63)
+- The journal can ask for the phone's fingerprint, face or PIN (the phone's own screen lock, no extra password). Off by default. Turn it on in Settings → Privacy & security → Journal lock, or in Journal helpers. Turning it on or off asks for the owner too.
+- `JournalLockGate` (feature/personal/journal/JournalLock.kt) wraps every journal route in MainActivity. While locked, the journal isn't composed at all. One unlock lasts the session: moving between tabs never asks again. It locks again after 5 minutes away from the app, or on a fresh start (`AppLockController` rules, one shared `JournalLock.controller`). The recents preview is hidden while an unlocked journal is on screen.
+- A phone with no screen lock gets "Open phone settings" or "Turn the journal lock off" rather than being locked out. Tests: `JournalLockTest` (7, with 3 screenshots).
+
 ## Your Sky: Zuri's read still closed the app (2026-12-09, branch `ccr-4eced482-bn5f1l`, merged for v63)
 - The founder reports Zuri's read still crashes after 4249e473. No crash log yet (no phone attached here). Every Java path was already caught, so it is a native crash in the on-device model, or a memory kill.
 - Fix: the read now runs in its own process (`SkyReadService`, `:zuri`, like speaker separation's `:diarizer`); `IsolatedSkyReader` binds it. If the model crashes, only that process ends: the card says the read stopped and the sky stays open. The process exit (native trace or low memory) is recorded at once in Settings → Diagnostics, with `sky` breadcrumbs (model id, context, entries, why a read failed).

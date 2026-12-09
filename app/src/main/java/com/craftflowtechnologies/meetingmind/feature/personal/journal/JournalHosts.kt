@@ -1,6 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.personal.journal
 
 import android.widget.Toast
+import kotlinx.coroutines.flow.map
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -143,7 +144,15 @@ fun JournalAskHost(journal: JournalViewModel, nav: JournalNav) {
 @Composable
 fun JournalHelpersHost(journal: JournalViewModel, nav: JournalNav) {
     val helpers by journal.helpers.collectAsStateWithLifecycle()
-    JournalHelpersScreen(h = helpers ?: JournalHelpers(), dark = MM.colors.isDark, onBack = nav.onBack, onChange = journal::setHelpers)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember(context) { com.craftflowtechnologies.meetingmind.core.datastore.UserPreferencesManager(context.applicationContext).preferencesFlow }
+    val lockOn by prefs.map { it.journalLockEnabled }.collectAsStateWithLifecycle(initialValue = null)
+    val lock = rememberJournalLockSwitch()
+    JournalHelpersScreen(
+        h = helpers ?: JournalHelpers(), dark = MM.colors.isDark, onBack = nav.onBack, onChange = journal::setHelpers,
+        lockOn = lockOn, onLock = lock::set
+    )
+    lock.Problem()
 }
 
 /** One volume from the shelf: a year's pages, or a book for one thing, with Write in this book. */

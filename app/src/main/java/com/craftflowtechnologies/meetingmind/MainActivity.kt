@@ -106,10 +106,14 @@ class MainActivity : FragmentActivity() {
             }
         }
         openDatabase()
-        // Recents preview and screenshots are hidden while App Lock is on (or not yet known).
+        // Recents preview and screenshots are hidden while App Lock is on (or not yet known), and
+        // while a locked journal is open on screen.
+        com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLock.start(applicationContext)
         lifecycleScope.launch {
-            kotlinx.coroutines.flow.combine(appLock.ready, appLock.state) { ready, state ->
-                !ready || state != com.craftflowtechnologies.meetingmind.core.applock.AppLockState.Disabled
+            kotlinx.coroutines.flow.combine(
+                appLock.ready, appLock.state, com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLock.showing
+            ) { ready, state, journal ->
+                !ready || state != com.craftflowtechnologies.meetingmind.core.applock.AppLockState.Disabled || journal
             }.collect { applyScreenPrivacy(it) }
         }
         setContent {
@@ -192,6 +196,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         appLock.controller.onAppForegrounded()
+        com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLock.controller.onAppForegrounded()
         // Back in the foreground: the store may know about a new, renewed or lapsed plan. Never on the main thread.
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { com.craftflowtechnologies.meetingmind.core.billing.Billing.gateway.refresh() }
@@ -202,6 +207,7 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         // Rotation stops and restarts the activity too; that is not "leaving the app".
         appLock.controller.onAppBackgrounded(isChangingConfigurations)
+        com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLock.controller.onAppBackgrounded(isChangingConfigurations)
         super.onStop()
     }
 
@@ -915,29 +921,35 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             arguments = listOf(navArgument("q") { type = NavType.StringType; nullable = true; defaultValue = null })
         ) { entry ->
             val question = entry.arguments?.getString("q")?.takeIf { it.isNotBlank() }
-            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalHost(
-                prompt = question,
-                onClose = { navController.popBackStack() },
-                onTalk = { q ->
-                    navController.navigate(Routes.lanternRoute(q)) { popUpTo(Routes.PERSONAL_JOURNAL) { inclusive = true } }
-                },
-                onOpenNote = { id ->
-                    navController.navigate(Routes.noteRoute(id)) { popUpTo(Routes.PERSONAL_JOURNAL) { inclusive = true } }
-                },
-                onOpenPages = { navController.navigate(Routes.PERSONAL_JOURNAL_PAGES) { launchSingleTop = true } }
-            )
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLockGate(onBack = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalHost(
+                    prompt = question,
+                    onClose = { navController.popBackStack() },
+                    onTalk = { q ->
+                        navController.navigate(Routes.lanternRoute(q)) { popUpTo(Routes.PERSONAL_JOURNAL) { inclusive = true } }
+                    },
+                    onOpenNote = { id ->
+                        navController.navigate(Routes.noteRoute(id)) { popUpTo(Routes.PERSONAL_JOURNAL) { inclusive = true } }
+                    },
+                    onOpenPages = { navController.navigate(Routes.PERSONAL_JOURNAL_PAGES) { launchSingleTop = true } }
+                )
+            }
         }
         composable(Routes.PERSONAL_JOURNAL_PAGES) {
-            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalPagesHost(
-                onClose = { navController.popBackStack() },
-                onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
-                onWrite = { navController.navigate(Routes.journalRoute()) { popUpTo(Routes.PERSONAL_JOURNAL_PAGES) { inclusive = true } } }
-            )
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLockGate(onBack = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalPagesHost(
+                    onClose = { navController.popBackStack() },
+                    onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                    onWrite = { navController.navigate(Routes.journalRoute()) { popUpTo(Routes.PERSONAL_JOURNAL_PAGES) { inclusive = true } } }
+                )
+            }
         }
         // The journal (feature/personal/journal): home sits in Personal's bar; the rest are full screens.
         composable(Routes.PERSONAL_JOURNAL_HOME) {
             com.craftflowtechnologies.meetingmind.feature.personal.PersonalSpace(com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.JOURNAL, personalNav) {
-                com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalHomeHost(viewModel(), journalNav)
+                com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLockGate(onBack = { navController.popBackStack() }) {
+                    com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalHomeHost(viewModel(), journalNav)
+                }
             }
         }
         composable(
@@ -945,37 +957,47 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             arguments = listOf(navArgument("q") { type = NavType.StringType; nullable = true; defaultValue = null })
         ) { entry ->
             val question = entry.arguments?.getString("q")?.takeIf { it.isNotBlank() }
-            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalSpeakHost(
-                prompt = question,
-                recorder = viewModel(),
-                journal = viewModel(),
-                onClose = { navController.popBackStack() },
-                onOpenPage = { id ->
-                    navController.navigate(Routes.journalPageRoute(id)) { popUpTo(Routes.PERSONAL_JOURNAL_SPEAK) { inclusive = true } }
-                },
-                onOpenSetup = { navController.navigate(Routes.SETUP) }
-            )
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLockGate(onBack = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalSpeakHost(
+                    prompt = question,
+                    recorder = viewModel(),
+                    journal = viewModel(),
+                    onClose = { navController.popBackStack() },
+                    onOpenPage = { id ->
+                        navController.navigate(Routes.journalPageRoute(id)) { popUpTo(Routes.PERSONAL_JOURNAL_SPEAK) { inclusive = true } }
+                    },
+                    onOpenSetup = { navController.navigate(Routes.SETUP) }
+                )
+            }
         }
         composable(
             route = Routes.PERSONAL_JOURNAL_PAGE,
             arguments = listOf(navArgument("noteId") { type = NavType.StringType })
         ) { entry ->
-            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalPageHost(
-                noteId = entry.arguments?.getString("noteId").orEmpty(),
-                journal = viewModel(),
-                onBack = { navController.popBackStack() },
-                onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
-                onSeal = journalNav.onSeal
-            )
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLockGate(onBack = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalPageHost(
+                    noteId = entry.arguments?.getString("noteId").orEmpty(),
+                    journal = viewModel(),
+                    onBack = { navController.popBackStack() },
+                    onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                    onSeal = journalNav.onSeal
+                )
+            }
         }
         composable(Routes.PERSONAL_JOURNAL_SHELF) {
-            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalShelfHost(viewModel(), journalNav)
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLockGate(onBack = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalShelfHost(viewModel(), journalNav)
+            }
         }
         composable(Routes.PERSONAL_JOURNAL_MEMORY) {
-            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalMemoryHost(viewModel(), journalNav)
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLockGate(onBack = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalMemoryHost(viewModel(), journalNav)
+            }
         }
         composable(route = Routes.PERSONAL_JOURNAL_SEAL, arguments = listOf(navArgument("noteId") { type = NavType.StringType })) { entry ->
-            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalSealHost(entry.arguments?.getString("noteId").orEmpty(), viewModel(), journalNav)
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLockGate(onBack = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalSealHost(entry.arguments?.getString("noteId").orEmpty(), viewModel(), journalNav)
+            }
         }
         composable(
             route = Routes.PERSONAL_JOURNAL_VOLUME,
@@ -984,20 +1006,28 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 navArgument("book") { type = NavType.StringType; nullable = true; defaultValue = null }
             )
         ) { entry ->
-            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVolumeHost(
-                year = entry.arguments?.getInt("year")?.takeIf { it > 0 },
-                book = entry.arguments?.getString("book")?.takeIf { it.isNotBlank() },
-                journal = viewModel(), nav = journalNav
-            )
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLockGate(onBack = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVolumeHost(
+                    year = entry.arguments?.getInt("year")?.takeIf { it > 0 },
+                    book = entry.arguments?.getString("book")?.takeIf { it.isNotBlank() },
+                    journal = viewModel(), nav = journalNav
+                )
+            }
         }
         composable(Routes.PERSONAL_JOURNAL_BOOK) {
-            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalBookHost(viewModel(), journalNav)
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLockGate(onBack = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalBookHost(viewModel(), journalNav)
+            }
         }
         composable(Routes.PERSONAL_JOURNAL_ASK) {
-            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalAskHost(viewModel(), journalNav)
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLockGate(onBack = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalAskHost(viewModel(), journalNav)
+            }
         }
         composable(Routes.PERSONAL_JOURNAL_HELPERS) {
-            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalHelpersHost(viewModel(), journalNav)
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLockGate(onBack = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalHelpersHost(viewModel(), journalNav)
+            }
         }
         composable(
             route = Routes.LANTERN,

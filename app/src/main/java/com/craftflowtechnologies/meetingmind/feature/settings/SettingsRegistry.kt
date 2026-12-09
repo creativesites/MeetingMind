@@ -45,7 +45,7 @@ enum class SettingId {
     LOOK_AND_HOME, COMPANION, LANGUAGE, HERO_MODE, LOOK_FEEL, CALENDAR_ON_HOME,
 
     // Privacy & security
-    APP_LOCK, ON_DEVICE_ONLY,
+    APP_LOCK, JOURNAL_LOCK, ON_DEVICE_ONLY,
 
     // Storage & backup
     DATA_BACKUP, CLEAR_DATA,
@@ -148,6 +148,7 @@ object SettingsRegistry {
 
         // Privacy & security
         e(SettingId.APP_LOCK, SettingsGroup.PRIVACY, "App lock", "fingerprint face biometric pin screen lock secure"),
+        e(SettingId.JOURNAL_LOCK, SettingsGroup.PRIVACY, "Journal lock", "journal lock fingerprint face pin private diary secure personal"),
         e(SettingId.ON_DEVICE_ONLY, SettingsGroup.PRIVACY, "On-device only", "offline internet mode cloud upload google privacy local"),
 
         // Storage & backup

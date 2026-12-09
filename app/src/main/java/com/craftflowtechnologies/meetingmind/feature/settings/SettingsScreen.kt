@@ -941,6 +941,7 @@ private fun SettingBody(id: SettingId, env: SettingsEnv) {
         )
 
         SettingId.APP_LOCK -> AppLockSettingRow(enabled = prefs.appLockEnabled)
+        SettingId.JOURNAL_LOCK -> JournalLockSettingRow(enabled = prefs.journalLockEnabled)
         SettingId.ON_DEVICE_ONLY -> SettingsSwitchRow(
             "On-device only",
             if (prefs.processingProfile.requiresNetwork) "Off. Recordings are uploaded to Google's AI services for transcription and analysis; results are stored on this phone."
@@ -1105,6 +1106,21 @@ private fun SettingsRemindersPage(env: SettingsEnv, onBack: () -> Unit) {
         com.craftflowtechnologies.meetingmind.feature.faith.RemindersBody(env.reminders) { env.vm.setReminders(it) }
         Spacer(Modifier.height(MM.space.xl))
     }
+}
+
+/** The journal lock switch: like App Lock's, it moves only once the owner is checked. */
+@Composable
+private fun JournalLockSettingRow(enabled: Boolean) {
+    val lock = com.craftflowtechnologies.meetingmind.feature.personal.journal.rememberJournalLockSwitch()
+    SettingsSwitchRow(
+        title = "Journal lock",
+        subtitle = if (enabled) "On. Your journal asks for your fingerprint, face or phone PIN, once per visit. It stays open while you move around the app."
+        else "Off. Turn it on to ask for your fingerprint, face or phone PIN before your journal opens.",
+        checked = enabled,
+        onCheckedChange = { lock.set(it) },
+        testTag = "settings_journal_lock"
+    )
+    lock.Problem()
 }
 
 /**
