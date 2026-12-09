@@ -81,6 +81,8 @@ data class AppPreferencesState(
     val faithLockEnabled: Boolean = false,
     /** Optional whole-app lock (docs/APP_LOCK.md). Off until the owner has authenticated once. */
     val appLockEnabled: Boolean = false,
+    /** The journal asks for the owner's fingerprint or screen lock before it opens. Off until the owner authenticates once. */
+    val journalLockEnabled: Boolean = false,
     /** Show upcoming events from the phone's calendars on Home (PLAN_V1 M8). Off until turned on. */
     val calendarEnabled: Boolean = false,
     /** The person closed the "see your upcoming meetings" invitation on Home. */
@@ -189,6 +191,7 @@ class UserPreferencesManager(private val context: Context) {
     private val BIBLE_VERSION_ID = intPreferencesKey("bible_version_id")
     private val FAITH_LOCK = booleanPreferencesKey("faith_lock")
     private val APP_LOCK = booleanPreferencesKey("app_lock")
+    private val JOURNAL_LOCK = booleanPreferencesKey("journal_lock")
     private val CALENDAR_ENABLED = booleanPreferencesKey("calendar_enabled")
     private val CALENDAR_PROMPT_DISMISSED = booleanPreferencesKey("calendar_prompt_dismissed")
     private val SPACES = stringSetPreferencesKey("identity_spaces")
@@ -331,6 +334,7 @@ class UserPreferencesManager(private val context: Context) {
             bibleVersionId = prefs[BIBLE_VERSION_ID]?.takeIf { it < 0 } ?: com.craftflowtechnologies.meetingmind.core.scripture.BibleVersions.DEFAULT_ID,
             faithLockEnabled = prefs[FAITH_LOCK] ?: false,
             appLockEnabled = prefs[APP_LOCK] ?: false,
+            journalLockEnabled = prefs[JOURNAL_LOCK] ?: false,
             calendarEnabled = prefs[CALENDAR_ENABLED] ?: false,
             calendarPromptDismissed = prefs[CALENDAR_PROMPT_DISMISSED] ?: false,
             identity = com.craftflowtechnologies.meetingmind.core.identity.AppIdentity(
@@ -491,6 +495,11 @@ class UserPreferencesManager(private val context: Context) {
     /** Only [com.craftflowtechnologies.meetingmind.core.applock.AppLockSettings] should call this — it verifies the owner first. */
     suspend fun setAppLockEnabled(enabled: Boolean) {
         context.dataStore.edit { it[APP_LOCK] = enabled }
+    }
+
+    /** Only the journal lock's settings (which verify the owner first) should call this. */
+    suspend fun setJournalLockEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[JOURNAL_LOCK] = enabled }
     }
 
     suspend fun setFaithLockEnabled(enabled: Boolean) {

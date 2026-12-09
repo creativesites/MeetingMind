@@ -104,6 +104,10 @@ object JournalColors {
     val Polaroid = Color(0xFFFFFDF8)
     val Shadow = Color(0x40000000)
 
+    /** The journal lock: the strap across a shut journal, and the rim of its clasp. */
+    val LeatherStrap = Color(0xFF4A2F20)
+    val ClaspDeep = Color(0xFF9C7A35)
+
     /** Mood ink: the dot on the calendar, the bar in the year, the circle on a page. Keyed by mood name. */
     fun moodInk(mood: String?, dark: Boolean): Color = when (mood) {
         "HEAVY" -> if (dark) Color(0xFF8FA0D6) else Color(0xFF51618F)

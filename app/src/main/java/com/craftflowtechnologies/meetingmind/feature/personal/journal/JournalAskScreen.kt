@@ -166,7 +166,10 @@ private fun Answer(ask: JournalAskState, c: JournalUi, onOpen: (String) -> Unit)
 
 /** Journal helpers: each AI helper on its own switch, where Zuri thinks, and privacy. */
 @Composable
-fun JournalHelpersScreen(h: JournalHelpers, dark: Boolean, onBack: () -> Unit, onChange: (JournalHelpers) -> Unit, modifier: Modifier = Modifier) {
+fun JournalHelpersScreen(
+    h: JournalHelpers, dark: Boolean, onBack: () -> Unit, onChange: (JournalHelpers) -> Unit, modifier: Modifier = Modifier,
+    lockOn: Boolean? = null, onLock: (Boolean) -> Unit = {}
+) {
     val c = JournalColors.ui(dark)
     Column(modifier.fillMaxSize().background(c.desk).statusBarsPadding().navigationBarsPadding().testTag("journal_helpers")) {
         JournalTopBar("Journal helpers", c, onBack)
@@ -188,6 +191,14 @@ fun JournalHelpersScreen(h: JournalHelpers, dark: Boolean, onBack: () -> Unit, o
             }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.card).padding(horizontal = 16.dp)) {
                 Switch("Keep the recording", "Play back what you said. Off: the audio is deleted once the page is written.", h.keepAudio, c, "journal_helper_audio", last = true) { onChange(h.copy(keepAudio = it)) }
+            }
+            lockOn?.let { on ->
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.card).padding(horizontal = 16.dp)) {
+                    Switch(
+                        "Lock my journal", "Ask for your fingerprint, face or phone PIN before it opens. One unlock lasts while you use the app.",
+                        on, c, "journal_helper_lock", last = true, onChange = onLock
+                    )
+                }
             }
             JournalPill("Turn every AI helper off", c, "journal_helpers_all_off", PillKind.QUIET) {
                 onChange(h.copy(tidy = false, title = false, mood = false, day = false, margin = false, letter = false, ask = false))
