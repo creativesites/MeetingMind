@@ -41,6 +41,9 @@ object Routes {
     const val PERSONAL_PRACTICES = "personal/practices"
     const val PERSONAL_SKY = "personal/sky"
     const val PERSONAL_SEEDS = "personal/seeds"
+    const val PERSONAL_SEED_PLANT = "personal/seed_plant"
+    const val PERSONAL_SEED = "personal/seed/{noteId}"
+    fun seedRoute(noteId: String) = "personal/seed/" + android.net.Uri.encode(noteId)
     /** The lantern: answering the day's question out loud. No question means today's. */
     const val PERSONAL_JOURNAL = "personal/journal?q={q}"
     fun journalRoute(question: String? = null) = "personal/journal" + (question?.let { "?q=" + android.net.Uri.encode(it) } ?: "")
@@ -53,6 +56,14 @@ object Routes {
     fun journalPageRoute(noteId: String) = "personal/journal_page/" + android.net.Uri.encode(noteId)
     const val PERSONAL_JOURNAL_BOOK = "personal/journal_book"
     const val PERSONAL_JOURNAL_ASK = "personal/journal_ask"
+    const val PERSONAL_JOURNAL_SHELF = "personal/journal_shelf"
+    const val PERSONAL_JOURNAL_MEMORY = "personal/journal_memory"
+    const val PERSONAL_JOURNAL_SEAL = "personal/journal_seal/{noteId}"
+    fun journalSealRoute(noteId: String) = "personal/journal_seal/" + android.net.Uri.encode(noteId)
+    /** One book on the shelf: a year's volume, or a book for one thing. */
+    const val PERSONAL_JOURNAL_VOLUME = "personal/journal_volume?year={year}&book={book}"
+    fun journalVolumeRoute(year: Int? = null, book: String? = null) =
+        "personal/journal_volume?year=${year ?: -1}" + (book?.let { "&book=" + android.net.Uri.encode(it) } ?: "")
     const val PERSONAL_JOURNAL_HELPERS = "personal/journal_helpers"
     const val LANTERN = "personal/lantern?q={q}"
     fun lanternRoute(question: String? = null) = "personal/lantern" + (question?.let { "?q=" + android.net.Uri.encode(it) } ?: "")

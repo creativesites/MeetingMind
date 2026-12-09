@@ -438,6 +438,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.WorkSpace -> navController.navigate(Routes.WORK) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Learn -> navController.navigate(Routes.LEARN) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.PersonalSpace -> navController.navigate(Routes.PERSONAL) { launchSingleTop = true }
+            com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Journal -> navController.navigate(Routes.PERSONAL_JOURNAL_HOME) { launchSingleTop = true }
+            com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Seeds -> navController.navigate(Routes.PERSONAL_SEEDS) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Paywall -> navController.navigate(Routes.paywallRoute("SETTINGS")) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.WeeklyReview -> navController.navigate(Routes.WEEKLY_REVIEW) { launchSingleTop = true }
             // Prepare opens the sheet on Work, over the space that owns it; the sheet reads the event from the link.
@@ -476,7 +478,11 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             onBook = { navController.navigate(Routes.PERSONAL_JOURNAL_BOOK) { launchSingleTop = true } },
             onAsk = { navController.navigate(Routes.PERSONAL_JOURNAL_ASK) { launchSingleTop = true } },
             onHelpers = { navController.navigate(Routes.PERSONAL_JOURNAL_HELPERS) { launchSingleTop = true } },
-            onOpenNote = { navController.navigate(Routes.noteRoute(it)) }
+            onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+            onShelf = { navController.navigate(Routes.PERSONAL_JOURNAL_SHELF) { launchSingleTop = true } },
+            onMemory = { navController.navigate(Routes.PERSONAL_JOURNAL_MEMORY) { launchSingleTop = true } },
+            onSeal = { id -> navController.navigate(Routes.journalSealRoute(id)) },
+            onVolume = { year, book -> navController.navigate(Routes.journalVolumeRoute(year, book)) }
         )
     }
     // Personal ("Your garden"): one set of destinations shared by the garden and its lists.
@@ -850,10 +856,24 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             com.craftflowtechnologies.meetingmind.feature.personal.PersonalSpace(com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.SEEDS, personalNav) {
                 com.craftflowtechnologies.meetingmind.feature.personal.seeds.SeedJarHost(
                     onBack = { navController.popBackStack() },
-                    onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
-                    onCaptureIdea = { navController.navigate(Routes.recordTypeRoute(RecordingType.IDEA)) }
+                    onOpenNote = { navController.navigate(Routes.seedRoute(it)) },
+                    onCaptureIdea = { navController.navigate(Routes.PERSONAL_SEED_PLANT) }
                 )
             }
+        }
+        composable(Routes.PERSONAL_SEED_PLANT) {
+            com.craftflowtechnologies.meetingmind.feature.personal.seeds.PlantSeedHost(
+                onBack = { navController.popBackStack() },
+                onPlanted = { id -> navController.navigate(Routes.seedRoute(id)) { popUpTo(Routes.PERSONAL_SEED_PLANT) { inclusive = true } } }
+            )
+        }
+        composable(route = Routes.PERSONAL_SEED, arguments = listOf(navArgument("noteId") { type = NavType.StringType })) { entry ->
+            com.craftflowtechnologies.meetingmind.feature.personal.seeds.SeedCardHost(
+                noteId = entry.arguments?.getString("noteId").orEmpty(),
+                onBack = { navController.popBackStack() },
+                onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                onGrow = { navController.navigate(Routes.PERSONAL) { launchSingleTop = true } }
+            )
         }
         composable(Routes.PERSONAL_SKY) {
             com.craftflowtechnologies.meetingmind.feature.personal.PersonalSpace(com.craftflowtechnologies.meetingmind.feature.personal.PersonalPlace.SKY, personalNav) {
@@ -924,7 +944,30 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 noteId = entry.arguments?.getString("noteId").orEmpty(),
                 journal = viewModel(),
                 onBack = { navController.popBackStack() },
-                onOpenNote = { navController.navigate(Routes.noteRoute(it)) }
+                onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                onSeal = journalNav.onSeal
+            )
+        }
+        composable(Routes.PERSONAL_JOURNAL_SHELF) {
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalShelfHost(viewModel(), journalNav)
+        }
+        composable(Routes.PERSONAL_JOURNAL_MEMORY) {
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalMemoryHost(viewModel(), journalNav)
+        }
+        composable(route = Routes.PERSONAL_JOURNAL_SEAL, arguments = listOf(navArgument("noteId") { type = NavType.StringType })) { entry ->
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalSealHost(entry.arguments?.getString("noteId").orEmpty(), viewModel(), journalNav)
+        }
+        composable(
+            route = Routes.PERSONAL_JOURNAL_VOLUME,
+            arguments = listOf(
+                navArgument("year") { type = NavType.IntType; defaultValue = -1 },
+                navArgument("book") { type = NavType.StringType; nullable = true; defaultValue = null }
+            )
+        ) { entry ->
+            com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVolumeHost(
+                year = entry.arguments?.getInt("year")?.takeIf { it > 0 },
+                book = entry.arguments?.getString("book")?.takeIf { it.isNotBlank() },
+                journal = viewModel(), nav = journalNav
             )
         }
         composable(Routes.PERSONAL_JOURNAL_BOOK) {

@@ -53,6 +53,8 @@ private data class PlantDraft(val title: String, val source: PlantSource?)
  */
 object GardenRequests {
     val openPlant = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    /** A seed growing into a practice: the Plant sheet opens with its name, linked to the seed. */
+    val plantFrom = kotlinx.coroutines.flow.MutableStateFlow<PlantSource?>(null)
 }
 
 /** Personal's home, "Your garden", with its view model and sheets, for the nav graph. */
@@ -63,6 +65,10 @@ fun PersonalHost(nav: PersonalNav, vm: PersonalViewModel = viewModel()) {
     val requested by GardenRequests.openPlant.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(requested) {
         requested?.let { sheets.openId = it; GardenRequests.openPlant.value = null }
+    }
+    val fromSeed by GardenRequests.plantFrom.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(fromSeed) {
+        fromSeed?.let { sheets.plant(it.title, it); GardenRequests.plantFrom.value = null }
     }
     val youTube = LocalYouTubeSheet.current
     PersonalHomeScreen(

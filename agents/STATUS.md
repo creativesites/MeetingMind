@@ -1,6 +1,12 @@
 # Status
 
-Updated: 2026-12-06. **Live on Google Play: v60** (v61 tested on S20+). **v62** (`1.0-v62`) bundle built and handed over; replaces v61. Room schema 35.
+Updated: 2026-12-09. **Live on Google Play: v60** (v61 tested on S20+). **v62** (`1.0-v62`) bundle built and handed over; replaces v61. Next: **v63** on `ccr-193c8c6b-bozoxb`, with Personal round 2 and the Work agents merged (2026-12-09). Room schema: see `MeetMindDatabase`.
+
+## Personal round 2: built (2026-12-08, branch `ccr-4eced482-bn5f1l`, merged for v63 on 2026-12-09)
+- The founder approved the canvas (artifact `0b8f272d…`) and asked for it end to end. Built: the journal as a 3D book (cover opens to Contents, Calendar, Photos, Ask; riffle to a page); photos, video, voice notes, doodles, tickets, stickers, postmark and song on pages; the shelf and books for one thing; shuffle a memory (+ Sunday reminder); seal a page (+ notification); seeds with details, watering, grow / task / let go (+ check-on-it notification). New routes: `journal_shelf`, `journal_memory`, `journal_seal/{id}`, `journal_volume`, `seed_plant`, `seed/{id}`.
+- What differs from the canvas and what is left: top of `agents/PERSONAL_PLAN.md`.
+- Added 2026-12-09: swipe one page at a time in the open book, pressed flowers, a volume as a PDF (see the plan).
+- Tests: `JournalRound2LogicTest`, `JournalRound2ScreenshotTest`, `JournalRound3LogicTest`, `JournalRound3ScreenshotTest`, `SeedDetailsTest`, `SeedScreensScreenshotTest`; home screenshots re-recorded. **Not tried on a phone yet** (camera, recorder, video length, notifications). Bundle not built.
 
 ## v62 (2026-12-06): Journal crash fix & Redeem a code UX
 - **Journal crash on v61 fixed:** S20+ crash log (`1.0-v61`, `adb logcat -d -b crash`) hit `RuntimeException: Cannot create an instance of class rb7` / `NoSuchMethodException: rb7.<init>(Application)` because commit `b0ab9718` gave `JournalViewModel` a 2-arg default constructor without `@JvmOverloads`, so `AndroidViewModelFactory` could not find `<init>(Application)`.

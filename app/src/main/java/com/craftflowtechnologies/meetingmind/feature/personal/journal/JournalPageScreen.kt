@@ -24,9 +24,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Icon
@@ -71,7 +73,7 @@ data class PageAudioUi(val available: Boolean, val playing: Boolean, val positio
 
 /** One page of the journal, for the nav graph: the page, its recording and what Zuri found in it. */
 @Composable
-fun JournalPageHost(noteId: String, journal: JournalViewModel, onBack: () -> Unit, onOpenNote: (String) -> Unit) {
+fun JournalPageHost(noteId: String, journal: JournalViewModel, onBack: () -> Unit, onOpenNote: (String) -> Unit, onSeal: (String) -> Unit = {}) {
     val context = LocalContext.current
     val state by journal.state.collectAsStateWithLifecycle()
     val entry = state.entries.firstOrNull { it.id == noteId }
@@ -89,12 +91,23 @@ fun JournalPageHost(noteId: String, journal: JournalViewModel, onBack: () -> Uni
         durationMs = if (mine && playback.durationMs > 0) playback.durationMs else entry?.audio?.durationMs ?: 0L
     )
     var sent by rememberSaveable(noteId) { mutableStateOf(listOf<String>()) }
+    val media = rememberPageMediaActions(noteId, journal)
     if (entry == null) {
         Box(Modifier.fillMaxSize().background(JournalColors.ui(MM.colors.isDark).desk))
         return
     }
+    val today = remember { java.time.LocalDate.now() }
+    if (entry.isSealed(today)) {
+        JournalSealedPage(entry, today, MM.colors.isDark, onBack)
+        return
+    }
+    media.Overlays(entry, state.bloomed)
     JournalPageScreen(
         entry = entry, transcript = transcript, audio = audio, sentTodos = sent, dark = MM.colors.isDark,
+        voice = media.voiceState, onPlayVoice = media::playVoice, onOpenMedia = media::open, onAdd = media::openSheet,
+        onSeal = { onSeal(entry.id) },
+        waitingBloom = JournalBlooms.waiting(entry, state.bloomed, state.entries),
+        onPressBloom = { journal.setBloom(entry.id, it) },
         onBack = onBack,
         onPlay = {
             val f = file ?: return@JournalPageScreen
@@ -124,36 +137,74 @@ fun JournalPageScreen(
     onSendTodo: (String) -> Unit,
     onAnswer: (String, String) -> Unit,
     onEditInNotes: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    voice: ClipState = ClipState(),
+    onPlayVoice: (PageMedia) -> Unit = {},
+    onOpenMedia: (PageMedia) -> Unit = {},
+    onAdd: (() -> Unit)? = null,
+    onSeal: (() -> Unit)? = null,
+    /** A practice that bloomed on this page's day, its flower not pressed in yet. */
+    waitingBloom: JournalBloom? = null,
+    onPressBloom: (String) -> Unit = {}
 ) {
     val c = JournalColors.ui(dark)
     var exact by rememberSaveable(entry.id) { mutableStateOf(false) }
     Column(modifier.fillMaxSize().background(c.desk).statusBarsPadding().navigationBarsPadding().testTag("journal_page")) {
         JournalTopBar(entry.date.format(DayLong), c, onBack) {
+            onSeal?.let { JournalIconAction(Icons.Outlined.Mail, "Seal it for later", c, "journal_page_seal", it) }
             JournalIconAction(Icons.Outlined.EditNote, "Edit in notes", c, "journal_page_edit", onEditInNotes)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.paper).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(entry.title.ifBlank { entry.date.format(DayLong) }, color = c.paperInk, fontFamily = FrauncesFamily, fontWeight = FontWeight.Medium, fontSize = 26.sp, lineHeight = 32.sp, modifier = Modifier.testTag("journal_page_title"))
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(entry.title.ifBlank { entry.date.format(DayLong) }, color = c.paperInk, fontFamily = FrauncesFamily, fontWeight = FontWeight.Medium, fontSize = 26.sp, lineHeight = 32.sp, modifier = Modifier.weight(1f).testTag("journal_page_title"))
+                    PageStamp(entry.extras, c, Modifier.padding(start = 8.dp))
+                }
                 entry.prompt?.let { Text(it, color = if (c.isDark) c.paperInkSoft else JournalColors.Pencil, fontFamily = CaveatFamily, fontSize = 22.sp) }
                 if (entry.fromVoice && audio.available) AudioRow(audio, c, onPlay)
                 if (entry.fromVoice && transcript.isNotEmpty()) Tabs(exact, c) { exact = it }
                 if (entry.writing) Text("Zuri is writing this page…", color = c.accent, fontFamily = InterFamily, fontSize = 15.sp)
                 val paras = if (exact) listOf(transcript.joinToString(" ")) else entry.paragraphs
-                paras.forEach { p ->
+                paras.forEachIndexed { i, p ->
+                    // Keepsakes are taped in after the first paragraph, as you would in a paper journal.
+                    if (i == 1 && !exact) PageKeepsakes(entry, c, voice, onPlayVoice, onOpenMedia)
                     Text(
                         p, color = c.paperInk, fontFamily = if (entry.hand && !exact) CaveatFamily else FrauncesFamily,
                         fontSize = if (entry.hand && !exact) 22.sp else 17.sp, lineHeight = if (entry.hand && !exact) 26.sp else 27.sp,
                         fontStyle = if (exact) FontStyle.Italic else FontStyle.Normal
                     )
                 }
+                if (paras.size < 2 && !exact) PageKeepsakes(entry, c, voice, onPlayVoice, onOpenMedia)
+                entry.bloom?.let { PressedBloom(it, Modifier.padding(top = 4.dp)) }
+                waitingBloom?.let { b -> WaitingBloom(b, c) { onPressBloom(b.title) } }
                 if (entry.byZuri && !exact) Text("Written up by Zuri from what you said.", color = c.paperInkSoft, fontFamily = InterFamily, fontSize = 12.sp)
+                onAdd?.let { add ->
+                    JournalPill("Add to page", c.copy(ink = c.paperInk, line = c.paperRule), "journal_page_add", PillKind.QUIET, Icons.Outlined.AddPhotoAlternate, onClick = add)
+                }
             }
             JournalLabel("How it felt", c)
             MoodChips(entry.mood, entry.suggestedMood, c, "journal_page_mood", onMood)
             entry.day?.takeUnless { it.isEmpty }?.let { d -> DayDrawnOut(d, sentTodos, c, onSendTodo) }
             entry.wonder?.takeIf { entry.marginQuestion != it }?.let { q -> Wonder(q, c) { a -> onAnswer(q, a) } }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** A practice bloomed in the garden on this page's day: its flower, waiting to be pressed in. */
+@Composable
+private fun WaitingBloom(b: JournalBloom, c: JournalUi, onPress: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .border(1.5.dp, c.paperRule, RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClickLabel = "Press the flower into this page", onClick = onPress)
+            .testTag("journal_press_waiting").padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PressedBloom(b.title, small = true)
+        Column(Modifier.weight(1f)) {
+            Text("“${b.title}” bloomed this day", color = c.paperInk, fontFamily = FrauncesFamily, fontSize = 16.sp)
+            Text("Tap to press its flower into this page", color = if (c.isDark) c.paperInkSoft else JournalColors.Pencil, fontFamily = CaveatFamily, fontSize = 18.sp)
         }
     }
 }
