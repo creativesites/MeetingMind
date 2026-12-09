@@ -42,6 +42,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -126,7 +127,10 @@ class CompanionPlayViewModel(application: Application) : AndroidViewModel(applic
         )
     }
 
-    init { refreshNotes() }
+    init {
+        // Reads again whenever the journal lock locks or unlocks: reflections and gratitude are journal pages.
+        viewModelScope.launch { com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hidden.distinctUntilChanged().collect { refreshNotes() } }
+    }
 
     /** Reads the notes the companion may draw on, and picks today's line for Home. */
     fun refreshNotes() {
@@ -140,6 +144,7 @@ class CompanionPlayViewModel(application: Application) : AndroidViewModel(applic
 
     private suspend fun load(): List<PlayNote> = withContext(Dispatchers.IO) {
         val rows = MeetMindDatabase.getInstance(app).noteDao().observeRecent(150).first()
+            .filterNot { com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hides(it.workflow) } // locked means locked everywhere
         PlayNotes.eligible(rows.map { n ->
             val kind = runCatching { RecordingType.valueOf(n.workflow).displayName }.getOrDefault("Note")
             PlayNoteFacts(n.id, n.title, n.plainText, n.workflow, kind, n.isPrivate, n.eventDate ?: n.updatedAt)
