@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -84,7 +85,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -111,7 +114,13 @@ import kotlin.random.Random
 // the shelf, which pad their own content.
 // ---------------------------------------------------------------------------------------------
 
-/** Section title: "Needs you  3" on the left, an accent action on the right. */
+/** The page's one side margin: the hero's words, every section label and every card start on this line. */
+internal val HorizonMargin = 20.dp
+
+/**
+ * How a section opens (design/home-first-light): a small label and a hairline, the way a magazine does it, with an
+ * optional count beside the label and a quiet action at the end. "NEEDS YOU  3 ............ All tasks".
+ */
 @Composable
 fun HorizonSectionHeader(
     title: String,
@@ -120,21 +129,31 @@ fun HorizonSectionHeader(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, color = MM.colors.ink)
-        if (count != null) {
-            Text("$count", fontSize = 13.sp, color = MM.colors.inkMuted, modifier = Modifier.padding(start = 8.dp))
-        }
-        Spacer(Modifier.weight(1f))
-        if (actionLabel != null && onAction != null) {
-            TextButton(
-                onClick = onAction,
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                colors = ButtonDefaults.textButtonColors(contentColor = MM.colors.accent)
-            ) {
-                Text(actionLabel, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    val colors = MM.colors
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title.uppercase(), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp, color = colors.inkMuted,
+                modifier = Modifier.semantics { heading(); contentDescription = title }
+            )
+            if (count != null) {
+                Text("$count", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colors.inkFaint, modifier = Modifier.padding(start = 8.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            if (actionLabel != null && onAction != null) {
+                Box(
+                    Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button, onClick = onAction)
+                        .padding(start = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(actionLabel, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = colors.accent)
+                }
             }
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
     }
 }
 
@@ -336,7 +355,7 @@ fun HorizonNeedsDeck(needs: List<HorizonNeed>, modifier: Modifier = Modifier, on
             actionLabel = if (onAll != null) "All tasks" else null,
             onAction = onAll
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(14.dp))
         if (visible.isEmpty()) {
             ClearedBox(onShowAgain = { dismissed.clear() })
         } else {
@@ -350,16 +369,9 @@ fun HorizonNeedsDeck(needs: List<HorizonNeed>, modifier: Modifier = Modifier, on
 fun HorizonPortals(portals: List<HorizonPortal>, modifier: Modifier = Modifier) {
     if (portals.isEmpty()) return
     Column(modifier.fillMaxWidth().testTag("horizon_portals")) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.Bottom
-        ) {
-            Text("Your spaces", fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, color = MM.colors.ink)
-            Spacer(Modifier.weight(1f))
-            Text("Step inside", fontSize = 12.5.sp, color = MM.colors.inkMuted)
-        }
+        HorizonSectionHeader("Your spaces", Modifier.padding(horizontal = HorizonMargin))
         LazyRow(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 18.dp),
+            contentPadding = PaddingValues(start = HorizonMargin, end = HorizonMargin, top = 14.dp, bottom = 18.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(portals) { portal -> PortalCard(portal) }
@@ -373,18 +385,18 @@ fun HorizonShelf(notes: List<HorizonNote>, modifier: Modifier = Modifier, onAll:
     if (notes.isEmpty()) return
     Column(modifier.fillMaxWidth().testTag("horizon_shelf")) {
         HorizonSectionHeader(
-            title = "Recently captured",
-            modifier = Modifier.padding(horizontal = 16.dp),
+            title = "Pick up where you left off",
+            modifier = Modifier.padding(horizontal = HorizonMargin),
             actionLabel = if (onAll != null) "All notes" else null,
             onAction = onAll
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(14.dp))
         BoxWithConstraints(Modifier.fillMaxWidth().height(226.dp)) {
-            val w = maxWidth - 32.dp
+            val w = maxWidth - HorizonMargin * 2
             val fan = listOf(
-                FanSlot(x = 16.dp, y = 14.dp, rotation = -7f),
-                FanSlot(x = 16.dp + (w - 160.dp) / 2f, y = 0.dp, rotation = 0f),
-                FanSlot(x = 16.dp + (w - 160.dp), y = 16.dp, rotation = 7f)
+                FanSlot(x = HorizonMargin, y = 14.dp, rotation = -7f),
+                FanSlot(x = HorizonMargin + (w - 160.dp) / 2f, y = 0.dp, rotation = 0f),
+                FanSlot(x = HorizonMargin + (w - 160.dp), y = 16.dp, rotation = 7f)
             )
             // The middle card is drawn last, so it sits on top of the fan.
             for (i in listOf(0, 2, 1)) {

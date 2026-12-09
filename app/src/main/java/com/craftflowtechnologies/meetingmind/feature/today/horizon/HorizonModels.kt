@@ -6,68 +6,81 @@ import com.craftflowtechnologies.meetingmind.core.companion.CompanionState
 import com.craftflowtechnologies.meetingmind.core.model.NotebookSpace
 
 // ---------------------------------------------------------------------------------------------
-// The Horizon home (design: canvas "MeetingMind: Today home, reimagined"): the page rises out of a
-// living sky. These are the stateless models every Horizon composable draws; HorizonHome builds them
+// The Horizon home (design: canvas "MeetingMind: Today home, reimagined", and design/home-first-light
+// for the hero): the page rises out of a living sky. These are the stateless models every Horizon composable draws; HorizonHome builds them
 // from TodayViewModel, so screenshots and previews can feed them directly. Nothing is invented: an
 // empty list draws nothing.
 // ---------------------------------------------------------------------------------------------
 
-/** One of today's events or notes, as a lantern on the day path (6:00 at the left, midnight at the right). */
+/** One of today's events or notes, as a stop on the day's thread under the hero. */
 @Immutable
-data class HorizonLantern(
+data class HorizonStop(
     val key: String,
-    /** Local hour of day, 0..24 (9:30 = 9.5). Values before 6 are drawn at the left edge. */
-    val hour: Float,
     /** "9:30", in the phone's 12/24-hour format. */
     val time: String,
     val title: String,
     val color: Color,
-    /** True once it has started; past lanterns are drawn softer. */
+    /** True once it has started; past stops are drawn softer. */
     val past: Boolean,
     val onClick: () -> Unit
 )
 
-/** Something captured today, shown as a star in the night sky (drawn only when the sky is night). */
-@Immutable
-data class HorizonStar(
-    val key: String,
-    /** "Work · 9:30". */
-    val kind: String,
-    val title: String,
-    val color: Color,
-    val onClick: () -> Unit
-)
-
-/** One thing the companion says in the sky's bubble. The person taps the companion for the next one. */
+/** One thing the hero could say, with the action that thing needs. HorizonHome lists them in order; the first is said. */
 @Immutable
 data class HorizonLine(
     val key: String,
     val text: String,
-    /** The bubble's one button; it starts exactly what it names. Null: no button. */
+    /** The hero's one button for this line; it starts exactly what it names. Null: the hero offers Record. */
     val cta: String? = null,
-    val onCta: (() -> Unit)? = null
+    val onCta: (() -> Unit)? = null,
+    /** True when [cta] starts a recording: the button carries the red dot. */
+    val records: Boolean = false
 )
 
-/** The hero: the sky for this minute, the greeting, the day path and the companion. */
+/**
+ * The First Light hero (design/home-first-light): the sky for this minute and theme, one headline, one sentence and
+ * one action, with a quiet way to the companion.
+ */
 @Immutable
-data class HorizonSkyModel(
+data class HorizonHeroModel(
     /** The clock the sky follows. */
     val hour: Int,
     val minute: Int,
-    /** The Sanctuary look warms the sky (TimeOfDaySky.at(warm = true)). */
-    val warm: Boolean,
-    /** "Good morning, Amara": the whole greeting, from Greetings.pick. */
-    val greeting: String,
-    val contextLine: String?,
-    /** "Tue 2 Dec · 8:12". */
-    val dateLine: String,
-    /** Today's verse, only when the person uses Faith. */
-    val verse: String? = null,
-    val onVerse: () -> Unit = {},
-    val lanterns: List<HorizonLantern> = emptyList(),
-    val stars: List<HorizonStar> = emptyList(),
-    val lines: List<HorizonLine> = emptyList(),
+    /** "Wed 9 Dec · 8:12". */
+    val eyebrow: String,
+    /** "Good morning, Amara." or, for someone new, what the app is for. */
+    val headline: String,
+    /** The one sentence under the headline. Null: none. */
+    val lead: String? = null,
+    /** True when [lead] is the companion speaking (set in the serif italic); false for plain explanation. */
+    val leadIsVoice: Boolean = true,
+    val primaryLabel: String,
+    /** True when the action starts a recording. */
+    val primaryRecords: Boolean = false,
+    val onPrimary: () -> Unit,
+    /** "Talk to Zuri", "Meet Zuri". Null when the companion is not shown. */
+    val companionLabel: String? = null,
+    val onCompanion: () -> Unit = {},
     val companionState: CompanionState = CompanionState.IDLE
+)
+
+/** One of the three things that make the app different, for someone new. */
+@Immutable
+data class HorizonReason(val title: String, val line: String)
+
+/** Another way to begin, for someone new: quieter than the hero's action. */
+@Immutable
+data class HorizonStart(val key: String, val title: String, val line: String, val onClick: () -> Unit)
+
+/** A real line from a real note, with the plays it can start. */
+@Immutable
+data class HorizonSpark(
+    val quote: String,
+    /** "Pricing review · Mon". */
+    val source: String,
+    val onOpen: () -> Unit,
+    /** The chips under it: label and what each starts on the companion's stage. */
+    val plays: List<Pair<String, () -> Unit>>
 )
 
 /** The card that rises out of the horizon: the next event, counted down. */

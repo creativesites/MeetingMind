@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeetingMind First Light home</title>
+<meta name="claude:search" content="Design direction and build plan for First Light, the redesigned MeetingMind home screen. It shows phone mockups of the simplified hero in light and dark themes, for first-time and returning users, and the companion's play stage, followed by motion principles and an implementation plan. A product design brief with annotated screens.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout: one reading column (68ch) broken by full-width rows of phone frames. */
+  --bg: #FAFAF9; --surface: #FFFFFF; --ink: #18181B; --ink-2: #52525B; --ink-3: #6B6B73;
+  --line: #E5E5E3; --accent: #5B5BD6; --accent-wash: rgba(91,91,214,.10); --gold: #B7791F;
+  --display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0C111B; --surface: #121A27; --ink: #F0F3F8; --ink-2: #B7C0CF; --ink-3: #8995A8;
+    --line: #2A3749; --accent: #9B9CF6; --accent-wash: rgba(155,156,246,.15); --gold: #E0B25A;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0C111B; --surface: #121A27; --ink: #F0F3F8; --ink-2: #B7C0CF; --ink-3: #8995A8;
+  --line: #2A3749; --accent: #9B9CF6; --accent-wash: rgba(155,156,246,.15); --gold: #E0B25A;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.6 var(--body); }
+main { max-width: 1120px; margin: 0 auto; padding: 56px 20px 96px; }
+.col { max-width: 68ch; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.05; letter-spacing: -.01em; }
+h2 { font-size: 28px; line-height: 1.15; margin-top: 72px; }
+h3 { font-size: 19px; margin-top: 28px; }
+p { margin: 12px 0 0; color: var(--ink-2); }
+p.lede { font: italic 400 21px/1.45 var(--display); color: var(--ink); margin-top: 20px; }
+.eyebrow { font: 600 12px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 16px; }
+ul { margin: 12px 0 0; padding-left: 20px; color: var(--ink-2); }
+li { margin-top: 6px; }
+strong { color: var(--ink); font-weight: 600; }
+code { font: 500 13px/1 ui-monospace, Menlo, monospace; background: var(--accent-wash); padding: 2px 5px; border-radius: 4px; color: var(--ink); }
+.phones { display: flex; flex-wrap: wrap; gap: 28px 24px; margin-top: 32px; }
+figure { margin: 0; width: 280px; }
+figcaption { font-size: 13.5px; line-height: 1.45; color: var(--ink-3); margin-top: 12px; }
+figcaption b { color: var(--ink); font-weight: 600; display: block; }
+table { border-collapse: collapse; width: 100%; margin-top: 16px; font-size: 14.5px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); color: var(--ink-2); }
+th { font: 600 12px/1.3 var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
+.wrap { overflow-x: auto; }
+.cut { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 40px; margin-top: 8px; }
+.steps { counter-reset: s; list-style: none; padding: 0; }
+.steps li { counter-increment: s; padding-left: 40px; position: relative; margin-top: 14px; }
+.steps li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-wash); color: var(--accent); font: 600 13px/26px var(--body); text-align: center; }
+
+/* ---- Phone frames. Each sets its own fixed palette: the mock shows the app, not this page. ---- */
+.phone { --p-bg: #FAFAF9; --p-ink: #18181B; --p-ink2: #52525B; --p-ink3: #6B6B73; --p-line: #E5E5E3; --p-accent: #5B5BD6; --p-on: #fff;
+  width: 280px; height: 580px; border-radius: 34px; overflow: hidden; position: relative; background: var(--p-bg); color: var(--p-ink);
+  box-shadow: 0 0 0 1px var(--line), 0 24px 48px -24px rgba(10,14,30,.35); font-family: var(--body); }
+.phone.dark { --p-bg: #0C111B; --p-ink: #F0F3F8; --p-ink2: #B7C0CF; --p-ink3: #8995A8; --p-line: #2A3749; --p-accent: #9B9CF6; --p-on: #111113; }
+.sky { position: absolute; inset: 0 0 auto 0; height: 430px; }
+.light { position: absolute; width: 74px; height: 74px; border-radius: 50%; }
+.light::before { content: ""; position: absolute; inset: -70px; border-radius: 50%; background: radial-gradient(closest-side, var(--halo), transparent); }
+.light::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--disc); }
+.ridge { position: absolute; left: -10%; right: -10%; bottom: -1px; height: 44px; background: var(--p-bg); border-radius: 60% 40% 0 0 / 100% 70% 0 0; }
+.ridge.far { bottom: 12px; height: 42px; background: var(--far); border-radius: 30% 70% 0 0 / 80% 100% 0 0; }
+.zuri { position: absolute; overflow: visible; z-index: 2; filter: drop-shadow(0 6px 10px rgba(40,40,120,.28)); }
+.top { position: absolute; top: 18px; left: 20px; right: 20px; display: flex; justify-content: space-between; font: 600 10px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--p-ink3); z-index: 3; }
+.copy { position: absolute; left: 20px; right: 20px; top: 188px; z-index: 3; }
+.copy h4 { font: 600 31px/1.06 var(--display); margin: 0; letter-spacing: -.01em; }
+.copy p { font: italic 400 14.5px/1.4 var(--display); color: var(--p-ink2); margin: 10px 0 0; }
+.copy p.plain { font: 400 13px/1.45 var(--body); }
+.cta { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; height: 42px; padding: 0 18px; border-radius: 21px; background: var(--p-ink); color: var(--p-bg); font: 600 13px/1 var(--body); }
+.cta .dot { width: 8px; height: 8px; border-radius: 50%; background: #E5484D; }
+.quiet { display: inline-block; margin-left: 14px; font: 500 13px/1 var(--body); color: var(--p-ink); border-bottom: 1px solid var(--p-ink3); padding-bottom: 2px; }
+.below { position: absolute; left: 20px; right: 20px; top: 440px; }
+.rule { font: 600 9.5px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--p-ink3); padding-bottom: 8px; border-bottom: 1px solid var(--p-line); }
+.row { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--p-line); font-size: 12px; line-height: 1.35; color: var(--p-ink2); }
+.row b { color: var(--p-ink); font-weight: 600; display: block; }
+.row .n { font: 400 15px/1.1 var(--display); color: var(--p-ink3); width: 16px; }
+.quote { font: italic 400 15px/1.38 var(--display); color: var(--p-ink); margin: 10px 0 6px; }
+.src { font-size: 10.5px; color: var(--p-ink3); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip { font: 500 11px/1 var(--body); padding: 7px 10px; border-radius: 14px; border: 1px solid var(--p-line); color: var(--p-ink); }
+.chip.on { background: var(--p-accent); color: var(--p-on); border-color: transparent; }
+.star { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; opacity: .7; }
+/* stage */
+.stage .say { position: absolute; left: 22px; right: 22px; top: 238px; font: 400 19px/1.32 var(--display); }
+.stage .say em { color: var(--p-ink2); }
+.stage .cite { position: absolute; left: 22px; top: 372px; font: 500 10.5px/1 var(--body); padding: 7px 10px; border-radius: 12px; background: rgba(155,156,246,.16); color: var(--p-ink); }
+.stage .dock { position: absolute; left: 14px; right: 14px; bottom: 16px; }
+.stage .field { margin-top: 10px; height: 44px; border-radius: 22px; border: 1px solid var(--p-line); display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 16px; font-size: 12.5px; color: var(--p-ink3); }
+.stage .mic { width: 32px; height: 32px; border-radius: 50%; background: var(--p-accent); }
+.wave { position: absolute; left: 50%; top: 176px; transform: translateX(-50%); display: flex; gap: 3px; align-items: center; height: 18px; }
+.wave s { width: 3px; border-radius: 2px; background: var(--p-accent); }
+</style>
+</head>
+<body>
+<main>
+  <div class="col">
+    <div class="eyebrow">MeetingMind · Horizon home · design direction</div>
+    <h1>First Light</h1>
+    <p class="lede">One light, one sentence, one action. The home stops showing everything it knows and starts with the single thing that matters right now.</p>
+    <p>The Horizon home has the right soul: a sky that follows your day and a companion who lives in it. Its hero carries too much. It holds a date pill, three header buttons, a greeting, a context line, a verse, a sun, two clouds, three hills, a dashed day path, lanterns with a tooltip, a constellation, a companion on a cloud, a glass speech bubble with its own button and pager, and a card overlapping the bottom edge. That is fourteen things competing in 470 dp. And because the sky was painted for white text, the hero stays saturated and dark even when the phone is in light mode.</p>
+    <p>First Light keeps the living sky and the companion and removes almost everything else from the first screen. What was removed moves down the page into places where it has room.</p>
+  </div>
+
+  <h2>The hero, four ways</h2>
+  <div class="phones">
+    <figure>
+      <div class="phone" style="--halo: rgba(249,197,107,.55); --disc: radial-gradient(circle at 40% 35%, #FFF3D6, #F9C56B); --far: #EADFCB;">
+        <div class="sky" style="background: linear-gradient(#E6EEF6, #FBF0DC 62%, #FAFAF9);">
+          <div class="light" style="left: 168px; top: 78px;"></div>
+          <div class="ridge far"></div><div class="ridge"></div>
+        </div>
+        <div class="top"><span>Wed 9 Dec</span><span>Search &nbsp; Menu</span></div>
+        <div class="copy">
+          <h4>Be here.<br>I'll remember.</h4>
+          <p class="plain">Record a meeting, a sermon or a lecture. MeetingMind writes the notes, and they stay on your phone.</p>
+          <span class="cta"><span class="dot"></span>Record</span><span class="quiet">Meet Zuri</span>
+        </div>
+        <div class="below">
+          <div class="rule">What makes it different</div>
+          <div class="row"><span class="n">1</span><span><b>Yours alone</b>Notes are kept on this phone.</span></div>
+          <div class="row"><span class="n">2</span><span><b>Already written</b>Summary, decisions and tasks.</span></div>
+          <div class="row"><span class="n">3</span><span><b>Someone who read it</b>Zuri knows your notes.</span></div>
+        </div>
+      </div>
+      <figcaption><b>First time, light, morning</b>The product in five words. One button. The companion is offered, quietly, as a second way in.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone" style="--halo: rgba(242,158,92,.5); --disc: radial-gradient(circle at 40% 35%, #FFE1BF, #F29E5C); --far: #F1D6BE; --orb: #5B5BD6;">
+        <div class="sky" style="background: linear-gradient(#F4E8DC, #F9D9C0 60%, #FAFAF9);">
+          <div class="light" style="left: 178px; top: 96px;"></div>
+          <svg class="zuri" role="img" aria-label="Zuri" viewBox="0 0 100 100" style="left:170px;top:81px;width:90px;height:90px"><defs><radialGradient id="zb1" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#B6C7F9"/><stop offset="0.5" stop-color="#6E91F4"/><stop offset="1" stop-color="#2F51B4"/></radialGradient></defs><g fill="#2F51B4"><rect x="41.3" y="15" width="4.4" height="20" rx="2.2"/><rect x="47.8" y="9" width="4.4" height="26" rx="2.2"/><rect x="54.3" y="17" width="4.4" height="18" rx="2.2"/></g><circle cx="50" cy="58" r="30" fill="url(#zb1)"/><ellipse cx="39" cy="44" rx="8.5" ry="4.6" fill="#fff" opacity="0.55" transform="rotate(-35 39 44)"/><ellipse cx="33.5" cy="65" rx="4.2" ry="2.5" fill="#F4728A" opacity="0.5"/><ellipse cx="66.5" cy="65" rx="4.2" ry="2.5" fill="#F4728A" opacity="0.5"/><ellipse cx="41" cy="56" rx="3.2" ry="4" fill="#151827"/><ellipse cx="59" cy="56" rx="3.2" ry="4" fill="#151827"/><circle cx="42.2" cy="54.4" r="1.1" fill="#fff"/><circle cx="60.2" cy="54.4" r="1.1" fill="#fff"/><path d="M45.5 64.5 Q50 68.5 54.5 64.5" fill="none" stroke="#151827" stroke-width="2" stroke-linecap="round"/></svg>
+          <div class="ridge far"></div><div class="ridge"></div>
+        </div>
+        <div class="top"><span>Wed 9 Dec · 5:20 pm</span><span>Search &nbsp; Menu</span></div>
+        <div class="copy">
+          <h4>Good afternoon, Amara.</h4>
+          <p>Your notes from “Pricing review” are ready.</p>
+          <span class="cta">Open notes</span><span class="quiet">Talk to Zuri</span>
+        </div>
+        <div class="below">
+          <div class="rule">From your notes</div>
+          <div class="quote">“We keep discounting the thing people would pay full price for.”</div>
+          <div class="src">Pricing review · Monday</div>
+          <div class="chips"><span class="chip on">Surprise me</span><span class="chip">Quiz me</span><span class="chip">Challenge me</span></div>
+        </div>
+      </div>
+      <figcaption><b>Returning, light, golden hour</b>The greeting, the one thing that is news, and the action that thing needs. The companion sits inside the light.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone dark" style="--halo: rgba(110,125,230,.42); --disc: radial-gradient(circle at 38% 34%, #FFFFFF, #CFD8FF); --far: #141C33; --orb: #8E8FF5;">
+        <div class="sky" style="background: linear-gradient(#070B16, #141D38 64%, #0C111B);">
+          <span class="star" style="left:38px;top:60px"></span><span class="star" style="left:92px;top:118px"></span><span class="star" style="left:140px;top:44px"></span><span class="star" style="left:238px;top:70px"></span><span class="star" style="left:60px;top:170px"></span><span class="star" style="left:250px;top:176px"></span>
+          <div class="light" style="left: 170px; top: 84px;"></div>
+          <svg class="zuri" role="img" aria-label="Zuri" viewBox="0 0 100 100" style="left:162px;top:69px;width:90px;height:90px"><defs><radialGradient id="zb2" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#B6C7F9"/><stop offset="0.5" stop-color="#6E91F4"/><stop offset="1" stop-color="#2F51B4"/></radialGradient></defs><g fill="#2F51B4"><rect x="41.3" y="15" width="4.4" height="20" rx="2.2"/><rect x="47.8" y="9" width="4.4" height="26" rx="2.2"/><rect x="54.3" y="17" width="4.4" height="18" rx="2.2"/></g><circle cx="50" cy="58" r="30" fill="url(#zb2)"/><ellipse cx="39" cy="44" rx="8.5" ry="4.6" fill="#fff" opacity="0.55" transform="rotate(-35 39 44)"/><ellipse cx="33.5" cy="65" rx="4.2" ry="2.5" fill="#F4728A" opacity="0.5"/><ellipse cx="66.5" cy="65" rx="4.2" ry="2.5" fill="#F4728A" opacity="0.5"/><g fill="none" stroke="#151827" stroke-width="2" stroke-linecap="round"><path d="M37.5 56 q3.5 2.6 7 0"/><path d="M55.5 56 q3.5 2.6 7 0"/></g><path d="M45.5 64.5 Q50 68.5 54.5 64.5" fill="none" stroke="#151827" stroke-width="2" stroke-linecap="round"/></svg>
+          <div class="ridge far"></div><div class="ridge"></div>
+        </div>
+        <div class="top"><span>Wed 9 Dec · 10:40 pm</span><span>Search &nbsp; Menu</span></div>
+        <div class="copy">
+          <h4>Still up, Amara?</h4>
+          <p>Three things kept today. </p>
+          <span class="cta">See the day</span><span class="quiet">Talk to Zuri</span>
+        </div>
+        <div class="below">
+          <div class="rule">Pick up where you left off</div>
+          <div class="row"><span><b>Pricing review</b>Work · 42 min · today</span></div>
+          <div class="row"><span><b>Romans 8, week 3</b>Faith · Sunday</span></div>
+          <div class="row"><span><b>Thermodynamics, lecture 6</b>Learning · Friday</span></div>
+        </div>
+      </div>
+      <figcaption><b>Returning, dark, night</b>Dark keeps its cinema: a deep sky, a real moon, a few stars. The companion is sleepy after ten.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone" style="--halo: rgba(201,205,234,.9); --disc: radial-gradient(circle at 38% 34%, #FFFFFF, #E9ECFA); --far: #E2E3EE; --orb: #5B5BD6;">
+        <div class="sky" style="background: linear-gradient(#E3E6F2, #F1EEF3 62%, #FAFAF9);">
+          <div class="light" style="left: 170px; top: 84px; box-shadow: 0 0 0 1px #D5D9EC;"></div>
+          <svg class="zuri" role="img" aria-label="Zuri" viewBox="0 0 100 100" style="left:162px;top:69px;width:90px;height:90px"><defs><radialGradient id="zb3" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#B6C7F9"/><stop offset="0.5" stop-color="#6E91F4"/><stop offset="1" stop-color="#2F51B4"/></radialGradient></defs><g fill="#2F51B4"><rect x="41.3" y="15" width="4.4" height="20" rx="2.2"/><rect x="47.8" y="9" width="4.4" height="26" rx="2.2"/><rect x="54.3" y="17" width="4.4" height="18" rx="2.2"/></g><circle cx="50" cy="58" r="30" fill="url(#zb3)"/><ellipse cx="39" cy="44" rx="8.5" ry="4.6" fill="#fff" opacity="0.55" transform="rotate(-35 39 44)"/><ellipse cx="33.5" cy="65" rx="4.2" ry="2.5" fill="#F4728A" opacity="0.5"/><ellipse cx="66.5" cy="65" rx="4.2" ry="2.5" fill="#F4728A" opacity="0.5"/><g fill="none" stroke="#151827" stroke-width="2" stroke-linecap="round"><path d="M37.5 56 q3.5 2.6 7 0"/><path d="M55.5 56 q3.5 2.6 7 0"/></g><path d="M45.5 64.5 Q50 68.5 54.5 64.5" fill="none" stroke="#151827" stroke-width="2" stroke-linecap="round"/></svg>
+          <div class="ridge far"></div><div class="ridge"></div>
+        </div>
+        <div class="top"><span>Wed 9 Dec · 10:40 pm</span><span>Search &nbsp; Menu</span></div>
+        <div class="copy">
+          <h4>Still up, Amara?</h4>
+          <p>Three things kept today. </p>
+          <span class="cta">See the day</span><span class="quiet">Talk to Zuri</span>
+        </div>
+        <div class="below">
+          <div class="rule">Pick up where you left off</div>
+          <div class="row"><span><b>Pricing review</b>Work · 42 min · today</span></div>
+          <div class="row"><span><b>Romans 8, week 3</b>Faith · Sunday</span></div>
+          <div class="row"><span><b>Thermodynamics, lecture 6</b>Learning · Friday</span></div>
+        </div>
+      </div>
+      <figcaption><b>The same minute in light mode</b>Night in a light theme is moonlit paper: pearl and lilac, dark ink. Light mode never borrows the dark sky.</figcaption>
+    </figure>
+  </div>
+
+  <div class="col">
+    <h2>Design philosophy</h2>
+    <ul>
+      <li><strong>The light is the focal point.</strong> One sun or moon, placed by the real hour, with a slow halo. The companion sits inside it. If the companion is turned off, the light alone still holds the composition.</li>
+      <li><strong>The sky answers to two things: the hour and the theme.</strong> Twelve skies in all. Light mode is “paper skies”: washes of colour on warm paper, with ink text. Dark mode is “deep skies”: the cinematic version, with light text. Neither is the other inverted.</li>
+      <li><strong>Editorial type.</strong> The headline is set in Fraunces, the serif the app already ships for reading. The companion's sentence is the same face in italic, so it reads as a voice. Labels stay in Inter.</li>
+      <li><strong>One primary action, and it changes.</strong> Notes just finished: “Open notes”. A meeting in ten minutes: “Record”. Late at night with things captured: “Close the day”. Nothing pressing: “Record”. Beside it sits one quiet text link to the companion.</li>
+      <li><strong>Rules, not cards.</strong> Under the hero, sections are separated by a hairline and a small label, the way a magazine does it. Cards are kept for things that are objects: the next event, a note.</li>
+    </ul>
+
+    <h3>What leaves the hero, and where it goes</h3>
+    <div class="cut">
+      <p><strong>Lanterns and day path</strong> become “Today”, a single thread of times and titles under the hero.</p>
+      <p><strong>The speech bubble</strong> becomes the one italic sentence. Its button becomes the hero's action.</p>
+      <p><strong>Clouds, two of three hills, the constellation</strong> are removed. One ridge remains.</p>
+      <p><strong>The verse</strong> stays in the Faith section and the devotional line, where it already appears.</p>
+      <p><strong>The date pill</strong> becomes a small caps line. Search, Glow and the menu keep their places.</p>
+      <p><strong>The overlapping card</strong> sits cleanly below the ridge.</p>
+    </div>
+
+    <h2>Two people, one home</h2>
+    <div class="wrap"><table>
+      <thead><tr><th></th><th>First time</th><th>Returning</th></tr></thead>
+      <tbody>
+        <tr><td>Headline</td><td>“Be here. I'll remember.”</td><td>A greeting for the actual hour, with their name</td></tr>
+        <tr><td>Sentence</td><td>What the app does, in plain words</td><td>The one thing that is news, in the companion's voice</td></tr>
+        <tr><td>Action</td><td>Record</td><td>Whatever that news needs</td></tr>
+        <tr><td>Below</td><td>Three differences, then other ways to start: write, import, paste a video link</td><td>Up next, Today, Needs you, From your notes, recent notes, spaces, then the rest of the home as it is</td></tr>
+        <tr><td>Companion</td><td>“Meet Zuri”: a short hello on the stage, with nothing to read yet and no pretending otherwise</td><td>“Talk to Zuri”, and a daily line drawn from a real note</td></tr>
+      </tbody>
+    </table></div>
+    <p>“First time” means no recordings and no written notes. The moment the first note exists, the home becomes the returning home. Nobody is walked through onboarding twice.</p>
+
+    <h2>The companion gets a stage</h2>
+    <p>Today the companion says one line in a bubble. First Light gives it a room of its own, one tap from the hero, where you can play for as long as you like and leave whenever you want.</p>
+  </div>
+
+  <div class="phones">
+    <figure>
+      <div class="phone dark stage" style="--halo: rgba(110,125,230,.45); --disc: radial-gradient(circle at 38% 34%, #2A3566, #161E3D); --orb: #8E8FF5;">
+        <div class="sky" style="height: 580px; background: radial-gradient(120% 60% at 50% 18%, #1B2550, #0C111B 70%);">
+          <div class="light" style="left: 103px; top: 54px;"></div>
+          <svg class="zuri" role="img" aria-label="Zuri" viewBox="0 0 100 100" style="left:82px;top:23px;width:117px;height:117px"><defs><radialGradient id="zb4" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#B6C7F9"/><stop offset="0.5" stop-color="#6E91F4"/><stop offset="1" stop-color="#2F51B4"/></radialGradient></defs><g fill="#2F51B4"><rect x="41.3" y="15" width="4.4" height="20" rx="2.2"/><rect x="47.8" y="9" width="4.4" height="26" rx="2.2"/><rect x="54.3" y="17" width="4.4" height="18" rx="2.2"/></g><circle cx="50" cy="58" r="30" fill="url(#zb4)"/><ellipse cx="39" cy="44" rx="8.5" ry="4.6" fill="#fff" opacity="0.55" transform="rotate(-35 39 44)"/><ellipse cx="33.5" cy="65" rx="4.2" ry="2.5" fill="#F4728A" opacity="0.5"/><ellipse cx="66.5" cy="65" rx="4.2" ry="2.5" fill="#F4728A" opacity="0.5"/><ellipse cx="41" cy="56" rx="3.2" ry="4" fill="#151827"/><ellipse cx="59" cy="56" rx="3.2" ry="4" fill="#151827"/><circle cx="42.2" cy="54.4" r="1.1" fill="#fff"/><circle cx="60.2" cy="54.4" r="1.1" fill="#fff"/><path d="M45.5 64.5 Q50 68.5 54.5 64.5" fill="none" stroke="#151827" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+        <div class="top"><span>Close</span><span>Voice on</span></div>
+        <div class="wave"><s style="height:6px"></s><s style="height:14px"></s><s style="height:9px"></s><s style="height:18px"></s><s style="height:11px"></s><s style="height:5px"></s></div>
+        <div class="say">On Monday you said discounts were hiding the real price. On Friday you approved another one. <em>Which of you is right?</em></div>
+        <span class="cite">Pricing review · Mon &nbsp;+&nbsp; Q4 offers · Fri</span>
+        <div class="dock">
+          <div class="chips"><span class="chip on">Surprise me</span><span class="chip">What did I miss?</span><span class="chip">Quick quiz</span><span class="chip">Challenge me</span><span class="chip">Lately</span></div>
+          <div class="field"><span>Say anything…</span><span class="mic"></span></div>
+        </div>
+      </div>
+      <figcaption><b>The stage</b>The companion speaks aloud while the words appear. Every claim carries the notes it came from; tap one to open it.</figcaption>
+    </figure>
+    <div class="col" style="flex: 1 1 320px;">
+      <h3 style="margin-top:0">What you can do there</h3>
+      <ul>
+        <li><strong>Surprise me</strong>: one unexpected thing from a real note.</li>
+        <li><strong>What did I miss?</strong>: what arrived or changed since you last opened the app.</li>
+        <li><strong>Challenge my thinking</strong>: a fair question about something you wrote.</li>
+        <li><strong>Quick quiz</strong>: three questions from your own notes, with answers you can tap.</li>
+        <li><strong>What have I been thinking about?</strong>: themes across recent notes.</li>
+        <li><strong>Connect two notes</strong>: a link between notes that sit far apart.</li>
+        <li><strong>Say anything</strong>: type, or hold a spoken conversation.</li>
+      </ul>
+      <h3>Voice</h3>
+      <p>It speaks with the phone's own voice, which works offline and costs nothing, tuned per companion so Zuri, Nas, Wren and Page each sound like themselves. Sentences are spoken one at a time with short breaths between them, and the companion's face moves with the words. The spoken conversation uses the Gemini Live voice the assistant already has. Voice is a switch on the stage. It stays quiet when the phone is on silent.</p>
+      <h3>Personality, with limits</h3>
+      <ul>
+        <li>Curious, warm, a little dry. Short sentences. It asks more than it tells.</li>
+        <li>It only speaks about notes it was actually given, and names them. With nothing to draw on, it says so.</li>
+        <li>Private notes, the locked journal and confidential projects never leave the phone. In offline mode nothing does.</li>
+        <li>Without AI, the same buttons still work, using real excerpts and counts from your notes instead of generated sentences. The stage says which one you are getting.</li>
+        <li>It never sends a notification to be playful. On the home it offers one line a day, and only if the companion is set to be around.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="col">
+    <h2>Motion</h2>
+    <ul>
+      <li><strong>Arrive once.</strong> The light rises 40 dp, then the headline, sentence and action follow, 80 ms apart. It plays when the home opens, never again on scroll.</li>
+      <li><strong>Breathe slowly.</strong> The halo swells over seven seconds. The companion bobs. Nothing else loops.</li>
+      <li><strong>Depth from scroll and tilt.</strong> Light, ridge and text move at three rates. The hero fades into the compact header as before.</li>
+      <li><strong>Speech moves the face.</strong> On the stage the companion's level follows each spoken word.</li>
+      <li><strong>Reduced motion</strong> shows every end state with no movement, as the app already does.</li>
+    </ul>
+
+    <h2>Implementation plan</h2>
+    <ol class="steps">
+      <li><strong>Hero.</strong> A new <code>HorizonHero</code> replaces <code>HorizonSky</code>: theme-and-hour palettes in <code>ui/theme</code>, one light, one ridge, Fraunces headline, the adaptive action. The compact header, search, Glow and the app menu are unchanged.</li>
+      <li><strong>Home order.</strong> <code>HorizonHome</code> gains the first-time state, the Today thread, “From your notes” and the earlier recent-notes shelf. Every existing section and callback stays.</li>
+      <li><strong>Play logic.</strong> Pure Kotlin in <code>core/companion/play</code>: which notes may be used, the persona and grounding prompts, reply parsing, the quiz, and the no-AI versions. Unit tested.</li>
+      <li><strong>Play engine.</strong> Uses the existing cloud transport (so the plan's allowance applies) or the on-device model, following the processing profile and the confidential-project rule.</li>
+      <li><strong>Voice.</strong> <code>CompanionVoice</code> on Android text-to-speech for speaking; the existing Gemini Live bridge for spoken conversation, with the companion's persona.</li>
+      <li><strong>Stage.</strong> The full-screen companion stage, opened from the hero and from “From your notes”.</li>
+      <li><strong>Proof.</strong> Screenshot tests for the hero in both themes, both user states and several hours; the stage; unit tests; then the matching existing suites.</li>
+    </ol>
+    <h3>Not included, on purpose</h3>
+    <ul>
+      <li>No new dependencies, tables or settings screens.</li>
+      <li>No change to recording, processing, notes, billing or navigation.</li>
+      <li>The Everyday, Today and Professional homes are untouched.</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>
