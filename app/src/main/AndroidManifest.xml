@@ -183,6 +183,11 @@
             android:name="com.craftflowtechnologies.meetingmind.ai.diarization.DiarizationService"
             android:process=":diarizer"
             android:exported="false" />
+        <!-- Zuri's read in Your sky runs the on-device model here, so a crash in it cannot take down the app. -->
+        <service
+            android:name="com.craftflowtechnologies.meetingmind.feature.personal.sky.SkyReadService"
+            android:process=":zuri"
+            android:exported="false" />
     </application>
 
 </manifest>

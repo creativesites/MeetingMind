@@ -68,6 +68,7 @@ class DeviceSkyModel(private val context: Context) : LocalSkyModel {
             factory.resolveLocal(ModelCapability.SUMMARIZATION, ModelTier.RECOMMENDED)
         }.getOrNull()
         tokens = resolved?.contextLengthTokens ?: SkyReadInput.SMALLEST_CONTEXT_TOKENS
+        com.craftflowtechnologies.meetingmind.core.diagnostics.Breadcrumbs.log("sky", "model: ${resolved?.modelId ?: "none"}, context $tokens")
         return resolved?.languageModel
     }
 
@@ -188,6 +189,14 @@ class ModelSkyReader(private val local: LocalSkyModel) : SkyReader {
             runCatching { model.generate(SkyReadPrompt.prompt(name, fitted), maxOutputTokens = SkyReadInput.REPLY_TOKENS) }.getOrNull()
         }
         local.release()
+        if (raw !is AiResult.Success) {
+            val why = when (raw) {
+                null -> "no answer within ${DEVICE_TIMEOUT_MS / 1000} s"
+                is AiResult.Failed -> "failed: ${raw.message}"
+                else -> raw::class.simpleName ?: "unknown"
+            }
+            com.craftflowtechnologies.meetingmind.core.diagnostics.Breadcrumbs.log("sky", "read: $why")
+        }
         val text = (raw as? AiResult.Success)?.value?.let { SkyReadPrompt.parse(it) }
         return text?.let { SkyReadOutcome.Written(it) } ?: SkyReadOutcome.Failed(FAILED)
     }

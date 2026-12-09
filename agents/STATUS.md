@@ -8,6 +8,12 @@ Updated: 2026-12-09. **Live on Google Play: v60.** **v62** (`1.0-v62`, from `mai
 - Added 2026-12-09: swipe one page at a time in the open book, pressed flowers, a volume as a PDF (see the plan).
 - Tests: `JournalRound2LogicTest`, `JournalRound2ScreenshotTest`, `JournalRound3LogicTest`, `JournalRound3ScreenshotTest`, `SeedDetailsTest`, `SeedScreensScreenshotTest`; home screenshots re-recorded. **Not tried on a phone yet** (camera, recorder, video length, notifications). Bundle not built.
 
+## Your Sky: Zuri's read still closed the app (2026-12-09, branch `ccr-4eced482-bn5f1l`)
+- The founder reports Zuri's read still crashes after 4249e473. No crash log yet (no phone attached here). Every Java path was already caught, so it is a native crash in the on-device model, or a memory kill.
+- Fix: the read now runs in its own process (`SkyReadService`, `:zuri`, like speaker separation's `:diarizer`); `IsolatedSkyReader` binds it. If the model crashes, only that process ends: the card says the read stopped and the sky stays open. The process exit (native trace or low memory) is recorded at once in Settings → Diagnostics, with `sky` breadcrumbs (model id, context, entries, why a read failed).
+- Also merged `main` (v62) into the branch, which brings the LiteRT-LM keep rule; a v61 Play build could not run on-phone Gemma at all.
+- Next: the founder tries the read on the phone and, if it says it stopped, sends Settings → Diagnostics so the cause can be fixed at the source. Tests: `IsolatedSkyReaderTest` (4).
+
 ## v62 (2026-12-06): Journal crash fix & Redeem a code UX
 - **Journal crash on v61 fixed:** S20+ crash log (`1.0-v61`, `adb logcat -d -b crash`) hit `RuntimeException: Cannot create an instance of class rb7` / `NoSuchMethodException: rb7.<init>(Application)` because commit `b0ab9718` gave `JournalViewModel` a 2-arg default constructor without `@JvmOverloads`, so `AndroidViewModelFactory` could not find `<init>(Application)`.
   - Added `@JvmOverloads constructor` to `feature/personal/journal/JournalViewModel.kt`, a ProGuard keep rule for `AndroidViewModel(Application)` in `app/proguard-rules.pro`, and a reflection regression test in `JournalLogicTest`. Audited all other `AndroidViewModel` subclasses — none else affected.
