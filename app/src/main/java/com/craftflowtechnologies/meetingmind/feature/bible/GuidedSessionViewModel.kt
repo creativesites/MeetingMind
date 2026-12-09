@@ -295,7 +295,7 @@ class GuidedSessionViewModel(application: Application) : AndroidViewModel(applic
 
     /** Recent notes to add this session to. */
     suspend fun recentNotes(): List<Note> =
-        notes.observeNotes().first().filter { it.deletedAt == null && it.id != journal?.noteId }.sortedByDescending { it.updatedAt }.take(40)
+        notes.observeNotes().first().filter { it.deletedAt == null && it.id != journal?.noteId && !com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hides(it.workflow) }.sortedByDescending { it.updatedAt }.take(40)
 
     fun addToNote(noteId: String, title: String) {
         val s = _ui.value.session ?: return

@@ -184,6 +184,7 @@ class StoryBuilder(private val context: Context, private val database: MeetMindD
             val since = System.currentTimeMillis() - 2 * 86_400_000L
             val recap = database.meetingDao().getAllMeetings().first()
                 .filter { it.createdAt >= since && !it.summaryText.isNullOrBlank() }
+                .filterNot { com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hides(it.recordingType) }
                 .maxByOrNull { it.createdAt }
             recap?.let { r ->
                 val summary = r.summaryText!!.lineSequence().map { it.trim().trimStart('-', '•', '*', ' ') }.filter { it.isNotBlank() }.take(4).toList()

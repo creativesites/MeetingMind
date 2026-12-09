@@ -68,6 +68,7 @@ internal class ZuriWorkTools(
         val note = db.noteDao().getById(noteId)?.takeIf { it.deletedAt == null }
             ?: return ToolResult("No such note", "error: no note with id $noteId", ok = false)
         if (!visible(note.notebookId, cloud)) return refused()
+        if (com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hides(note.workflow)) return journalLocked()
         val blocks = notes.getDocument(noteId)?.blocks.orEmpty()
         val body = blocks.joinToString("\n") { b -> "${b.id} | ${b.type.name.lowercase()} | ${b.content.text.take(400)}" }
         return ToolResult(
@@ -76,11 +77,17 @@ internal class ZuriWorkTools(
         )
     }
 
-    /** False when a note sits in a confidential project and this is a cloud turn. */
+    /** False when a note sits in a confidential project and this is a cloud turn, or is a page in the locked journal. */
     suspend fun cloudMayReadNote(noteId: String, cloud: Boolean): Boolean {
         val note = db.noteDao().getById(noteId) ?: return true
-        return visible(note.notebookId, cloud)
+        return visible(note.notebookId, cloud) && !com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hides(note.workflow)
     }
+
+    /** True while [noteId] is a journal page and the journal is locked: Zuri neither reads nor changes it. */
+    private suspend fun inLockedJournal(noteId: String): Boolean =
+        com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hiddenNow() && com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.isJournal(db.noteDao().getById(noteId)?.workflow)
+
+    private fun journalLocked() = ToolResult("Journal is locked", com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.LOCKED_LINE, ok = false)
 
     suspend fun readProject(projectId: String?, cloud: Boolean): ToolResult {
         val project = resolveProject(projectId) ?: return noProject()
@@ -277,6 +284,7 @@ internal class ZuriWorkTools(
     private suspend fun fileNote(actionId: String, call: ToolCall, scope: AssistantScope): ZuriWrite {
         val noteId = call.str("note_id") ?: return fail(actionId, "file_note needs note_id")
         val projectId = call.str("project_id") ?: return fail(actionId, "file_note needs project_id")
+        if (inLockedJournal(noteId)) return fail(actionId, com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.LOCKED_LINE)
         val change = Change.FileNote(actionId, "File note", source(scope), noteId = noteId, projectId = projectId)
         return applyNow(actionId, change, "Filed the note", "filed note $noteId in project $projectId", "Filed a note", openNoteId = noteId)
     }
@@ -284,6 +292,7 @@ internal class ZuriWorkTools(
     private suspend fun appendToNote(actionId: String, call: ToolCall, scope: AssistantScope): ZuriWrite {
         val noteId = call.str("note_id") ?: return fail(actionId, "append_to_note needs note_id")
         val markdown = call.str("markdown") ?: return fail(actionId, "append_to_note needs markdown")
+        if (inLockedJournal(noteId)) return fail(actionId, com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.LOCKED_LINE)
         val change = Change.AppendToNote(actionId, "Add to note", source(scope), noteId = noteId, markdown = markdown)
         return applyNow(actionId, change, "Added to the note", "appended to note $noteId", "Added to a note", openNoteId = noteId)
     }

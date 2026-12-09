@@ -332,8 +332,11 @@ class MeetingDetailViewModel(
     val playbackState: StateFlow<PlaybackState> = PlaybackController.state
 
     fun playAudio(file: File) {
-        PlaybackController.play(getApplication(), meetingId, meeting.value?.title ?: "Recording", file)
+        PlaybackController.play(getApplication(), meetingId, playerTitle(), file)
     }
+
+    /** The player's title: a journal recording is "A journal page" there while the journal lock is on. */
+    private fun playerTitle(): String = com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.mediaTitle(meeting.value?.title ?: "Recording", meeting.value?.recordingType?.name)
 
     fun togglePlayPause() = PlaybackController.togglePlayPause()
     fun seekPlayback(positionMs: Long) = PlaybackController.seekTo(positionMs)
@@ -345,7 +348,7 @@ class MeetingDetailViewModel(
      * playback from 0:00 instead of the tapped timestamp). */
     fun jumpToTimestamp(positionMs: Long) {
         val path = meeting.value?.audioFilePath ?: return
-        PlaybackController.playAt(getApplication(), meetingId, meeting.value?.title ?: "Recording", File(path), positionMs)
+        PlaybackController.playAt(getApplication(), meetingId, playerTitle(), File(path), positionMs)
     }
 
     /** Bumped to re-read what is on disk; see [refreshModelAvailability]. */
@@ -824,6 +827,9 @@ fun MeetingDetailScreen(
     onCreateBrief: ((meetingId: String) -> Unit)? = null,
     onOpenPaywall: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger, com.craftflowtechnologies.meetingmind.core.billing.PaywallFeature?) -> Unit = { _, _ -> }
 ) {
+    // Locked means locked everywhere: a journal recording opened from anywhere asks for the journal lock.
+    val lockContext = androidx.compose.ui.platform.LocalContext.current
+    if (com.craftflowtechnologies.meetingmind.feature.personal.journal.journalItemLocked(viewModel.meetingId, { com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalKinds.ofMeeting(lockContext, viewModel.meetingId) }, onNavigateBack)) return
     val context = LocalContext.current
     val meeting by viewModel.meeting.collectAsState()
     val transcript by viewModel.transcript.collectAsState()

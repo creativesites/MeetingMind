@@ -828,8 +828,11 @@ class SearchRepository(
             )
         }
 
+        // Locked means locked everywhere: journal pages and their recordings stay out of search while the journal is locked.
+        val journalHidden = com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hiddenNow()
         // Rank by relevance score
-        results.sortedByDescending { it.relevanceScore }
+        results.filterNot { journalHidden && com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.isJournal(it.recordingType) }
+            .sortedByDescending { it.relevanceScore }
     }
 
     companion object {

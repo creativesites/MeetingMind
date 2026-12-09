@@ -294,8 +294,9 @@ fun FaithScreen(
                 Column {
                     com.craftflowtechnologies.meetingmind.core.ui.mm.SectionHeader("Photos, videos & voice", count = media.size)
                     val titles = remember(notes) { notes.associate { it.id to it.title.ifBlank { it.workflow.displayName } } }
+                    val kinds = remember(notes) { notes.associate { it.id to it.workflow.name } }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(media.take(24), key = { it.id }) { a -> FaithMediaCard(a, titles[a.noteId]) { onOpenNote(a.noteId) } }
+                        items(media.take(24), key = { it.id }) { a -> FaithMediaCard(a, titles[a.noteId], kinds[a.noteId]) { onOpenNote(a.noteId) } }
                     }
                 }
             }
@@ -514,7 +515,7 @@ private fun CollectionRow(id: String, name: String, viewModel: FaithViewModel, o
  * long, at a glance. Videos show a real frame; voice pulses gently while it plays.
  */
 @Composable
-private fun FaithMediaCard(a: com.craftflowtechnologies.meetingmind.core.model.Attachment, noteTitle: String?, onOpen: () -> Unit) {
+private fun FaithMediaCard(a: com.craftflowtechnologies.meetingmind.core.model.Attachment, noteTitle: String?, noteKind: String?, onOpen: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val playback by com.craftflowtechnologies.meetingmind.core.audio.PlaybackController.state.collectAsState()
     val playing = playback.recordingId == "media:${a.id}" && playback.phase == com.craftflowtechnologies.meetingmind.core.audio.PlaybackPhase.PLAYING
@@ -528,7 +529,7 @@ private fun FaithMediaCard(a: com.craftflowtechnologies.meetingmind.core.model.A
     Surface(onClick = {
         if (a.kind == AttachmentKind.AUDIO) {
             if (playing) com.craftflowtechnologies.meetingmind.core.audio.PlaybackController.pause()
-            else com.craftflowtechnologies.meetingmind.core.audio.PlaybackController.play(context, "media:${a.id}", noteTitle ?: kindLabel, File(a.path))
+            else com.craftflowtechnologies.meetingmind.core.audio.PlaybackController.play(context, "media:${a.id}", com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.mediaTitle(noteTitle ?: kindLabel, noteKind), File(a.path))
         } else onOpen()
     }, shape = RoundedCornerShape(18.dp), color = SurfaceBase, shadowElevation = 2.dp, modifier = Modifier.size(width = 148.dp, height = 196.dp)) {
         Box(Modifier.fillMaxSize()) {

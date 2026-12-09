@@ -426,7 +426,7 @@ object DeepSynthesisWorkspace {
         val db = MeetMindDatabase.getInstance(context)
         val notebook = db.notebookDao().getById(notebookId) ?: return@withContext null
         val notesInNotebook = db.noteDao().getActiveOnce()
-            .filter { it.notebookId == notebookId && it.plainText.isNotBlank() }
+            .filter { it.notebookId == notebookId && it.plainText.isNotBlank() && !com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hides(it.workflow) }
         if (notesInNotebook.isEmpty()) return@withContext null
         val meetingsByNote = db.noteDao().getMeetingsForNotes(notesInNotebook.map { it.id }).associateBy { it.noteId }
 
@@ -473,6 +473,7 @@ object DeepSynthesisWorkspace {
         val anchorTerms = extractTopKeywords("$anchorTitle ${anchorSource.snippet.take(1_200)}", max = 8).toSet()
         val candidates = db.noteDao().getActiveOnce()
             .filter { it.id != excludeNoteId && it.workflow != RecordingType.DEVOTIONAL.name }
+            .filterNot { com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hides(it.workflow) } // a locked journal lends nothing to a synthesis
         val scoredNotes = candidates.mapNotNull { n ->
             val text = n.plainText.trim()
             if (text.length < 30 && n.title.isBlank()) return@mapNotNull null

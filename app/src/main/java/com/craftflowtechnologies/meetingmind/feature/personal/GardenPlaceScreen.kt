@@ -151,6 +151,10 @@ fun GardenPlaceScreen(
     onHome: () -> Unit,
     onOpenPaywall: (PaywallTrigger, PaywallFeature?) -> Unit
 ) {
+    // The Living journal and Keepsakes show journal pages: behind the journal lock.
+    if (place == GardenPlace.JOURNAL || place == GardenPlace.KEEPSAKES) {
+        if (com.craftflowtechnologies.meetingmind.feature.personal.journal.journalItemLocked(place, { "JOURNAL" }, onBack)) return
+    }
     GardenTheme {
         GardenPlaceContent(
             place = place,

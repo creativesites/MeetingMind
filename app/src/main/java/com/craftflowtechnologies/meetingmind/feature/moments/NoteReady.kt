@@ -226,7 +226,7 @@ suspend fun onNoteProcessed(
             )
         )
     }
-    NoteReadyEvents.emit(NoteReadyEvent(meetingId, facts.title, facts.sermon, facts.sensitive, nowMs), firstEver)
+    NoteReadyEvents.emit(NoteReadyEvent(meetingId, com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.titleOutside(context, facts.title) { facts.type.name }, facts.sermon, facts.sensitive, nowMs), firstEver)
     return facts
 }
 
@@ -248,7 +248,7 @@ suspend fun postNoteReadyNotification(
     if (voiced) runCatching { store.record(com.craftflowtechnologies.meetingmind.core.companion.Moment.CompanionNotification, clock) }
     val r = context.resources
     val copy = com.craftflowtechnologies.meetingmind.core.notify.AppNotifications.NoteReadyCopy.of(
-        noteTitle = facts.title, sermon = facts.sermon, sensitive = facts.sensitive, onDevice = facts.onDevice, voiced = voiced,
+        noteTitle = com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.titleOutside(context, facts.title) { facts.type.name }, sermon = facts.sermon, sensitive = facts.sensitive, onDevice = facts.onDevice, voiced = voiced,
         ready = { r.getString(com.craftflowtechnologies.meetingmind.R.string.companion_moment_ready, it) },
         sermonReady = r.getString(com.craftflowtechnologies.meetingmind.R.string.companion_moment_sermon_ready),
         tapToOpen = r.getString(com.craftflowtechnologies.meetingmind.R.string.companion_moment_notify_text),

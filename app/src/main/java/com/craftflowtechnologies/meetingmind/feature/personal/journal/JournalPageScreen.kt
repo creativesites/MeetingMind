@@ -114,7 +114,7 @@ fun JournalPageHost(noteId: String, journal: JournalViewModel, onBack: () -> Uni
             val id = entry.audio?.meetingId ?: return@JournalPageScreen
             PlaybackController.ensureConnected(context)
             if (mine && playback.phase != PlaybackPhase.COMPLETED && playback.phase != PlaybackPhase.IDLE) PlaybackController.togglePlayPause()
-            else PlaybackController.play(context, id, entry.title, f)
+            else PlaybackController.play(context, id, com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.mediaTitle(entry.title, "JOURNAL"), f)
         },
         onMood = { journal.setMood(entry.id, it) },
         onSendTodo = { t -> journal.sendToTasks(entry.id, t); sent = sent + t },

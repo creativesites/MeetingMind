@@ -63,9 +63,11 @@ class PersonalViewModel(app: Application) : AndroidViewModel(app) {
     /** Everything that belongs to Personal, newest first: the source of the lights, the jar and Recent. */
     private val personalNotes = notes.observeNotesForWorkflows(PERSONAL_WORKFLOWS)
 
-    private val reflectionsAndIdeas = personalNotes.map { all ->
+    private val reflectionsAndIdeas = combine(personalNotes, com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hidden) { all, journalHidden ->
         val kept = all.filterNot { NoteContent.isDraft(it) }
-        Triple(kept.filter { it.workflow in REFLECTIONS }, kept.filter { it.workflow == RecordingType.IDEA }, kept.sortedByDescending { it.createdAt }.take(RECENT_COUNT))
+        // The lights only count; Recent shows titles, so journal pages leave it while the journal is locked.
+        val shown = com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.filter(kept, journalHidden) { it.workflow.name }
+        Triple(kept.filter { it.workflow in REFLECTIONS }, kept.filter { it.workflow == RecordingType.IDEA }, shown.sortedByDescending { it.createdAt }.take(RECENT_COUNT))
     }
 
     val state: StateFlow<PersonalUiState> = combine(

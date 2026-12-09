@@ -102,6 +102,8 @@ fun SkyHost(
     onOpenSetup: () -> Unit,
     vm: SkyViewModel = viewModel(factory = SkyViewModel.Factory)
 ) {
+    // Your sky is made of reflections: journal content, behind the journal lock.
+    if (com.craftflowtechnologies.meetingmind.feature.personal.journal.journalItemLocked("sky", { "REFLECTION" }, onBack)) return
     val state by vm.state.collectAsStateWithLifecycle()
     SkyScreen(
         state = state,

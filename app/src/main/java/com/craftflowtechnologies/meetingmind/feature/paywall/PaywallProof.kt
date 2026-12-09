@@ -35,7 +35,9 @@ object PaywallProof {
             recordings = meetings.size,
             promisesKept = promises,
             durationsMs = meetings.map { it.durationMs },
-            recent = meetings.takeLast(3).reversed().map { RecentRecording(it.title, it.createdAt, it.durationMs) }
+            // Only titles are hidden: a journal recording still counts, but its title stays in the locked journal.
+            recent = meetings.filterNot { com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hides(it.recordingType) }
+                .takeLast(3).reversed().map { RecentRecording(it.title, it.createdAt, it.durationMs) }
         )
     }
 

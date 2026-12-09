@@ -280,7 +280,7 @@ fun NotesScreen(
             when {
                 file == null -> onOpenNoteIn(item.id, NoteOpenView.TRANSCRIPT)
                 PlaybackController.state.value.recordingId == meetingId -> PlaybackController.togglePlayPause()
-                else -> PlaybackController.play(context, meetingId, item.note.title.ifBlank { "Untitled note" }, file)
+                else -> PlaybackController.play(context, meetingId, com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.mediaTitle(item.note.title.ifBlank { "Untitled note" }, item.note.workflow.name), file)
             }
         }
     }

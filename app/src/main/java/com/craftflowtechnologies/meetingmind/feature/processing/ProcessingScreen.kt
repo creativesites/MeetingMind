@@ -415,6 +415,9 @@ fun ProcessingScreen(
     onNavigateToModels: () -> Unit = {},
     onSeePlans: () -> Unit = {}
 ) {
+    // Locked means locked everywhere: a journal recording's progress asks for the journal lock.
+    val lockContext = androidx.compose.ui.platform.LocalContext.current
+    if (com.craftflowtechnologies.meetingmind.feature.personal.journal.journalItemLocked(meetingId, { com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalKinds.ofMeeting(lockContext, meetingId) }, onNavigateBack)) return
     val state by viewModel.uiState.collectAsState()
     var phase by remember(meetingId) { mutableStateOf(ProcessingScreenPhase.Checking) }
     var preflight by remember(meetingId) { mutableStateOf<com.craftflowtechnologies.meetingmind.core.usage.PreflightFacts?>(null) }

@@ -57,7 +57,10 @@ class MeetingProcessingWorker(
             ?: AsrModelResolver.recommended(null, language).id
         val llmModelId = inputData.getString(KEY_LLM_MODEL_ID)
         val expectedSpeakerCount = inputData.getInt(KEY_EXPECTED_SPEAKER_COUNT, -1).takeIf { it > 0 }
-        val recordingTitle = inputData.getString(KEY_RECORDING_TITLE) ?: "recording"
+        // Notifications stay on the lock screen: with the journal lock on, a journal recording is "A journal page" there.
+        val recordingTitle = com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.titleOutside(applicationContext, inputData.getString(KEY_RECORDING_TITLE) ?: "recording") {
+            com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase.getInstance(applicationContext).meetingDao().getMeetingById(meetingId)?.recordingType
+        }
         val cleanupMode = inputData.getString(KEY_CLEANUP_MODE)?.let {
             runCatching { com.craftflowtechnologies.meetingmind.core.model.TranscriptCleanupMode.valueOf(it) }.getOrNull()
         } ?: com.craftflowtechnologies.meetingmind.core.model.TranscriptCleanupMode.CONSERVATIVE

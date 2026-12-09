@@ -570,7 +570,8 @@ class NoteRepository(
      * similar wording). No model and no network: see [com.craftflowtechnologies.meetingmind.ai.notes.RelatedNotes].
      */
     suspend fun relatedNotes(noteId: String, limit: Int = 8): List<Pair<Note, com.craftflowtechnologies.meetingmind.ai.notes.RelatedNote>> = withContext(Dispatchers.IO) {
-        val notes = noteDao.getAll().filter { it.archivedAt == null }.map { it.toDomain() }
+        val journalHidden = com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hiddenNow()
+        val notes = noteDao.getAll().filter { it.archivedAt == null && (it.id == noteId || !(journalHidden && com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.isJournal(it.workflow))) }.map { it.toDomain() }
         val tags = noteDao.getAllNoteTags().groupBy({ it.noteId }, { it.name })
         val refs = scriptureDao.getAll().groupBy { it.noteId }
         val links = noteDao.getAllLinks()
@@ -670,8 +671,9 @@ class NoteRepository(
             .sortedByDescending { it.count }
     }.flowOn(Dispatchers.IO)
 
-    fun observeFaithMedia(): Flow<List<Attachment>> =
-        attachmentDao.observeForWorkflows(com.craftflowtechnologies.meetingmind.core.model.Workflows.faith.map { it.name })
+    /** Faith's photos and files; [withoutJournal] leaves out those on reflections and gratitude (the journal lock). */
+    fun observeFaithMedia(withoutJournal: Boolean = false): Flow<List<Attachment>> =
+        attachmentDao.observeForWorkflows(com.craftflowtechnologies.meetingmind.core.model.Workflows.faith.map { it.name }.filterNot { withoutJournal && com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.isJournal(it) })
             .map { list -> list.map { it.toDomain() } }.flowOn(Dispatchers.IO)
 
     // ---------------------------------------------------------------- notebooks

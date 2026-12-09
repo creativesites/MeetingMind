@@ -143,7 +143,9 @@ class NoteEditorViewModel(application: Application, val noteId: String) : Androi
 
     val notebooks: StateFlow<List<Notebook>> = notes.observeNotebooks().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val backlinks: StateFlow<List<Note>> = notes.observeBacklinks(noteId).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val backlinks: StateFlow<List<Note>> = notes.observeBacklinks(noteId)
+        .let { f -> with(com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility) { f.withoutJournalWhenLocked { it.workflow.name } } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     // Null until the database has answered, so the moment never plans on the empty first frame.
     private val recordingCards = database.noteDao().observeMeetingsForNote(noteId)
@@ -1358,7 +1360,7 @@ class NoteEditorViewModel(application: Application, val noteId: String) : Androi
 
     suspend fun linkableNotes(query: String): List<Note> {
         val all = if (query.isBlank()) notes.observeNotes().first().take(50) else notes.searchNotes(query)
-        return all.filter { it.id != noteId }
+        return com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.filter(all.filter { it.id != noteId }) { it.workflow.name }
     }
 
     private fun insert(newBlocks: List<NoteBlock>) {

@@ -391,7 +391,7 @@ fun NoteEditorScreen(
             when {
                 video != null -> if (!com.craftflowtechnologies.meetingmind.core.youtube.YouTubeSource.open(context, video, null)) onOpenRecording(card.meetingId, null)
                 playback.isActiveFor(card) -> PlaybackController.togglePlayPause()
-                path != null -> PlaybackController.play(context, card.meetingId, card.title, File(path))
+                path != null -> PlaybackController.play(context, card.meetingId, com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.mediaTitle(card.title, note?.workflow?.name), File(path))
                 else -> onOpenRecording(card.meetingId, null)
             }
         }
@@ -403,7 +403,7 @@ fun NoteEditorScreen(
             val path = card.audioPath
             when {
                 video != null -> if (!com.craftflowtechnologies.meetingmind.core.youtube.YouTubeSource.open(context, video, ms)) onOpenRecording(card.meetingId, ms)
-                path != null -> PlaybackController.playAt(context, card.meetingId, card.title, File(path), ms)
+                path != null -> PlaybackController.playAt(context, card.meetingId, com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.mediaTitle(card.title, note?.workflow?.name), File(path), ms)
                 else -> onOpenRecording(card.meetingId, ms)
             }
         }
@@ -1029,7 +1029,7 @@ fun NoteEditorScreen(
                                 onOpenAttachment = ::openAttachment,
                                 onOpenRecording = onOpenRecording,
                                 onOpenNote = onOpenNote,
-                                onPlay = { card -> card.audioPath?.let { PlaybackController.play(context, card.meetingId, card.title, File(it)) } },
+                                onPlay = { card -> card.audioPath?.let { PlaybackController.play(context, card.meetingId, com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.mediaTitle(card.title, note?.workflow?.name), File(it)) } },
                                 onOpenScripture = { verseSheetFor = it },
                                 onReportAi = reportAi
                             )

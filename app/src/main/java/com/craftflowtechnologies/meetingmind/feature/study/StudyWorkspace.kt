@@ -175,6 +175,9 @@ fun StudyWorkspaceScreen(
     onOpenNote: (String) -> Unit,
     onOpenRecording: (String, Long?) -> Unit
 ) {
+    // Locked means locked everywhere: studying a journal page asks for the journal lock.
+    val lockContext = androidx.compose.ui.platform.LocalContext.current
+    if (com.craftflowtechnologies.meetingmind.feature.personal.journal.journalItemLocked(noteId, { com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalKinds.ofNote(lockContext, noteId) }, onNavigateBack)) return
     LaunchedEffect(noteId, meetingId, initialRef) {
         vm.noteId = noteId
         meetingId?.let { vm.openSermon(it) }

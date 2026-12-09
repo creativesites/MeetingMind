@@ -36,6 +36,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -105,6 +107,8 @@ class FaithViewModel(application: Application) : AndroidViewModel(application) {
 
     val faithNotes: StateFlow<List<Note>> = notes.observeNotesForWorkflows(Workflows.faith)
         .map { list -> list.sortedByDescending { it.eventDate ?: it.createdAt } }
+        // Reflections and gratitude are journal pages: they leave Faith while the journal is locked.
+        .let { f -> with(com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility) { f.withoutJournalWhenLocked { it.workflow.name } } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val openRequests: StateFlow<List<Note>> = faithNotes
@@ -137,7 +141,9 @@ class FaithViewModel(application: Application) : AndroidViewModel(application) {
     val allScripture: StateFlow<List<ScriptureRef>> = notes.observeAllScriptureRefs()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val media: StateFlow<List<Attachment>> = notes.observeFaithMedia()
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val media: StateFlow<List<Attachment>> = com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hidden.distinctUntilChanged()
+        .flatMapLatest { hide -> notes.observeFaithMedia(withoutJournal = hide) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _votd = MutableStateFlow<VerseOfTheDay?>(null)

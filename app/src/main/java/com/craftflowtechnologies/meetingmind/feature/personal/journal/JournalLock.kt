@@ -126,6 +126,10 @@ object JournalLock {
         }
     }
 
+    /** Tests only: behave as if the app's screens had (or had not) started the lock. */
+    @androidx.annotation.VisibleForTesting
+    internal fun startedForTest(on: Boolean) { startedState.value = on }
+
     internal fun opened() { showingState.value = open.updateAndGet { it + 1 } > 0 }
     internal fun closed() { showingState.value = open.updateAndGet { (it - 1).coerceAtLeast(0) } > 0 }
 
@@ -370,4 +374,24 @@ fun rememberJournalLockSwitch(): JournalLockSwitch {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     return remember(context) { JournalLockSwitch(context, context.findActivity(), scope) }
+}
+
+/**
+ * Something opened by id from outside the journal (a recording, a note, a study session) that may be journal
+ * content. Call at the top of the screen and return when it says true: while the journal lock is locked, it
+ * draws nothing until [kind] says what the item is, then the lock screen for journal content. With the lock off
+ * or unlocked it draws nothing and returns false at once.
+ */
+@Composable
+fun journalItemLocked(key: Any?, kind: suspend () -> String?, onBack: () -> Unit): Boolean {
+    val hidden by JournalLock.hidesJournal.collectAsState()
+    if (!hidden) return false
+    var loaded by remember(key) { mutableStateOf(false) }
+    var known by remember(key) { mutableStateOf<String?>(null) }
+    LaunchedEffect(key) { known = runCatching { kind() }.getOrNull(); loaded = true }
+    return when {
+        !loaded -> { Box(Modifier.fillMaxSize().background(MM.colors.background)); true }
+        JournalVisibility.isJournal(known) -> { JournalLockGate(onBack = onBack) {}; true }
+        else -> false
+    }
 }

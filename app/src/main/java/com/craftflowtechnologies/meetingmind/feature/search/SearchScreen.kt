@@ -242,6 +242,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         runCatching { database.searchDao().notes(fts, 6) }.getOrDefault(emptyList()).forEach { hit ->
             val note = database.noteDao().getById(hit.id) ?: return@forEach
             if (note.isPrivate) return@forEach
+            if (com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hides(note.workflow)) return@forEach // the journal is locked
             val excerpt = terms.firstNotNullOfOrNull { SearchRepository.snippetAround(note.plainText, it, 700) } ?: note.plainText.take(700)
             out += com.craftflowtechnologies.meetingmind.ai.assistant.AskSource(
                 0, com.craftflowtechnologies.meetingmind.ai.assistant.SourceKind.NOTE, note.title.ifBlank { "Untitled note" }, excerpt,
@@ -251,6 +252,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         runCatching { database.searchDao().segments(fts, 8) }.getOrDefault(emptyList()).forEach { hit ->
             val seg = database.transcriptDao().getSegmentById(hit.id) ?: return@forEach
             val type = runCatching { com.craftflowtechnologies.meetingmind.core.model.RecordingType.valueOf(hit.recordingType) }.getOrNull()
+            if (com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hides(type)) return@forEach // the journal is locked
             out += com.craftflowtechnologies.meetingmind.ai.assistant.AskSource(
                 0, com.craftflowtechnologies.meetingmind.ai.assistant.SourceKind.RECORDING, "${hit.meetingTitle} at ${Formatters.formatDurationHms(hit.startMs)}",
                 listOfNotNull(hit.speakerName?.let { "$it:" }, seg.cleanedText ?: seg.text).joinToString(" "),

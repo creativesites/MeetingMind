@@ -593,13 +593,15 @@ object AutopilotWorkspace {
 
     suspend fun gatherLatestSession(context: Context): AutopilotContext? = withContext(Dispatchers.IO) {
         val db = MeetMindDatabase.getInstance(context)
+        // "Latest" skips the journal while it is locked.
         val latestMeeting = db.meetingDao().getMeetingsWithStatus(MeetingStatus.READY.name)
+            .filterNot { com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hides(it.recordingType) }
             .maxByOrNull { it.updatedAt }
         if (latestMeeting != null) {
             return@withContext gatherForMeeting(context, latestMeeting.id)
         }
         val latestNote = db.noteDao().getActiveOnce()
-            .firstOrNull { it.plainText.isNotBlank() && it.workflow != RecordingType.DEVOTIONAL.name }
+            .firstOrNull { it.plainText.isNotBlank() && it.workflow != RecordingType.DEVOTIONAL.name && !com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hides(it.workflow) }
         latestNote?.let { gatherForNote(context, it.id) }
     }
 

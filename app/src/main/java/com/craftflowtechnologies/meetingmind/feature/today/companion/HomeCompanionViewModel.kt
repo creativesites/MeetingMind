@@ -84,11 +84,12 @@ class HomeCompanionViewModel(application: Application) : AndroidViewModel(applic
         val ready = runCatching { db.meetingDao().getMeetingsWithStatus(MeetingStatus.READY.name) }.getOrDefault(emptyList())
             .filter { now - it.updatedAt in 0..HomeNudges.READY_FOR_MS }
             .sortedByDescending { it.updatedAt }
+            .filterNot { JV.hides(it.recordingType) } // locked means locked everywhere: no journal titles on Home
             .firstOrNull { runCatching { ledger.peekTicket(it.id, now) }.getOrNull() != null }
 
         val jobs = runCatching { db.processingJobDao().getUnfinishedJobs() }.getOrDefault(emptyList())
         val recent = runCatching { db.noteDao().observeRecent(60).first() }.getOrDefault(emptyList())
-        val last = recent.firstOrNull()
+        val last = JV.filter(recent) { it.workflow }.firstOrNull()
         val earliest = runCatching { db.noteDao().earliestNoteDate() }.getOrNull()
         val devotionalReads = runCatching { db.noteDao().observeByWorkflows(listOf(DEVOTIONAL)).first() }.getOrDefault(emptyList())
             .mapNotNull { n -> runCatching { org.json.JSONObject(n.metadataJson).optString(DevotionalNotes.META_OPENED).toLongOrNull() }.getOrNull() }
@@ -97,7 +98,10 @@ class HomeCompanionViewModel(application: Application) : AndroidViewModel(applic
             today = today,
             isNew = recordings == 0 && written == 0,
             readyMeeting = ready?.let { NudgeItem(it.id, it.title, it.noteId) },
-            processing = jobs.maxByOrNull { it.startedAt }?.let { NudgeItem(it.meetingId, it.meetingTitle) },
+            processing = jobs.maxByOrNull { it.startedAt }?.let { j ->
+                val journal = JV.hiddenNow() && JV.isJournal(runCatching { db.meetingDao().getMeetingById(j.meetingId)?.recordingType }.getOrNull())
+                NudgeItem(j.meetingId, if (journal) "A journal page" else j.meetingTitle)
+            },
             processingCount = jobs.size,
             lastNote = last?.let { NudgeItem(it.id, it.title.ifBlank { "your last note" }) },
             daysSinceLastNote = last?.let { today - clock.dayOf(it.updatedAt) } ?: 0,
@@ -111,6 +115,7 @@ class HomeCompanionViewModel(application: Application) : AndroidViewModel(applic
     }
 
     private companion object {
+        val JV = com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility
         const val TAG = "HomeCompanion"
         val DEVOTIONAL = com.craftflowtechnologies.meetingmind.core.model.RecordingType.DEVOTIONAL.name
     }

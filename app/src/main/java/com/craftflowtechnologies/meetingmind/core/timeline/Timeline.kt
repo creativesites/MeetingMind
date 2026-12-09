@@ -219,7 +219,8 @@ class TimelineRepository(
 ) {
     suspend fun between(from: Long, to: Long, layers: Set<TimelineLayer>, includeCalendar: Boolean): List<TimelineItem> = withContext(Dispatchers.IO) {
         val noteDao = database.noteDao()
-        val notes = noteDao.getNotesBetween(from, to).map { it.toDomain() }
+        // Locked means locked everywhere: journal pages leave the calendar while the journal is locked.
+        val notes = com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.filter(noteDao.getNotesBetween(from, to).map { it.toDomain() }) { it.workflow.name }
         val answered = if (TimelineLayer.FAITH in layers) noteDao.getAnsweredBetween(from, to).map { it.toDomain() } else emptyList()
         val ids = (notes + answered).map { it.id }.distinct()
         val meetings = if (ids.isEmpty()) emptyList() else ids.chunked(500).flatMap { noteDao.getMeetingsForNotes(it) }
@@ -236,7 +237,7 @@ class TimelineRepository(
     /** Notes from this date in earlier years. */
     suspend fun onThisDay(day: Long): List<TimelineItem> = withContext(Dispatchers.IO) {
         val md = java.text.SimpleDateFormat("MM-dd", java.util.Locale.US).format(java.util.Date(day))
-        val notes = database.noteDao().getOnThisDay(md, TimelineDays.startOfDay(day)).map { it.toDomain() }
+        val notes = com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.filter(database.noteDao().getOnThisDay(md, TimelineDays.startOfDay(day)).map { it.toDomain() }) { it.workflow.name }
         val covers = coversFor(notes)
         notes.map { n ->
             val years = Calendar.getInstance().apply { timeInMillis = day }.get(Calendar.YEAR) - Calendar.getInstance().apply { timeInMillis = n.eventDate ?: n.createdAt }.get(Calendar.YEAR)

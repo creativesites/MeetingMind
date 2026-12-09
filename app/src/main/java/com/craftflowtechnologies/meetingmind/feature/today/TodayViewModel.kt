@@ -123,6 +123,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
     /** The latest notes, newest first, for the Everyday home's "Recent notes". */
     val recentNotes: StateFlow<List<Note>> = database.noteDao().observeRecent(RECENT_NOTES_LIMIT)
         .map { list -> list.map { it.toDomain() } }
+        .let { f -> with(com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility) { f.withoutJournalWhenLocked { it.workflow.name } } }
         .catch { emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -226,6 +227,8 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         // Reload when notes, recordings or settings change.
         viewModelScope.launch {
             combine(database.noteDao().observeActive(), database.meetingDao().getAllMeetings(), layers, view, _focus) { _, _, _, _, _ -> Unit }
+                // The journal lock locking or unlocking changes what the calendar may show.
+                .let { f -> combine(f, com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hidden) { _, _ -> Unit } }
                 .debounce(250)
                 // A database error (corrupt or closed file) must not take the app down; Today just stops refreshing.
                 .catch { e -> android.util.Log.w("TodayViewModel", "Today's sources stopped", e) }
@@ -233,7 +236,7 @@ class TodayViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             // Stories follow who the app is for, and today's devotional.
-            combine(identity, devotional) { i, d -> i.spaces to d?.note?.id }.distinctUntilChanged().debounce(400).collect { loadStories() }
+            combine(identity, devotional, com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hidden) { i, d, h -> Triple(i.spaces, d?.note?.id, h) }.distinctUntilChanged().debounce(400).collect { loadStories() }
         }
     }
 
