@@ -11,22 +11,28 @@ These rules apply to every agent working in this repository, human or AI. Keep t
 
 ## Git
 
-- Designated branch: `claude/meetingmind-mvp-planning-7dgowm`. Work there, commit there, push there.
-- Other branches holding work: `ccr-5dc13c30-a5eqgv` (companion, Read to Me, moments), `ccr-4fc36d78-nhc3lx` (Circles), `ccr-e1f66026-rff3e0` (onboarding and billing; not yet compiled, build only when asked). Merge them in; do not rebase them.
+- Work, commit and push on the branch your session was assigned (cloud sessions name it at start). No branch named: ask. Older branches and what they hold: `agents/history/`.
 - Merge, never rebase, on any shared branch. Never force-push, except to the `apk-downloads` publish branch (see `agents/DEV_BUILDS.md`).
 - Before pushing: `git fetch`, then confirm the remote is an ancestor of HEAD, then `git push -u`.
 - Commit messages: one focused message, a body where it helps, and only the `Claude-Session` trailer. No model names, no `Co-Authored-By` lines naming a model.
 - Do not open pull requests unless asked.
-- Worktrees: `git worktree add -b wt-<task> /home/user/mm-<task> <base>`. Copy `local.properties` into each. Remove when merged.
+- Worktrees and delegation: the `delegate` skill. Commit and push steps: the `ship` skill.
 
 ## Work discipline
 
-- **Local Gradle runs are allowed** (founder decision, 2026-11-16; replaces the 2026-11-02 remote-only rule). Compile and run the tests that match your change before you commit. Run long suites in the background. Only one session runs Gradle at a time (8 GB Mac). Today that is the Learning session; other sessions ask it to run builds and tests (see `agents/TESTING.md`).
+- **Gradle runs locally** (founder decision, 2026-11-16) through `tools/gradle/gw.sh` (the `android-test` skill): one Gradle at a time per machine, memory-safe flags, a short summary instead of the full log. On the founder's 8 GB Mac only one session builds; others ask it (see `agents/TESTING.md`).
 - **A real device is available:** the founder's Samsung Galaxy S20+ (SM-G985F), over wireless debugging (`adb`), on request: install builds, run the app, record the screen, read logs. See `agents/TESTING.md`. Never wipe its data or uninstall without asking.
-- Read `agents/TESTING.md` before running tests. It lists the gotchas that already cost us time.
 - Run the tests that match your change first. Run the full suite before the APK, not for every small change.
 - Never weaken or delete a test to get green. Fix the cause, or report it.
 - Before deleting, overwriting or publishing anything, look at it first.
+
+## Context discipline (keeps sessions fast and cheap)
+
+- Load detail only when needed: skills in `.claude/skills/` (procedures), path rules in `.claude/rules/` (load when you touch matching files), docs in `docs/` (index: `docs/README.md`).
+- Never read a whole large file: `agents/history/`, `docs/AI_ARCHITECTURE.md`, `docs/PLAN_*`, and Kotlin files over 1,000 lines. Grep for the symbol, then read that range.
+- Never print a full Gradle log or test XML; the wrapper summarises them.
+- Hand broad searches and bulk edits to sub-agents; keep their reports short.
+- Keep this file and `agents/STATUS.md` short: replace facts, do not append second versions.
 
 ## Product rules that must not be broken
 

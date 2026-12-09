@@ -7,7 +7,10 @@
 | `BACKEND.md` | Firebase, the Circles Worker, rules, secrets, deploy steps | Whoever changes the backend |
 | `DEV_BUILDS.md` | How to build and publish a dev APK | Whoever changes the build |
 | `PLAY_STORE.md` | How to build and upload the Play bundle | Whoever changes the release |
-| `TESTING.md` | Test commands, known gotchas, device checks | Anyone who finds a new gotcha |
+| `TESTING.md` | Test commands, the test phone, device checks | Anyone who changes how we test |
+| `history/` | Frozen logs (the old status log). Search, never read whole | Nobody; add a new file when STATUS is pruned |
+
+Procedures live in `.claude/skills/`, file-type rules in `.claude/rules/` (test gotchas: `.claude/rules/tests.md`).
 
 Keep each file short. Replace out-of-date facts rather than adding a second version of them.
 

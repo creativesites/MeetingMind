@@ -1,0 +1,18 @@
+// Init script for cloud sessions, where Maven Central often answers 429.
+// Puts Google's Central mirror first, for Gradle and for Robolectric's jar downloads.
+// Used by tools/gradle/gw.sh when CLAUDE_CODE_REMOTE=true. Not needed on the founder's Mac.
+def mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+settingsEvaluated { s ->
+  [s.pluginManagement.repositories, s.dependencyResolutionManagement.repositories].each { repos ->
+    repos.removeIf { it instanceof MavenArtifactRepository && it.url.toString().contains("repo.maven.apache.org") }
+    def m = repos.maven { url = uri(mirror); name = "CentralMirror" }
+    repos.remove(m)
+    repos.addFirst(m)
+  }
+}
+allprojects {
+  tasks.withType(Test).configureEach {
+    systemProperty 'robolectric.dependency.repo.url', mirror
+    systemProperty 'robolectric.dependency.repo.id', 'CentralMirror'
+  }
+}
