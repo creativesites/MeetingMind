@@ -76,25 +76,90 @@ object CirclesNotifier {
         show(context, data, title, body)
     }
 
-    fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Circles", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Circles digests and general updates."
-                }
-            )
-        }
-        if (manager.getNotificationChannel(CHANNEL_HIGH_ID) == null) {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_HIGH_ID, "Circle Posts & Activity", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "New posts, testimonies, prayer requests, comments, and chat messages in your circles."
-                }
-            )
+    /** Circles' Android channels, one per kind of update, so people can tune them in the phone's settings too. */
+    const val CHANNEL_CHAT_ID = "circles_chat"
+    const val CHANNEL_MENTIONS_ID = "circles_mentions"
+    const val CHANNEL_IMPORTANT_ID = "circles_important"
+    private const val GROUP_ID = "circles_group"
+
+    /** One channel as the phone sees it. [blocked] means the person turned it off in Android settings. */
+    data class ChannelInfo(val id: String, val name: String, val blocked: Boolean)
+
+    /** Which channel a push uses: the Worker's category when it sent one, else by kind (older Workers). */
+    fun channelFor(data: Map<String, String?>): String = when (data["cat"]) {
+        "messages" -> CHANNEL_CHAT_ID
+        "mentions", "replies" -> CHANNEL_MENTIONS_ID
+        "posts", "comments" -> CHANNEL_HIGH_ID
+        "prayer" -> CHANNEL_ID
+        "important" -> CHANNEL_IMPORTANT_ID
+        else -> when (PushKind.from(data["kind"])) {
+            PushKind.Digest, PushKind.Answered -> CHANNEL_ID
+            PushKind.Chat, PushKind.Poll, PushKind.Celebration, PushKind.Chain -> CHANNEL_CHAT_ID
+            PushKind.Pending, PushKind.Approved, PushKind.Rejected -> CHANNEL_IMPORTANT_ID
+            else -> CHANNEL_HIGH_ID
         }
     }
 
+    /**
+     * The tag a notification is shown under. The Worker sends the same tag to Android (`android.notification.tag`),
+     * so a push the system showed and one the app showed replace each other, and reading clears them.
+     */
+    fun tagFor(data: Map<String, String?>): String {
+        data["tag"]?.takeIf { TAG.matches(it) }?.let { return it }
+        val circle = data["circleId"] ?: "all"
+        return when (PushKind.from(data["kind"])) {
+            PushKind.Chat, PushKind.Poll, PushKind.Celebration -> "chat_$circle"
+            PushKind.Post, PushKind.Comment -> data["postId"]?.let { "post_$it" } ?: "circle_$circle"
+            else -> "${data["kind"] ?: "circles"}_$circle"
+        }
+    }
+    private val TAG = Regex("^[A-Za-z0-9_-]{1,64}$")
+
+    private val CHANNELS = listOf(
+        Triple(CHANNEL_CHAT_ID, "Circle chat", "New messages in your circles' chats. Bursts are grouped into one."),
+        Triple(CHANNEL_MENTIONS_ID, "Mentions and replies", "When someone mentions you, replies to you, or comments on your post."),
+        Triple(CHANNEL_HIGH_ID, "Circle posts", "New posts, testimonies, prayer requests and comments in your circles."),
+        Triple(CHANNEL_ID, "Prayer updates", "Answered prayers and the daily prayer summary."),
+        Triple(CHANNEL_IMPORTANT_ID, "Circle announcements", "Announcements, and anything waiting for your approval.")
+    )
+
+    fun ensureChannel(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        runCatching { manager.createNotificationChannelGroup(android.app.NotificationChannelGroup(GROUP_ID, "Circles")) }
+        // Creating a channel that exists only updates its name and description: the person's own choices (sound,
+        // importance, off) always stay. Ids never change, so no duplicate channels appear.
+        for ((id, name, about) in CHANNELS) {
+            val importance = when (id) {
+                CHANNEL_ID, CHANNEL_CHAT_ID -> NotificationManager.IMPORTANCE_DEFAULT
+                else -> NotificationManager.IMPORTANCE_HIGH
+            }
+            val existing = manager.getNotificationChannel(id)
+            val ch = NotificationChannel(id, name, existing?.importance?.takeIf { it != NotificationManager.IMPORTANCE_UNSPECIFIED } ?: importance).apply {
+                description = about
+                if (existing?.group == null) group = GROUP_ID
+            }
+            runCatching { manager.createNotificationChannel(ch) }
+        }
+    }
+
+    /** Circles' channels and whether each is turned off in Android settings. Empty before Android 8. */
+    fun channels(context: Context): List<ChannelInfo> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return emptyList()
+        ensureChannel(context)
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return emptyList()
+        val groupBlocked = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            runCatching { manager.getNotificationChannelGroup(GROUP_ID)?.isBlocked == true }.getOrDefault(false)
+        return CHANNELS.map { (id, name, _) ->
+            val ch = manager.getNotificationChannel(id)
+            ChannelInfo(id, name, groupBlocked || ch?.importance == NotificationManager.IMPORTANCE_NONE)
+        }
+    }
+
+    /** The channel a category's pushes arrive on. */
+    fun channelForCat(cat: NotifyCat): String = channelFor(mapOf("cat" to cat.wire))
+
+    /** True when the app may post at all: the permission (Android 13+) and the app-wide switch. */
     fun canPost(context: Context): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -108,38 +173,99 @@ object CirclesNotifier {
         val target = PushRouting.fromData(data) ?: return
         ensureChannel(context)
         val kind = PushKind.from(data["kind"])
-        val channelId = if (kind == PushKind.Digest) CHANNEL_ID else CHANNEL_HIGH_ID
+        val channelId = channelFor(data)
         val (fallbackTitle, fallbackBody) = PushRouting.fallbackText(kind)
+        // Explicit intent to our own activity, immutable: nothing else can redirect or change where a tap goes.
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(PushRouting.uri(target)), context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val id = PushRouting.notificationId(data)
-        val pending = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val tag = tagFor(data)
+        val pending = PendingIntent.getActivity(context, tag.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val resolvedTitle = title?.takeIf { it.isNotBlank() } ?: fallbackTitle
         val resolvedBody = body?.takeIf { it.isNotBlank() } ?: fallbackBody
         val groupKey = "circles_" + (data["circleId"] ?: "all")
+        val high = channelId != CHANNEL_ID && channelId != CHANNEL_CHAT_ID
         val n = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_zuri_glyph)
             .setContentTitle(resolvedTitle)
             .setContentText(resolvedBody)
             .setStyle(NotificationCompat.BigTextStyle().bigText(resolvedBody))
-            .setPriority(if (kind == PushKind.Digest) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
+            .setPriority(if (high) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(if (channelId == CHANNEL_CHAT_ID || channelId == CHANNEL_MENTIONS_ID) NotificationCompat.CATEGORY_MESSAGE else NotificationCompat.CATEGORY_SOCIAL)
             .setContentIntent(pending)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
             .setGroup(groupKey)
-            .build()
-        val summary = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_zuri_glyph)
-            .setContentTitle(resolvedTitle)
-            .setContentText(resolvedBody)
-            .setStyle(NotificationCompat.InboxStyle().setSummaryText("Circle activity"))
-            .setGroup(groupKey)
-            .setGroupSummary(true)
-            .setAutoCancel(true)
             .build()
         runCatching {
             val nm = NotificationManagerCompat.from(context)
-            nm.notify(id, n)
-            nm.notify(groupKey.hashCode(), summary)
+            // Id 0 with the tag: the same key Firebase uses when the system shows a tagged push.
+            nm.notify(tag, 0, n)
+            // A summary only once this circle has more than one notification, so a single one stays a single one.
+            val others = activeTags(context).count { it.second == groupKey && it.first != tag }
+            if (others >= 1) {
+                val summary = NotificationCompat.Builder(context, channelId)
+                    .setSmallIcon(R.drawable.ic_zuri_glyph)
+                    .setContentTitle(resolvedTitle)
+                    .setContentText("New activity")
+                    .setStyle(NotificationCompat.InboxStyle().setSummaryText(resolvedTitle))
+                    .setGroup(groupKey)
+                    .setGroupSummary(true)
+                    .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+                    .setAutoCancel(true)
+                    .build()
+                nm.notify(groupKey, SUMMARY_ID, summary)
+            }
+        }
+    }
+    private const val SUMMARY_ID = 1
+
+    /** (tag, group) of our notifications on screen now. */
+    private fun activeTags(context: Context): List<Pair<String?, String?>> {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return emptyList()
+        return runCatching { nm.activeNotifications.map { it.tag to it.notification.group } }.getOrDefault(emptyList())
+    }
+
+    /** Clears notifications whose tag passes [match], and the circle's summary when nothing else of it is left. */
+    private fun cancelWhere(context: Context, circleId: String, match: (String) -> Boolean) {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        runCatching {
+            val active = nm.activeNotifications
+            active.filter { it.tag != null && match(it.tag) }.forEach { nm.cancel(it.tag, it.id) }
+            val groupKey = "circles_$circleId"
+            val left = nm.activeNotifications.count { it.notification.group == groupKey && it.id != SUMMARY_ID }
+            if (left == 0) nm.cancel(groupKey, SUMMARY_ID)
+        }
+    }
+
+    /** The chat has been read: its message notification and any mention or reply notifications go. */
+    fun cancelChat(context: Context, circleId: String) =
+        cancelWhere(context, circleId) { it == "chat_$circleId" || it.startsWith("mention_${circleId}_") }
+
+    /** These posts have been seen: their notifications (new post, comments) go. */
+    fun cancelPosts(context: Context, circleId: String, postIds: Collection<String>) {
+        if (postIds.isEmpty()) return
+        val tags = postIds.map { "post_$it" }.toSet()
+        cancelWhere(context, circleId) { it in tags }
+    }
+
+    /** I left or was removed: nothing about this circle should stay on screen. */
+    fun cancelCircle(context: Context, circleId: String) {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        runCatching {
+            nm.activeNotifications.filter {
+                it.notification.group == "circles_$circleId" || it.tag == "chat_$circleId" || it.tag?.startsWith("mention_${circleId}_") == true ||
+                    it.notification.extras?.getString("circleId") == circleId
+            }.forEach { nm.cancel(it.tag, it.id) }
+        }
+    }
+
+    /** Everything from Circles, for sign-out. */
+    fun cancelAll(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        val ours = CHANNELS.map { it.first }.toSet()
+        runCatching {
+            nm.activeNotifications.filter { Build.VERSION.SDK_INT < Build.VERSION_CODES.O || it.notification.channelId in ours }
+                .forEach { nm.cancel(it.tag, it.id) }
         }
     }
 }

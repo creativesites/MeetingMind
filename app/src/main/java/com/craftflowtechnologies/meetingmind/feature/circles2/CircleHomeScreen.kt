@@ -1,5 +1,8 @@
 package com.craftflowtechnologies.meetingmind.feature.circles2
 
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.produceState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,6 +93,15 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
     val repo = remember { Circles2.repository(context) }
     val home: CircleHomeViewModel = viewModel(key = "circle_home_$circleId", factory = CircleHomeViewModel.Factory(circleId, repo))
     val chat: ChatViewModel = viewModel(key = "circle_chat_$circleId", factory = ChatViewModel.Factory(circleId, repo))
+    // Notification settings live on my account (shared by every circle), so one view model serves them all.
+    val notifyVm: NotifySettingsViewModel = viewModel(key = "circles_notify", factory = NotifySettingsViewModel.Factory(repo))
+    val notifyState by notifyVm.state.collectAsState()
+    var showAllNotify by remember { mutableStateOf(false) }
+    var showTray by remember { mutableStateOf(false) }
+    var shareSource by remember { mutableStateOf<ShareSource?>(null) }
+    val setCircleMuted: (Boolean) -> Unit = { muted ->
+        notifyVm.setCircle(circleId, if (muted) com.craftflowtechnologies.meetingmind.core.circles2.CircleNotifyMode.Muted else com.craftflowtechnologies.meetingmind.core.circles2.CircleNotifyMode.All)
+    }
     val state by home.state.collectAsStateWithLifecycle()
     val chatState by chat.state.collectAsStateWithLifecycle()
     val draft by chat.draft.collectAsStateWithLifecycle()
@@ -186,9 +198,14 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
             else -> CircleTab.Home
         }
         t.postId?.let(home::openThread)
+        // A mention or reply opens the chat at that message; plain chat pushes open at the first unread one.
+        t.messageId?.let { targetChatMessageId = it }
         com.craftflowtechnologies.meetingmind.core.circles2.CircleDeepLinks.consumeTarget()
     }
-    LaunchedEffect(tab, chatState.messages.size) { if (tab == CircleTab.Chat) chat.markRead() }
+    // Read state follows what is on screen (ChatTab reports it); reading the chat clears its notification.
+    LaunchedEffect(tab, chatState.unread) {
+        if (tab == CircleTab.Chat && chatState.unread == 0) com.craftflowtechnologies.meetingmind.core.circles2.CirclesNotifier.cancelChat(context, circleId)
+    }
     DisposableEffect(circleId, tab) {
         com.craftflowtechnologies.meetingmind.core.circles2.CirclesNotifier.activeCircleId = circleId
         com.craftflowtechnologies.meetingmind.core.circles2.CirclesNotifier.activeDestination = when (tab) {
@@ -210,11 +227,12 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
         CircleSettingsContent(
             coverBusy = coverUi.busy, coverNote = coverUi.note,
             circle = circle, me = state.me, onBack = { showSettings = false },
-            onSave = home::saveSettings, onCover = home::setCover, onMute = home::setMuted, onLeave = { home.leave { CircleRhythm.clear(context, circleId); onBack() } },
+            onSave = home::saveSettings, onCover = home::setCover, onMute = setCircleMuted, onLeave = { home.leave { CircleRhythm.clear(context, circleId); com.craftflowtechnologies.meetingmind.core.circles2.CirclesNotifier.cancelCircle(context, circleId); onBack() } },
             account = accountState, onLink = account::link, onSwitch = account::switchAccount, onDismissConflict = account::dismissConflict
         )
     } else {
         val feed = FeedActions(
+            onPostsSeen = { ids -> com.craftflowtechnologies.meetingmind.core.circles2.CirclesNotifier.cancelPosts(context, circleId, home.onPostsSeen(ids)) },
             onNewPost = { showTypes = true },
             onPray = home::pray, onReact = { p, k -> home.react(p, k) },
             onOpenThread = { home.openThread(it.id) },
@@ -248,7 +266,7 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
             onReplaceDecision = home::replaceDecision
         )
         val chatActions = ChatActions(
-            onDraft = chat::setDraft, onSend = chat::send, onReply = chat::startReply, onCancelReply = chat::cancelReply,
+            onDraft = chat::setDraft, onSeen = chat::onSeen, onSend = chat::send, onReply = chat::startReply, onCancelReply = chat::cancelReply,
             onEdit = chat::startEdit, onCancelEdit = chat::cancelEdit, onDelete = chat::delete, onReport = { reportingMessage = it },
             reactionsFor = chat::reactionsFor, onToggleReaction = chat::toggleReaction,
             pollFor = chat::pollFor, onVote = chat::vote, onClosePoll = chat::closePoll,
@@ -282,8 +300,8 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
             savedDraft = savedDraft,
             targetChatMessageId = targetChatMessageId,
             onScrollHandled = { targetChatMessageId = null },
-            // The dock's ＋ opens the composer straight away; the type follows the words (D6).
-            onCompose = if (state.me != null) ({ home.openComposer(PostType.Note) }) else null,
+            // The dock's ＋ opens the share tray: write a post, or share something from the app this circle takes.
+            onCompose = if (state.me != null) ({ showTray = true }) else null,
             homeNav = HomeNav(
                 onOpenUpdates = { f -> updatesFilter = f; tab = CircleTab.Updates },
                 onOpenPeople = { tab = CircleTab.People },
@@ -321,6 +339,7 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
     val threadPost = thread?.let { t -> state.posts.firstOrNull { it.post.id == t.postId }?.post }
     if (thread != null) ThreadSheet(
         post = threadPost,
+        postGone = threadPost == null && !state.loading && state.circle != null,
         thread = thread,
         myUid = state.myUid,
         isAdmin = state.canModerate,
@@ -440,8 +459,28 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
     }
     if (showRhythm && circle != null) CircleRhythmSheet(
         circleId = circle.id, name = circle.name, isWork = circle.isWork, muted = state.me?.muted == true,
-        onMute = home::setMuted, onDismiss = { showRhythm = false }
+        onMute = setCircleMuted, onDismiss = { showRhythm = false },
+        notifyContent = {
+            CircleNotifyBody(
+                circle.name, notifyState.prefs.forCircle(circle.id, state.me?.muted == true), notifyState.prefs, notifyState.saving,
+                onOpenAll = { showRhythm = false; showAllNotify = true }, error = notifyState.error, onRetry = notifyVm::retry, standalone = false
+            ) { mode, cats -> notifyVm.setCircle(circle.id, mode, cats) }
+        }
     )
+    if (showTray) circle?.let { c ->
+        ShareTraySheet(c, onDismiss = { showTray = false }, onWrite = { home.openComposer(PostType.Note) }, onShare = { shareSource = it })
+    }
+    shareSource?.let { src ->
+        ShareToCirclesSheet(
+            source = src, preselectCircleId = circleId,
+            onDismiss = { shareSource = null },
+            onNavigateCreateCircle = {},
+            onShared = { where -> scope.launch { snackbar.showSnackbar("Shared with $where") } }
+        )
+    }
+    if (showAllNotify) CirclesNotificationSettingsDialog(notifyVm, circles = listOfNotNull(circle), onDismiss = { showAllNotify = false })
+    // A mute made with an older version is carried into the new settings once.
+    LaunchedEffect(state.me?.muted, notifyState.loading) { notifyVm.adoptLegacyMute(circleId, state.me?.muted == true) }
     if (showMedia && circle != null) {
         val allMedia = remember(state.posts) { state.posts.flatMap { it.post.attachments } }
         SharedMediaSheet(circle.id, allMedia, onDismiss = { showMedia = false })
@@ -539,6 +578,8 @@ fun CircleHomeContent(
             runCatching { context.startActivity(intent) }
         }
     }
+    // The Home scene folds as the page scrolls up and opens again at the top (reduced motion: the same, it follows the finger).
+    val fold = rememberHeaderFold(HEADER_TALL - HEADER_FOLDED)
     Box(Modifier.fillMaxSize().background(MM.colors.background)) {
         // Edge to edge: the top and the sides clear the status bar and cutouts here; the bottom is cleared by the dock
         // (or, while it steps aside for the keyboard, by the content itself), so nothing sits under 3-button navigation.
@@ -560,13 +601,34 @@ fun CircleHomeContent(
                     com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
                 }
             }
-            if (circle != null && !state.gone) {
-                // The circle's cover, edge to edge under the status bar: tall on Home, a strip on the other tabs.
+            if (circle != null && !state.gone && tab == CircleTab.Home) {
+                // The circle's scene, edge to edge under the status bar, on Home only.
                 CircleCoverHeader(
                     circle = circle, subtitle = circleSubtitle(circle, state.isAdmin),
-                    tall = tab == CircleTab.Home, onBack = onBack, onSearch = onSearch,
+                    fold = fold.fraction, onBack = onBack, onSearch = onSearch,
                     onInvite = if (canInvite) onInvite else null, menu = menu
                 )
+            } else if (circle != null && !state.gone) {
+                // Updates, Chat and People get a slim header: the room for reading and typing matters more there.
+                CirclesTopBar(
+                    title = circle.name,
+                    subtitle = when (tab) {
+                        CircleTab.Chat -> if (circle.memberCount == 1) "Chat · 1 member" else "Chat · ${circle.memberCount} members"
+                        CircleTab.Updates -> "Updates"
+                        else -> "People"
+                    },
+                    onBack = onBack,
+                    leading = {
+                        CircleCoverImage(
+                            circle.coverPath, circle.template, circle.space, circle.id,
+                            Modifier.size(36.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)), contentDescription = null, thumb = true
+                        )
+                    },
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                ) {
+                    CirclesHeaderAction(Icons.Rounded.Search, "Search in circle", onSearch)
+                    menu(MM.colors.ink)
+                }
             } else {
                 CirclesTopBar(
                     title = circle?.name ?: "Circle", onBack = onBack,
@@ -607,12 +669,14 @@ fun CircleHomeContent(
                     // While the keyboard is up the dock steps aside, so the page itself clears the navigation bar and the keyboard.
                     val pageInsets = if (showDock) Modifier else Modifier.navigationBarsPadding().imePadding()
                     when (tab) {
-                        CircleTab.Home -> CircleHomeTab(state, now, feed, homeNav, Modifier.weight(1f).then(pageInsets))
+                        CircleTab.Home -> androidx.compose.runtime.CompositionLocalProvider(LocalCircleId provides (circle?.id ?: ""), LocalCircleName provides (circle?.name ?: "")) {
+                            CircleHomeTab(state, now, feed, homeNav, Modifier.weight(1f).nestedScroll(fold.connection).then(pageInsets))
+                        }
                         CircleTab.Updates -> FeedTab(
                             state, now, feed, Modifier.weight(1f).then(pageInsets), savedDraft = savedDraft,
                             homeSections = false, filterRequest = updatesFilter, onFilterConsumed = onFilterConsumed
                         )
-                        CircleTab.Chat -> ChatTab(
+                        CircleTab.Chat -> androidx.compose.runtime.CompositionLocalProvider(LocalCircleName provides (circle?.name ?: "")) { ChatTab(
                             state = chat,
                             draft = draft,
                             now = now,
@@ -622,13 +686,14 @@ fun CircleHomeContent(
                             space = circle?.settings?.space ?: "faith",
                             scrollToMessageId = targetChatMessageId,
                             onScrollHandled = onScrollHandled
-                        )
+                        ) }
                         CircleTab.People -> MembersTab(state, members, Modifier.weight(1f).then(pageInsets))
                     }
                     if (showDock) CircleDock(
                         tab = tab,
                         isWork = circle.isWork,
                         chatUnread = if (tab == CircleTab.Chat) 0 else chat.unread,
+                        updatesUnread = if (tab == CircleTab.Updates) 0 else state.unreadFeedCount,
                         onTab = onTab,
                         onCompose = onCompose
                     )
@@ -803,20 +868,22 @@ private fun CircleMenuItem(icon: androidx.compose.ui.graphics.vector.ImageVector
 
 /**
  * The circle's cover as its header: the cover image when one is set, otherwise the painted field.
- * Glass buttons ride on it, and the name and kind sit at its foot. [tall] on Home;
- * a shorter strip on Updates, Chat and People so the page keeps its room.
+ * Glass buttons ride on it, and the name and kind sit at its foot. Home only: it folds to a bar as the page
+ * scrolls up and opens again at the top. Updates, Chat and People use the slim top bar instead.
  */
 @Composable
 private fun CircleCoverHeader(
     circle: com.craftflowtechnologies.meetingmind.core.circles2.Circle,
     subtitle: String,
-    tall: Boolean,
+    /** 0 open, 1 folded to a bar. */
+    fold: Float,
     onBack: () -> Unit,
     onSearch: () -> Unit,
     onInvite: (() -> Unit)?,
     menu: @Composable (tint: Color) -> Unit
 ) {
-    val height by androidx.compose.animation.core.animateDpAsState(if (tall) 236.dp else 150.dp, MM.motion.standard(), label = "cover")
+    val height = HEADER_TALL - (HEADER_TALL - HEADER_FOLDED) * fold
+    val tall = fold < 0.5f
     val white = com.craftflowtechnologies.meetingmind.ui.theme.FixedWhite
     Box(Modifier.fillMaxWidth().height(height + WindowInsets.statusBars.asPaddingValues().calculateTopPadding())) {
         CircleCoverImage(circle.coverPath, circle.template, circle.space, circle.id, Modifier.matchParentSize(), contentDescription = null)
@@ -840,10 +907,10 @@ private fun CircleCoverHeader(
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 14.dp)) {
             Text(
                 circle.name, color = white, fontFamily = com.craftflowtechnologies.meetingmind.ui.theme.OutfitFamily, fontWeight = FontWeight.SemiBold,
-                fontSize = if (tall) 28.sp else 22.sp, lineHeight = if (tall) 32.sp else 26.sp, maxLines = if (tall) 2 else 1,
+                fontSize = (28f - 8f * fold).sp, lineHeight = (32f - 8f * fold).sp, maxLines = if (tall) 2 else 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }
             )
-            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (fold < 0.95f) Row(Modifier.padding(top = 4.dp).graphicsLayer { alpha = 1f - fold }, verticalAlignment = Alignment.CenterVertically) {
                 Text(subtitle, style = MM.type.caption, color = white.copy(alpha = 0.92f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -858,4 +925,42 @@ private fun CoverGlass(content: @Composable () -> Unit) {
             .border(1.dp, com.craftflowtechnologies.meetingmind.ui.theme.CircleCoverColors.GlassLine, CircleShape),
         contentAlignment = Alignment.Center
     ) { content() }
+}
+
+private val HEADER_TALL = 236.dp
+private val HEADER_FOLDED = 112.dp
+
+/** How far the Home scene has folded, driven by the page's own scrolling. */
+@Stable
+internal class HeaderFold(private val rangePx: Float) {
+    var offsetPx by androidx.compose.runtime.mutableFloatStateOf(0f)
+        private set
+    val fraction: Float get() = if (rangePx <= 0f) 0f else (offsetPx / rangePx).coerceIn(0f, 1f)
+
+    /** Folds before the list scrolls up; opens only once the list is back at its top. */
+    val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+            val dy = available.y
+            if (dy >= 0f) return androidx.compose.ui.geometry.Offset.Zero
+            val next = (offsetPx - dy).coerceIn(0f, rangePx)
+            val used = next - offsetPx
+            offsetPx = next
+            return androidx.compose.ui.geometry.Offset(0f, -used)
+        }
+
+        override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+            val dy = available.y
+            if (dy <= 0f) return androidx.compose.ui.geometry.Offset.Zero
+            val next = (offsetPx - dy).coerceIn(0f, rangePx)
+            val used = offsetPx - next
+            offsetPx = next
+            return androidx.compose.ui.geometry.Offset(0f, used)
+        }
+    }
+}
+
+@Composable
+internal fun rememberHeaderFold(range: androidx.compose.ui.unit.Dp): HeaderFold {
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { range.toPx() }
+    return remember(px) { HeaderFold(px) }
 }

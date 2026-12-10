@@ -25,6 +25,7 @@ import com.craftflowtechnologies.meetingmind.core.circles2.MediaAttachment
 import com.craftflowtechnologies.meetingmind.core.circles2.MediaKind
 import com.craftflowtechnologies.meetingmind.core.circles2.InviteCodes
 import com.craftflowtechnologies.meetingmind.core.circles2.Member
+import com.craftflowtechnologies.meetingmind.core.circles2.ReadState
 import com.craftflowtechnologies.meetingmind.core.circles2.PendingPost
 import com.craftflowtechnologies.meetingmind.core.circles2.Post
 import com.craftflowtechnologies.meetingmind.core.circles2.PostMeta
@@ -170,6 +171,9 @@ class CircleHomeViewModel(val circleId: String, private val repo: CirclesReposit
     }
 
     private val habitInfo = MutableStateFlow(loadHabitInfo())
+    /** Posts seen on screen in this session, before the server's feedSeen catches up. */
+    private val seenHere = MutableStateFlow<Set<String>>(emptySet())
+    private var feedWriteJob: kotlinx.coroutines.Job? = null
 
     private fun refreshHabits() {
         habitInfo.value = loadHabitInfo()
@@ -197,7 +201,7 @@ class CircleHomeViewModel(val circleId: String, private val repo: CirclesReposit
     private val extras: Flow<Extras> = combine(eventsState, adminData) { e, a -> Extras(e.valueOr(emptyList()), a) }
 
     private val rawUserData: Flow<RawUser> = combine(myUid, prayed, mine, sentPending, myReactions) { u, p, m, s, r -> RawUser(u, p, m, s, r) }
-    private val userData: Flow<UserData> = combine(rawUserData, habitInfo) { r, h -> UserData(r, h) }
+    private val userData: Flow<UserData> = combine(rawUserData, habitInfo, seenHere) { r, h, seen -> UserData(r, h, seen) }
 
     val state: StateFlow<CircleHomeUiState> = combine(
         circleState, membersState, postsState, extras, userData
@@ -218,12 +222,17 @@ class CircleHomeViewModel(val circleId: String, private val repo: CirclesReposit
             )
         }
         val now = repo.clock()
-        val lastVisit = habit.lastVisit
+        val meNow = members.firstOrNull { it.uid == r.uid }
+        // New posts: after my feed cursor (kept on the server, so every device agrees) and not opened yet. With no
+        // cursor at all, only the last day counts, so a first visit isn't a wall of "new".
+        val cursor = ReadState.feedCursor(meNow, habit.lastVisit)
+        val lastVisit = cursor
+        val seen = meNow?.feedSeen.orEmpty() + q.seen
         val unreadCount = when {
             feedPosts.isEmpty() -> 0
-            lastVisit > 0L -> feedPosts.count { !it.mine && it.post.createdAt > lastVisit }
+            cursor > 0L -> ReadState.unreadPosts(feedPosts.map { it.post }, r.uid, r.mine, cursor, seen).size
             feedPosts.count { it.post.createdAt >= now - 86_400_000L } >= 2 ->
-                feedPosts.count { !it.mine && it.post.createdAt >= now - 86_400_000L }
+                ReadState.unreadPosts(feedPosts.map { it.post }, r.uid, r.mine, now - 86_400_000L, seen).size
             else -> 0
         }
         CircleHomeUiState(
@@ -250,7 +259,7 @@ class CircleHomeViewModel(val circleId: String, private val repo: CirclesReposit
 
     private data class RawUser(val uid: String?, val prayed: Set<String>, val mine: Set<String>, val pending: Int, val reactions: Map<String, ReactionKind>)
     private data class HabitInfo(val savedIds: Set<String>, val lastVisit: Long, val streakDays: Int, val checkedInToday: Boolean, val promptDismissedToday: Boolean)
-    private data class UserData(val raw: RawUser, val habit: HabitInfo)
+    private data class UserData(val raw: RawUser, val habit: HabitInfo, val seen: Set<String>)
     private data class AdminData(val pending: List<PendingPost>, val requests: List<JoinRequest>)
     private data class Extras(val events: List<CircleEvent>, val admin: AdminData)
 
@@ -320,7 +329,7 @@ class CircleHomeViewModel(val circleId: String, private val repo: CirclesReposit
 
     fun resumeSavedDraft() {
         val existingDraft = repo.store.composerDraft(circleId)?.takeIf { it.hasContent() } ?: return
-        val type = PostType.entries.firstOrNull { it.wire == existingDraft.typeWire } ?: PostType.Note
+        val type = PostType.entries.firstOrNull { it.pickable && it.wire == existingDraft.typeWire } ?: PostType.Note
         composer.value = ComposerState(
             type = type,
             body = existingDraft.body,
@@ -461,9 +470,42 @@ class CircleHomeViewModel(val circleId: String, private val repo: CirclesReposit
         say(if (added) "Saved for later" else "Removed from saved")
     }
 
+    /** "Mark all as read" for Updates: every post up to the newest counts as seen, here and on my other devices. */
     fun markCatchUpSeen() {
         repo.store.setLastFeedVisit(circleId, repo.clock())
         refreshHabits()
+        val newest = state.value.posts.maxOfOrNull { it.post.createdAt } ?: return
+        writeFeed(newest, emptyList())
+    }
+
+    /**
+     * Posts that were on screen (or opened). The feed cursor moves past posts only once everything before them was
+     * seen; a post seen out of order waits in feedSeen. Returns the ids that were new to me, so their notifications
+     * can be cleared.
+     */
+    fun onPostsSeen(ids: Collection<String>): List<String> {
+        val st = state.value
+        val me = st.me
+        val already = me?.feedSeen.orEmpty().toSet() + seenHere.value
+        val fresh = ids.filter { it !in already }
+        if (fresh.isEmpty()) return emptyList()
+        seenHere.value = seenHere.value + fresh
+        val cursor = ReadState.feedCursor(me, repo.store.lastFeedVisit(circleId))
+        val (next, keep) = ReadState.advanceFeed(st.posts.map { it.post }, cursor, already, fresh, st.posts.filter { it.mine }.map { it.post.id }.toSet(), st.myUid)
+        if (next > repo.store.lastFeedVisit(circleId)) { repo.store.setLastFeedVisit(circleId, next); refreshHabits() }
+        writeFeed(next, keep)
+        return fresh
+    }
+
+    private fun writeFeed(cursor: Long, seen: List<String>) {
+        feedWriteJob?.cancel()
+        feedWriteJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(700L)
+            val uid = myUid.value ?: repo.uid().okOrNull ?: return@launch
+            val server = state.value.me?.readFeedAt ?: 0L
+            // The cursor only moves forward (the rules insist); the seen list is replaced as a whole.
+            repo.data.setReadCursors(circleId, uid, feedAt = cursor.takeIf { it > server }, feedSeen = seen)
+        }
     }
 
     fun dismissTodayPrompt() {
@@ -607,6 +649,8 @@ class CircleHomeViewModel(val circleId: String, private val repo: CirclesReposit
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun openThread(postId: String) {
+        // Opening a post counts as seeing it (and only it).
+        onPostsSeen(listOf(postId))
         openThreadId.value = postId
         commentDraft.value = repo.store.commentDraft(circleId, postId)
     }

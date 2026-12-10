@@ -24,6 +24,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 import com.craftflowtechnologies.meetingmind.core.circles2.fold
 
@@ -72,6 +75,14 @@ internal fun spaceLabel(space: String): String = when (space.lowercase()) {
 class CirclesListViewModel(private val repo: CirclesRepository) : ViewModel() {
     val list: StateFlow<CirclesListState> = repo.circles()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), if (repo.isConfigured) CirclesListState.Loading else CirclesListState.NotConnected)
+
+    /** What's new in each circle, live. Empty until the list has loaded. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val unread: StateFlow<Map<String, com.craftflowtechnologies.meetingmind.core.circles2.CircleUnread>> = list
+        .map { (it as? CirclesListState.Ready)?.circles?.map { c -> c.id }.orEmpty() }
+        .distinctUntilChanged()
+        .flatMapLatest { ids -> repo.unreadAll(ids) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _join = MutableStateFlow(JoinUiState(name = repo.displayName))
     val join: StateFlow<JoinUiState> = _join

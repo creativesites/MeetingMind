@@ -25,7 +25,7 @@ object CirclesParsing {
         val sp = str(m, "space") ?: fallbackSpace ?: if (fallbackTemplate in setOf("project_team", "client_engagement", "exec_board", "department", "custom_work")) "work" else "faith"
         val isWork = sp.equals("work", ignoreCase = true)
         val defaultReactions = if (isWork) listOf(ReactionKind.Ack, ReactionKind.Approved, ReactionKind.Priority, ReactionKind.Reviewing, ReactionKind.Win) else listOf(ReactionKind.Praying, ReactionKind.Amen, ReactionKind.Heart, ReactionKind.Celebrate)
-        val types = strings(m["allowedTypes"]).mapNotNull { PostType.from(it) }.ifEmpty { CircleTemplate.byId(fallbackTemplate).types }
+        val types = strings(m["allowedTypes"]).mapNotNull { PostType.from(it)?.takeIf { t -> t.pickable } }.ifEmpty { CircleTemplate.byId(fallbackTemplate).types }
         val reactions = strings(m["reactions"]).mapNotNull { ReactionKind.from(it) }.ifEmpty { defaultReactions }
         return CircleSettings(
             allowedTypes = types,
@@ -55,7 +55,9 @@ object CirclesParsing {
         Member(
             uid, str(d, "displayName")?.ifBlank { null } ?: "Member", Role.from(str(d, "role")), d["muted"] == true, millis(d["joinedAt"]),
             str(d, "title")?.ifBlank { null }, millis(d["lastReadAt"]), (d["avatarVersion"] as? Number)?.toLong(),
-            external = d["external"] == true
+            external = d["external"] == true,
+            readChatAt = millis(d["readChatAt"]), readFeedAt = millis(d["readFeedAt"]),
+            feedSeen = (d["feedSeen"] as? List<*>).orEmpty().filterIsInstance<String>().take(ReadState.MAX_SEEN)
         )
 
     private fun counts(m: Map<String, Any?>): PostCounts {
@@ -92,7 +94,8 @@ object CirclesParsing {
             checklist = checklist,
             decisionStatus = DecisionStatus.from(str(m, "decisionStatus")),
             replacesPostId = str(m, "replacesPostId")?.ifBlank { null },
-            replacedByPostId = str(m, "replacedByPostId")?.ifBlank { null }
+            replacedByPostId = str(m, "replacedByPostId")?.ifBlank { null },
+            share = ShareInfo.from(map(m["share"]))
         )
         return if (meta.isEmpty) null else meta
     }

@@ -1,6 +1,8 @@
 package com.craftflowtechnologies.meetingmind.core.circles2
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /** What the composer on the Chat tab sends. Time and author come from the server rules, not from here. */
 sealed interface MessageDraft {
@@ -52,4 +54,23 @@ interface CirclesData {
     suspend fun setTyping(circleId: String, uid: String, name: String, typing: Boolean): CirclesResult<Unit>
     /** Records when I last read this chat. Read receipts come from it. */
     suspend fun markRead(circleId: String, uid: String): CirclesResult<Unit>
+
+    // ---------- notifications and unread ----------
+    /** My Circles notification settings, live (users/{uid}.notify). Defaults until the person changes something. */
+    fun observeNotifyPrefs(uid: String): Flow<DataState<NotifyPrefs>> = flowOf(DataState.Ready(NotifyPrefs.DEFAULT))
+    /** My own member document in a circle: my read cursors. Null value once I'm no longer a member. */
+    fun observeMe(circleId: String, uid: String): Flow<DataState<Member?>> =
+        observeMembers(circleId).map { st -> when (st) { is DataState.Ready -> DataState.Ready(st.value.firstOrNull { it.uid == uid }, st.fromCache); is DataState.Failed -> st; else -> DataState.Loading } }
+    /** The newest [limit] posts, newest first; for unread counts on the Circles list. */
+    fun observeRecentPosts(circleId: String, limit: Int): Flow<DataState<List<Post>>> =
+        observePosts(circleId).map { st -> if (st is DataState.Ready) DataState.Ready(st.value.take(limit), st.fromCache) else st }
+    /**
+     * Moves my chat cursor to [chatAt] (and, with [receipt], my read receipt to now) and/or my feed cursor to
+     * [feedAt] with [feedSeen]. Cursors only move forward; the rules refuse anything else.
+     */
+    suspend fun setReadCursors(circleId: String, uid: String, chatAt: Long? = null, receipt: Boolean = false, feedAt: Long? = null, feedSeen: List<String>? = null): CirclesResult<Unit> =
+        if (receipt) markRead(circleId, uid) else CirclesResult.Ok(Unit)
+    /** Like [sendMessage], and returns the new message's id when the store can tell it (for mention pushes). */
+    suspend fun sendMessageWithId(circleId: String, uid: String, name: String, draft: MessageDraft): CirclesResult<String?> =
+        sendMessage(circleId, uid, name, draft).map { null }
 }

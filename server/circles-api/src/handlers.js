@@ -3,7 +3,8 @@ import { ApiError } from "./errors.js";
 import { FirestoreError, w } from "./firestore.js";
 import { hmacHex } from "./crypto.js";
 import { parseServiceAccount } from "./google.js";
-import { pushToUsers } from "./fcm.js";
+import { deliver, circleMembers } from "./deliver.js";
+import { applyGlobalPatch, applyCirclePatch, forgetCircle, normalizePrefs } from "./notify.js";
 import { hit, check, record } from "./ratelimit.js";
 import { createUploadTicket, sendMessage, deleteMedia, checkPostAttachments, checkCover, avatarField, removeAvatar } from "./media.js";
 import { registerDevice } from "./devices.js";
@@ -11,7 +12,7 @@ import { ensureSteward } from "./stewards.js";
 import {
   LIMITS, RATE, REACTIONS, POST_TYPES, TEMPLATES, validId, cleanText, cleanVerseRef, normalizeSettings,
   generateCode, extractCodes, CHAT, shapePoll, shapeCelebration, clampInvite, joinDecision, canInvite, isAdmin, canModerate, shapePost, publishFromPending, assertNoAuthorLeak,
-  cleanTitle, cleanEvent, RSVP_STATES, DECISION_STATUSES, cleanBringList, isWorkCircle,
+  cleanTitle, cleanEvent, RSVP_STATES, DECISION_STATUSES, cleanBringList, isWorkCircle, SHARE_KINDS_BY_SPACE,
 } from "./logic.js";
 
 const C = (id) => `circles/${id}`;
@@ -46,29 +47,38 @@ async function requireAuthor(ctx, circleId, postId) {
   if (!a || a.data.authorUid !== ctx.uid) throw new ApiError(403, "forbidden", "Only the author can do that.");
   return a.data;
 }
-const maxPush = (ctx) => Math.max(0, parseInt(ctx.env.NOTIFY_MAX || "30", 10) || 30);
-
-async function notifyMembers(ctx, circleId, excludeUid, message) {
-  const ms = await ctx.db.query({ parent: C(circleId), collection: "members", where: [["muted", "==", false]], limit: LIMITS.membersPerCircle });
-  const uids = ms.map((m) => m.id).filter((u) => u !== excludeUid);
-  return pushToUsers({ db: ctx.db, fcm: ctx.fcm, uids, message, max: maxPush(ctx) });
+/**
+ * Pushes to every member but [excludeUid], each checked against their own settings first. [cat] is the category;
+ * [relations] (uid -> category) lifts some people to mentions or replies. [thread] groups bursts per person.
+ */
+async function notifyMembers(ctx, circleId, excludeUid, message, { cat = "posts", relations = null, thread = null, tag = null, groupRelations = false } = {}) {
+  const members = await circleMembers(ctx.db, circleId, excludeUid);
+  return deliver({
+    db: ctx.db, fcm: ctx.fcm, kv: ctx.kv, env: ctx.env, circleId, title: message.title, nowMs: ctx.now.getTime(),
+    recipients: members.map((m) => {
+      const rel = relations?.get(m.uid);
+      return { uid: m.uid, legacyMuted: m.legacyMuted, cat: rel || cat, thread: rel && !groupRelations ? null : thread };
+    }),
+    build: (c, waiting, uid) => (typeof message.build === "function" ? message.build(c, waiting, uid) : { body: message.body, data: message.data, tag: tag || message.tag || null }),
+  });
 }
+/** Owners and admins only, as "important". */
 async function notifyAdmins(ctx, circleId, message) {
   const ms = await ctx.db.query({ parent: C(circleId), collection: "members", where: [["role", "in", ["owner", "admin"]]], limit: 50 });
-  return pushToUsers({ db: ctx.db, fcm: ctx.fcm, uids: ms.map((m) => m.id), message, max: maxPush(ctx) });
+  return notifyUsers(ctx, circleId, ms.map((m) => m.id), "important", message);
 }
-async function shouldSendThrottledPush(kv, key, nowMs, cooldownMs = 20_000) {
-  if (!kv) return true;
-  try {
-    const last = parseInt((await kv.get(key)) || "0", 10) || 0;
-    if (last > 0 && nowMs - last < cooldownMs) return false;
-    await kv.put(key, String(nowMs), { expirationTtl: 60 });
-    return true;
-  } catch {
-    return true;
-  }
+/** Named people in a circle (still members), all in one category. */
+async function notifyUsers(ctx, circleId, uids, cat, message) {
+  const want = new Set(uids);
+  const members = (await circleMembers(ctx.db, circleId, null)).filter((m) => want.has(m.uid));
+  return deliver({
+    db: ctx.db, fcm: ctx.fcm, kv: ctx.kv, env: ctx.env, circleId, title: message.title, nowMs: ctx.now.getTime(),
+    recipients: members.map((m) => ({ uid: m.uid, legacyMuted: m.legacyMuted, cat })),
+    build: () => ({ body: message.body, data: message.data, tag: message.tag || null }),
+  });
 }
 
+const SHARE_LABEL = { devotional: "a devotional", prayer: "a prayer request", plan: "a reading plan", verse: "a verse", meeting: "a meeting", cards: "practice cards", lesson: "a lesson", note: "a note" };
 function postNotificationBody(post) {
   if (post.anonymous) return "Someone shared a prayer request";
   const who = post.authorName || "Someone";
@@ -85,6 +95,7 @@ function postNotificationBody(post) {
     case "brief": return `${who} shared a brief`;
     case "standup": return `${who} posted an update`;
     case "blocker": return `${who} flagged a blocker`;
+    case "shared": return `${who} shared ${SHARE_LABEL[post.meta?.share?.kind] || "something"}`;
     default: return `${who} shared something new`;
   }
 }
@@ -93,6 +104,8 @@ const postMsg = (circleName, post, id, circleId) => ({
   title: circleName,
   body: postNotificationBody(post),
   data: { kind: "post", circleId, postId: id },
+  // One notification per post: its comments replace it, and the app clears it once the post has been seen.
+  tag: `post_${id}`,
 });
 
 // ---------- circles ----------
@@ -588,8 +601,11 @@ async function removeFromCircle(ctx, circleId, targetUid, authorize) {
     if (!target) throw notFound("That member");
     authorize(actor.data.role, target.data.role, circle.data);
     const meta = await tx.get(`userMeta/${targetUid}`);
+    const user = await tx.get(`users/${targetUid}`);
     const left = circle.data.memberCount - 1;
+    const prefs = user?.data.notify?.circles?.[circleId] ? [w.update(`users/${targetUid}`, { notify: forgetCircle(user.data.notify, circleId) })] : [];
     return [
+      ...prefs,
       w.del(`${C(circleId)}/members/${targetUid}`),
       w.update(C(circleId), left <= 0 ? { memberCount: 0, closed: true } : { memberCount: left }),
       userMetaWrite(targetUid, { circleCount: Math.max(0, (meta?.data.circleCount || 1) - 1), circleIds: (meta?.data.circleIds || []).filter((x) => x !== circleId) }),
@@ -633,7 +649,13 @@ async function setMute(ctx) {
   const id = str(ctx.body, "circleId");
   if (typeof ctx.body.muted !== "boolean") throw new ApiError(400, "bad_request", "muted must be true or false");
   await load(ctx, id);
-  await ctx.db.commit([w.update(`${C(id)}/members/${ctx.uid}`, { muted: ctx.body.muted })]);
+  await ctx.db.runTx(async (tx) => {
+    const cur = (await tx.get(`users/${ctx.uid}`))?.data.notify;
+    return [
+      w.update(`${C(id)}/members/${ctx.uid}`, { muted: ctx.body.muted }),
+      w.update(`users/${ctx.uid}`, { notify: applyCirclePatch(cur, id, { mode: ctx.body.muted ? "muted" : "all" }) }, { mustExist: false }),
+    ];
+  });
   return {};
 }
 
@@ -675,8 +697,16 @@ async function createPost(ctx) {
     if (old.type !== "decision") throw bad("bad_request", "Only a decision can be replaced.");
     if (old.meta?.decisionStatus === "replaced") throw new ApiError(409, "already_replaced", "That decision was already replaced.");
   }
+  if (post.meta?.share) {
+    const space = circle.space || circle.settings?.space || (isWorkCircle(circle) ? "work" : "faith");
+    const allowed = SHARE_KINDS_BY_SPACE[space] || SHARE_KINDS_BY_SPACE.faith;
+    if (!allowed.includes(post.meta.share.kind)) throw new ApiError(403, "type_not_allowed", "This kind of circle doesn't take that.");
+  }
   await hit(ctx.kv, `rl:createPost:${ctx.uid}`, RATE.createPost);
-  const attachments = await checkPostAttachments(ctx, circleId, b.attachments);
+  const attachments = await checkPostAttachments(ctx, circleId, b.attachments, { shared: b.type === "shared" });
+  const shareFiles = attachments.filter((a) => a.kind === "share").length;
+  if (b.type === "shared" ? shareFiles !== 1 : shareFiles !== 0) throw bad("bad_request", b.type === "shared" ? "A shared post carries exactly one shared file." : "Only shared posts carry a shared file.");
+  if (attachments.filter((a) => a.kind === "voice").length > (b.type === "shared" ? 1 : 0)) throw bad("bad_request", "Only a shared post can carry one recording.");
   const id = newId();
   let doc = post;
   if (pending) { doc = { ...post }; delete doc.authorUid; delete doc.authorName; }
@@ -700,7 +730,7 @@ async function createPost(ctx) {
   await ctx.db.commit(writes);
   ctx.defer(pending
     ? notifyAdmins(ctx, circleId, { title: circle.name, body: "A prayer request is waiting for approval", data: { kind: "pending", circleId } })
-    : notifyMembers(ctx, circleId, ctx.uid, postMsg(circle.name, post, id, circleId)));
+    : notifyMembers(ctx, circleId, ctx.uid, postMsg(circle.name, post, id, circleId), { cat: post.type === "announcement" ? "important" : "posts" }));
   return { postId: id, status: pending ? "pending" : "published" };
 }
 
@@ -719,10 +749,10 @@ async function decide(ctx, approve) {
     return [w.create(`${C(circleId)}/posts/${postId}`, published), w.del(`${C(circleId)}/pending/${postId}`)];
   });
   ctx.defer((async () => {
-    await pushToUsers({ db: ctx.db, fcm: ctx.fcm, uids: [authorUid], max: 5, message: approve
+    await notifyUsers(ctx, circleId, [authorUid], "important", approve
       ? { title: circle.name, body: "Your prayer request was shared with the circle", data: { kind: "approved", circleId, postId } }
-      : { title: circle.name, body: "Your prayer request wasn't shared this time", data: { kind: "rejected", circleId } } });
-    if (approve) await notifyMembers(ctx, circleId, authorUid, postMsg(circle.name, published, postId, circleId));
+      : { title: circle.name, body: "Your prayer request wasn't shared this time", data: { kind: "rejected", circleId } });
+    if (approve) await notifyMembers(ctx, circleId, authorUid, postMsg(circle.name, published, postId, circleId), { cat: "posts" });
   })());
   return {};
 }
@@ -766,8 +796,8 @@ async function markAnswered(ctx) {
     await ctx.db.commit([w.update(`${C(circleId)}/posts/${postId}`, { status: "answered", answeredAt: ctx.now })]);
     ctx.defer((async () => {
       const prayers = await ctx.db.query({ parent: `${C(circleId)}/posts/${postId}`, collection: "prayers", limit: LIMITS.membersPerCircle });
-      await pushToUsers({ db: ctx.db, fcm: ctx.fcm, uids: prayers.map((p) => p.id).filter((u) => u !== ctx.uid), max: maxPush(ctx),
-        message: { title: circle.name, body: "A prayer you prayed for was answered", data: { kind: "answered", circleId, postId } } });
+      await notifyUsers(ctx, circleId, prayers.map((p) => p.id).filter((u) => u !== ctx.uid), "prayer",
+        { title: circle.name, body: "A prayer you prayed for was answered", data: { kind: "answered", circleId, postId } });
     })());
     return {};
   }
@@ -916,6 +946,36 @@ async function react(ctx) {
   return {};
 }
 
+/**
+ * A new comment on a post. The post's author and everyone who commented there hear about it as "replies"; the rest
+ * of the circle as "comments" (off unless they turn it on). Grouped per person and post. [who] null keeps the
+ * commenter unnamed (the hidden author of an anonymous prayer request).
+ */
+async function notifyComment(ctx, circle, circleId, postId, who) {
+  try {
+    const [author, comments] = await Promise.all([
+      ctx.db.get(`${C(circleId)}/postAuthors/${postId}`),
+      ctx.db.query({ parent: `${C(circleId)}/posts/${postId}`, collection: "comments", limit: 200 }),
+    ]);
+    const authorUid = author?.data.authorUid || null;
+    const relations = new Map();
+    for (const c of comments) { const u = c.data.authorUid; if (u && u !== ctx.uid) relations.set(u, "replies"); }
+    if (authorUid && authorUid !== ctx.uid) relations.set(authorUid, "replies");
+    const name = who || "Someone";
+    await notifyMembers(ctx, circleId, ctx.uid, {
+      title: circle.name,
+      build: (cat, waiting, uid) => ({
+        body: waiting > 0 ? `${waiting + 1} new comments${uid === authorUid ? " on your post" : ""}`
+          : uid === authorUid ? `${name} commented on your post`
+          : cat === "replies" ? `${name} replied in a conversation you're in`
+          : who ? `${name} commented on a post` : "Someone added a reply on a prayer request",
+        data: { kind: "comment", circleId, postId },
+        tag: `post_${postId}`,
+      }),
+    }, { cat: "comments", relations, thread: `post:${postId}`, groupRelations: true });
+  } catch { /* never fails the comment */ }
+}
+
 /** Clients write comments directly (rules); this recomputes the counters from the truth. Idempotent. */
 async function syncCounts(ctx) {
   const circleId = str(ctx.body, "circleId"); const postId = str(ctx.body, "postId");
@@ -929,16 +989,7 @@ async function syncCounts(ctx) {
   const reactions = {};
   for (const k of REACTIONS) reactions[k] = await ctx.db.count({ parent, collection: "reactions", where: [["kind", "==", k]] });
   await ctx.db.commit([w.update(parent, { "counts.comments": comments, "counts.reactions": reactions, countsSyncedAt: ctx.now })]);
-  if (comments > prevComments && ctx.defer) {
-    ctx.defer((async () => {
-      if (!(await shouldSendThrottledPush(ctx.kv, `push:comment:${circleId}:${postId}`, ctx.now.getTime(), 20_000))) return;
-      await notifyMembers(ctx, circleId, ctx.uid, {
-        title: circle.name,
-        body: `${member.displayName} commented on a post`,
-        data: { kind: "comment", circleId, postId },
-      });
-    })());
-  }
+  if (comments > prevComments && ctx.defer) ctx.defer(notifyComment(ctx, circle, circleId, postId, member.displayName));
   return { counts: { ...post.counts, comments, reactions } };
 }
 
@@ -965,16 +1016,7 @@ async function commentAsAuthor(ctx) {
   const id = newId();
   const doc = { body: text, displayName: "Requester", author: true, parentId, createdAt: ctx.now };
   await ctx.db.commit([w.create(`${C(circleId)}/posts/${postId}/comments/${id}`, doc)]);
-  if (ctx.defer) {
-    ctx.defer((async () => {
-      if (!(await shouldSendThrottledPush(ctx.kv, `push:comment:${circleId}:${postId}`, ctx.now.getTime(), 20_000))) return;
-      await notifyMembers(ctx, circleId, ctx.uid, {
-        title: circle.name,
-        body: "Someone added a reply on a prayer request",
-        data: { kind: "comment", circleId, postId },
-      });
-    })());
-  }
+  if (ctx.defer) ctx.defer(notifyComment(ctx, circle, circleId, postId, null));
   return { commentId: id };
 }
 
@@ -1020,7 +1062,7 @@ async function createPoll(ctx) {
     w.create(`${C(circleId)}/polls/${pollId}`, { ...shaped, closed: false, createdBy: ctx.uid, createdAt: ctx.now, messageId }),
     w.create(`${C(circleId)}/messages/${messageId}`, systemMessage(ctx, member, { kind: "poll", text: shaped.question, pollId })),
   ]);
-  ctx.defer(notifyMembers(ctx, circleId, ctx.uid, { title: circle.name, body: `${member.displayName} started a poll`, data: { kind: "poll", circleId, messageId } }));
+  ctx.defer(notifyMembers(ctx, circleId, ctx.uid, { title: circle.name, body: `${member.displayName} started a poll`, data: { kind: "poll", circleId, messageId } }, { cat: "messages", tag: `chat_${circleId}` }));
   return { pollId, messageId };
 }
 
@@ -1052,7 +1094,7 @@ async function startChain(ctx) {
     w.create(`${C(circleId)}/chains/${chainId}`, { title, postId, hours: CHAT.chainHours, startsAt: ctx.now, endsAt, createdBy: ctx.uid, createdByName: member.displayName, messageId }),
     w.create(`${C(circleId)}/messages/${messageId}`, systemMessage(ctx, member, { kind: "chain", text: title, chainId })),
   ]);
-  ctx.defer(notifyMembers(ctx, circleId, ctx.uid, { title: circle.name, body: `${member.displayName} started a 24-hour prayer chain`, data: { kind: "chain", circleId, chainId } }));
+  ctx.defer(notifyMembers(ctx, circleId, ctx.uid, { title: circle.name, body: `${member.displayName} started a 24-hour prayer chain`, data: { kind: "chain", circleId, chainId } }, { cat: "messages" }));
   return { chainId, messageId, endsAt: endsAt.toISOString() };
 }
 
@@ -1073,7 +1115,7 @@ async function celebrate(ctx) {
   await hit(ctx.kv, `rl:celebrate:${ctx.uid}`, RATE.celebrate);
   const messageId = newId();
   await ctx.db.commit([w.create(`${C(circleId)}/messages/${messageId}`, systemMessage(ctx, member, { kind: "celebration", text: c.text, celebration: c.kind, companion: c.companion }))]);
-  ctx.defer(notifyMembers(ctx, circleId, ctx.uid, { title: circle.name, body: `${member.displayName} has something to celebrate`, data: { kind: "celebration", circleId, messageId } }));
+  ctx.defer(notifyMembers(ctx, circleId, ctx.uid, { title: circle.name, body: `${member.displayName} has something to celebrate`, data: { kind: "celebration", circleId, messageId } }, { cat: "messages", tag: `chat_${circleId}` }));
   return { messageId };
 }
 
@@ -1114,28 +1156,88 @@ async function unregisterToken(ctx) {
   return {};
 }
 
-/** Throttled chat push notification invoked after a member sends a Firestore chat message. */
+/**
+ * Called by the sender's phone after it writes a chat message. With [messageId] (a message the caller wrote), people
+ * it @mentions hear "mentioned you" and the author of the message it replies to hears "replied to you", straight
+ * away; everyone else gets a "messages" push grouped per person (one, then a count). Older apps send only
+ * hasMentions: they get the grouped push for everyone.
+ */
 async function notifyChat(ctx) {
   const circleId = str(ctx.body, "circleId");
   const { circle, member } = await load(ctx, circleId);
-  const hasMentions = ctx.body.hasMentions === true;
-  if (!hasMentions && !(await shouldSendThrottledPush(ctx.kv, `push:chat:${circleId}`, ctx.now.getTime(), 25_000))) {
-    return { notified: false };
+  const relations = new Map();
+  let messageId = null;
+  if (typeof ctx.body.messageId === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(ctx.body.messageId)) {
+    const m = await ctx.db.get(`${C(circleId)}/messages/${ctx.body.messageId}`);
+    if (m && m.data.authorUid === ctx.uid && !m.data.deleted) {
+      messageId = ctx.body.messageId;
+      if (typeof m.data.replyTo === "string" && m.data.replyTo) {
+        const r = await ctx.db.get(`${C(circleId)}/messages/${m.data.replyTo}`);
+        const to = r?.data.authorUid;
+        if (to && to !== ctx.uid && !r.data.deleted) relations.set(to, "replies");
+      }
+      for (const u of Array.isArray(m.data.mentions) ? m.data.mentions.slice(0, 20) : []) if (typeof u === "string" && u !== ctx.uid) relations.set(u, "mentions");
+    }
   }
-  if (ctx.defer) {
-    ctx.defer(notifyMembers(ctx, circleId, ctx.uid, {
-      title: circle.name,
-      body: hasMentions ? `${member.displayName} mentioned someone in chat` : `${member.displayName} sent a message`,
-      data: { kind: "chat", circleId },
-    }));
-  }
+  // An older app says only that someone was mentioned, not who: everyone hears it at once, as before.
+  const legacyMention = !messageId && ctx.body.hasMentions === true;
+  if (ctx.defer) ctx.defer(notifyChatMembers(ctx, circleId, circle.name, member.displayName, messageId, relations, null, legacyMention));
   return { notified: true };
+}
+
+/** The chat push for one new message. [label] overrides "sent a message" (media from sendMessage). */
+export async function notifyChatMembers(ctx, circleId, circleName, who, messageId, relations = new Map(), label = null, legacyMention = false) {
+  return notifyMembers(ctx, circleId, ctx.uid, {
+    title: circleName,
+    build: (cat, waiting) => {
+      const data = { kind: "chat", circleId, ...(messageId ? { messageId } : {}) };
+      if (cat === "mentions") return { body: `${who} mentioned you`, data, tag: `mention_${circleId}_${messageId || "x"}` };
+      if (cat === "replies") return { body: `${who} replied to you`, data, tag: `mention_${circleId}_${messageId || "x"}` };
+      if (legacyMention) return { body: `${who} mentioned someone in chat`, data, tag: `chat_${circleId}` };
+      return { body: waiting > 0 ? `${waiting + 1} new messages` : `${who} ${label || "sent a message"}`, data, tag: `chat_${circleId}` };
+    },
+  }, { cat: "messages", relations, thread: legacyMention ? null : "chat" });
+}
+
+// ---------- notification settings ----------
+/** POST /v1/setNotifyPrefs { prefs: { enabled?, cats?, breakThrough?, quiet?, preview? } } -> { prefs } */
+async function setNotifyPrefs(ctx) {
+  let saved;
+  await ctx.db.runTx(async (tx) => {
+    const cur = (await tx.get(`users/${ctx.uid}`))?.data.notify;
+    saved = applyGlobalPatch(cur, ctx.body.prefs);
+    return [w.update(`users/${ctx.uid}`, { notify: saved }, { mustExist: false })];
+  });
+  return { prefs: saved };
+}
+
+/** POST /v1/setCircleNotify { circleId, mode: all|custom|muted, cats? } -> { prefs }. Also keeps the old mute switch. */
+async function setCircleNotify(ctx) {
+  const circleId = str(ctx.body, "circleId");
+  await load(ctx, circleId);
+  let saved;
+  await ctx.db.runTx(async (tx) => {
+    const cur = (await tx.get(`users/${ctx.uid}`))?.data.notify;
+    saved = applyCirclePatch(cur, circleId, { mode: ctx.body.mode, cats: ctx.body.cats });
+    return [
+      w.update(`users/${ctx.uid}`, { notify: saved }, { mustExist: false }),
+      w.update(`${C(circleId)}/members/${ctx.uid}`, { muted: ctx.body.mode === "muted" }),
+    ];
+  });
+  return { prefs: saved };
+}
+
+/** POST /v1/getNotifyPrefs -> { prefs } with every default filled in. */
+async function getNotifyPrefs(ctx) {
+  const cur = (await ctx.db.get(`users/${ctx.uid}`))?.data.notify;
+  return { prefs: normalizePrefs(cur) };
 }
 
 export const HANDLERS = {
   createCircle, updateCircle, createInvite, createEmailInvite, revokeInvite, join, leave, removeMember, setRole, setMute,
   createPost, approvePost, rejectPost, editPost, addUpdate, markAnswered, setWorkStatus, toggleChecklistItem, deletePost,
   prayed, react, syncCounts, commentAsAuthor, report, registerToken, unregisterToken, notifyChat,
+  setNotifyPrefs, setCircleNotify, getNotifyPrefs,
   createPoll, closePoll, startChain, celebrate, myCircles, adoptGuestCircles, reportMessage,
   decideJoin, setTitle, pinPost, pinMessage, createEvent, updateEvent, cancelEvent, rsvp, claimBringItem,
   setExternal, setDecisionStatus, previewInvite,

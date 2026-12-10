@@ -79,7 +79,7 @@ class CirclesParsingTest {
     @Test fun `templates match the spec`() {
         assertEquals(7, CircleTemplate.all.size)
         assertEquals(listOf("Cell group", "Small group", "Home fellowship", "Life group"), CircleTemplate.byId("small_group").vocab)
-        assertEquals(PostType.entries.toList(), CircleTemplate.byId("youth").types)
+        assertEquals(PostType.entries.filter { it.pickable }, CircleTemplate.byId("youth").types)
         assertEquals("custom", CircleTemplate.byId("unknown").id)
     }
 

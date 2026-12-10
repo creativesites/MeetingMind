@@ -156,7 +156,9 @@ class FeedActions(
     /** Decisions (D5): the author or a moderator sets Proposed or Confirmed. */
     val onSetDecisionStatus: (Post, com.craftflowtechnologies.meetingmind.core.circles2.DecisionStatus) -> Unit = { _, _ -> },
     /** Starts a new decision that replaces this one; the old one stays on record, marked replaced. */
-    val onReplaceDecision: (Post) -> Unit = {}
+    val onReplaceDecision: (Post) -> Unit = {},
+    /** Ids of the posts on screen while the app is in front (read state). */
+    val onPostsSeen: (List<String>) -> Unit = {}
 ) { companion object { val None = FeedActions() } }
 
 @Composable
@@ -295,8 +297,24 @@ fun FeedTab(
         }
     }
 
+    // Read state: the posts actually on screen while the app is in front count as seen. Pending and other items
+    // have their own keys, so only real post ids are reported.
+    val feedListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val postIds by androidx.compose.runtime.rememberUpdatedState(state.posts.map { it.post.id }.toSet())
+    val latestOnSeen by androidx.compose.runtime.rememberUpdatedState(actions.onPostsSeen)
+    LaunchedEffect(feedListState, lifecycle) {
+        kotlinx.coroutines.flow.combine(
+            androidx.compose.runtime.snapshotFlow { feedListState.layoutInfo.visibleItemsInfo.map { it.key } },
+            lifecycle.currentStateFlow
+        ) { keys, life -> if (life.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) keys else emptyList() }
+            .collect { keys ->
+                val ids = keys.filterIsInstance<String>().map { it.removePrefix("pinned_") }.filter { it in postIds }
+                if (ids.isNotEmpty()) latestOnSeen(ids)
+            }
+    }
     LazyColumn(
-        modifier, contentPadding = PaddingValues(start = MM.space.l, end = MM.space.l, top = MM.space.s, bottom = MM.space.xl),
+        modifier, state = feedListState, contentPadding = PaddingValues(start = MM.space.l, end = MM.space.l, top = MM.space.s, bottom = MM.space.xl),
         verticalArrangement = Arrangement.spacedBy(MM.space.l)
     ) {
         state.failure?.let { f -> item { StatusLine(StatusKind.Warning, f.message) } }
@@ -991,7 +1009,9 @@ fun PostCard(
                     )
                 }
             }
-            post.verseRef?.let {
+            if (post.type == PostType.Shared) {
+                SharedPostCard(circle.id, circle.name, post, who, item.mine, Modifier.padding(start = gutter, end = gutter, top = MM.space.s))
+            } else post.verseRef?.let {
                 Box(Modifier.padding(horizontal = gutter)) { PostVerseCard(it, actions.onOpenVerse) }
             }
             if (post.type == PostType.Task || post.type == PostType.Blocker) {
@@ -1005,7 +1025,7 @@ fun PostCard(
                 )
             }
             post.meta?.let { meta ->
-                if (!meta.isEmpty) PostMetaChips(meta, Modifier.padding(start = gutter, end = gutter, top = MM.space.s))
+                if (!meta.isEmpty && post.type != PostType.Shared) PostMetaChips(meta, Modifier.padding(start = gutter, end = gutter, top = MM.space.s))
                 if (meta.checklist.isNotEmpty()) {
                     PostChecklist(meta.checklist, Modifier.padding(start = gutter, end = gutter, top = MM.space.m)) { ci ->
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1015,7 +1035,7 @@ fun PostCard(
             }
 
             // ---- media, edge to edge ----
-            if (post.attachments.isNotEmpty()) {
+            if (post.attachments.isNotEmpty() && post.type != PostType.Shared) {
                 PostMediaGrid(circle.id, post.attachments, who, Modifier.padding(top = MM.space.m), edgeToEdge = true)
             }
 
@@ -1114,7 +1134,7 @@ private fun postKindLine(post: Post): Pair<String, KindTone>? = when {
     post.type == PostType.Task -> (if (post.isResolved) "Action · done" else "Action") to (if (post.isResolved) KindTone.Success else KindTone.Accent)
     post.type == PostType.Brief -> "Project brief" to KindTone.Gold
     post.answered -> "${post.type.label} · answered" to KindTone.Success
-    post.type == PostType.Note -> null
+    post.type == PostType.Note || post.type == PostType.Shared -> null
     else -> post.type.label to KindTone.Muted
 }
 
@@ -1280,10 +1300,7 @@ private fun PrayButton(count: Int, prayed: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(MM.space.xs + 2.dp)
     ) {
-        Icon(
-            if (prayed) Icons.Rounded.Check else Icons.Rounded.VolunteerActivism, null,
-            tint = if (prayed) c.goldInk else c.inkMuted, modifier = Modifier.size(18.dp)
-        )
+        if (prayed) PrayingCandle(true) else Icon(Icons.Rounded.VolunteerActivism, null, tint = c.inkMuted, modifier = Modifier.size(18.dp))
         Text(label, style = MM.type.secondary.copy(fontWeight = FontWeight.SemiBold), color = if (prayed) c.goldInk else c.inkSecondary)
     }
 }

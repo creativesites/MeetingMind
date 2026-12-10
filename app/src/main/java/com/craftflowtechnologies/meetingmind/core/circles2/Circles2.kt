@@ -28,7 +28,7 @@ object Circles2 {
         val auth = FirebaseCirclesAuth(app)
         val api: CirclesApi = if (BuildConfig.CIRCLES_API_URL.isBlank()) NotConfiguredCirclesApi
         else HttpCirclesApi(BuildConfig.CIRCLES_API_URL, auth::idToken, Net.client(connectS = 10, readS = 25, writeS = 25))
-        val manager = PushTokenManager(api, SharedPrefsPushTokenStore(app)) { currentFcmToken(app) }
+        val manager = PushTokenManager(api, SharedPrefsPushTokenStore(app), tokenSource = { currentFcmToken(app) }, clearShown = { CirclesNotifier.cancelAll(app) })
         tokens = manager
         CirclesNotifier.ensureChannel(app)
         return CirclesRepository(api, FirestoreCirclesData(app), auth, SharedPrefsLocalCircleStore(app), push = manager, device = AndroidDeviceProof(app))

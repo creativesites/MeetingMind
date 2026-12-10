@@ -152,7 +152,9 @@ class ChatActions(
     val onCancelUpload: () -> Unit = {},
     /** A one-line notice for the snackbar. */
     val onNotice: (String) -> Unit = {},
-    val onPromoteToPost: (ChatMessage, PostType) -> Unit = { _, _ -> }
+    val onPromoteToPost: (ChatMessage, PostType) -> Unit = { _, _ -> },
+    /** Ids of the messages on screen while the app is in front, and whether the newest one is among them. */
+    val onSeen: (List<String>, Boolean) -> Unit = { _, _ -> }
 ) { companion object { val None = ChatActions() } }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -216,20 +218,64 @@ fun ChatTab(
         }
         else actions.onNotice("The microphone isn't available right now.")
     }
-    LaunchedEffect(state.messages.size) {
-        if (scrollToMessageId == null && state.messages.isNotEmpty()) {
-            listState.scrollToItem(state.messages.lastIndex)
+    // Where the list sits. On opening: at the first unread message if there is one, else at the newest. After that a
+    // new message pulls the list down only when I was already at the bottom, or it's mine; otherwise the "N new"
+    // pill appears and my place is kept.
+    var positioned by remember { mutableStateOf(false) }
+    var lastCount by remember { mutableStateOf(0) }
+    LaunchedEffect(state.messages.size, state.loading, scrollToMessageId) {
+        val msgs = state.messages
+        if (msgs.isEmpty() || state.loading || scrollToMessageId != null) { lastCount = msgs.size; return@LaunchedEffect }
+        if (!positioned) {
+            positioned = true
+            val firstNew = msgs.indexOfFirst { it.createdAt > state.dividerAt && it.authorUid != state.myUid && !it.deleted }
+            if (firstNew > 0) listState.scrollToItem(firstNew - 1) else listState.scrollToItem(msgs.lastIndex)
+        } else if (msgs.size > lastCount) {
+            val wasAtBottom = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= lastCount - 2 } ?: true
+            if (wasAtBottom || msgs.last().authorUid == state.myUid) listState.animateScrollToItem(msgs.lastIndex)
         }
+        lastCount = msgs.size
+    }
+    // The keyboard: when it opens (or closes) while I'm at the newest message, keep the newest message in view.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val imeBottom = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(density)
+    var atBottomBeforeIme by remember { mutableStateOf(true) }
+    LaunchedEffect(listState) {
+        androidx.compose.runtime.snapshotFlow { !listState.canScrollForward }.collect { atBottomBeforeIme = it }
+    }
+    LaunchedEffect(imeBottom) {
+        if (atBottomBeforeIme && state.messages.isNotEmpty()) listState.scrollToItem(state.messages.lastIndex)
+    }
+    // Read state: report the messages actually on screen, only while the app is in front.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val latestMessages by androidx.compose.runtime.rememberUpdatedState(state.messages)
+    val latestOnSeen by androidx.compose.runtime.rememberUpdatedState(actions.onSeen)
+    LaunchedEffect(listState, lifecycle) {
+        kotlinx.coroutines.flow.combine(
+            androidx.compose.runtime.snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.key } },
+            lifecycle.currentStateFlow
+        ) { keys, life -> if (life.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) keys else emptyList() }
+            .collect { keys ->
+                val ids = keys.filterIsInstance<String>()
+                if (ids.isEmpty()) return@collect
+                val newestId = latestMessages.lastOrNull()?.id
+                latestOnSeen(ids, newestId != null && newestId in ids)
+            }
     }
     LaunchedEffect(scrollToMessageId, state.messages.size) {
         if (scrollToMessageId != null) {
             val idx = state.messages.indexOfFirst { it.id == scrollToMessageId }
             if (idx >= 0) {
+                positioned = true
                 listState.animateScrollToItem(idx)
                 highlightedId = scrollToMessageId
                 onScrollHandled()
                 delay(1200L)
                 if (highlightedId == scrollToMessageId) highlightedId = null
+            } else if (!state.loading && state.messages.isNotEmpty()) {
+                // Deleted, or older than what's loaded: say so, and open the chat as usual instead.
+                onScrollHandled()
+                actions.onNotice("That message isn't in the chat any more.")
             }
         }
     }
@@ -286,7 +332,7 @@ fun ChatTab(
                     verticalArrangement = Arrangement.Top
                 ) {
                     // Messages are oldest first. A day label starts each day; a divider marks where new messages begin.
-                    val firstNew = if (state.unread > 0) state.messages.indexOfFirst { it.createdAt > state.readAt && it.authorUid != state.myUid && !it.deleted } else -1
+                    val firstNew = state.messages.indexOfFirst { it.createdAt > state.dividerAt && it.authorUid != state.myUid && !it.deleted }
                     val lastOwn = state.messages.indexOfLast { it.authorUid == state.myUid && !it.deleted }
                     itemsIndexed(state.messages, key = { _, m -> m.id }) { i, m ->
                         val prev = state.messages.getOrNull(i - 1)
@@ -316,7 +362,7 @@ fun ChatTab(
                                 Spacer(Modifier.height(4.dp))
                             }
                             if (isUnread) {
-                                UnreadDivider(state.unread)
+                                UnreadDivider()
                                 Spacer(Modifier.height(4.dp))
                             }
                             // "Seen by" is shown under my latest message: members who have read the chat since it was sent.
@@ -517,11 +563,12 @@ private fun DayDivider(label: String) {
 }
 
 @Composable
-private fun UnreadDivider(count: Int) {
+private fun UnreadDivider() {
     Row(Modifier.fillMaxWidth().padding(vertical = MM.space.xs), verticalAlignment = Alignment.CenterVertically) {
         HorizontalDivider(Modifier.weight(1f), thickness = MMSize.hairline, color = MM.colors.accent.copy(alpha = 0.4f))
         Text(
-            if (count == 1) "1 new message" else "$count new messages",
+            // It stays where it was when the chat opened while I read on, so it carries no count that would go stale.
+            "New messages",
             style = MM.type.caption.copy(fontWeight = FontWeight.SemiBold),
             color = MM.colors.accent,
             modifier = Modifier.padding(horizontal = MM.space.s)
@@ -800,6 +847,7 @@ private fun MessageItem(
                                 when (m.kind) {
                                     MessageKind.Voice -> m.attachment?.let { VoiceBubble(state.circleId, it, bubbleInk = bubble.content, bubbleFill = bubble.container) }
                                     MessageKind.File -> m.attachment?.let { FileBubble(state.circleId, it) }
+                                    MessageKind.Share -> m.attachment?.let { SharedChatCard(state.circleId, LocalCircleName.current, it, m.authorName, m.authorUid == state.myUid) }
                                     MessageKind.Card -> m.card?.let { ChatCard(it) }
                                     MessageKind.Poll -> m.pollId?.let { PollCard(m, actions) } ?: Text(m.text, style = MM.type.body, color = bubbleFg)
                                     MessageKind.Chain -> m.chainId?.let { ChainCard(m, actions) } ?: Text(m.text, style = MM.type.body, color = bubbleFg)

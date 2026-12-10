@@ -81,7 +81,9 @@ fun CircleDock(
     chatUnread: Int,
     onTab: (CircleTab) -> Unit,
     onCompose: (() -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** New posts in Updates. */
+    updatesUnread: Int = 0
 ) {
     Box(
         modifier.fillMaxWidth()
@@ -103,7 +105,7 @@ fun CircleDock(
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 DockItem(CircleTab.Home, tab, isWork, if (isWork) Icons.Rounded.Dashboard else Icons.Rounded.Home, 0, onTab)
-                DockItem(CircleTab.Updates, tab, isWork, Icons.Rounded.ViewAgenda, 0, onTab)
+                DockItem(CircleTab.Updates, tab, isWork, Icons.Rounded.ViewAgenda, updatesUnread, onTab)
                 if (onCompose != null && tab != CircleTab.Chat) {
                     Surface(
                         onClick = onCompose,
@@ -139,7 +141,7 @@ private fun DockItem(
     val pill by animateColorAsState(if (selected) MM.colors.accentWash else Color.Transparent, MM.motion.quick(), label = "dockPill")
     val tint by animateColorAsState(if (selected) MM.colors.accent else MM.colors.inkSecondary, MM.motion.quick(), label = "dockTint")
     val label = item.label(isWork)
-    val spoken = if (badge > 0) "$label, $badge unread" else label
+    val spoken = if (badge > 0) "$label, $badge new" else label
     Surface(
         onClick = { onTab(item) },
         color = pill,
@@ -159,9 +161,10 @@ private fun DockItem(
         ) {
             Box {
                 Icon(icon, null, tint = tint, modifier = Modifier.size(MMSize.iconSmall))
-                if (badge > 0) {
+                // Not on the place I'm in (I'm reading it), and never red: new things are an invitation, not an alarm.
+                if (badge > 0 && !selected) {
                     Surface(
-                        color = MM.colors.danger,
+                        color = MM.colors.accent,
                         shape = MM.radius.pill,
                         modifier = Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp)
                     ) {

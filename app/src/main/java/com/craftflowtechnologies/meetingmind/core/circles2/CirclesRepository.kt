@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -277,6 +278,52 @@ class CirclesRepository(
         push?.activate()
     }
 
+    // ---------- unread and notification settings ----------
+
+    /**
+     * What's new in one circle, live, from my server read cursors (so it agrees across devices and survives a
+     * restart) with this phone's floor for the moment before a write lands. Only the newest [UNREAD_MESSAGES]
+     * messages and [UNREAD_POSTS] posts are read: beyond that the count says "50+".
+     */
+    fun unread(circleId: String): Flow<CircleUnread> {
+        val uid = auth.currentUid ?: return flowOf(CircleUnread())
+        return combine(data.observeMe(circleId, uid), data.observeMessages(circleId, UNREAD_MESSAGES), data.observeRecentPosts(circleId, UNREAD_POSTS)) { me, ms, ps ->
+            when {
+                // No longer a member (or can't read): nothing to count.
+                me is DataState.Failed || (me is DataState.Ready && me.value == null && !me.fromCache) -> CircleUnread.None
+                me !is DataState.Ready || ms !is DataState.Ready || ps !is DataState.Ready -> CircleUnread()
+                else -> ReadState.count(
+                    me.value, uid, store.myPostIds(circleId), ms.value, ps.value,
+                    chatFloor = store.lastRead(circleId), feedFloor = store.lastFeedVisit(circleId),
+                    messageWindow = UNREAD_MESSAGES, postWindow = UNREAD_POSTS
+                )
+            }
+        }
+    }
+
+    /** [unread] for every circle in [circleIds]. */
+    fun unreadAll(circleIds: List<String>): Flow<Map<String, CircleUnread>> =
+        if (circleIds.isEmpty()) flowOf(emptyMap())
+        else combine(circleIds.map { id -> unread(id).map { id to it } }) { it.toMap() }
+
+    /** My Circles notification settings, live. Defaults when signed out. */
+    fun notifyPrefs(): Flow<DataState<NotifyPrefs>> {
+        val uid = auth.currentUid ?: return flowOf(DataState.Ready(NotifyPrefs.DEFAULT))
+        return data.observeNotifyPrefs(uid)
+    }
+
+    /** Marks a whole circle read: chat and Updates, here and on my other devices. */
+    suspend fun markCircleRead(circleId: String, newestMessageAt: Long, newestPostAt: Long): CirclesResult<Unit> {
+        val uid = auth.currentUid ?: return CirclesFailure.signedOut.asResult()
+        if (newestMessageAt > store.lastRead(circleId)) store.setLastRead(circleId, newestMessageAt)
+        if (newestPostAt > store.lastFeedVisit(circleId)) store.setLastFeedVisit(circleId, newestPostAt)
+        return data.setReadCursors(
+            circleId, uid,
+            chatAt = newestMessageAt.takeIf { it > 0L }, receipt = newestMessageAt > 0L,
+            feedAt = newestPostAt.takeIf { it > 0L }, feedSeen = if (newestPostAt > 0L) emptyList() else null
+        )
+    }
+
     /** True when this is the person's first circle: the moment to ask for notification permission, in context. */
     fun isFirstCircle(): Boolean = store.circleIds().size == 1
 
@@ -389,6 +436,11 @@ class CirclesRepository(
     /** The Table: claim an open item, or release it. */
     suspend fun claimBringItem(circleId: String, eventId: String, itemId: String, claim: Boolean): CirclesResult<Unit> =
         if (!api.isConfigured) CirclesFailure.notConnected.asResult() else api.claimBringItem(circleId, eventId, itemId, claim)
+
+    companion object {
+        const val UNREAD_MESSAGES = 50
+        const val UNREAD_POSTS = 30
+    }
 }
 
 /** Why switching accounts was held back. Nothing changed: the person stays on this phone's account with all its circles. */

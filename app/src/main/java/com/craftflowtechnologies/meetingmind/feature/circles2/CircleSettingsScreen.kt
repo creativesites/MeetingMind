@@ -196,7 +196,7 @@ fun CircleSettingsContent(
                 SettingsGroup("Posts") {
                     Text("What members can share", style = MM.type.caption, color = MM.colors.inkSecondary)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(MM.space.s), verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
-                        PostType.entries.forEach { t ->
+                        PostType.entries.filter { it.pickable }.forEach { t ->
                             MMChip(t.label, t in types, { val next = if (t in types) types - t else types + t; if (next.isNotEmpty()) types = PostType.entries.filter { it in next } })
                         }
                     }

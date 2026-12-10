@@ -55,7 +55,7 @@ object CircleHomeDigest {
 
     fun faith(state: CircleHomeUiState, now: Long): Faith {
         val live = state.posts.filter { !it.post.deleted }
-        val devotional = live.filter { it.post.type == PostType.Devotional && it.post.createdAt >= now - 7 * DAY }
+        val devotional = live.filter { (it.post.type == PostType.Devotional || (it.post.type == PostType.Shared && it.post.meta?.share?.kind == com.craftflowtechnologies.meetingmind.core.circles2.ShareKind.Devotional)) && it.post.createdAt >= now - 7 * DAY }
             .maxByOrNull { it.post.createdAt }
         val prayers = live.filter { it.post.type == PostType.Prayer && !it.post.isResolved }
             .sortedWith(compareBy<FeedPost> { it.prayedByMe }.thenByDescending { it.post.createdAt })

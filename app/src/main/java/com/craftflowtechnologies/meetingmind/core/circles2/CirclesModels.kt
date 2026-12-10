@@ -29,9 +29,13 @@ enum class PostType(val wire: String, val label: String, val verb: String, val a
     Standup("standup", "Status update", "Share an update"),
     Blocker("blocker", "Blocker", "Ask for unblock"),
     /** Free-form: any member, any circle, published at once. Not in any template list. */
-    Note("note", "Free-form", "Share anything");
+    Note("note", "Free-form", "Share anything"),
+    /** Something from the app (a devotional, a meeting, a note) others can keep. Made by the share sheet, never picked. */
+    Shared("shared", "Shared", "Share from MeetingMind");
 
     val isWork: Boolean get() = this in setOf(Task, Decision, Brief, Standup, Blocker)
+    /** Offered in pickers, settings and templates. A shared post is made by the share sheet only. */
+    val pickable: Boolean get() = this != Shared
 
     companion object { fun from(wire: String?): PostType? = entries.firstOrNull { it.wire == wire } }
 }
@@ -78,7 +82,7 @@ data class CircleTemplate(
     val isGeneral: Boolean get() = space.equals("general", ignoreCase = true)
 
     companion object {
-        private val everyType = PostType.entries.toList()
+        private val everyType = PostType.entries.filter { it.pickable }
         val generalTemplates: List<CircleTemplate> = listOf(
             CircleTemplate("friends_group", "Friends & family", "Keep in touch, celebrate wins and share everyday updates.",
                 listOf(PostType.Achievement, PostType.Encouragement, PostType.Reading, PostType.Announcement, PostType.Note),
@@ -195,7 +199,12 @@ data class Member(
     val lastReadAt: Long = 0L,
     val avatarVersion: Long? = null,
     /** Outside the organisation (work circles). Set by an owner or admin; shown as the EXT tag. */
-    val external: Boolean = false
+    val external: Boolean = false,
+    /** My read cursors (only meaningful on my own member doc): the newest chat message and post I've seen. */
+    val readChatAt: Long = 0L,
+    val readFeedAt: Long = 0L,
+    /** Posts newer than [readFeedAt] that I've already opened. */
+    val feedSeen: List<String> = emptyList()
 )
 
 @Immutable
@@ -257,12 +266,14 @@ data class PostMeta(
     /** Decision posts only: the live decision this one replaces. */
     val replacesPostId: String? = null,
     /** Read-only on the phone. The Worker sets it on the decision that was replaced. Never sent. */
-    val replacedByPostId: String? = null
+    val replacedByPostId: String? = null,
+    /** Shared posts only: the card for what was shared. */
+    val share: ShareInfo? = null
 ) {
     val isEmpty: Boolean
         get() = listOfNotNull(sourceKind, sourceId, assigneeUid, assigneeName, dueText, priority, blockedOn, decisionOwner, meetingDate).all { it.toString().isBlank() } &&
             dueAt == null && tags.isEmpty() && checklist.isEmpty() &&
-            decisionStatus == null && replacesPostId.isNullOrBlank() && replacedByPostId.isNullOrBlank()
+            decisionStatus == null && replacesPostId.isNullOrBlank() && replacedByPostId.isNullOrBlank() && share == null
 }
 
 @Immutable
@@ -312,11 +323,11 @@ data class Comment(
     val byRequester: Boolean = false
 )
 
-enum class MessageKind { Text, Card, Reply, Poll, Celebration, Chain, Image, Video, Voice, File, Unknown;
+enum class MessageKind { Text, Card, Reply, Poll, Celebration, Chain, Image, Video, Voice, File, Share, Unknown;
     companion object {
         fun from(wire: String?): MessageKind = when (wire) {
             "text" -> Text; "card" -> Card; "reply" -> Reply; "poll" -> Poll; "celebration" -> Celebration; "chain" -> Chain
-            "image" -> Image; "video" -> Video; "voice" -> Voice; "file" -> File
+            "image" -> Image; "video" -> Video; "voice" -> Voice; "file" -> File; "share" -> Share
             else -> Unknown
         }
     }
@@ -498,7 +509,9 @@ enum class MediaKind(val wire: String, val maxBytes: Long, val mimes: List<Strin
     Image("image", 10_000_000L, listOf("image/jpeg", "image/png", "image/webp")),
     Video("video", 50_000_000L, listOf("video/mp4", "video/webm")),
     Voice("voice", 25_000_000L, listOf("audio/mp4", "audio/aac", "audio/ogg")),
-    File("file", 25_000_000L, listOf("application/pdf"));
+    File("file", 25_000_000L, listOf("application/pdf")),
+    /** Something shared from the app, as its JSON file (SharePayload). */
+    Share("share", SharePayload.MAX_BYTES.toLong(), listOf(SharePayload.MIME));
 
     fun accepts(mime: String): Boolean = mime in mimes
 }

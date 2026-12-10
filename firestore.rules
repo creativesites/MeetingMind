@@ -63,12 +63,29 @@ service cloud.firestore {
         allow get: if isMember(circleId);
         allow list: if isMember(circleId);
         allow create, delete: if false;
-        // Read receipts: a member sets only their own lastReadAt, to the server time. Nothing else on the
-        // member doc is client-writable, so a member cannot set or change their own external flag.
+        // Read state: a member writes only their own read receipt (lastReadAt, the server time) and read
+        // cursors (readChatAt, readFeedAt: the time of the newest item they have seen, never in the future and
+        // never moving back, so another device can't un-read things) plus feedSeen, the ids of newer posts
+        // already opened (at most 60). Nothing else on the member doc is client-writable, so a member cannot
+        // set or change their own role, muted or external flags.
+        function changed(k) {
+          return request.resource.data.diff(resource.data).affectedKeys().hasAny([k]);
+        }
+        function cursorOk(k) {
+          return !changed(k) || (
+            request.resource.data[k] is timestamp
+            && request.resource.data[k] <= request.time
+            && (!(k in resource.data) || request.resource.data[k] >= resource.data[k]));
+        }
         allow update: if isMember(circleId)
           && request.auth.uid == uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastReadAt'])
-          && request.resource.data.lastReadAt == request.time;
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['lastReadAt', 'readChatAt', 'readFeedAt', 'feedSeen'])
+          && (!changed('lastReadAt') || request.resource.data.lastReadAt == request.time)
+          && cursorOk('readChatAt')
+          && cursorOk('readFeedAt')
+          && (!changed('feedSeen') || (request.resource.data.feedSeen is list
+               && request.resource.data.feedSeen.size() <= 60));
       }
 
       // Typing indicator. Members write only their own doc; it expires (TTL on expiresAt, at most 60 s ahead).

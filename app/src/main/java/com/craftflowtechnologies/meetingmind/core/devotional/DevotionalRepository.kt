@@ -77,6 +77,12 @@ const val META_WRITER = "devotionalWriter"
 /** Which plan a plan reading came from, so changing plan only swaps readings of another plan. */
 const val META_PLAN = "devotionalPlan"
 private const val EARLIER = "-earlier-"
+/** The key of a devotional kept from a circle: listed in the archive, never the day's current one. */
+private const val SHARED = "-shared-"
+const val META_SHARED_FROM = "devotionalSharedFrom"
+const val META_SHARED_DAY = "devotionalSharedDay"
+/** The sharer's reading voice (VoiceSettings as JSON), used when this phone records it. */
+const val META_SHARED_VOICE = "devotionalSharedVoice"
 
 class DevotionalRepository(
     private val context: Context,
@@ -411,7 +417,7 @@ class DevotionalRepository(
             title = d.title,
             isPrivate = false,
             eventDate = at,
-            metadata = DevotionalNotes.metadata(d, evening) + extra + (if (d.origin == DevotionalOrigin.CLASSIC) mapOf(META_PLAN to profile.plan.id) else emptyMap()) + (reason?.let { mapOf("devotionalFallback" to it) } ?: emptyMap()),
+            metadata = DevotionalNotes.metadata(d, evening) + extra + (if (d.origin == DevotionalOrigin.CLASSIC && META_SHARED_FROM !in extra) mapOf(META_PLAN to profile.plan.id) else emptyMap()) + (reason?.let { mapOf("devotionalFallback" to it) } ?: emptyMap()),
             initialBlocks = listOf(com.craftflowtechnologies.meetingmind.core.model.NoteBlock("tmp", "tmp", 0, com.craftflowtechnologies.meetingmind.core.model.NoteBlockType.PARAGRAPH)),
             useTemplate = false
         )
@@ -434,6 +440,19 @@ class DevotionalRepository(
             notes.addScriptureRefs(refs)
         }
         return load(note.id)
+    }
+
+    /**
+     * Keeps a devotional someone shared in a circle as one of the person's own: it joins the archive (the shelf) under
+     * today, never as the day's current devotional, so nothing they had for today is replaced. [extra] carries who
+     * shared it and, when they sent them, their voice settings.
+     */
+    suspend fun importShared(d: Devotional, extra: Map<String, String>): DailyDevotional? = writing.withLock {
+        withContext(Dispatchers.IO) {
+            val profile = prefs.devotionalProfile.first()
+            val key = "${d.day.iso}$SHARED${System.currentTimeMillis()}"
+            save(d, profile, false, null, extra = extra + (DevotionalNotes.META_KEY to key))
+        }
     }
 
     /** Moves a devotional out of the day's current slot, keeping it (and its response) for the day. */
