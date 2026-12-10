@@ -102,7 +102,7 @@ object JarLayout {
             val start = LEFT + inset + (span - used).coerceAtLeast(0f) / 2f
             val stagger = if (row % 2 == 1 && inRow == perRow) step * 0.25f else 0f
             val h = hash(id)
-            val jx = ((h and 0xFF) / 255f - 0.5f) * d * 0.3f
+            val jx = ((h and 0xFF) / 255f - 0.5f) * d * 0.12f
             val jy = (((h shr 8) and 0xFF) / 255f - 0.5f) * d * 0.25f
             val x = (start + step * (col + 0.5f) + stagger + jx).coerceIn(LEFT + d / 2, RIGHT - d / 2)
             val y = (BOTTOM * ASPECT - d * 0.6f - row * rowH + jy)
@@ -112,7 +112,7 @@ object JarLayout {
     }
 
     /** Where a seed waits when it is lifted out: just above the jar's mouth. */
-    val LIFTED = JarSpot(0.5f, -0.02f * ASPECT, 0.13f)
+    val LIFTED = JarSpot(0.5f, -0.075f * ASPECT, 0.13f)
 
     private fun hash(s: String): Int {
         var h = 0x811C9DC5.toInt()

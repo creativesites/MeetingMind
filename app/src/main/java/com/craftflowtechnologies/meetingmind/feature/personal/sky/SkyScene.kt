@@ -48,8 +48,8 @@ internal object SkyScene {
 
     /** A crescent moon near the top right, with a faint glow that breathes with [t]. */
     fun DrawScope.moon(p: GardenPalette, t: Float) {
-        val r = size.minDimension * 0.055f
-        val c = Offset(size.width * 0.82f, size.height * 0.11f)
+        val r = size.minDimension * 0.045f
+        val c = Offset(size.width * 0.7f, size.height * 0.045f)
         val breathe = 0.85f + 0.15f * sin(2f * PI.toFloat() * t)
         drawCircle(Brush.radialGradient(listOf(GardenColors.MoonGlow, Color.Transparent), center = c, radius = r * 3.4f), radius = r * 3.4f * breathe, center = c)
         // The crescent: a full disc with a second disc cut out of it, in its own layer.

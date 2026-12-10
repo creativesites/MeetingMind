@@ -401,7 +401,7 @@ private fun PatternCard(
             .fillMaxWidth()
             .padding(bottom = 16.dp)
             // Room for the stars above; the card scrolls when a theme has a lot to say.
-            .heightIn(max = 460.dp)
+            .heightIn(max = 400.dp)
             .clip(shape)
             // Nearly solid, so background stars never sit on the words.
             .background(p.skyMid.copy(alpha = 0.94f))
@@ -420,14 +420,12 @@ private fun PatternCard(
             // The month's story first, in a sentence; then the facts behind it.
             Text(
                 stringResource(R.string.sky_story, selected.name.lowercase()), color = p.ink, fontFamily = GardenSerif,
-                fontWeight = FontWeight.SemiBold, fontSize = 23.sp, lineHeight = 30.sp, modifier = Modifier.testTag("sky_story")
+                fontWeight = FontWeight.SemiBold, fontSize = 21.sp, lineHeight = 27.sp, modifier = Modifier.testTag("sky_story")
             )
             Text(
                 state.patternLines.joinToString(" "), color = p.inkSoft, fontFamily = InterFamily,
                 fontSize = 14.sp, lineHeight = 20.sp
             )
-            if (state.insightLines.isNotEmpty()) FactChips(state.insightLines, p)
-            if (state.quotes.isNotEmpty()) QuotesBlock(state.quotes.take(1), p, onOpenNote)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (state.zuriAllowed && state.route != SkyRoute.NONE && state.zuri.phase != ZuriPhase.WRITTEN) {
                     GoldButton(stringResource(R.string.sky_zuri), enabled = state.zuri.phase != ZuriPhase.READING, onClick = onRequestZuri, tag = "sky_zuri")
@@ -442,7 +440,9 @@ private fun PatternCard(
             } else {
                 LockedCard(p, onUpgrade)
             }
-            if (state.quotes.size > 1) QuotesBlock(state.quotes.drop(1), p, onOpenNote, heading = false)
+            // The facts and the person's own words under the actions, so the buttons never scroll away.
+            if (state.insightLines.isNotEmpty()) FactChips(state.insightLines, p)
+            if (state.quotes.isNotEmpty()) QuotesBlock(state.quotes, p, onOpenNote)
         } else {
             Text(
                 stringResource(R.string.sky_no_patterns), color = p.ink, fontFamily = GardenSerif,
@@ -454,10 +454,10 @@ private fun PatternCard(
 
 /** "In your words": the person's own sentences about the theme, each opening its note. */
 @Composable
-private fun QuotesBlock(quotes: List<SkyQuote>, p: GardenPalette, onOpenNote: (String) -> Unit, heading: Boolean = true) {
+private fun QuotesBlock(quotes: List<SkyQuote>, p: GardenPalette, onOpenNote: (String) -> Unit) {
     val context = LocalContext.current
-    Column(Modifier.testTag(if (heading) "sky_quotes" else "sky_quotes_more"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        if (heading) Text(
+    Column(Modifier.testTag("sky_quotes"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
             stringResource(R.string.sky_in_your_words), color = p.inkSoft, fontFamily = InterFamily,
             fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.2.sp
         )

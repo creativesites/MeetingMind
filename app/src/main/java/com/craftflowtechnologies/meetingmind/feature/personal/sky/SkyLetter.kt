@@ -156,7 +156,7 @@ internal fun ZuriLetter(
     val context = LocalContext.current
     Box(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.75f))))
+            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.82f), Color.Black.copy(alpha = 0.9f))))
             // Taps on the dim sky go nowhere; the letter has its own way back.
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
             .statusBarsPadding().navigationBarsPadding()
