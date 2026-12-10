@@ -142,8 +142,8 @@ td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
   <div class="col">
     <div class="eyebrow">MeetingMind · Work · audit, new design and plan · for approval</div>
     <h1>Work, ready.</h1>
-    <p class="lede">Walk in ready. Walk out done. Work stops being a dashboard about your work and becomes the brief a sharp chief of staff puts in your hand before every meeting.</p>
-    <p>You asked for Work to feel as easy and as alive as Personal, for an agent that is actually good, and for pages that actually get built. You told me four things: design it for anyone with meetings, make people feel sharp and prepared, let them set how much Zuri does per project, and fix the page builder first. This is the audit, the new space and the plan. Nothing here is built yet.</p>
+    <p class="lede">Walk in ready. Walk out done. And in the long hours between, hand Zuri anything and it keeps the project in order.</p>
+    <p>Second version, after your review. You approved the direction, the agent first, Bytes leaving Work Today, and the dial's top setting for every paid plan. You also told me where you really spend your time: between meetings, working on a project with AI tools, wanting to paste what they produce into MeetingMind and have it understood, filed, and used to prepare you. That is now the centre of the design. Nothing here is built yet.</p>
   </div>
 
   <h2>The audit, in short</h2>
@@ -162,12 +162,37 @@ td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
     <div><b>Pages fall back in silence</b><span>The composer shows the model a list of labels, never the notes. It forbids numbers and dates in prose and drops anything uncited. When that leaves nothing, or the reply fails to parse, you get the fixed template with no word of why. And you can only pick one of four audiences.</span></div>
   </div>
 
-  <h2>The idea: one brief</h2>
+  <h2>The idea: one brief, about what matters now</h2>
   <div class="col">
-    <p>Personal works because it is built on objects you can hold. Work gets one: <strong>the brief</strong>. It is a folder with a tab, and it is always about the meeting that matters now. Before the meeting it tells you three things. After the meeting it tells you what was done and what needs you. On a clear day it is tomorrow's.</p>
-    <p>The skyline stays as Work's signature, once: a thin strip of today's meetings as towers, with a line for now. The project city keeps its home in Projects.</p>
+    <p>Personal works because it is built on objects you can hold. Work gets one: <strong>the brief</strong>, a folder with a tab. It is always about what matters now, and that changes through the day.</p>
+    <ul>
+      <li><strong>Between meetings</strong> it is the project you are in the middle of: what changed, what matters, and a place to hand things over.</li>
+      <li><strong>Before a meeting</strong> it is what to walk in with.</li>
+      <li><strong>After a meeting</strong> it is what was done and what needs you.</li>
+    </ul>
+    <p>The skyline stays as Work's signature, once: a thin strip of today's meetings as towers, with a line for now.</p>
   </div>
   <div class="phones">
+    <figure>
+      <div class="phone">
+        <div class="pt"><span>Thu 10 Dec · 14:20</span><span>Search &nbsp; +</span></div>
+        <div class="pb">
+          <div class="strip"><span style="left:8px">9</span><span style="left:92px">12</span><span style="left:176px">3</span><i class="done" style="left:22px;height:20px"></i><i class="done" style="left:96px;height:34px"></i><i style="left:214px;height:26px"></i><u style="left:60%"></u></div>
+          <div class="hl">Two hours clear.</div>
+          <div class="voice">You were in Acme launch. Here is where it stands.</div>
+          <div style="height:26px"></div>
+          <div class="brief" data-tab="Acme launch · since this morning">
+            <div class="bl"><small>Changed</small>2 notes updated and 3 tasks added from what you pasted at 10:40.<sup>1</sup></div>
+            <div class="bl"><small>Matters now</small>The billing cutover still has no owner, and it blocks the 14 Jan date.<sup>2</sup></div>
+            <div class="bl"><small>Next</small>Board prep at 16:30. The brief is 2 of 3 ready.</div>
+          </div>
+          <div class="chips"><span class="chip">Hiring · 1 late</span><span class="chip">Billing v2</span><span class="chip">All projects</span></div>
+        </div>
+        <div class="field"><span>Paste, ask or tell Zuri…</span><span class="send"></span></div>
+      </div>
+      <figcaption><b>Between meetings</b>Most of the day. The folder is the project you were last working in. The field at the bottom takes anything: a paste, a question, an instruction.</figcaption>
+    </figure>
+
     <figure>
       <div class="phone">
         <div class="pt"><span>Thu 10 Dec · 11:35</span><span>Search &nbsp; +</span></div>
@@ -210,28 +235,7 @@ td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
         </div>
         <div class="bar"><b>Today</b><span>Projects</span><svg class="z" role="img" aria-label="Zuri" width="40" height="40"><use href="#zuri"/></svg><span>Promises</span><span>Notes</span></div>
       </div>
-      <figcaption><b>After a meeting</b>The same folder turns over. Safe things are already done, each with Undo and its source. Anything that changes a decision or a date waits for a tap. This project's dial is set to “Handle the safe things”.</figcaption>
-    </figure>
-
-    <figure>
-      <div class="phone dark">
-        <div class="pt"><span>Thu 10 Dec · 18:40</span><span>Search &nbsp; +</span></div>
-        <div class="pb">
-          <div class="strip"><span style="left:8px">9</span><span style="left:92px">12</span><span style="left:176px">3</span><i class="done" style="left:22px;height:20px"></i><i class="done" style="left:96px;height:34px"></i><i class="done" style="left:182px;height:26px"></i><u style="left:92%"></u></div>
-          <div class="hl">Nothing left today.</div>
-          <div class="voice">Three meetings, all wrapped. One promise is late.</div>
-          <div style="height:26px"></div>
-          <div class="brief" data-tab="Tomorrow · 09:00"><div class="stamp">READY</div>
-            <div class="bl"><small>First up</small>Hiring sync with Alex. Two candidates to decide on.<sup>1</sup></div>
-            <div class="bl"><small>You owe them</small>Feedback on the take-home task.<sup>2</sup></div>
-            <div class="btns"><span class="go acc">Read the brief</span></div>
-          </div>
-          <div class="rule"><span>Late · 1</span></div>
-          <div class="r"><div><b>SSO change-request estimate</b><span class="warn">Due today · Acme launch</span></div><span class="act">Done</span></div>
-        </div>
-        <div class="bar"><b>Today</b><span>Projects</span><svg class="z" role="img" aria-label="Zuri" width="40" height="40"><use href="#zuri"/></svg><span>Promises</span><span>Notes</span></div>
-      </div>
-      <figcaption><b>A clear evening, dark</b>When today is finished the folder is tomorrow's first meeting. The home never becomes an empty list.</figcaption>
+      <figcaption><b>After a meeting</b>The same folder turns over. Safe things are already done, each with Undo and its source. Anything that changes a decision or a date waits for a tap. This project's dial is set to “Handle safe things”. On a day with nothing left, the folder becomes tomorrow's first meeting.</figcaption>
     </figure>
 
     <figure>
@@ -253,9 +257,138 @@ td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
     </figure>
   </div>
 
+  <h2>Between meetings: hand it anything</h2>
+  <div class="col">
+    <p>You work with Claude Code, ChatGPT and others all day. What they produce is long, half-structured and already out of date in places. Today “Drop it in” splits a paste into new pieces only, never touches what the project already holds, and stops at a fixed length. The new one reads the paste <em>against the project</em>.</p>
+    <ul>
+      <li><strong>It writes real notes.</strong> One or several, with headings, lists, tables and code kept as they were, each titled for what it is.</li>
+      <li><strong>It updates what is already there.</strong> If the paste changes the auth approach, the note that describes auth is updated and the old text is kept in its history.</li>
+      <li><strong>It pulls out what you would have to.</strong> Tasks with owners and dates, decisions, open questions, and what replaces what.</li>
+      <li><strong>It asks when it is unsure,</strong> one short question, and never guesses a project or an owner.</li>
+      <li><strong>It never rewrites your own words.</strong> Notes you wrote are flagged “this may be out of date”, with the reason. Notes Zuri wrote are its to keep current.</li>
+    </ul>
+    <p>You can paste into the field, use “+”, or share from any app. What happens next follows the project's dial: on Propose you review first; on Handle safe things the new notes and tasks are filed at once, and anything that changes existing work still waits.</p>
+  </div>
+  <div class="phones">
+    <figure>
+      <div class="phone">
+        <div class="pt"><span>‹ Acme launch</span><span>Cancel</span></div>
+        <div class="pb">
+          <div class="me" style="margin-top:16px;max-width:88%">## Auth migration, final plan<br>We're dropping session cookies for short-lived tokens…<br><span style="opacity:.75">1,840 words · pasted from clipboard</span></div>
+          <div style="display:flex;gap:10px;align-items:center;margin-top:14px"><svg class="z" role="img" aria-label="Zuri" width="44" height="44"><use href="#zuri"/></svg><div class="voice" style="margin:0">Reading it against Acme launch.</div></div>
+          <div class="r" style="margin-top:8px"><span class="tick"></span><div><b>Read the paste</b><span>A plan, a task list and one changed decision</span></div></div>
+          <div class="r"><span class="tick"></span><div><b>Compared with 14 notes</b><span>2 already cover this</span></div></div>
+          <div class="r"><span class="spin"></span><div><b>Writing it up</b></div></div>
+          <div class="cardp"><h5>One question</h5>“Sam to check the rollback” — is that Sam Okafor from Acme, or Sam on your team?<div class="chips"><span class="chip">Sam Okafor</span><span class="chip">My team</span></div></div>
+        </div>
+        <div class="field"><span>Add a note for Zuri…</span><span class="send"></span></div>
+      </div>
+      <figcaption><b>Paste</b>Zuri shows what it is doing and asks one question instead of guessing. A confidential project is read on the phone only, and says so.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone">
+        <div class="pt"><span>‹ Acme launch</span><span>Undo all</span></div>
+        <div class="pb">
+          <div class="hl" style="margin-top:12px;font-size:21px">Here is what I made of it.</div>
+          <div class="rule"><span>New</span><span>2 notes</span></div>
+          <div class="r"><div><b>Auth migration plan</b><span>4 sections, 1 table, 2 code blocks</span></div><span class="act">Open</span></div>
+          <div class="r"><div><b>Rollback checklist</b><span>9 steps</span></div><span class="act">Open</span></div>
+          <div class="rule"><span>Updated</span><span>1 note</span></div>
+          <div class="r"><div><b>Architecture · Sessions</b><span>Cookies → short-lived tokens. Old text kept.</span></div><span class="act">Compare</span></div>
+          <div class="rule"><span>Pulled out</span></div>
+          <div class="r"><div><b>3 tasks</b><span>2 yours, 1 for Sam Okafor · Fri</span></div><span class="act">See</span></div>
+          <div class="r"><div><b>1 decision replaces another</b><span class="warn">Needs you: tokens, not cookies</span></div><span class="act">Confirm</span></div>
+          <div class="r"><div><b>Possibly out of date</b><span>Your note “Login flow”, 2 Dec</span></div><span class="act">Look</span></div>
+        </div>
+        <div class="field"><span>Move the table to its own note…</span><span class="send"></span></div>
+      </div>
+      <figcaption><b>What it made of it</b>Every piece points back to the lines of the paste it came from. You can correct it in words. Your own note is flagged, not edited.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone dark">
+        <div class="pt"><span>‹ Projects</span><span>Share &nbsp; ⋯</span></div>
+        <div class="pb">
+          <div class="hl" style="margin-top:12px">Acme launch</div>
+          <div class="voice">At risk: billing has no owner.<sup style="font:600 8px/1 var(--body);color:var(--p-accent)"> 1</sup></div>
+          <div class="rule"><span>Since you were last here</span></div>
+          <div class="r"><div><b>Auth is moving to tokens</b><span>From your paste · today</span></div></div>
+          <div class="r"><div><b>Priya confirmed the quote arrived</b><span>Design review · 04:12</span></div></div>
+          <div class="rule"><span>Notes, kept in order</span><span>16</span></div>
+          <div class="r"><div><b>Plans</b><span>Auth migration plan · Rollback checklist · +2</span></div></div>
+          <div class="r"><div><b>How it works</b><span>Architecture · Login flow <span class="warn">· check</span></span></div></div>
+          <div class="r"><div><b>Meetings</b><span>Design review · Kickoff · +5</span></div></div>
+          <div class="r"><div><b>Loose</b><span>3 not yet placed</span></div><span class="act">Sort</span></div>
+        </div>
+        <div class="field"><span>Paste, ask or tell Zuri…</span><span class="send"></span></div>
+      </div>
+      <figcaption><b>A project that stays in order</b>Zuri groups the notes under plain headings it maintains, and you can rename or move anything. The top of the page is what changed and what matters, each with its source.</figcaption>
+    </figure>
+  </div>
+
+  <h2>Before a meeting: your agenda, then a grilling</h2>
+  <div class="col">
+    <p>Today the agenda is built for you from open items and you cannot add your own. In the new Work you add the agenda and any details for an upcoming meeting, by typing, pasting or speaking. Zuri joins it to what the project already knows, and then, if you want, it grills you.</p>
+  </div>
+  <div class="phones">
+    <figure>
+      <div class="phone">
+        <div class="pt"><span>‹ Today</span><span>Fri 11 Dec · 10:00</span></div>
+        <div class="pb">
+          <div class="hl" style="margin-top:12px;font-size:21px">Acme steering group</div>
+          <div class="voice">With Priya, Sam Okafor and two I haven't met.</div>
+          <div class="rule"><span>Your agenda</span><span>Edit</span></div>
+          <div class="r"><time>1</time><div><b>Auth migration: get sign-off</b></div></div>
+          <div class="r"><time>2</time><div><b>New launch date</b></div></div>
+          <div class="r"><time>3</time><div><b>Pricing</b></div></div>
+          <div class="rule"><span>Zuri added, from your notes</span></div>
+          <div class="r"><div><b>You still owe the SSO estimate</b><span>Promised 2 Dec · Kickoff 18:20</span></div><span class="act">Add</span></div>
+          <div class="r"><div><b>Nobody owns the billing cutover</b><span>Open since 9 Oct</span></div><span class="act">Add</span></div>
+          <div class="btns"><span class="go acc">Grill me</span><span class="lnk">Read the brief</span></div>
+        </div>
+        <div class="field"><span>Paste the invite, or add a detail…</span><span class="send"></span></div>
+      </div>
+      <figcaption><b>Prepare</b>Your agenda comes first, in your words. Zuri offers what the notes say you should not forget; nothing is added without a tap.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone dark">
+        <div class="pt"><span>Grill me · 2 of 5</span><span>End</span></div>
+        <div class="pb">
+          <div style="display:flex;justify-content:center;margin-top:18px"><svg class="z" role="img" aria-label="Zuri" width="84" height="84"><use href="#zuri"/></svg></div>
+          <div class="ans" style="font-size:18px;margin-top:14px">Priya asked for the migration plan to be signed off before any pricing talk. You've put pricing on the agenda. What do you say when she objects?</div>
+          <div class="src"><i>1</i><span>Weekly 1:1 with Priya · 12:08</span></div>
+          <div class="me" style="margin-top:14px">That the plan is final as of today and I'll walk them through it first</div>
+          <div class="cardp"><h5>Zuri</h5>True: the plan was finished today. One gap: no rollback date. Add it to the agenda?<div class="chips"><span class="chip">Add it</span><span class="chip">Next question</span></div></div>
+        </div>
+        <div class="field"><span>Answer, or hold the mic…</span><span class="send"></span></div>
+      </div>
+      <figcaption><b>Grill me</b>Five hard questions, one at a time, by voice or text. Each one comes from something real in your notes and shows where. What it finds goes into the brief.</figcaption>
+    </figure>
+
+    <figure>
+      <div class="phone">
+        <div class="pt"><span>‹ Prepare</span><span>Done</span></div>
+        <div class="pb">
+          <div class="hl" style="margin-top:12px;font-size:21px">You're ready for Friday.</div>
+          <div class="voice">Five questions. You had an answer for four.</div>
+          <div class="rule"><span>Added to the brief</span></div>
+          <div class="r"><span class="tick"></span><div><b>Open with the finished plan</b><span>Your answer to question 2</span></div></div>
+          <div class="r"><span class="tick"></span><div><b>Ask for a rollback date</b><span>The gap in question 2</span></div></div>
+          <div class="rule"><span>Still thin</span></div>
+          <div class="r"><div><b>Why the quote was late</b><span>You said “I'll think about it”</span></div><span class="act">Try again</span></div>
+          <div class="note">I only asked about what is in your notes. I can't know what they will really ask.</div>
+        </div>
+        <div class="bar"><b>Today</b><span>Projects</span><svg class="z" role="img" aria-label="Zuri" width="40" height="40"><use href="#zuri"/></svg><span>Promises</span><span>Notes</span></div>
+      </div>
+      <figcaption><b>After the grilling</b>Your own answers become the brief's opening lines. Zuri is plain about its limits.</figcaption>
+    </figure>
+  </div>
+
   <h2>A project is a page, and you can ask for another</h2>
   <div class="col">
-    <p>Today “Make a page” is a hidden extra that offers four audiences. In the new Work the project <em>is</em> a living page, and above it sits a field where you say what you want.</p>
+    <p>Today “Make a page” is a hidden extra that offers four audiences. In the new Work the project <em>is</em> a living page, and the same field that takes a paste takes a request: say what page you want and who it is for.</p>
   </div>
   <div class="phones">
     <figure>
@@ -332,15 +465,27 @@ td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
   </div>
 
   <div class="col">
+    <h2>For you, and for everyone else</h2>
+    <p>Your way of working is one of several. Work reads which one applies from what is actually there. There is no mode to choose and no setup.</p>
+    <div class="wrap"><table>
+      <tr><th>Someone who…</th><th>Opens Work and sees</th><th>Leans on</th></tr>
+      <tr><td>Builds between meetings</td><td>The project they were last in, what changed, and the field</td><td>Paste, the organised project, Grill me</td></tr>
+      <tr><td>Is in meetings all day</td><td>The next meeting's brief, then the one after</td><td>Record, the after-meeting folder, Promises</td></tr>
+      <tr><td>Has no calendar connected</td><td>Their latest recording or note and what is still open from it</td><td>Record, “+”, Ask</td></tr>
+      <tr><td>Has no projects</td><td>The same, with everything in one unnamed place</td><td>Zuri suggests a project only when three or more notes clearly belong together</td></tr>
+      <tr><td>Is new</td><td>What Work does, Record, and three ways in</td><td>The sample meeting</td></tr>
+    </table></div>
+    <p>Projects stay optional. Nothing in this design requires a calendar, a team or a paid plan to make sense; those add to it.</p>
+
     <h2>The dial</h2>
     <p>Each project has one setting, in the header of its page. New projects start on Propose.</p>
     <div class="wrap"><table>
       <tr><th>Setting</th><th>What Zuri does on its own</th><th>What waits for you</th></tr>
       <tr><td>Watch</td><td>Nothing. It answers when asked.</td><td>Everything</td></tr>
       <tr><td>Propose</td><td>Prepares changes after each meeting.</td><td>Applying any of them</td></tr>
-      <tr><td>Handle safe things</td><td>Files the meeting's notes to this project. Closes a task when someone in the meeting says it is done, and keeps the moment. Adds new promises. Refreshes “Where it stands”.</td><td>Changing or replacing a decision, moving a date, merging or deleting anything, and anything that leaves the phone (invites, shares)</td></tr>
+      <tr><td>Handle safe things</td><td>Files a meeting's notes and the new notes and tasks from a paste. Updates notes Zuri wrote. Closes a task when someone in the meeting says it is done, and keeps the moment. Adds new promises. Refreshes “Where it stands”.</td><td>Changing or replacing a decision, moving a date, merging or deleting anything, and anything that leaves the phone (invites, shares)</td></tr>
     </table></div>
-    <p>A confidential project never goes to the cloud, as now, so its dial stops at what the phone can do by itself.</p>
+    <p>Handle safe things is for every paid plan. Watch and Propose are for everyone. A confidential project never goes to the cloud, as now, so its dial stops at what the phone can do by itself.</p>
 
     <h2>Where everything goes</h2>
     <p>Your rule is “never remove a capability to simplify”. Nothing is removed. Things move to where they are used.</p>
@@ -353,17 +498,18 @@ td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
       <tr><td>Bytes, Needs you</td><td>“Needs you” inside the brief after a meeting; the full list one tap away</td></tr>
       <tr><td>Project city</td><td>Stays the header of Projects</td></tr>
       <tr><td>Streak and momentum</td><td>Friday wrap and Weekly review, where they mean something</td></tr>
-      <tr><td>Inbox and Drop it in</td><td>One “+” on every Work screen: voice, scan, paste, file</td></tr>
+      <tr><td>Inbox and Drop it in</td><td>One “+” and one field on every Work screen: voice, scan, paste, file. Anything not yet placed waits under “Loose”</td></tr>
+      <tr><td>Prepare</td><td>Gains your own agenda and details, and Grill me</td></tr>
       <tr><td>Ask screen and Zuri sheet</td><td>One Zuri, cited, that can also act</td></tr>
       <tr><td>Make a page</td><td>The field on every project page</td></tr>
       <tr><td>Calendar, Weekly review, Friday wrap, settings</td><td>The menu, unchanged</td></tr>
     </table></div>
-    <p>This does reverse one decision from two days ago: Bytes leave Work Today. I think they are part of why it feels busy. Say if you want them kept.</p>
+    <p>Bytes leave Work Today, as you agreed.</p>
 
     <h2>Making Zuri good at Work</h2>
     <ul>
       <li><strong>A Work brain.</strong> Its own instructions: what projects, promises, decisions and people are, how to work through a request, when to read before answering, and to cite the moment or say it does not know.</li>
-      <li><strong>The right tools, everywhere in Work.</strong> No Bible tools in Work. New reads that work from Work home: list projects, find a person and what is open with them, today's and this week's meetings, decisions across projects, the brief for a meeting.</li>
+      <li><strong>The right tools, everywhere in Work.</strong> No Bible tools in Work. New writes: update a section of a note it wrote, with the old text kept; flag a note as possibly out of date; place a note under a heading. New reads that work from Work home: list projects, find a person and what is open with them, today's and this week's meetings, decisions across projects, the brief for a meeting.</li>
       <li><strong>One engine.</strong> The cited Ask and the acting agent become one, so the same question behaves the same way wherever it is asked.</li>
       <li><strong>Measured, not hoped.</strong> A fixed set of about forty real Work requests with expected tool use and answers, run in tests against recorded model replies, and run for real against the cloud model before each release. I will show you the score before and after.</li>
     </ul>
@@ -387,19 +533,30 @@ td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
 
     <h2>The plan</h2>
     <ol class="steps">
-      <li><strong>Zuri's Work brain.</strong> Work instructions, tool scoping, the new read tools, one engine, and the forty-request test set. No screens change. Proof: the score, before and after.</li>
-      <li><strong>Today becomes the brief.</strong> The folder in its four states (before, after, clear, first day), the single skyline strip, the four-place bar and the “+”. Existing sections move as the table says. Proof: screenshots in both themes and three screen sizes.</li>
-      <li><strong>The project page and “ask for a page”.</strong> The composer rebuilt as above, the visible build steps, changes in words, honest fallbacks. Proof: tests that a request for risks produces a risks page, that an uncited sentence is dropped and reported, and that each fallback names its reason.</li>
-      <li><strong>The dial and the record.</strong> The per-project setting, the safe-things rules, “What Zuri did” with Undo. Proof: tests that nothing outside the safe list ever applies unasked, and that a confidential project never reaches the cloud.</li>
+      <li><strong>Zuri's Work brain.</strong> Work instructions, tool scoping, the new read and write tools, one engine, and a fixed set of about forty real Work requests, including pastes from AI tools. No screens change. Proof: the score, before and after.</li>
+      <li><strong>Hand it anything.</strong> The paste that reads against the project: several formatted notes, updates with history, tasks, decisions, one question when unsure, the “what I made of it” review, and the dial in its first form. Proof: tests on real-shaped pastes (a Claude Code summary, a ChatGPT plan, an email thread), that your own notes are never edited, and that nothing reaches the cloud for a confidential project.</li>
+      <li><strong>The project keeps itself in order.</strong> Headings Zuri maintains, “since you were last here”, “matters now”, Loose, and the record of what Zuri did with Undo.</li>
+      <li><strong>Today becomes the brief.</strong> The folder in its states (between, before, after, first day), the single skyline strip, the four-place bar, the field and the “+”. Proof: screenshots in both themes and three screen sizes.</li>
+      <li><strong>Prepare and Grill me.</strong> Your own agenda and details, Zuri's additions from the notes, the grilling by text and by voice, and what it adds to the brief.</li>
+      <li><strong>Ask for a page.</strong> The composer rebuilt as above, visible steps, changes in words, honest fallbacks.</li>
       <li><strong>Polish and a phone.</strong> The stamp, the flip, empty states everywhere in Work, then a pass on your S20+.</li>
     </ol>
-    <p>Each step ships on its own and leaves Work working. Recording, transcription, notes, calendar write, billing gates and the confidential rule are not changed. No new tables are needed for steps 1 to 3; step 4 needs one small setting per project and uses the change records that already exist.</p>
+    <p>Each step ships on its own and leaves Work working. Recording, transcription, calendar write, billing gates and the confidential rule are not changed. Step 2 needs note history for updates and step 3 needs a heading per note; I will confirm against the database what already exists before proposing any new table.</p>
 
-    <h2>What I need from you</h2>
-    <div class="ask"><b>1. Approve the direction</b><span>The brief as Work's one object, a single skyline strip, four places and Zuri.</span></div>
-    <div class="ask"><b>2. Bytes leave Work Today</b><span>My recommendation: <em>yes</em>. They return as “Needs you” inside the brief.</span></div>
-    <div class="ask"><b>3. Who gets “Handle safe things”</b><span>My recommendation: <em>Pro</em>, under the automation capability that already gates keep-it-moving. Watch and Propose stay as they are today.</span></div>
-    <div class="ask"><b>4. Order</b><span>My recommendation: the agent first, because every screen here leans on it. If you would rather see the new Today first, steps 1 and 2 can swap.</span></div>
+    <h2>Settled</h2>
+    <ul>
+      <li>The direction, with between-meetings work at the centre.</li>
+      <li>The agent first.</li>
+      <li>Bytes leave Work Today and return as “Needs you” in the brief.</li>
+      <li>Handle safe things for every paid plan; Watch and Propose for everyone.</li>
+    </ul>
+
+    <h2>Still to decide</h2>
+    <div class="ask"><b>1. When a paste contradicts a note you wrote</b><span>My recommendation: <em>flag it, never edit it</em>. Zuri updates only notes it wrote and keeps the old text. This follows your rule that Zuri never edits the person's own words.</span></div>
+    <div class="ask"><b>2. Pastes and the cloud</b><span>Making sense of a long paste needs the cloud model. My recommendation: <em>say so on first use</em>, and for a confidential project do a smaller job on the phone (file it as one formatted note, pull out the obvious tasks) and say that too.</span></div>
+    <div class="ask"><b>3. How many pastes are free</b><span>Today Free gets 3 drops a month. My recommendation: <em>keep 3</em> for the full version, and let Free always file a paste as one formatted note with no limit.</span></div>
+    <div class="ask"><b>4. Grill me: voice or text first</b><span>My recommendation: <em>text first, with the mic one tap away</em>, using the live voice the companion's stage already has.</span></div>
+    <div class="ask"><b>5. Pages moved back in the order</b><span>You named the page builder as the dynamic UI to fix first. With what you have now told me, I have put the paste and the organised project ahead of it. Say if you want pages earlier.</span></div>
   </div>
 </main>
 </body>
