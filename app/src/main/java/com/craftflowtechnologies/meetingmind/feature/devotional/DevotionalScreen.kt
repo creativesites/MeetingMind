@@ -345,21 +345,15 @@ fun DevotionalContent(
         )
     }
     if (showShareToCircle && today != null) {
-        val d = today.devotional
-        val excerptSource = d.motivation
-            ?: d.reflection.joinToString("\n\n").ifBlank { d.keyText.orEmpty() }
-        com.craftflowtechnologies.meetingmind.feature.circles2.ShareArtifactToCircleSheet(
-            title = d.title,
-            rawText = excerptSource.ifBlank { d.title },
-            verseRef = d.scripture.firstOrNull()?.display(),
-            readingDate = d.day.date.format(DATE),
+        com.craftflowtechnologies.meetingmind.feature.circles2.ShareToCirclesSheet(
+            source = com.craftflowtechnologies.meetingmind.feature.circles2.ShareSource.Devotional(today),
             onDismiss = { showShareToCircle = false },
             onNavigateCreateCircle = {
                 showShareToCircle = false
                 onCreateCircle()
             },
-            onShared = { circleName ->
-                scope.launch { snackbar.showSnackbar("Shared to $circleName") }
+            onShared = { where ->
+                scope.launch { snackbar.showSnackbar("Shared with $where") }
             }
         )
     }

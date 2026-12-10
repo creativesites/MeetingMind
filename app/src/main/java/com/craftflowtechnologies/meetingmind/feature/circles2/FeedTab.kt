@@ -1009,7 +1009,9 @@ fun PostCard(
                     )
                 }
             }
-            post.verseRef?.let {
+            if (post.type == PostType.Shared) {
+                SharedPostCard(circle.id, circle.name, post, who, item.mine, Modifier.padding(start = gutter, end = gutter, top = MM.space.s))
+            } else post.verseRef?.let {
                 Box(Modifier.padding(horizontal = gutter)) { PostVerseCard(it, actions.onOpenVerse) }
             }
             if (post.type == PostType.Task || post.type == PostType.Blocker) {
@@ -1023,7 +1025,7 @@ fun PostCard(
                 )
             }
             post.meta?.let { meta ->
-                if (!meta.isEmpty) PostMetaChips(meta, Modifier.padding(start = gutter, end = gutter, top = MM.space.s))
+                if (!meta.isEmpty && post.type != PostType.Shared) PostMetaChips(meta, Modifier.padding(start = gutter, end = gutter, top = MM.space.s))
                 if (meta.checklist.isNotEmpty()) {
                     PostChecklist(meta.checklist, Modifier.padding(start = gutter, end = gutter, top = MM.space.m)) { ci ->
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1033,7 +1035,7 @@ fun PostCard(
             }
 
             // ---- media, edge to edge ----
-            if (post.attachments.isNotEmpty()) {
+            if (post.attachments.isNotEmpty() && post.type != PostType.Shared) {
                 PostMediaGrid(circle.id, post.attachments, who, Modifier.padding(top = MM.space.m), edgeToEdge = true)
             }
 
@@ -1132,7 +1134,7 @@ private fun postKindLine(post: Post): Pair<String, KindTone>? = when {
     post.type == PostType.Task -> (if (post.isResolved) "Action · done" else "Action") to (if (post.isResolved) KindTone.Success else KindTone.Accent)
     post.type == PostType.Brief -> "Project brief" to KindTone.Gold
     post.answered -> "${post.type.label} · answered" to KindTone.Success
-    post.type == PostType.Note -> null
+    post.type == PostType.Note || post.type == PostType.Shared -> null
     else -> post.type.label to KindTone.Muted
 }
 

@@ -329,7 +329,7 @@ class CircleHomeViewModel(val circleId: String, private val repo: CirclesReposit
 
     fun resumeSavedDraft() {
         val existingDraft = repo.store.composerDraft(circleId)?.takeIf { it.hasContent() } ?: return
-        val type = PostType.entries.firstOrNull { it.wire == existingDraft.typeWire } ?: PostType.Note
+        val type = PostType.entries.firstOrNull { it.pickable && it.wire == existingDraft.typeWire } ?: PostType.Note
         composer.value = ComposerState(
             type = type,
             body = existingDraft.body,

@@ -221,6 +221,7 @@ object CirclesJson {
         if (m.tags.isNotEmpty()) put("tags", JSONArray(m.tags))
         m.decisionStatus?.let { put("decisionStatus", it.wire) }
         if (!m.replacesPostId.isNullOrBlank()) put("replacesPostId", m.replacesPostId)
+        m.share?.let { put("share", it.toJson()) }
         if (m.checklist.isNotEmpty()) {
             put("checklist", JSONArray(m.checklist.map { item ->
                 JSONObject()

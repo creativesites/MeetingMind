@@ -847,6 +847,7 @@ private fun MessageItem(
                                 when (m.kind) {
                                     MessageKind.Voice -> m.attachment?.let { VoiceBubble(state.circleId, it, bubbleInk = bubble.content, bubbleFill = bubble.container) }
                                     MessageKind.File -> m.attachment?.let { FileBubble(state.circleId, it) }
+                                    MessageKind.Share -> m.attachment?.let { SharedChatCard(state.circleId, LocalCircleName.current, it, m.authorName, m.authorUid == state.myUid) }
                                     MessageKind.Card -> m.card?.let { ChatCard(it) }
                                     MessageKind.Poll -> m.pollId?.let { PollCard(m, actions) } ?: Text(m.text, style = MM.type.body, color = bubbleFg)
                                     MessageKind.Chain -> m.chainId?.let { ChainCard(m, actions) } ?: Text(m.text, style = MM.type.body, color = bubbleFg)

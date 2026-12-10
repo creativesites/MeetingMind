@@ -1256,14 +1256,11 @@ fun NoteEditorScreen(
     )
     if (showShareToCircle) {
         note?.let { n ->
-            com.craftflowtechnologies.meetingmind.feature.circles2.ShareArtifactToCircleSheet(
-                title = n.title.ifBlank { n.workflow.displayName },
-                rawText = n.plainText.trim().ifBlank { n.title },
-                verseRef = null,
-                readingDate = null,
+            com.craftflowtechnologies.meetingmind.feature.circles2.ShareToCirclesSheet(
+                source = com.craftflowtechnologies.meetingmind.feature.circles2.ShareSource.FromNote(n),
                 onDismiss = { showShareToCircle = false },
                 onNavigateCreateCircle = { showShareToCircle = false; onCreateCircle() },
-                onShared = { circleName -> scope.launch { snackbar.showSnackbar("Shared to $circleName") } }
+                onShared = { where -> scope.launch { snackbar.showSnackbar("Shared with $where") } }
             )
         }
     }

@@ -25,7 +25,7 @@ object CirclesParsing {
         val sp = str(m, "space") ?: fallbackSpace ?: if (fallbackTemplate in setOf("project_team", "client_engagement", "exec_board", "department", "custom_work")) "work" else "faith"
         val isWork = sp.equals("work", ignoreCase = true)
         val defaultReactions = if (isWork) listOf(ReactionKind.Ack, ReactionKind.Approved, ReactionKind.Priority, ReactionKind.Reviewing, ReactionKind.Win) else listOf(ReactionKind.Praying, ReactionKind.Amen, ReactionKind.Heart, ReactionKind.Celebrate)
-        val types = strings(m["allowedTypes"]).mapNotNull { PostType.from(it) }.ifEmpty { CircleTemplate.byId(fallbackTemplate).types }
+        val types = strings(m["allowedTypes"]).mapNotNull { PostType.from(it)?.takeIf { t -> t.pickable } }.ifEmpty { CircleTemplate.byId(fallbackTemplate).types }
         val reactions = strings(m["reactions"]).mapNotNull { ReactionKind.from(it) }.ifEmpty { defaultReactions }
         return CircleSettings(
             allowedTypes = types,
@@ -94,7 +94,8 @@ object CirclesParsing {
             checklist = checklist,
             decisionStatus = DecisionStatus.from(str(m, "decisionStatus")),
             replacesPostId = str(m, "replacesPostId")?.ifBlank { null },
-            replacedByPostId = str(m, "replacedByPostId")?.ifBlank { null }
+            replacedByPostId = str(m, "replacedByPostId")?.ifBlank { null },
+            share = ShareInfo.from(map(m["share"]))
         )
         return if (meta.isEmpty) null else meta
     }

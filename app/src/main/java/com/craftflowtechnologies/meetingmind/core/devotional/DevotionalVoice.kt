@@ -101,8 +101,10 @@ class DevotionalVoice(
             (runCatching { scripture.passage(ref) }.getOrNull() as? PassageResult.Found)?.passage?.text
         }.filterValues { it != null }.mapValues { it.value!! }
         val name = prefs.preferencesFlow.first().identity.displayName?.substringBefore(' ')
-        val segments = SpeechScript.build(daily.devotional, verses, profile.voice, name)
-        val (pcm, label, marks) = synthesizeSections(segments, profile.voice, onProgress) ?: return null
+        // A devotional kept from a circle is read in the voice its sharer chose, when they sent it.
+        val voice = daily.note.metadata[META_SHARED_VOICE]?.let { sharedVoice(it, profile.voice) } ?: profile.voice
+        val segments = SpeechScript.build(daily.devotional, verses, voice, name)
+        val (pcm, label, marks) = synthesizeSections(segments, voice, onProgress) ?: return null
 
         // Replace an earlier recording of the same devotional (first: it may share the file name).
         daily.note.metadata[META_AUDIO]?.let { old -> runCatching { notes.deleteAttachment(old) } }
@@ -121,6 +123,25 @@ class DevotionalVoice(
         notes.updateNote(fresh.copy(metadata = fresh.metadata + (META_AUDIO to attachment.id) + (META_AUDIO_VOICE to label) +
             (META_AUDIO_MARKS to com.craftflowtechnologies.meetingmind.ai.voice.VoiceSection.encode(marks))))
         return file
+    }
+
+    /**
+     * Makes [file] (a recording someone shared with this devotional) its recording, as if it had been made here.
+     * The file is moved into the app's devotional audio folder.
+     */
+    suspend fun adoptRecording(noteId: String, title: String, file: File, mime: String, durationMs: Long?, by: String) {
+        val dir = File(context.filesDir, "devotional_audio").apply { mkdirs() }
+        val ext = if (mime == "audio/ogg") "ogg" else if (mime == "audio/aac") "aac" else "m4a"
+        val target = File(dir, "$noteId.$ext")
+        if (!file.renameTo(target)) { file.copyTo(target, overwrite = true); file.delete() }
+        val attachment = notes.addAttachment(
+            Attachment(
+                id = NoteRepository.newId("att"), noteId = noteId, kind = AttachmentKind.AUDIO, path = target.path,
+                mimeType = mime, sizeBytes = target.length(), durationMs = durationMs, caption = "Listen: $title", createdAt = System.currentTimeMillis()
+            )
+        )
+        val fresh = notes.getNote(noteId) ?: return
+        notes.updateNote(fresh.copy(metadata = fresh.metadata + (META_AUDIO to attachment.id) + (META_AUDIO_VOICE to "Recorded by $by")))
     }
 
     /** A few seconds in the chosen voice, for the settings sheet's "Hear it". */
@@ -164,3 +185,14 @@ class DevotionalVoiceWorker(context: Context, params: WorkerParameters) : Corout
         fun observe(context: Context) = WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(UNIQUE)
     }
 }
+
+/** The reading voice a sharer sent ({"style":…,"gender":…,"rate":…,"speakPrayer":…}); unknown parts keep [base]. */
+internal fun sharedVoice(json: String, base: VoiceSettings): VoiceSettings? = runCatching {
+    val o = org.json.JSONObject(json)
+    base.copy(
+        style = runCatching { com.craftflowtechnologies.meetingmind.ai.voice.PreacherStyle.valueOf(o.optString("style")) }.getOrDefault(base.style),
+        gender = runCatching { com.craftflowtechnologies.meetingmind.ai.voice.VoiceGender.valueOf(o.optString("gender")) }.getOrDefault(base.gender),
+        rate = o.optDouble("rate", base.rate.toDouble()).toFloat().coerceIn(0.8f, 1.2f),
+        speakPrayer = o.optBoolean("speakPrayer", base.speakPrayer)
+    )
+}.getOrNull()

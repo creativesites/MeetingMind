@@ -94,6 +94,8 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
     val notifyVm: NotifySettingsViewModel = viewModel(key = "circles_notify", factory = NotifySettingsViewModel.Factory(repo))
     val notifyState by notifyVm.state.collectAsState()
     var showAllNotify by remember { mutableStateOf(false) }
+    var showTray by remember { mutableStateOf(false) }
+    var shareSource by remember { mutableStateOf<ShareSource?>(null) }
     val setCircleMuted: (Boolean) -> Unit = { muted ->
         notifyVm.setCircle(circleId, if (muted) com.craftflowtechnologies.meetingmind.core.circles2.CircleNotifyMode.Muted else com.craftflowtechnologies.meetingmind.core.circles2.CircleNotifyMode.All)
     }
@@ -295,8 +297,8 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
             savedDraft = savedDraft,
             targetChatMessageId = targetChatMessageId,
             onScrollHandled = { targetChatMessageId = null },
-            // The dock's ＋ opens the composer straight away; the type follows the words (D6).
-            onCompose = if (state.me != null) ({ home.openComposer(PostType.Note) }) else null,
+            // The dock's ＋ opens the share tray: write a post, or share something from the app this circle takes.
+            onCompose = if (state.me != null) ({ showTray = true }) else null,
             homeNav = HomeNav(
                 onOpenUpdates = { f -> updatesFilter = f; tab = CircleTab.Updates },
                 onOpenPeople = { tab = CircleTab.People },
@@ -462,6 +464,17 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
             ) { mode, cats -> notifyVm.setCircle(circle.id, mode, cats) }
         }
     )
+    if (showTray) circle?.let { c ->
+        ShareTraySheet(c, onDismiss = { showTray = false }, onWrite = { home.openComposer(PostType.Note) }, onShare = { shareSource = it })
+    }
+    shareSource?.let { src ->
+        ShareToCirclesSheet(
+            source = src, preselectCircleId = circleId,
+            onDismiss = { shareSource = null },
+            onNavigateCreateCircle = {},
+            onShared = { where -> scope.launch { snackbar.showSnackbar("Shared with $where") } }
+        )
+    }
     if (showAllNotify) CirclesNotificationSettingsDialog(notifyVm, circles = listOfNotNull(circle), onDismiss = { showAllNotify = false })
     // A mute made with an older version is carried into the new settings once.
     LaunchedEffect(state.me?.muted, notifyState.loading) { notifyVm.adoptLegacyMute(circleId, state.me?.muted == true) }
@@ -656,7 +669,7 @@ fun CircleHomeContent(
                             state, now, feed, Modifier.weight(1f).then(pageInsets), savedDraft = savedDraft,
                             homeSections = false, filterRequest = updatesFilter, onFilterConsumed = onFilterConsumed
                         )
-                        CircleTab.Chat -> ChatTab(
+                        CircleTab.Chat -> androidx.compose.runtime.CompositionLocalProvider(LocalCircleName provides (circle?.name ?: "")) { ChatTab(
                             state = chat,
                             draft = draft,
                             now = now,
@@ -666,7 +679,7 @@ fun CircleHomeContent(
                             space = circle?.settings?.space ?: "faith",
                             scrollToMessageId = targetChatMessageId,
                             onScrollHandled = onScrollHandled
-                        )
+                        ) }
                         CircleTab.People -> MembersTab(state, members, Modifier.weight(1f).then(pageInsets))
                     }
                     if (showDock) CircleDock(
