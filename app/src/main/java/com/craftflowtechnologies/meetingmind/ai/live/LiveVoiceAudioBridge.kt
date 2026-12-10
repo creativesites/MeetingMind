@@ -19,7 +19,6 @@ import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantAction
 import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantHost
 import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantTool
 import com.craftflowtechnologies.meetingmind.ai.assistant.ToolCall
-import com.craftflowtechnologies.meetingmind.ai.cloud.GeminiCredentialStore
 import com.craftflowtechnologies.meetingmind.ai.common.AiResult
 import com.craftflowtechnologies.meetingmind.ai.common.describeFailure
 import com.craftflowtechnologies.meetingmind.core.model.ProcessingProfile
@@ -75,11 +74,15 @@ class LiveVoiceAudioBridge(
     private var playJob: Job? = null
     private var micJob: Job? = null
     private var observeJob: Job? = null
+    private var setupWatch: Job? = null
+    /** True from the moment the microphone streams until [stop]. */
+    @Volatile private var audioLive = false
     private var deviceCallback: AudioDeviceCallback? = null
     private var prevAudioMode: Int? = null
     private var prevSpeaker: Boolean? = null
 
-    fun isConfigured(): Boolean = OkHttpLiveTransport(GeminiCredentialStore(context)).isConfigured()
+    /** Whether any live route exists on this install (own key, MeetingMind's service, or a tester key). */
+    suspend fun isConfigured(): Boolean = LiveEndpoints.availability(context) != LiveAvailability.NONE
 
     suspend fun start(systemInstruction: String): AiResult<Unit> {
         stop()
@@ -90,8 +93,11 @@ class LiveVoiceAudioBridge(
         val queue = Channel<ByteArray>(capacity = Channel.UNLIMITED)
         audioQueue = queue
 
+        // One id per conversation: MeetingMind's service charges a conversation once, however often it reconnects.
+        val conversationId = java.util.UUID.randomUUID().toString()
         val liveTransport = OkHttpLiveTransport(
-            credentials = GeminiCredentialStore(context),
+            endpoint = { model -> LiveEndpoints.resolve(context, model, conversationId) },
+            configured = isConfigured(),
             toolsJson = AssistantTool.nativeDeclarationsJson(tools),
             onOutputAudioPcm24k = { pcm -> queue.trySend(pcm) },
             onInterrupted = { flushPlayback(queue) }
@@ -111,6 +117,11 @@ class LiveVoiceAudioBridge(
             launch {
                 ctrl.state.collect { st ->
                     _state.value = st
+                    // The server closed the conversation or reported an error: let go of the microphone, the
+                    // speaker and the call audio mode at once, so a retry (or any other app) can have them.
+                    if (audioLive && (st == LiveSessionState.DISCONNECTED || st == LiveSessionState.ERROR)) {
+                        scope.launch { releaseAfterDrop(ctrl) }
+                    }
                 }
             }
             launch {
@@ -129,6 +140,8 @@ class LiveVoiceAudioBridge(
         val connectResult = ctrl.connect(systemInstruction)
         if (connectResult !is AiResult.Success) {
             val msg = connectResult.describeFailure() ?: "Couldn't start Gemini Live voice."
+            // Nothing from the failed attempt is left behind: no controller, no queue, no observers.
+            stop()
             _error.value = msg
             _state.value = LiveSessionState.ERROR
             return connectResult
@@ -137,14 +150,32 @@ class LiveVoiceAudioBridge(
         val audioOk = setupAudio(queue, ctrl)
         if (!audioOk) {
             stop()
-            val msg = "Microphone unavailable. Allow microphone permission for MeetingMind."
+            val msg = "The microphone isn't available. Allow microphone access for MeetingMind, or end any call using it, then try again."
             _error.value = msg
             _state.value = LiveSessionState.ERROR
             return AiResult.Failed(msg)
         }
+        audioLive = true
 
         ctrl.startListening()
+        // A socket that opens but never confirms its setup must not leave "Connecting…" up forever.
+        setupWatch = scope.launch {
+            delay(SETUP_TIMEOUT_MS)
+            if (controller === ctrl && (_state.value == LiveSessionState.CONNECTING)) {
+                val msg = "Couldn't start the voice conversation. Check your connection and try again."
+                releaseAfterDrop(ctrl, msg)
+            }
+        }
         return AiResult.Success(Unit)
+    }
+
+    /** Ends a conversation the server (or a timeout) ended: everything is released, the error stays to be shown. */
+    private suspend fun releaseAfterDrop(ctrl: LiveSessionController, message: String? = null) {
+        if (controller !== ctrl) return
+        val err = message ?: _error.value ?: ctrl.lastError.value ?: "The voice connection dropped."
+        stop()
+        _error.value = err
+        _state.value = LiveSessionState.ERROR
     }
 
     fun toggleMute() {
@@ -152,6 +183,9 @@ class LiveVoiceAudioBridge(
     }
 
     suspend fun stop() {
+        audioLive = false
+        setupWatch?.cancel()
+        setupWatch = null
         micJob?.cancel()
         micJob = null
         playJob?.cancel()
@@ -386,6 +420,7 @@ class LiveVoiceAudioBridge(
         private const val TAG = "LiveVoiceAudioBridge"
         private const val IN_RATE = 16_000
         private const val OUT_RATE = 24_000
+        private const val SETUP_TIMEOUT_MS = 20_000L
 
         private fun rms(pcm: ByteArray, length: Int): Float {
             if (length < 2) return 0f

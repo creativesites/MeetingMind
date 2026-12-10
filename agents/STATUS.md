@@ -1,6 +1,16 @@
 # Status
 
-Updated: 2026-12-09. **Live on Google Play: v60** (v61 tested on S20+). **v62** (`1.0-v62`) bundle built and handed over; replaces v61. Next: **v63** on `ccr-193c8c6b-bozoxb`, with Personal round 2 and the Work agents merged (2026-12-09). Room schema 36 (Work's `project_pages`, migration 35→36).
+Updated: 2026-12-10. **Live on Google Play: v60** (v61 tested on S20+). **v62** (`1.0-v62`) bundle built and handed over; replaces v61. Next: **v63** on `ccr-193c8c6b-bozoxb`, with Personal round 2 and the Work agents merged (2026-12-09). Room schema 36 (Work's `project_pages`, migration 35→36).
+
+## AI overhaul: managed live voice, mic recovery, cloud paragraphs (2026-12-10, branch `ccr-1277c1d7-rlwx13`, not merged)
+- **Record:** `docs/AI_OVERHAUL_AUDIT_2026-12.md` (bug register, feature routing, verified Gemini prices, cost per 10/30/60 min, what is still open).
+- **Pro users no longer asked for a key:** Pray With Me and the companion's voice get a single-use Google Live token from the proxy (`POST /v1beta/live-token`); Read to Me Gemini voices, devotional audio, Learning diagrams and share backgrounds go through `POST /v1beta/interactions`. No Google key on the phone; entitlement checked by the proxy; one charge per conversation or request.
+- **Companion mic recovers without a restart:** dismissing an error clears it; a dropped socket releases the mic; a failed or stale start cleans up; 20 s setup timeout; mic denial explains how to turn it on.
+- **Cloud transcripts:** `ReadableParagraphEngine` for cloud words (7 → 4 paragraphs on the lecture fixture); offline unchanged.
+- **Billing:** a store grace period no longer lapses at the expiry date (phone and proxy); cancelled plans keep access to the paid-through date.
+- **Model ids:** all from `DefaultAiModelRouter` (live, TTS and image moved in). Production models unchanged; Hydrogen evaluation for intelligence due before 2027-01-01 (3.8 Flash doubles in price then).
+- **Before release:** deploy the proxy (`ALLOWED_MODELS`, `LIVE_SESSION_ACTIONS`), mint one live token against the real API and open one Pray With Me session (the socket method name is not confirmed by Google's docs; `LIVE_WS_URL` overrides it). Device checklist in the audit doc §8. **Nothing here was tried on a phone.**
+- **Tests (2026-12-10):** proxy `npm test` 39/39. Targeted app tests (live, transcription, billing, speech, Read to Me, Pray With Me, voice recovery): 136/136. Full suite: 5,866 tests, `assembleDebug` OK. Failures are the known older ones (PrivacyNoCloudPath 2, ImportViewModel 2, ProcessingScheduler, TranscriptToolEngine, GeminiTranslationEngine, MomentStage, NoteEditorUnveilScreenshot, ProcessingScreenshot) plus order-dependent ones that pass alone: CreateGenerator and NotesLibraryScreenshot (other tests' background work leaking), and ImportViewModel's "video with no audio track" (timing; 3 then 2 failures in two runs of the class alone; passes on the base commit's run). Robolectric SDK jars had to be fetched from Google's Maven mirror (Maven Central rate-limits this container).
 
 ## Personal round 3: jar, voice, sky, letter (2026-12-10, branch `ccr-4eced482-bn5f1l`, merged for v64 on 2026-12-10)
 - The founder approved the canvas (artifact `c6ca8202…`) and asked for it end to end, plus the MeetingMind mark on the journal cover (gold foil with a slow sheen; `FoilMark` in JournalBook.kt, from `brand_mark.png`).

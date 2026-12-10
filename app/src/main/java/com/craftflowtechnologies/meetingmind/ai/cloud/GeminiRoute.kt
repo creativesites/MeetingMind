@@ -32,6 +32,16 @@ class GeminiRoute(val baseUrl: String, private val key: String?, private val hea
             if (operation && managed) b.header("X-Operation-Id", UUID.randomUUID().toString())
         }
 
+    /**
+     * Like [builder], but an own key travels in the `x-goog-api-key` header instead of the address, as the
+     * Interactions endpoint (speech and image models) expects.
+     */
+    fun headerKeyBuilder(path: String, operation: Boolean = false): Request.Builder =
+        withHeaders(Request.Builder().url(baseUrl + path)).also { b ->
+            key?.let { b.header("x-goog-api-key", it) }
+            if (operation && managed) b.header("X-Operation-Id", UUID.randomUUID().toString())
+        }
+
     /** Adds the managed sign-in headers (none for an own key). Used for the audio upload, whose URL the proxy hands back. */
     fun withHeaders(b: Request.Builder): Request.Builder = b.also { headers.forEach { (k, v) -> it.header(k, v) } }
 }

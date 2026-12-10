@@ -82,6 +82,8 @@ object DefaultAiModelRouter : AiModelRouter {
     const val GEMINI_LIVE_EXTENDED_MODEL = "gemini-3.8-live-extended-thinking"
     const val GEMINI_TTS_MODEL = "gemini-3.8-flash-tts"
     const val GEMINI_TTS_LITE_MODEL = "gemini-3.8-flash-lite-tts"
+    /** Image generation (Learning diagrams, share-card backgrounds). Served on the Interactions endpoint. */
+    const val GEMINI_IMAGE_MODEL = "gemini-3.1-flash-lite-image"
 
     override fun route(route: AiRoute): ModelRoute = when (route) {
         AiRoute.LOCAL_TRANSCRIPTION -> ModelRoute(route, null, requiresNetwork = false)

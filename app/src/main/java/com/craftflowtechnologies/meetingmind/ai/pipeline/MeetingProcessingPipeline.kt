@@ -410,7 +410,7 @@ class MeetingProcessingPipeline(
                                     metadata = TranscriptMetadata(meetingId = meetingId, language = existingMeeting.language, processingMode = processingProfile.name,
                                         transcriptionEngine = com.craftflowtechnologies.meetingmind.ai.routing.DefaultAiModelRouter.GEMINI_TRANSCRIBE_MODEL),
                                     speakerNameFor = { id -> defaultSpeakerNameFor(speakerIndexOf(id)) },
-                                    structureEngine = structureEngine
+                                    structureEngine = CanonicalTranscriptAssembler.structureEngineFor(words, structureEngine)
                                 )
                             )
                             transcriptDao.deletePartialSegments(meetingId)
@@ -695,7 +695,8 @@ class MeetingProcessingPipeline(
                     stageDurationsMs = mapOf("vad" to vadDurationMs, "asr" to asrDurationMs, "diarization" to diarizationDurationMs)
                 ),
                 speakerNameFor = ::nameForSpeaker,
-                structureEngine = structureEngine
+                // Cloud words get the cloud paragraph layer; the phone's keep the VAD-aware one.
+                structureEngine = CanonicalTranscriptAssembler.structureEngineFor(attributedWords, structureEngine)
             )
 
             // Stage G: an optional second-opinion pass on top of the deterministic result — never

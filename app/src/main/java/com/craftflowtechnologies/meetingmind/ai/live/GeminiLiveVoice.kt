@@ -60,10 +60,12 @@ enum class LiveVoiceState { CONNECTING, LISTENING, THINKING, SPEAKING, PAUSED, R
  * as 16 kHz PCM, the companion's voice streams back as 24 kHz PCM and plays as it arrives, and
  * both sides are transcribed. Used for "Pray with me" and "Talk it through" (PLAN_V2 F7).
  *
- * The key is passed in from [com.craftflowtechnologies.meetingmind.ai.cloud.GeminiCredentialStore] for this session only.
+ * Where each socket connects comes from [endpoint], asked again for every connection (the first one,
+ * a successor after `goAway`, and each retry): an own key connects straight to Google, a managed plan
+ * gets a fresh ephemeral token from MeetingMind's service ([LiveEndpoints]). No key is held here.
  */
 class GeminiLiveVoice(
-    private val apiKey: String,
+    private val endpoint: suspend () -> LiveEndpointResult,
     private val setup: JSONObject,
     /** For the phone's call audio mode (echo cancellation); null in tests. */
     private val context: android.content.Context? = null,
@@ -72,8 +74,7 @@ class GeminiLiveVoice(
     private val client: OkHttpClient = com.craftflowtechnologies.meetingmind.core.net.Net.base.newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).connectTimeout(15, TimeUnit.SECONDS).build()
 ) {
     companion object {
-        const val MODEL = "gemini-3.8-live"
-        private const val URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
+        const val MODEL = com.craftflowtechnologies.meetingmind.ai.routing.DefaultAiModelRouter.GEMINI_LIVE_MODEL
         private const val IN_RATE = 16_000
         private const val OUT_RATE = 24_000
         private const val SETUP_TIMEOUT_MS = 20_000L
@@ -86,11 +87,15 @@ class GeminiLiveVoice(
          * Checks a key end to end without the microphone: opens the live socket, sends setup and
          * waits for Gemini to confirm. Returns null when it works, or what went wrong.
          */
-        suspend fun probe(apiKey: String, model: String = MODEL, timeoutMs: Long = 20_000L): String? {
+        suspend fun probe(apiKey: String, model: String = MODEL, timeoutMs: Long = 20_000L): String? =
+            probeUrl(LiveEndpoints.direct(apiKey).url, model, timeoutMs)
+
+        /** [probe] against an already-signed socket address (an own key's, or a managed token's). */
+        suspend fun probeUrl(url: String, model: String = MODEL, timeoutMs: Long = 20_000L): String? {
             val result = kotlinx.coroutines.CompletableDeferred<String?>()
             val client = com.craftflowtechnologies.meetingmind.core.net.Net.base.newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).connectTimeout(15, TimeUnit.SECONDS).build()
             var opened = false
-            val ws = client.newWebSocket(Request.Builder().url("$URL?key=${apiKey.trim()}").build(), object : WebSocketListener() {
+            val ws = client.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     opened = true
                     webSocket.send(setupMessage("Reply briefly.", "Sulafat", model).toString())
@@ -161,7 +166,7 @@ class GeminiLiveVoice(
             return when {
                 r.contains("API key", true) -> "Gemini didn't accept your API key. Check it in Settings → Internet mode."
                 r.contains("not found", true) || r.contains("not supported", true) -> "This Gemini key can't use the live voice model yet ($r)."
-                r.contains("quota", true) || r.contains("exhausted", true) || code == 429 -> "Gemini's free quota is used up for now. Try again later."
+                r.contains("quota", true) || r.contains("exhausted", true) || code == 429 -> "Gemini's live voice quota is used up for now. Try again later."
                 r.contains("permission", true) || code == 403 -> "This Gemini key isn't allowed to use live voice ($r)."
                 r.isNotBlank() -> "Gemini closed the conversation: $r"
                 !fallback.isNullOrBlank() -> "Couldn't reach Gemini: $fallback"
@@ -277,7 +282,27 @@ class GeminiLiveVoice(
     /** Opens a connection. The first one, a successor after `goAway`, and each retry all come through here. */
     private fun openSocket(resumeHandle: String?) {
         if (userEnded) return
-        val request = Request.Builder().url("$URL?key=${apiKey.trim()}").build()
+        scope.launch {
+            if (!audioStarted) _stage.value = "Checking your access…"
+            when (val r = runCatching { endpoint() }.getOrElse { LiveEndpointResult.Unavailable(LiveUnavailable("Couldn't start live voice: ${it.message ?: "unknown error"}", retryable = true)) }) {
+                is LiveEndpointResult.Ready -> { if (!audioStarted) _stage.value = "Connecting to Gemini…"; openSocketAt(r.endpoint.url, resumeHandle) }
+                is LiveEndpointResult.Unavailable -> {
+                    log("no endpoint: ${r.reason.message}")
+                    if (!audioStarted || !r.reason.retryable) failWith(r.reason.message)
+                    else when (val d = machine.onDropped(0, "endpoint unavailable")) {
+                        // Mid-conversation (a reconnect), a passing problem is retried like a dropped socket.
+                        is ReconnectMachine.Decision.Reconnect -> scheduleReconnect(d)
+                        is ReconnectMachine.Decision.GiveUp -> failWith("${r.reason.message} ${d.reason}")
+                        ReconnectMachine.Decision.Ignore -> Unit
+                    }
+                }
+            }
+        }
+    }
+
+    private fun openSocketAt(url: String, resumeHandle: String?) {
+        if (userEnded) return
+        val request = Request.Builder().url(url).build()
         val message = withResumption(setup, resumeHandle)
         val ws: WebSocket
         // Callbacks check which socket they belong to under this lock, so the reference must be set first.
@@ -315,7 +340,7 @@ class GeminiLiveVoice(
                 runCatching { ws.cancel() }
                 if (!audioStarted) {
                     failWith(
-                        if (opened) "Gemini connected but didn't start the voice session. The live model may not be available for this key — try Settings → Check Gemini key."
+                        if (opened) "Gemini connected but didn't start the voice session. The live voice model may be unavailable right now — try again in a moment."
                         else "Couldn't reach Gemini (${_stage.value}). Check your connection and try again."
                     )
                 } else dropped(ws, 0, "setup timeout", "Couldn't reach Gemini.")
@@ -376,7 +401,11 @@ class GeminiLiveVoice(
         if (!audioStarted) {
             audioStarted = true
             ready = true
+            audioFailure = null
             startAudio()
+            // A microphone or speaker that can't open ends the session for real: the socket closes, the
+            // audio is released, and the screen gets one clear message — never a "listening" state that hears nothing.
+            audioFailure?.let { failWith(it); return }
             _state.value = LiveVoiceState.LISTENING
             _events.tryEmit(LiveVoiceEvent.Ready)
         } else {
@@ -387,6 +416,8 @@ class GeminiLiveVoice(
         }
     }
     @Volatile private var ready = false
+    /** Set by [startAudio] when the microphone or speaker could not be opened. */
+    @Volatile private var audioFailure: String? = null
 
     private fun handle(ws: WebSocket, text: String) {
         val fromActive: Boolean
@@ -544,7 +575,7 @@ class GeminiLiveVoice(
         }.getOrNull()
         if (player == null) {
             runCatching { rec?.release() }
-            _events.tryEmit(LiveVoiceEvent.Failed("The phone's speaker isn't available right now. Try again in a moment."))
+            audioFailure = "The phone's speaker isn't available right now. Try again in a moment."
             return
         }
         framesWritten = 0
@@ -583,7 +614,8 @@ class GeminiLiveVoice(
         }
 
         if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) {
-            _events.tryEmit(LiveVoiceEvent.Failed("The microphone isn't available. Allow microphone access for MeetingMind, or type instead."))
+            runCatching { rec?.release() }
+            audioFailure = "The microphone isn't available. Allow microphone access for MeetingMind, or type instead."
             return
         }
         runCatching { if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(rec.audioSessionId)?.enabled = true }
@@ -591,7 +623,7 @@ class GeminiLiveVoice(
         runCatching { if (android.media.audiofx.AutomaticGainControl.isAvailable()) android.media.audiofx.AutomaticGainControl.create(rec.audioSessionId)?.enabled = true }
         recorder = rec
         if (runCatching { rec.startRecording() }.isFailure || rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-            _events.tryEmit(LiveVoiceEvent.Failed("The microphone is busy, maybe with a call. Try again, or type instead."))
+            audioFailure = "The microphone is busy, maybe with a call. Try again, or type instead."
             return
         }
         micJob = scope.launch {

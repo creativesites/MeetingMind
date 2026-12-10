@@ -734,3 +734,18 @@ claim above is from unit tests over synthetic word streams and a scripted transp
 successful `assembleDebug`. Whether transcripts are actually better — fewer fragments, fewer
 speaker flips, lower WER — has **not** been measured and must not be claimed until real recordings
 have been run through both pipelines and compared. See `docs/TRANSCRIPTION_OVERHAUL.md` §6.
+
+### Managed routes for live voice, speech and images (2026-12-10)
+
+Detail and evidence: `docs/AI_OVERHAUL_AUDIT_2026-12.md`.
+
+- **Live voice** (Pray With Me, the companion) resolves its socket through `ai/live/LiveEndpoints`, in the same order
+  as `GeminiRoutes`: own key → MeetingMind's service → tester key. The managed case asks the proxy's
+  `POST /v1beta/live-token` for a single-use Google ephemeral token, so no Google key is on the phone. The conversation
+  id is the operation id: reconnects in one conversation are charged once.
+- **Speech and images** (`GeminiInteractions`) now use `GeminiRoutes` and the proxy's `POST /v1beta/interactions`.
+- **Cloud paragraphs.** `CanonicalTranscriptAssembler.structureEngineFor` gives cloud words `ReadableParagraphEngine`
+  (speaker change always breaks, sentences never cut, pauses judged against the speaker's own rhythm) and offline words
+  the existing deterministic engine. Measured only on synthetic fixtures (`CloudParagraphsTest`); the same "not yet
+  measured on real recordings" limit as above applies.
+- Every Gemini model id, including live, TTS and image, is read from `DefaultAiModelRouter`.

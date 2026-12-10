@@ -15,10 +15,10 @@ data class RecoveryPlan(val message: String, val options: List<Recovery>)
 object ReadingRecovery {
 
     fun forGemini(error: GeminiError): RecoveryPlan = when (error.kind) {
-        GeminiErrorKind.NO_KEY -> RecoveryPlan("Add a Gemini key to use the Gemini voice.", listOf(Recovery.FIX_API_KEY, Recovery.SWITCH_TO_PHONE_VOICE))
+        GeminiErrorKind.NO_KEY -> RecoveryPlan("The Gemini voice isn't available on this build. You can add your own Gemini key in Settings, or use the phone voice.", listOf(Recovery.FIX_API_KEY, Recovery.SWITCH_TO_PHONE_VOICE))
         GeminiErrorKind.AUTH -> RecoveryPlan("Gemini didn't accept the key.", listOf(Recovery.FIX_API_KEY, Recovery.SWITCH_TO_PHONE_VOICE))
         GeminiErrorKind.BILLING, GeminiErrorKind.QUOTA_EXHAUSTED ->
-            RecoveryPlan("The Gemini plan has run out of quota.", listOf(Recovery.CHECK_PLAN, Recovery.RETRY_LATER, Recovery.SWITCH_TO_PHONE_VOICE))
+            RecoveryPlan("The Gemini voice has used up its allowance for now.", listOf(Recovery.CHECK_PLAN, Recovery.RETRY_LATER, Recovery.SWITCH_TO_PHONE_VOICE))
         GeminiErrorKind.RATE_LIMITED -> RecoveryPlan("Gemini is busy right now.", listOf(Recovery.RETRY, Recovery.SWITCH_TO_PHONE_VOICE))
         GeminiErrorKind.NETWORK -> RecoveryPlan("Couldn't reach Gemini. Check the connection.", listOf(Recovery.RETRY, Recovery.CHECK_CONNECTION, Recovery.SWITCH_TO_PHONE_VOICE))
         GeminiErrorKind.TIMEOUT, GeminiErrorKind.SERVER -> RecoveryPlan("The Gemini voice isn't answering.", listOf(Recovery.RETRY, Recovery.SWITCH_TO_PHONE_VOICE))

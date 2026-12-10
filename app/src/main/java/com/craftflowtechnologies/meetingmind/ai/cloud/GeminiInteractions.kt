@@ -6,7 +6,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONException
@@ -18,30 +17,33 @@ class GeneratedMedia(val bytes: ByteArray, val mimeType: String)
 
 /**
  * `POST /v1beta/interactions` — the endpoint Gemini's speech (TTS) and image models answer on.
- * Like [GeminiHttpTransport], the key is read per request from [GeminiCredentialStore] and never
- * stored anywhere else.
+ * The route is chosen per request by [GeminiRoutes.resolve], like every other Gemini call: the person's own
+ * key straight to Google, otherwise MeetingMind's managed service (which holds the Google key and checks the
+ * plan), otherwise the tester key in private builds. No key is stored anywhere else.
  */
 class GeminiInteractions(
     private val credentials: GeminiCredentialStore,
     private val client: OkHttpClient = mediaClient(),
-    private val baseUrl: String = GeminiHttpTransport.DEFAULT_BASE_URL
+    private val baseUrl: String = GeminiHttpTransport.DEFAULT_BASE_URL,
+    /** MeetingMind's managed Gemini service (server/gemini-proxy); blank in builds that have none. */
+    private val managedUrl: String = com.craftflowtechnologies.meetingmind.BuildConfig.GEMINI_PROXY_URL
 ) {
-    suspend fun isConfigured(): Boolean = credentials.getApiKey() != null
+    suspend fun isConfigured(): Boolean = GeminiRoutes.resolve(credentials, baseUrl, managedUrl) != null
 
     /**
      * Sends [body] and returns the last media item of [type] ("audio" or "image") in the answer, or a
      * typed [GeminiError] saying what went wrong (and whether trying again could help).
      */
     suspend fun mediaTyped(body: JSONObject, type: String): GeminiResult<GeneratedMedia> = withContext(Dispatchers.IO) {
-        val key = credentials.getApiKey()
-            ?: return@withContext GeminiResult.Failure(GeminiError(GeminiErrorKind.NO_KEY, null, "No Gemini API key is set."))
+        val route = GeminiRoutes.resolve(credentials, baseUrl, managedUrl)
+            ?: return@withContext GeminiResult.Failure(GeminiError(GeminiErrorKind.NO_KEY, null, "No Gemini connection is set up on this build."))
         try {
-            val request = Request.Builder()
-                .url("$baseUrl/v1beta/interactions")
-                .addHeader("x-goog-api-key", key)
+            // A managed request carries one operation id, so a retried request is charged once.
+            val request = route.headerKeyBuilder("/v1beta/interactions", operation = true)
                 .post(body.toString().toRequestBody("application/json".toMediaType()))
                 .build()
             client.newCall(request).execute().use { response ->
+                if (route.managed) UsageMeter.observe(response.code, response.headers)
                 val text = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
                     return@withContext GeminiResult.Failure(GeminiErrors.fromHttp(response.code, text, response.header("Retry-After")))

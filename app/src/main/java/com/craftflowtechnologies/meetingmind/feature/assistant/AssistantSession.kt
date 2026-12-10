@@ -17,6 +17,7 @@ import com.craftflowtechnologies.meetingmind.core.model.RecordingType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -319,7 +320,43 @@ class AssistantSession(
         job?.cancel()
         _working.value = null
         _liveError.value = null
+        // Claimed at once, so a second tap while this one is still setting up can't start a second session.
+        _liveState.value = LiveSessionState.CONNECTING
+        val generation = ++voiceGeneration
+        val previous = voiceBridge
+        voiceBridge = null
+        voiceCollectJob?.cancel()
+        voiceCollectJob = null
         scope.launch {
+            // Whatever an earlier conversation still held (microphone, speaker, socket) goes before a new one starts.
+            runCatching { previous?.stop() }
+            try {
+                startVoiceSession(generation)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (generation != voiceGeneration) return@launch
+                runCatching { voiceBridge?.stop() }
+                voiceBridge = null
+                voiceCollectJob?.cancel()
+                _liveError.value = "Couldn't start voice: ${e.message ?: "unknown error"}. Try again."
+                _liveState.value = LiveSessionState.ERROR
+            }
+        }
+    }
+
+    /** The microphone can't be used (permission refused): say so in the voice panel, which can be dismissed. */
+    fun voiceUnavailable(message: String) {
+        stopVoice()
+        _liveError.value = message
+        _liveState.value = LiveSessionState.ERROR
+    }
+
+    /** Bumped by every start and stop, so a start that finishes after the person pressed End is let go. */
+    private var voiceGeneration = 0
+
+    private suspend fun startVoiceSession(generation: Int) {
+        run {
             val resolvedHost = host()
             val engine = AssistantEngine(CloudAi.transport(app), resolvedHost)
             val bridge = LiveVoiceAudioBridge(
@@ -344,10 +381,12 @@ class AssistantSession(
                     }
                 }
             )
+            if (generation != voiceGeneration) return
             voiceBridge = bridge
             voiceCollectJob?.cancel()
             voiceCollectJob = scope.launch {
-                launch { bridge.state.collect { _liveState.value = it } }
+                // The bridge's initial DISCONNECTED is skipped: this session already says CONNECTING.
+                launch { bridge.state.drop(1).collect { _liveState.value = it } }
                 launch { bridge.muted.collect { _liveMuted.value = it } }
                 launch { bridge.audioLevel.collect { _liveAudioLevel.value = it } }
                 launch { bridge.inputTranscript.collect { _liveInputTranscript.value = it } }
@@ -357,16 +396,21 @@ class AssistantSession(
                 "\n\nVoice mode instructions: Keep spoken responses concise and natural (1-3 sentences when conversational), call tools immediately when asked about notes or tasks, and confirm clearly when a write succeeds." +
                 voicePersona?.invoke()?.takeIf { it.isNotBlank() }?.let { "\n\n$it" }.orEmpty()
             bridge.start(voiceInstruction)
+            // Ended while it was connecting: release what it just opened.
+            if (generation != voiceGeneration) runCatching { bridge.stop() }
         }
     }
 
     fun toggleVoiceMute() { voiceBridge?.toggleMute() }
 
     fun stopVoice() {
+        voiceGeneration++
         val current = voiceBridge
         voiceBridge = null
         voiceCollectJob?.cancel()
         voiceCollectJob = null
+        // Dismissing a failed session clears its message too: the microphone button is usable again at once.
+        _liveError.value = null
         _liveState.value = LiveSessionState.DISCONNECTED
         _liveMuted.value = false
         _liveAudioLevel.value = 0f

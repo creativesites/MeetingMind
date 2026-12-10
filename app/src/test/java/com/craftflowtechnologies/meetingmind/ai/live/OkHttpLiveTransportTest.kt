@@ -19,9 +19,8 @@ class OkHttpLiveTransportTest {
         onAudio: (ByteArray) -> Unit = {},
         onInterrupt: () -> Unit = {}
     ): OkHttpLiveTransport {
-        val context: Context = ApplicationProvider.getApplicationContext()
         return OkHttpLiveTransport(
-            credentials = GeminiCredentialStore(context),
+            endpoint = { LiveEndpointResult.Ready(LiveEndpoints.direct("test-key")) },
             toolsJson = AssistantTool.nativeDeclarationsJson(listOf(AssistantTool.READ_NOTE, AssistantTool.CREATE_TASK)),
             onOutputAudioPcm24k = onAudio,
             onInterrupted = onInterrupt

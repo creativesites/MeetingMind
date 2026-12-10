@@ -72,6 +72,23 @@ object CanonicalTranscriptAssembler {
         )
     }
 
+    /** One shared instance: the cloud paragraph layer holds no state. */
+    val cloudParagraphs: TranscriptStructureEngine = ReadableParagraphEngine()
+
+    /**
+     * The paragraph layer that suits where the words came from. Cloud words arrive as punctuated,
+     * word-timed sentences and get [ReadableParagraphEngine]; on-device words keep [offline] (the
+     * VAD-aware engine their windows were tuned with). Most words decide, so a recording finished
+     * partly on the phone follows the route that produced most of it.
+     */
+    fun structureEngineFor(
+        words: List<CanonicalWord>,
+        offline: TranscriptStructureEngine = DeterministicTranscriptStructureEngine
+    ): TranscriptStructureEngine {
+        val cloud = words.count { it.source == TranscriptSource.GEMINI_VERBATIM || it.source == TranscriptSource.GEMINI_SMART }
+        return if (words.isNotEmpty() && cloud * 2 > words.size) cloudParagraphs else offline
+    }
+
     /**
      * Renders the canonical transcript as the segment list the persistence and UI layers consume.
      * One segment per paragraph, with full downward provenance: [TranscriptSegment.words] carries

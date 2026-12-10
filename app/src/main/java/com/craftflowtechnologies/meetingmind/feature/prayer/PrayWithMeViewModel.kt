@@ -3,7 +3,8 @@ package com.craftflowtechnologies.meetingmind.feature.prayer
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.craftflowtechnologies.meetingmind.ai.cloud.GeminiCredentialStore
+import com.craftflowtechnologies.meetingmind.ai.live.LiveAvailability
+import com.craftflowtechnologies.meetingmind.ai.live.LiveEndpoints
 import com.craftflowtechnologies.meetingmind.ai.live.GeminiLiveVoice
 import com.craftflowtechnologies.meetingmind.ai.live.LiveVoiceEvent
 import com.craftflowtechnologies.meetingmind.ai.live.LiveVoiceState
@@ -99,8 +100,10 @@ class PrayWithMeViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            val prefs = UserPreferencesManager(app).preferencesFlow.first()
-            val key = GeminiCredentialStore(app).getApiKey()
+            // Live prayer is online by nature and chosen here, so any live route will do: a paid plan's own key,
+            // MeetingMind's managed service (Pro, or a free allowance the service meters), or a tester key.
+            // Recordings can stay offline; this screen never sends anything until the person starts.
+            val liveRoute = LiveEndpoints.availability(app)
             val db = MeetMindDatabase.getInstance(app)
             val requests = runCatching {
                 db.noteDao().getUpdatedSince(0, 400).map { with(NoteCodec) { it.toDomain() } }
@@ -109,8 +112,7 @@ class PrayWithMeViewModel(app: Application) : AndroidViewModel(app) {
             }.getOrDefault(emptyList())
             val today = runCatching { DevotionalRepository(app).find(LocalDay.today())?.devotional }.getOrNull()
             _ui.value = _ui.value.copy(
-                // Live prayer is online by nature and chosen here, so a key is enough; recordings can stay offline.
-                available = key != null,
+                available = liveRoute != LiveAvailability.NONE,
                 requests = requests,
                 devotional = today?.let { d -> listOfNotNull(d.title, d.scripture.firstOrNull()?.display(), d.reflection.joinToString(" "), d.question).joinToString("\n") },
                 devotionalPrayer = today?.prayer
@@ -121,11 +123,21 @@ class PrayWithMeViewModel(app: Application) : AndroidViewModel(app) {
     fun start(setup: PraySetup, voice: String) {
         if (session != null) return
         viewModelScope.launch {
-            val key = GeminiCredentialStore(getApplication()).getApiKey() ?: run { _ui.value = _ui.value.copy(error = "Add your Gemini key in Settings first."); return@launch }
+            if (LiveEndpoints.availability(getApplication()) == LiveAvailability.NONE) {
+                _ui.value = _ui.value.copy(error = "Live prayer needs MeetingMind's AI service or your own Gemini key, and neither is set up on this build.")
+                return@launch
+            }
+            // One id for the whole conversation: the managed service charges it once, however often it reconnects.
+            val conversationId = java.util.UUID.randomUUID().toString()
             val name = UserPreferencesManager(getApplication()).preferencesFlow.first().identity.displayName?.substringBefore(' ')
             val full = setup.copy(name = name)
             current = full
-            val live = GeminiLiveVoice(key, GeminiLiveVoice.setupMessage(PrayerCompanion.systemInstruction(full), voice), getApplication())
+            val app = getApplication<Application>()
+            val live = GeminiLiveVoice(
+                endpoint = { LiveEndpoints.resolve(app, GeminiLiveVoice.MODEL, conversationId) },
+                setup = GeminiLiveVoice.setupMessage(PrayerCompanion.systemInstruction(full), voice),
+                context = app
+            )
             session = live
             live.setVoiceInterrupt(InterruptPref.load(getApplication()))
             _ui.value = _ui.value.copy(started = true, lines = emptyList(), error = null, savedNoteId = null, startedAt = System.currentTimeMillis(),

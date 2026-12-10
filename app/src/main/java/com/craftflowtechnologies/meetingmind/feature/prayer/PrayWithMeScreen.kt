@@ -131,8 +131,10 @@ fun PraySetupContent(ui: PrayUi, startMode: PrayMode?, onNavigateBack: () -> Uni
             if (ui.available == false) {
                 Surface(shape = RoundedCornerShape(20.dp), color = Color.White.copy(alpha = 0.08f)) {
                     Column(Modifier.padding(18.dp)) {
-                        Text("This needs Gemini", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("Add your Gemini API key in Settings. Your voice goes to Gemini only while you pray here — recordings can stay on your phone.", fontSize = 13.sp, lineHeight = 19.sp, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(top = 4.dp))
+                        Text("Live prayer isn't set up on this build", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        // Only shown when there is no live route at all: no MeetingMind AI service in this build and no
+                        // own key. A Pro (or free) person on a store build never sees it; the service covers them.
+                        Text("This build has no connection to MeetingMind's AI service. You can add your own Gemini key in Settings. Your voice goes to Gemini only while you pray here — recordings can stay on your phone.", fontSize = 13.sp, lineHeight = 19.sp, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(top = 4.dp))
                         Surface(onClick = onOpenSettings, shape = RoundedCornerShape(50), color = Gold, modifier = Modifier.padding(top = 12.dp)) {
                             Text("Open Settings", color = Night, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
                         }

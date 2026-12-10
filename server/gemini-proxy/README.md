@@ -19,6 +19,8 @@ The app uses it when `GEMINI_PROXY_URL` is set at build time and the person has 
 | `POST /upload-session?u=…` | send the audio bytes; the URL is one this proxy handed out | audio |
 | `GET /v1beta/files/{id}` | wait for an upload to become ready | audio |
 | `POST /v1beta/models/{model}:generateContent` | transcribe or write | audio seconds if the request carries audio or a transcription config, otherwise one action |
+| `POST /v1beta/interactions` | Gemini voices (Read to Me, devotional audio) and images (Learning diagrams, share backgrounds); the body's `model` must be allowed | one action, only when Google answers 2xx |
+| `POST /v1beta/live-token` | a single-use **ephemeral token** for one Gemini Live conversation (Pray With Me, the companion). Body `{"model": "…"}`. Answers `{token, wsUrl, model, expireTime}`; the app opens `wsUrl?access_token=token`. The Google key never leaves the Worker | `LIVE_SESSION_ACTIONS` actions (default 5) per conversation; send the conversation's id as `X-Operation-Id` so reconnects in the same conversation are not charged again. A failed mint is not charged |
 
 Everything else is a 404. Only models in `ALLOWED_MODELS` are served.
 
@@ -35,6 +37,14 @@ not Google's upload endpoint, so it is not an open proxy.
   If RevenueCat cannot be reached the proxy answers **503 `entitlement_check_failed`** rather than treating a paying
   person as free.
 - `X-Operation-Id` (optional): the same id on a retry is charged once. A failed upstream call is never charged.
+- A cancelled subscription keeps its plan until RevenueCat's `expires_date` (the paid-through date); a store billing
+  grace period (`grace_period_expires_date`) extends it. The proxy never revokes a plan early because auto-renew is off.
+
+### Live tokens
+Ephemeral tokens are minted with `POST https://generativelanguage.googleapis.com/v1beta/auth_tokens` (`uses: 1`, expiry
+30 minutes, new-session window 2 minutes, the model locked in `bidiGenerateContentSetup`). Google's docs describe them
+as v1beta-only. The socket the app opens is `LIVE_WS_URL` (default: the v1beta `BidiGenerateContentConstrained`
+method). **Verify the token flow against a real key before release** (see "Known limits").
 
 ## Allowances
 `PLAN_ALLOWANCES` is a JSON object, one entry per plan, in **seconds of cloud audio** and **AI actions** per month (UTC
@@ -85,3 +95,11 @@ Then build the app with `GEMINI_PROXY_URL=https://… REVENUECAT_API_KEY=… ./g
   RevenueCat itself relies on, but a leaked id could be used by someone else.
 - A retried request whose first attempt succeeded is forwarded to Google again (so it costs us once more) but is not
   charged to the person again.
+- The live-token flow (`/v1beta/auth_tokens` and the `BidiGenerateContentConstrained` socket) is covered by unit tests
+  against a fake Google, not yet by a call to the real API. Before shipping a build that uses it, mint one token with
+  the production key and open one Pray With Me session; if Google names the socket differently, set `LIVE_WS_URL`.
+- Once a live token is handed out, the conversation's length is not metered: a conversation costs a flat
+  `LIVE_SESSION_ACTIONS`. Google's 30-minute token expiry bounds it.
+- `gemini-3.1-flash-lite-image` is allowed because the app already uses it with own keys; it is not on Google's
+  published model list we checked on 2026-12-10. Interactions are charged only when Google answers 2xx, so an unknown
+  model costs nothing, but confirm the id before relying on it.

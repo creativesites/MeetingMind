@@ -247,3 +247,81 @@ test('X-Plan-Refresh is ignored outside /usage, so generate calls keep using the
   assert.equal(res.headers.get('X-Plan'), 'free');
   assert.equal(f.calls.filter((c) => c.url.startsWith('https://api.revenuecat.com')).length, 0);
 });
+
+// --- Live voice tokens (Pray with me, the companion, Zuri voice) ---
+const liveUrl = 'https://proxy.test/v1beta/live-token';
+const liveReq = (body, headers = {}) => req(liveUrl, { method: 'POST', body: JSON.stringify(body) }, headers);
+const liveEnv = (extra = {}) => makeEnv({ ALLOWED_MODELS: 'gemini-3.8-live', LIVE_SESSION_ACTIONS: '2', PLAN_ALLOWANCES: JSON.stringify({ free: { audioSeconds: 0, actions: 0 }, pro: { audioSeconds: 100, actions: 3 } }), ...extra });
+
+test('a Pro user gets a live token; the Google key never reaches the phone', async () => {
+  const up = upstream({
+    'https://api.revenuecat.com': rcAnswer(proEnt),
+    'https://generativelanguage.googleapis.com/v1beta/auth_tokens': new Response(JSON.stringify({ name: 'auth_tokens/abc' }), { status: 200 })
+  });
+  const res = await handle(liveReq({ model: 'gemini-3.8-live' }, { 'X-RC-User': 'rc1', 'X-Operation-Id': 'conv-00000001' }), liveEnv(), { fetch: up, now: NOW });
+  assert.equal(res.status, 200);
+  const text = await res.text();
+  assert.ok(!text.includes('REALKEY'));
+  const out = JSON.parse(text);
+  assert.equal(out.token, 'auth_tokens/abc');
+  assert.match(out.wsUrl, /^wss:\/\/generativelanguage\.googleapis\.com\/ws\//);
+  const call = up.calls.find((c) => c.url.includes('auth_tokens'));
+  assert.equal(call.init.headers['x-goog-api-key'], 'REALKEY');
+  const body = JSON.parse(call.init.body);
+  assert.equal(body.uses, 1);
+  assert.equal(body.bidiGenerateContentSetup.model, 'models/gemini-3.8-live');
+  assert.equal(res.headers.get('X-Usage-Actions-Used'), '2');
+});
+
+test('one conversation is charged once however often it asks for a token', async () => {
+  const env = liveEnv();
+  const up = upstream({
+    'https://api.revenuecat.com': rcAnswer(proEnt),
+    'https://generativelanguage.googleapis.com/v1beta/auth_tokens': () => new Response(JSON.stringify({ name: 'auth_tokens/x' }), { status: 200 })
+  });
+  const h = { 'X-RC-User': 'rc1', 'X-Operation-Id': 'conv-00000002' };
+  await handle(liveReq({ model: 'gemini-3.8-live' }, h), env, { fetch: up, now: NOW });
+  const again = await handle(liveReq({ model: 'gemini-3.8-live' }, h), env, { fetch: up, now: NOW });
+  assert.equal(again.status, 200);
+  assert.equal(again.headers.get('X-Usage-Actions-Used'), '2');
+});
+
+test('a plan without actions is told to upgrade and no token is minted', async () => {
+  const up = upstream();
+  const res = await handle(liveReq({ model: 'gemini-3.8-live' }), liveEnv(), { fetch: up, now: NOW });
+  assert.equal(res.status, 402);
+  assert.equal(up.calls.filter((c) => c.url.includes('auth_tokens')).length, 0);
+});
+
+test('a live token for a model that is not allowed is refused', async () => {
+  const up = upstream({ 'https://api.revenuecat.com': rcAnswer(proEnt) });
+  const res = await handle(liveReq({ model: 'gemini-4-carbon' }, { 'X-RC-User': 'rc1' }), liveEnv(), { fetch: up, now: NOW });
+  assert.equal(res.status, 403);
+});
+
+test('Google refusing the token is passed on as a failure and not charged', async () => {
+  const up = upstream({
+    'https://api.revenuecat.com': rcAnswer(proEnt),
+    'https://generativelanguage.googleapis.com/v1beta/auth_tokens': new Response('{"error":{}}', { status: 400 })
+  });
+  const res = await handle(liveReq({ model: 'gemini-3.8-live' }, { 'X-RC-User': 'rc1' }), liveEnv(), { fetch: up, now: NOW });
+  assert.equal(res.status, 502);
+  assert.equal(res.headers.get('X-Usage-Actions-Used'), '0');
+});
+
+// --- Interactions (Gemini voices for Read to Me, devotional voice, Learning and share images) ---
+test('a Pro user reaches the speech and image models through the proxy, charged one action', async () => {
+  const up = upstream({
+    'https://api.revenuecat.com': rcAnswer(proEnt),
+    'https://generativelanguage.googleapis.com/v1beta/interactions': new Response('{"steps":[]}', { status: 200 })
+  });
+  const env = makeEnv({ ALLOWED_MODELS: 'gemini-3.8-flash-tts' });
+  const r = await handle(req('https://proxy.test/v1beta/interactions', { method: 'POST', body: JSON.stringify({ model: 'gemini-3.8-flash-tts', input: 'hi' }) }, { 'X-RC-User': 'rc1' }), env, { fetch: up, now: NOW });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('X-Usage-Actions-Used'), '1');
+  const call = up.calls.find((c) => c.url.includes('/interactions'));
+  assert.equal(call.init.headers['x-goog-api-key'], 'REALKEY');
+  assert.ok(!call.url.includes('key='));
+  const denied = await handle(req('https://proxy.test/v1beta/interactions', { method: 'POST', body: JSON.stringify({ model: 'gemini-4-carbon' }) }, { 'X-RC-User': 'rc1' }), env, { fetch: up, now: NOW });
+  assert.equal(denied.status, 403);
+});

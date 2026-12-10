@@ -98,4 +98,28 @@ class BillingModelTest {
     @Test fun `no expiry date means it stays until the store says otherwise`() {
         assertTrue(paid(expires = null).effective(now).isPaid)
     }
+
+    @Test fun `a cancelled subscription keeps access until its paid period ends`() {
+        val cancelled = paid(expires = now + 5 * day).copy(willRenew = false)
+        assertTrue(FeatureGate.can(cancelled, Capability.MANAGED_CLOUD_AI, now))
+        assertTrue(FeatureGate.can(cancelled, Capability.MANAGED_CLOUD_AI, now + 5 * day - 1))
+        assertFalse(FeatureGate.can(cancelled, Capability.MANAGED_CLOUD_AI, now + 5 * day + 1))
+    }
+
+    @Test fun `the store's grace period keeps access past the old expiry while the store still says so`() {
+        // RevenueCat reports the entitlement active (GRACE) while Google Play retries the payment; the old
+        // expiry may already be behind us. Only an unconfirmed value going stale ends it on the phone.
+        val grace = paid(state = EntitlementState.GRACE, expires = now - 2 * day, verified = now - day)
+        assertTrue(FeatureGate.can(grace, Capability.MANAGED_CLOUD_AI, now))
+        val staleGrace = grace.copy(verifiedAtMs = now - Entitlements.MAX_UNVERIFIED_MS - 1)
+        assertFalse(FeatureGate.can(staleGrace, Capability.MANAGED_CLOUD_AI, now))
+        // Outside grace, a past expiry still ends paid access.
+        assertFalse(FeatureGate.can(paid(expires = now - 1), Capability.MANAGED_CLOUD_AI, now))
+    }
+
+    @Test fun `an offline cached plan is read back as it was and still lapses on its own`() {
+        val cached = EntitlementCache.decode(EntitlementCache.encode(paid(expires = now + day)))
+        assertTrue(cached.effective(now).isPaid)
+        assertFalse(cached.effective(now + 2 * day).isPaid)
+    }
 }
