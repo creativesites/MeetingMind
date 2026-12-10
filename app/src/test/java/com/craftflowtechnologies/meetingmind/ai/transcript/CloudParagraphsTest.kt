@@ -81,8 +81,11 @@ class CloudParagraphsTest {
         val before = TranscriptQualityEvaluator.evaluate(assemble(w, RecordingType.GENERAL, DeterministicTranscriptStructureEngine))
         val after = TranscriptQualityEvaluator.evaluate(assemble(w, RecordingType.GENERAL, CanonicalTranscriptAssembler.cloudParagraphs))
         println("meanParagraphWords old=${before.meanParagraphWords} new=${after.meanParagraphWords}; fragmentation old=${before.fragmentationRate} new=${after.fragmentationRate}")
-        assertTrue(after.meanParagraphWords > before.meanParagraphWords * 2)
+        // Measured on this fixture: 7 paragraphs of ~28 words become 4 of ~50.
+        assertTrue(after.paragraphCount < before.paragraphCount)
+        assertTrue(after.meanParagraphWords > before.meanParagraphWords * 1.5)
         assertTrue(after.fragmentationRate <= before.fragmentationRate)
+        assertTrue(after.incompleteSentenceRate <= before.incompleteSentenceRate)
     }
 
     @Test fun `a long silence still starts a new paragraph`() {

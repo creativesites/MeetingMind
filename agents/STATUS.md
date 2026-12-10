@@ -1,6 +1,16 @@
 # Status
 
-Updated: 2026-12-09. **Live on Google Play: v60** (v61 tested on S20+). **v62** (`1.0-v62`) bundle built and handed over; replaces v61. Next: **v63** on `ccr-193c8c6b-bozoxb`, with Personal round 2 and the Work agents merged (2026-12-09). Room schema 36 (Work's `project_pages`, migration 35→36).
+Updated: 2026-12-10. **Live on Google Play: v60** (v61 tested on S20+). **v62** (`1.0-v62`) bundle built and handed over; replaces v61. Next: **v63** on `ccr-193c8c6b-bozoxb`, with Personal round 2 and the Work agents merged (2026-12-09). Room schema 36 (Work's `project_pages`, migration 35→36).
+
+## AI overhaul: managed live voice, mic recovery, cloud paragraphs (2026-12-10, branch `ccr-1277c1d7-rlwx13`, not merged)
+- **Record:** `docs/AI_OVERHAUL_AUDIT_2026-12.md` (bug register, feature routing, verified Gemini prices, cost per 10/30/60 min, what is still open).
+- **Pro users no longer asked for a key:** Pray With Me and the companion's voice get a single-use Google Live token from the proxy (`POST /v1beta/live-token`); Read to Me Gemini voices, devotional audio, Learning diagrams and share backgrounds go through `POST /v1beta/interactions`. No Google key on the phone; entitlement checked by the proxy; one charge per conversation or request.
+- **Companion mic recovers without a restart:** dismissing an error clears it; a dropped socket releases the mic; a failed or stale start cleans up; 20 s setup timeout; mic denial explains how to turn it on.
+- **Cloud transcripts:** `ReadableParagraphEngine` for cloud words (7 → 4 paragraphs on the lecture fixture); offline unchanged.
+- **Billing:** a store grace period no longer lapses at the expiry date (phone and proxy); cancelled plans keep access to the paid-through date.
+- **Model ids:** all from `DefaultAiModelRouter` (live, TTS and image moved in). Production models unchanged; Hydrogen evaluation for intelligence due before 2027-01-01 (3.8 Flash doubles in price then).
+- **Before release:** deploy the proxy (`ALLOWED_MODELS`, `LIVE_SESSION_ACTIONS`), mint one live token against the real API and open one Pray With Me session (the socket method name is not confirmed by Google's docs; `LIVE_WS_URL` overrides it). Device checklist in the audit doc §8. **Nothing here was tried on a phone.**
+- **Tests:** proxy `npm test` 39/39. App: see the latest commit on the branch for the targeted run.
 
 ## Home: First Light hero and the companion's stage (2026-12-09, branch `ccr-5bba39ff-039xs7`, merged for v63)
 - **State:** merged into `ccr-193c8c6b-bozoxb` and compiled there. Two compile fixes (a nullable local-model call in `CompanionPlayEngine`, a trailing lambda in `HorizonHome` that landed on `records`). The hero's `horizon_hero_action` tag moved onto the clickable button. The stage's script fades out under the companion's name. While the journal is locked, the stage leaves reflections and gratitude out too. Screenshots recorded and reviewed in both themes (`build/outputs/roborazzi/first_light_*`, `stage_*`).

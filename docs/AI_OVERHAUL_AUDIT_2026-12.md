@@ -75,9 +75,9 @@ sits behind the same Internet-mode checks as before.
 - Paragraphs now come from `ReadableParagraphEngine` when most words are cloud words
   (`CanonicalTranscriptAssembler.structureEngineFor`). Offline words keep `DeterministicTranscriptStructureEngine`.
 - Backchannels ("Yes.", "Right.") stay their own speaker's paragraph because a speaker change always breaks.
-- Measured on the synthetic lecture fixture in `CloudParagraphsTest`: the offline engine produced 6+ paragraphs for one
-  speaker; the cloud engine produces 2 to 4, with every word and its timing preserved, and mean paragraph length more
-  than doubles. This is a fixture, not a field measurement: a golden set of real recordings is still needed (section 9).
+- Measured on the synthetic 20-sentence lecture fixture in `CloudParagraphsTest`: the offline engine produced 7
+  paragraphs (mean 28 words) for one speaker; the cloud engine produces 4 (mean 50 words), with every word and its
+  timing preserved and no paragraph ending mid-sentence. This is a fixture, not a field measurement: a golden set of real recordings is still needed (section 9).
 
 ### Offline ASR (evaluated, not changed)
 - **Parakeet TDT 0.6B v3 INT8** stays the English default: best speed/accuracy on the S20+ class of phone, punctuated
