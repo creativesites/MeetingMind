@@ -129,5 +129,16 @@ class CircleShareTest {
         assertEquals(MessageKind.Share, MessageKind.from("share"))
     }
 
+    @Test fun `an older Worker's refusal reads as coming soon, other failures pass through`() {
+        val oldTicket = CirclesFailure(FailureKind.Rejected, "kind must be image, video, voice or file.", "bad_request")
+        val oldPost = CirclesFailure(FailureKind.Rejected, "Unknown post type", "bad_request")
+        assertEquals("coming_soon", comingSoonOr(oldTicket).code)
+        assertEquals("coming_soon", comingSoonOr(oldPost).code)
+        val newTicket = CirclesFailure(FailureKind.Rejected, "kind must be image, video, voice, file or share.", "bad_request")
+        assertEquals(newTicket, comingSoonOr(newTicket))
+        val offline = CirclesFailure(FailureKind.Offline, "You're offline.")
+        assertEquals(offline, comingSoonOr(offline))
+    }
+
     @Suppress("unused") private fun j(s: String) = JSONObject(s)
 }

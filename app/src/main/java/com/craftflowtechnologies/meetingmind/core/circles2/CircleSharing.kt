@@ -39,7 +39,7 @@ suspend fun CirclesRepository.share(
         }
         val file = when (val up = uploadAttachment(circle.id, MediaKind.Share, bytes, SharePayload.MIME, info.title, null)) {
             is CirclesResult.Ok -> up.value
-            is CirclesResult.Err -> return@map ShareOutcome(circle.id, CirclesResult.Err(up.failure))
+            is CirclesResult.Err -> return@map ShareOutcome(circle.id, CirclesResult.Err(comingSoonOr(up.failure)))
         }
         val requestId = UUID.randomUUID().toString()
         val result: CirclesResult<Unit> = if (target == ShareTarget.Chat) {
@@ -62,7 +62,7 @@ suspend fun CirclesRepository.share(
             )
             when (val r = createPost(req)) {
                 is CirclesResult.Ok -> CirclesResult.Ok(Unit)
-                is CirclesResult.Err -> r
+                is CirclesResult.Err -> CirclesResult.Err(comingSoonOr(r.failure))
             }
         }
         ShareOutcome(circle.id, result)
@@ -87,4 +87,14 @@ suspend fun CirclesRepository.openShared(circleId: String, file: MediaAttachment
     } catch (e: SharePayload.Unreadable) {
         CirclesFailure(FailureKind.Rejected, e.message ?: "This shared item couldn't be opened.", "unreadable").asResult()
     }
+}
+
+/**
+ * A Worker from before sharing refuses the share file ("kind must be image, video, voice or file") or the post type
+ * ("Unknown post type"). Until the new Worker is deployed that reads as "coming soon", not as an error.
+ */
+internal fun comingSoonOr(f: CirclesFailure): CirclesFailure {
+    val m = f.message.lowercase()
+    val old = f.kind == FailureKind.Rejected && (("kind must be" in m && "share" !in m) || "unknown post type" in m)
+    return if (old) CirclesFailure(FailureKind.Rejected, "Sharing to circles is coming soon. It turns on when Circles is updated.", "coming_soon") else f
 }

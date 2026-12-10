@@ -2,6 +2,12 @@
 
 Updated: 2026-12-09. **Live on Google Play: v60** (v61 tested on S20+). **v62** (`1.0-v62`) bundle built and handed over; replaces v61. Next: **v63** on `ccr-193c8c6b-bozoxb`, with Personal round 2 and the Work agents merged (2026-12-09). Room schema 36 (Work's `project_pages`, migration 35→36).
 
+## Circles redesign, notifications and sharing (2026-12-10, branch `ccr-4eced482-bn5f1l`, not merged)
+- The founder approved the Circles canvas (artifact `6ad6c18e…`) plus a notifications and unread workstream. Report, deploy steps and changed files: `design/circles-notifications-validation.md`; audit: `design/circles-notifications-audit.md`.
+- **Needs deploying:** the Worker (`server/circles-api`) and `firestore.rules`. Until then sharing says "coming soon" and notification settings can't load.
+- Built: per-circle unread counts from server read cursors; notification settings (all circles, categories, per circle, quiet hours, hidden previews, mention break-through); five Android channels; ring of circles; slim header on Updates, Chat and People; the Home scene folds on scroll; study room and front porch homes; sharing devotionals, meetings and notes with keep and Undo; the ＋ share tray; the praying candle.
+- Not built: several small motions and sharing sources for cards, lessons, plans and verse cards (listed in the report). **Not tried on a phone.**
+
 ## Personal round 3: jar, voice, sky, letter (2026-12-10, branch `ccr-4eced482-bn5f1l`, not merged)
 - The founder approved the canvas (artifact `c6ca8202…`) and asked for it end to end, plus the MeetingMind mark on the journal cover (gold foil with a slow sheen; `FoilMark` in JournalBook.kt, from `brand_mark.png`).
 - **Seed jar:** `SeedJarScene.kt`: a living jar (cork, twine, tag, light shaft, fireflies) showing every idea (no 12 cap; `JarLayout` shrinks seeds to fit); new seeds drop in, a tapped seed lifts out with its card ("Put it back"); the phone's tilt rolls the pile (accelerometer only while the jar shows and animations are on). "Say a seed" opens planting with the mic on (route `personal/seed_say`).

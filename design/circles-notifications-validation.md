@@ -57,3 +57,59 @@ person with a phone. The device checklist at the end is what to run before relea
 8. Second phone on the same account: read on one, the count drops on the other within seconds.
 9. Admin removes you: notifications for that circle clear; no more arrive.
 10. Light and dark, large font, TalkBack: switches read as "Chat messages, on, switch"; counts read as "3 messages".
+
+## Sharing (same round)
+
+| What | Proven by | Device check needed |
+|---|---|---|
+| Share file v1 (devotional, meeting, note kinds) round-trips; newer versions refused plainly; junk never crashes | `CircleShareTest` (15) | |
+| What each kind of circle takes matches the Worker (faith and general: devotional, prayer, plan, verse, note; work: meeting, note; learning: meeting, cards, lesson, plan, note) | `CircleShareTest`; Worker `share.test.js` | |
+| "shared" posts need exactly one share file and at most one recording | Worker `share.test.js` | |
+| Before the Worker is deployed, sharing says "coming soon" | `CircleShareTest` "older Worker" | Share once against the old Worker |
+| Keep a devotional: it joins the archive, never replaces today's; a shared recording plays; shared voice settings are used when recording | Not unit-tested (Room and files) | Keep one, open it from the archive, play it, Undo |
+| Save a meeting or note: a new note with "Shared by …"; Undo moves it to the Trash | Not unit-tested | Save, open, Undo |
+
+Screenshots (light and dark, `app/build/outputs/roborazzi/`): `circles_premium_notify_settings_*`, `circles_premium_ring_*`,
+`circles_premium_shared_cards_*` from `CirclesNotifyShareScreenshotTest`.
+
+## Backend to deploy
+
+Nothing here is live until both are deployed. Until then the app reads "coming soon" for sharing, and the settings
+screen says the settings can't be loaded.
+
+1. **Worker** (`server/circles-api`, `wrangler deploy`): new endpoints `getNotifyPrefs`, `setNotifyPrefs`,
+   `setCircleNotify`; `notifyChat` takes `messageId`; pushes carry `cat` and `tag`; the "shared" post type, the `share`
+   media kind (JSON, 2 MB), voice on shared posts, `share` chat messages. Tests: `node --test "test/unit/*.test.js"`
+   (152 pass).
+2. **Firestore rules** (`firebase deploy --only firestore:rules`): members may move their own `readChatAt`,
+   `readFeedAt` and `feedSeen` forward; notification settings on the user doc stay Worker-only. Rules tests: 28 pass.
+
+No new secrets, KV namespaces or buckets.
+
+## Changed files (this round)
+
+Server: `src/notify.js` (new), `src/deliver.js` (new), `src/fcm.js`, `src/handlers.js`, `src/logic.js`, `src/media.js`,
+`src/digest.js`; tests `test/unit/notify.test.js` (new), `test/unit/share.test.js` (new), `test/unit/handlers.test.js`,
+`test/rules/firestore.rules.test.js`; `firestore.rules`.
+
+App core (`core/circles2`): `NotifyPrefs.kt`, `CircleUnread.kt`, `CircleShare.kt`, `CircleSharing.kt`,
+`ShareBridge.kt` (all new); `CircleDeepLinks.kt`, `Circles2.kt`, `CirclesApi.kt`, `CirclesData.kt`,
+`CirclesModels.kt`, `CirclesNotifier.kt`, `CirclesParsing.kt`, `CirclesRepository.kt`, `FirestoreCirclesData.kt`,
+`PushRouting.kt`, `PushTokens.kt`. Devotional: `DevotionalRepository.kt`, `DevotionalVoice.kt`.
+
+App screens (`feature/circles2`): `NotifySettings.kt`, `CirclesRing.kt`, `SharedViews.kt`, `ShareTray.kt` (all new);
+`ChatTab.kt`, `ChatViewModel.kt`, `CircleDock.kt`, `CircleHomeDigest.kt`, `CircleHomeScreen.kt`, `CircleHomeTab.kt`,
+`CircleHomeViewModel.kt`, `CircleRhythm.kt`, `CircleSettingsScreen.kt`, `CirclesListScreen.kt`,
+`CirclesListViewModel.kt`, `FeedSheets.kt`, `FeedTab.kt`, `ShareArtifactToCircleSheet.kt` (now `ShareToCirclesSheet`).
+Callers: `feature/devotional/DevotionalScreen.kt`, `feature/notes/editor/NoteEditorScreen.kt`.
+
+Tests: `CircleUnreadTest` (18), `CircleShareTest` (15), `CirclesNotifyShareScreenshotTest` (3, new);
+`CirclesParsingTest` (the youth template now means every type you can pick; "shared" is never picked).
+Docs: `design/circles-notifications-audit.md`, this file.
+
+## Redesign items not built this round
+
+Message-arrival and reaction-arc motion, seats filling on events, the dock pill glide, and "Since this morning"
+styling on the list. Practice cards, lessons, reading plans and verse cards can be received and kept, but the app has
+no place to share them from yet: today you share devotionals (Devotional page or the ＋ tray), meetings and notes (note
+menu or the ＋ tray).
