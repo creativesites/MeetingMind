@@ -86,6 +86,9 @@ export function classifyRoute(method, pathname) {
   if (method === 'GET' && pathname === '/usage') return { name: 'usage' };
   if (method === 'POST' && pathname === '/upload/v1beta/files') return { name: 'upload-start' };
   if (method === 'POST' && pathname === '/upload-session') return { name: 'upload-session' };
+  if (method === 'POST' && pathname === '/v1beta/live-token') return { name: 'live-token' };
+  // Gemini's speech (TTS) and image models answer on the Interactions endpoint.
+  if (method === 'POST' && pathname === '/v1beta/interactions') return { name: 'interactions', path: pathname };
   const file = pathname.match(/^\/v1beta\/files\/([A-Za-z0-9_-]{1,80})$/);
   if (method === 'GET' && file) return { name: 'file-status', path: pathname };
   const gen = pathname.match(/^\/v1beta\/models\/([A-Za-z0-9._-]{1,80}):(generateContent|streamGenerateContent|embedContent|batchEmbedContents)$/);
@@ -129,8 +132,12 @@ export function highestPlan(entitlements, nowMs) {
   for (const [rawId, ent] of Object.entries(entitlements ?? {})) {
     const id = ENTITLEMENT_ALIASES[rawId] ?? rawId;
     if (!(id in PLAN_RANK) || id === 'free') continue;
+    // A cancelled subscription keeps its expires_date, so it stays active until the paid period ends.
+    // A billing problem in the store's grace period keeps access until grace_period_expires_date.
     const exp = ent?.expires_date ? Date.parse(ent.expires_date) : null;
-    if (exp !== null && !(exp > nowMs)) continue;
+    const grace = ent?.grace_period_expires_date ? Date.parse(ent.grace_period_expires_date) : null;
+    const until = exp === null ? null : Math.max(exp, Number.isFinite(grace) ? grace : 0);
+    if (until !== null && !(until > nowMs)) continue;
     if (PLAN_RANK[id] > PLAN_RANK[best]) best = id;
   }
   return best;
@@ -145,6 +152,9 @@ export function remaining(limit, used) {
 export function meterFor(route, requestKind) {
   if (route.name === 'upload-start' || route.name === 'upload-session' || route.name === 'file-status') return 'audio';
   if (route.name === 'generate') return requestKind;
+  // A live conversation is charged as actions when its token is issued (see liveTokenCost).
+  if (route.name === 'live-token') return 'action';
+  if (route.name === 'interactions') return 'action';
   return null;
 }
 
@@ -172,3 +182,40 @@ export function usageHeaders(plan, limits, usage, period, founderUntilMs) {
 
 export const INSTALL_ID = /^[0-9a-f-]{36}$/i;
 export const RC_USER = /^[\w$:.\-]{1,128}$/;
+
+/** Default wss endpoint for a live session opened with an ephemeral token (configurable as LIVE_WS_URL). */
+export const DEFAULT_LIVE_WS_URL =
+  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
+
+/** How long one live conversation's token lives, and how soon it must open its first session. */
+export const LIVE_TOKEN_TTL_MS = 30 * 60 * 1000;
+export const LIVE_NEW_SESSION_MS = 2 * 60 * 1000;
+
+/** What one live conversation costs, in actions. LIVE_SESSION_ACTIONS overrides; never below 1. */
+export function liveTokenCost(raw) {
+  const n = Math.floor(Number(raw));
+  return Number.isFinite(n) && n >= 1 ? n : 5;
+}
+
+/** The body the app sends: { model }. Null when it is not usable. */
+export function parseLiveTokenRequest(text) {
+  let o;
+  try { o = JSON.parse(text || '{}'); } catch { return null; }
+  const model = typeof o?.model === 'string' ? o.model.trim().replace(/^models\//, '') : '';
+  if (!/^[A-Za-z0-9._-]{1,80}$/.test(model)) return null;
+  return { model };
+}
+
+/**
+ * Google's auth_tokens request for one conversation. The model is locked server side, so a token can't be
+ * spent on a model the plan doesn't pay for; everything else (voice, instructions, tools) is the app's setup.
+ * uses: 1 covers the conversation's resumption reconnects (Google's docs allow resuming on the same token).
+ */
+export function liveTokenBody(model, nowMs) {
+  return {
+    uses: 1,
+    expireTime: new Date(nowMs + LIVE_TOKEN_TTL_MS).toISOString(),
+    newSessionExpireTime: new Date(nowMs + LIVE_NEW_SESSION_MS).toISOString(),
+    bidiGenerateContentSetup: { model: `models/${model}` }
+  };
+}

@@ -659,12 +659,12 @@ class LearningAiEngine(
         val interactions = GeminiInteractions(credStore)
         if (prefs.processingProfile != ProcessingProfile.INTERNET || !interactions.isConfigured()) {
             return AiResult.ModelUnavailable(
-                "gemini-3.1-flash-lite-image",
-                "Turn on Internet mode with your Gemini key to generate diagram images."
+                com.craftflowtechnologies.meetingmind.ai.routing.DefaultAiModelRouter.GEMINI_IMAGE_MODEL,
+                "Turn on Internet mode (Settings → Processing) to generate diagram images."
             )
         }
         val prompt = "Create a clear, pedagogical academic diagram illustration explaining the concept of '$conceptTitle' in the field of ${domain.displayName}. Concept details: ${definition.take(300)}. Clean educational infographic style, high contrast, elegant and focused."
-        val req = GeminiInteractions.imageRequest("gemini-3.1-flash-lite-image", prompt, "16:9")
+        val req = GeminiInteractions.imageRequest(com.craftflowtechnologies.meetingmind.ai.routing.DefaultAiModelRouter.GEMINI_IMAGE_MODEL, prompt, "16:9")
         val result = interactions.media(req, "image")
         return when (result) {
             is AiResult.Success -> {

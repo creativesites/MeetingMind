@@ -116,7 +116,7 @@ class GeminiSpeechClient(
     }
 
     companion object {
-        val DEFAULT_MODELS = listOf("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")
+        val DEFAULT_MODELS = listOf(com.craftflowtechnologies.meetingmind.ai.routing.DefaultAiModelRouter.GEMINI_TTS_MODEL, com.craftflowtechnologies.meetingmind.ai.routing.DefaultAiModelRouter.GEMINI_TTS_LITE_MODEL)
         const val DEFAULT_SAMPLE_RATE = 24_000
         /** Under this many milliseconds per character is not plausible speech (normal is about 40-90). */
         const val MIN_MS_PER_CHAR = 12L

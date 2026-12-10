@@ -1,16 +1,10 @@
 package com.craftflowtechnologies.meetingmind.ai.live
 
 import android.util.Base64
-import com.craftflowtechnologies.meetingmind.ai.cloud.GeminiCredentialStore
 import com.craftflowtechnologies.meetingmind.ai.common.AiResult
-import com.craftflowtechnologies.meetingmind.core.billing.Capability
-import com.craftflowtechnologies.meetingmind.core.billing.FeatureGate
-import com.craftflowtechnologies.meetingmind.core.billing.TieringMode
-import com.craftflowtechnologies.meetingmind.core.billing.TieringModeStore
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -27,10 +21,15 @@ import java.util.concurrent.TimeUnit
  * frames downstream, and forwards `toolResponse` results back over the active socket.
  */
 class OkHttpLiveTransport(
-    private val credentials: GeminiCredentialStore,
+    /**
+     * Where the socket connects for [modelId], already signed: an own key's direct URL, or a managed ephemeral
+     * token's ([LiveEndpoints.resolve]). Asked once per [connect].
+     */
+    private val endpoint: suspend (modelId: String) -> LiveEndpointResult,
+    /** Whether any live route exists on this install ([LiveEndpoints.availability]), decided before connecting. */
+    private val configured: Boolean = true,
     private val toolsJson: String? = null,
     private val voiceName: String = "Aoede",
-    private val endpointUrl: String = DEFAULT_WS_URL,
     private val onOutputAudioPcm24k: (ByteArray) -> Unit = {},
     private val onInterrupted: () -> Unit = {},
     private val client: OkHttpClient = com.craftflowtechnologies.meetingmind.core.net.Net.base.newBuilder()
@@ -45,28 +44,18 @@ class OkHttpLiveTransport(
     @Volatile
     private var usesExtendedThinking: Boolean = false
 
-    private suspend fun resolveDirectApiKey(): String? {
-        val tierMode = TieringModeStore.current(credentials.appContext)
-        val canUseOwn = tierMode == TieringMode.CLOSED_TESTING || FeatureGate.can(Capability.BYOK_KEY)
-        if (canUseOwn) {
-            credentials.getUserKey()?.takeIf { it.isNotBlank() }?.let { return it }
-        }
-        return GeminiCredentialStore.systemKey?.takeIf { it.isNotBlank() }
-    }
-
-    override fun isConfigured(): Boolean = runBlocking {
-        resolveDirectApiKey() != null
-    }
+    override fun isConfigured(): Boolean = configured
 
     override suspend fun connect(modelId: String, systemInstruction: String): AiResult<Flow<LiveServerEvent>> {
-        val apiKey = resolveDirectApiKey()
-            ?: return AiResult.ModelUnavailable(modelId, "Live voice requires a personal Gemini API key in Settings.")
+        val url = when (val r = endpoint(modelId)) {
+            is LiveEndpointResult.Ready -> r.endpoint.url
+            is LiveEndpointResult.Unavailable -> return AiResult.ModelUnavailable(modelId, r.reason.message)
+        }
         usesExtendedThinking = modelId.contains("extended", ignoreCase = true)
 
         val setupJson = buildSetupJson(modelId, systemInstruction)
         val flow = callbackFlow {
-            val sep = if ('?' in endpointUrl) '&' else '?'
-            val req = Request.Builder().url("$endpointUrl${sep}key=${apiKey.trim()}").build()
+            val req = Request.Builder().url(url).build()
             val ws = client.newWebSocket(req, object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     webSocket.send(setupJson.toString())
@@ -212,7 +201,6 @@ class OkHttpLiveTransport(
     }
 
     companion object {
-        const val DEFAULT_WS_URL =
-            "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
+        const val DEFAULT_WS_URL = LiveEndpoints.DIRECT_WS_URL
     }
 }

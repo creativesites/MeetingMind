@@ -141,3 +141,26 @@ test('identifiers are validated', () => {
   assert.ok(!L.RC_USER.test('a b'));
   assert.ok(!L.RC_USER.test('x'.repeat(200)));
 });
+
+test('a cancelled plan stays active until its paid period ends, and grace keeps access while the store retries', async () => {
+  const { highestPlan } = await import('../logic.js');
+  const now = Date.UTC(2026, 11, 10);
+  assert.equal(highestPlan({ pro: { expires_date: '2026-12-20T00:00:00Z', unsubscribe_detected_at: '2026-12-01T00:00:00Z' } }, now), 'pro');
+  assert.equal(highestPlan({ pro: { expires_date: '2026-12-05T00:00:00Z' } }, now), 'free');
+  assert.equal(highestPlan({ pro: { expires_date: '2026-12-05T00:00:00Z', grace_period_expires_date: '2026-12-21T00:00:00Z' } }, now), 'pro');
+  assert.equal(highestPlan({ pro: { expires_date: '2026-12-01T00:00:00Z', grace_period_expires_date: '2026-12-05T00:00:00Z' } }, now), 'free');
+  assert.equal(highestPlan({ pro: { expires_date: null } }, now), 'pro');
+});
+
+test('live token requests are parsed strictly', async () => {
+  const { parseLiveTokenRequest, liveTokenBody, liveTokenCost } = await import('../logic.js');
+  assert.deepEqual(parseLiveTokenRequest('{"model":"models/gemini-3.8-live"}'), { model: 'gemini-3.8-live' });
+  assert.equal(parseLiveTokenRequest('{"model":"../x"}'), null);
+  assert.equal(parseLiveTokenRequest('not json'), null);
+  const b = liveTokenBody('gemini-3.8-live', 0);
+  assert.equal(b.uses, 1);
+  assert.ok(Date.parse(b.expireTime) > Date.parse(b.newSessionExpireTime));
+  assert.equal(liveTokenCost(undefined), 5);
+  assert.equal(liveTokenCost('0'), 5);
+  assert.equal(liveTokenCost('3'), 3);
+});

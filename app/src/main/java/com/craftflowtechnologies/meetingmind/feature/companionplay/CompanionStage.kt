@@ -159,7 +159,11 @@ fun CompanionStage(
     val heard by viewModel.live.liveInputTranscript.collectAsState()
     val liveError by viewModel.live.liveError.collectAsState()
     val context = LocalContext.current
-    val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) viewModel.startLive() }
+    val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.startLive()
+        // Refused (or "don't ask again"): say why nothing happened, in the voice panel the person can dismiss.
+        else viewModel.live.voiceUnavailable("Microphone access is off for MeetingMind. Turn it on in the phone's Settings → Apps → MeetingMind → Permissions, or type instead.")
+    }
 
     LaunchedEffect(Unit) { viewModel.open(form, companionName, userName, startWith) }
     DisposableEffect(Unit) { onDispose { viewModel.close() } }

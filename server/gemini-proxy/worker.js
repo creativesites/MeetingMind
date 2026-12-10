@@ -122,12 +122,52 @@ export async function handle(request, env, deps = {}) {
     if (bodyText.length > MAX_BODY) return json({ error: 'too_large' }, 413, headers());
     try { kind = L.classifyRequest(JSON.parse(bodyText)); } catch { return json({ error: 'bad_request' }, 400, headers()); }
   }
+  if (route.name === 'interactions') {
+    bodyText = await request.text();
+    if (bodyText.length > MAX_BODY) return json({ error: 'too_large' }, 413, headers());
+    let model = '';
+    try { model = String(JSON.parse(bodyText)?.model ?? '').replace(/^models\//, ''); } catch { return json({ error: 'bad_request' }, 400, headers()); }
+    if (!L.modelAllowed(model, env.ALLOWED_MODELS)) return json({ error: 'model_not_allowed' }, 403, headers());
+  }
+  let liveRequest = null;
+  if (route.name === 'live-token') {
+    liveRequest = L.parseLiveTokenRequest(await request.text());
+    if (!liveRequest) return json({ error: 'bad_request' }, 400, headers());
+    if (!L.modelAllowed(liveRequest.model, env.ALLOWED_MODELS)) return json({ error: 'model_not_allowed' }, 403, headers());
+  }
   const meter = L.meterFor(route, kind);
   const refused = L.refusal(meter, limits, usage);
   if (refused) return json({ error: refused.error }, refused.status, { ...headers(), 'X-Allowance': 'exhausted' });
 
   const google = `https://${L.GOOGLE_HOST}`;
   const key = env.GEMINI_API_KEY;
+
+  if (route.name === 'live-token') {
+    // Live voice needs a socket from the phone to Google. The phone never sees the API key: it gets a short-lived,
+    // single-conversation token for one allowed model, issued only after the plan check and allowance above.
+    const up = await fetchImpl(`${google}/v1beta/auth_tokens`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify(L.liveTokenBody(liveRequest.model, now))
+    });
+    const text = await up.text();
+    if (!up.ok) {
+      console.error(`live_token_failed: google ${up.status}`);
+      return json({ error: 'live_token_failed', status: up.status }, up.status === 429 ? 429 : 502, headers());
+    }
+    let token = null;
+    try { token = JSON.parse(text)?.name ?? null; } catch { /* handled below */ }
+    if (!token) return json({ error: 'live_token_failed' }, 502, headers());
+    const opId = OP_ID.test(request.headers.get('X-Operation-Id') ?? '') ? request.headers.get('X-Operation-Id') : null;
+    // One conversation (one operation id) is charged once, however many times its socket reconnects.
+    usage = await call(env.LEDGER, subject, '/commit', { period: period.id, meter, amount: L.liveTokenCost(env.LIVE_SESSION_ACTIONS), opId });
+    return json({
+      token,
+      wsUrl: env.LIVE_WS_URL || L.DEFAULT_LIVE_WS_URL,
+      model: liveRequest.model,
+      expireTime: new Date(now + L.LIVE_TOKEN_TTL_MS).toISOString()
+    }, 200, headers());
+  }
 
   if (route.name === 'upload-start') {
     const up = await fetchImpl(L.withKey(`${google}/upload/v1beta/files`, key), {
@@ -157,6 +197,16 @@ export async function handle(request, env, deps = {}) {
   if (route.name === 'file-status') {
     const up = await fetchImpl(L.withKey(`${google}${route.path}`, key));
     return new Response(await up.text(), { status: up.status, headers: { 'content-type': up.headers.get('content-type') ?? 'application/json', ...headers() } });
+  }
+
+  if (route.name === 'interactions') {
+    const up = await fetchImpl(`${google}${route.path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: bodyText });
+    const text = await up.text();
+    if (up.ok) {
+      const opId = OP_ID.test(request.headers.get('X-Operation-Id') ?? '') ? request.headers.get('X-Operation-Id') : null;
+      usage = await call(env.LEDGER, subject, '/commit', { period: period.id, meter, amount: 1, opId });
+    }
+    return new Response(text, { status: up.status, headers: { 'content-type': up.headers.get('content-type') ?? 'application/json', ...headers() } });
   }
 
   // generate / streamGenerateContent

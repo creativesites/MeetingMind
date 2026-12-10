@@ -23,7 +23,7 @@ enum class ImageStyle(val label: String, val prompt: String) {
  */
 class ImageBackgrounds(private val context: Context) {
     companion object {
-        const val MODEL = "gemini-3.1-flash-lite-image"
+        const val MODEL = com.craftflowtechnologies.meetingmind.ai.routing.DefaultAiModelRouter.GEMINI_IMAGE_MODEL
 
         fun prompt(theme: String, style: ImageStyle): String =
             "Create a background image for a devotional card. Theme: ${theme.take(300)}. Style: ${style.prompt}. " +
@@ -31,13 +31,13 @@ class ImageBackgrounds(private val context: Context) {
                 "Reverent, beautiful, not kitsch."
     }
 
-    /** Whether generating is possible now (Internet mode and a key). */
+    /** Whether generating is possible now (Internet mode and a Gemini connection: own key or MeetingMind's service). */
     suspend fun available(): Boolean =
         UserPreferencesManager(context).preferencesFlow.first().processingProfile == ProcessingProfile.INTERNET &&
             GeminiInteractions(GeminiCredentialStore(context)).isConfigured()
 
     suspend fun generate(theme: String, style: ImageStyle, format: ShareFormat, target: File? = null): AiResult<File> {
-        if (!available()) return AiResult.ModelUnavailable(MODEL, "Turn on Internet mode with your Gemini key to make pictures.")
+        if (!available()) return AiResult.ModelUnavailable(MODEL, "Turn on Internet mode (Settings → Processing) to make pictures.")
         val result = GeminiInteractions(GeminiCredentialStore(context)).media(GeminiInteractions.imageRequest(MODEL, prompt(theme, style), format.aspect), "image")
         val media = (result as? AiResult.Success)?.value ?: return result as AiResult<File>
         val ext = if (media.mimeType.contains("jpeg") || media.mimeType.contains("jpg")) "jpg" else "png"

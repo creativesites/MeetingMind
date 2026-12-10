@@ -397,7 +397,30 @@ object GeminiTranscriptParser {
                 )
             }
         }
-        return words.sortedBy { it.startMs }.mapIndexed { i, w -> w.copy(id = "c${chunkStartMs}_$i") }
+        return fillUnlabelled(words.sortedBy { it.startMs }).mapIndexed { i, w -> w.copy(id = "c${chunkStartMs}_$i") }
+    }
+
+    /**
+     * A turn the model left without a speaker label, between words of one and the same speaker, is
+     * theirs with LOW confidence — otherwise the gap in labels reads as two speaker changes and
+     * cuts one person's sentence into three paragraphs. A gap between two different speakers stays
+     * unattributed: there is no evidence for either.
+     */
+    internal fun fillUnlabelled(words: List<CanonicalWord>): List<CanonicalWord> {
+        if (words.none { it.speakerId == null } || words.all { it.speakerId == null }) return words
+        val out = words.toMutableList()
+        var i = 0
+        while (i < out.size) {
+            if (out[i].speakerId != null) { i++; continue }
+            var j = i
+            while (j < out.size && out[j].speakerId == null) j++
+            val before = out.getOrNull(i - 1)?.speakerId
+            val after = out.getOrNull(j)?.speakerId
+            val fill = if (before != null && before == after) before else null
+            if (fill != null) for (k in i until j) out[k] = out[k].copy(speakerId = fill, attribution = AttributionConfidence.LOW)
+            i = j
+        }
+        return out
     }
 
     /** A protobuf Duration as JSON — `"1.250s"` — or a plain number of seconds. */

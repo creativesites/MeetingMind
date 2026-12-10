@@ -98,7 +98,9 @@ data class Entitlements(
      */
     fun effective(nowMs: Long): Entitlements {
         if (!isPaid) return this
-        val lapsed = expiresAtMs != null && nowMs > expiresAtMs
+        // In the store's billing grace period the store keeps access on past the old expiry while it retries the
+        // payment; the store's own "active" answer decides that, so only staleness ends a GRACE value here.
+        val lapsed = state != EntitlementState.GRACE && expiresAtMs != null && nowMs > expiresAtMs
         val stale = nowMs - verifiedAtMs > MAX_UNVERIFIED_MS
         return if (lapsed || stale) FREE_VALUE.copy(state = EntitlementState.EXPIRED, verifiedAtMs = verifiedAtMs) else this
     }
