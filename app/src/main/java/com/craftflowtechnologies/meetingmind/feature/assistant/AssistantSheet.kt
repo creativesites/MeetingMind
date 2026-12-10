@@ -512,6 +512,13 @@ private fun AssistantBubble(
                 }
             }
         }
+        // Said plainly whenever the phone's model answered instead of the cloud one, and why.
+        m.notice?.takeIf { !m.streaming }?.let { notice ->
+            Text(
+                notice, fontSize = 12.5.sp, lineHeight = 18.sp, color = InkMuted,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(InkFaint.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 8.dp)
+            )
+        }
         m.actions.forEach { ActionCard(it, session, busy = it.id in busyActionIds, onOpenNote, onOpenTasks) }
         if (m.text.isNotBlank() && !m.error && !m.streaming) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

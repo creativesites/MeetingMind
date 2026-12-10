@@ -147,7 +147,10 @@ object Routes {
     /** The Work Inbox: things shared into the app, waiting to be filed. */
     const val WORK_INBOX = "work_inbox"
     /** Drop it in: split pasted or shared text into pieces, review, file. */
-    const val DROP_IT_IN = "work_drop"
+    const val DROP_IT_IN = "work_drop?project={project}"
+
+    /** The paste screen, read against [projectId] when one is given. */
+    fun dropItIn(projectId: String? = null): String = if (projectId == null) "work_drop" else "work_drop?project=$projectId"
     /** A document read on the phone (PDF or scan) from the Work Inbox, optionally opened at a page. */
     const val DOCUMENT = "work/document/{itemId}?page={page}"
     fun documentRoute(itemId: String, page: Int? = null) = "work/document/$itemId" + (page?.let { "?page=$it" } ?: "")

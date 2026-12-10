@@ -119,7 +119,8 @@ fun PrepareSheet(
                 pack = pack, prose = prose, onOpenFull = onOpenFull, onDismiss = onDismiss,
                 onOpenMeeting = onOpenMeeting, open = { itemId -> open(itemId) },
                 target = target, material = material, onRecord = record, onSetStatus = setStatus,
-                onOpenNote = onOpenNote?.let { openNote -> { id: String -> onDismiss(); openNote(id) } }
+                onOpenNote = onOpenNote?.let { openNote -> { id: String -> onDismiss(); openNote(id) } },
+                ownAgenda = { OwnAgendaSlot(target, headline, projectId, onOpenNote = { id -> onDismiss(); onOpenNote?.invoke(id) }) }
             )
         }
     }
@@ -149,7 +150,8 @@ internal fun PrepareSheetContent(
     material: List<Note> = emptyList(),
     onRecord: (() -> Unit)? = null,
     onSetStatus: (ItemEntity, ItemStatus) -> Unit = { _, _ -> },
-    onOpenNote: ((String) -> Unit)? = null
+    onOpenNote: ((String) -> Unit)? = null,
+    ownAgenda: (@Composable () -> Unit)? = null
 ) {
     val fullScreen: (() -> Unit)? = onOpenFull?.let { full -> { onDismiss(); full() } }
     AlivePrepareContent(
@@ -165,7 +167,8 @@ internal fun PrepareSheetContent(
         onOpenItem = { itemId, _ -> open(itemId) },
         onOpenNote = onOpenNote,
         onSetStatus = onSetStatus,
-        onRecord = onRecord
+        onRecord = onRecord,
+        ownAgenda = ownAgenda
     )
 }
 

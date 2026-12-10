@@ -203,10 +203,17 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
         onCreated(notes.createNotebook(name, NotebookSpace.WORK, isProject = true, propertiesJson = props.toString()).id)
     }
 
-    fun updateProject(nb: Notebook, status: String? = null, confidential: Boolean? = null, name: String? = null) = viewModelScope.launch {
+    fun updateProject(
+        nb: Notebook,
+        status: String? = null,
+        confidential: Boolean? = null,
+        name: String? = null,
+        dial: com.craftflowtechnologies.meetingmind.core.work.ZuriDial? = null
+    ) = viewModelScope.launch {
         val props = runCatching { JSONObject(nb.propertiesJson) }.getOrDefault(JSONObject())
         status?.let { props.put("status", it) }
         confidential?.let { props.put("confidential", it) }
+        dial?.let { props.put(com.craftflowtechnologies.meetingmind.core.work.ZuriDials.KEY, it.key) }
         notes.updateNotebook(nb.copy(name = name?.trim()?.ifEmpty { null } ?: nb.name, isProject = true, propertiesJson = props.toString()))
     }
 

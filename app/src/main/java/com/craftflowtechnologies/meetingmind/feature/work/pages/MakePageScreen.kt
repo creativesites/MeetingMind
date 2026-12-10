@@ -65,6 +65,9 @@ fun MakePageScreen(
     val fullAccess = DeepSynthesisWorkspace.hasPaidAccess(context)
     val existing by produceState<Int?>(null, projectId) { value = services.repository.count(projectId) }
     var composing by remember { mutableStateOf<PageAudience?>(null) }
+    // The page asked for in words; null when the person only picked who it is for.
+    var asked by remember { mutableStateOf<String?>(null) }
+    var words by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
     val locked = existing != null && !PageGate.mayCreate(existing ?: 0, fullAccess)
@@ -72,11 +75,12 @@ fun MakePageScreen(
     LaunchedEffect(composing) {
         val audience = composing ?: return@LaunchedEffect
         error = null
-        val composed = services.composer.compose(projectId, audience, PageGate.mayComposeWithAi(existing ?: 0, fullAccess))
+        val composed = services.composer.compose(projectId, audience, PageGate.mayComposeWithAi(existing ?: 0, fullAccess), request = asked)
         if (composed == null) {
             error = "This project is no longer here."
             composing = null
         } else {
+            PageComposeNotes.put(composed.page.id, composed.why)
             onOpenPage(services.repository.save(composed.page))
         }
     }
@@ -100,11 +104,12 @@ fun MakePageScreen(
                     composing != null -> Column(Modifier.fillMaxWidth().padding(top = MM.space.xl), horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator(color = MM.colors.accent)
                         Text(
-                            "Composing the page…",
+                            PageAskCopy.WORKING,
                             style = MM.type.body,
                             color = MM.colors.inkSecondary,
                             modifier = Modifier.padding(top = MM.space.m)
                         )
+                        Text(PageAskCopy.CHECKING, style = MM.type.caption, color = MM.colors.inkMuted, modifier = Modifier.padding(top = MM.space.xs))
                     }
                     else -> {
                         Text("Who is it for?", style = MM.type.heading, color = MM.colors.ink)
@@ -115,8 +120,17 @@ fun MakePageScreen(
                             modifier = Modifier.padding(top = MM.space.xs, bottom = MM.space.m)
                         )
                         PageAudience.entries.forEach { a ->
-                            AudienceRow(a) { composing = a }
+                            AudienceRow(a) { asked = null; composing = a }
                         }
+                        Text("Or say what you want", style = MM.type.bodyStrong, color = MM.colors.ink, modifier = Modifier.padding(top = MM.space.m, bottom = MM.space.s))
+                        PageAskField(
+                            text = words, onText = { words = it }, hint = PageAskCopy.MAKE_HINT, busy = false,
+                            onSend = {
+                                val request = com.craftflowtechnologies.meetingmind.core.work.pages.PageWords.clean(words)
+                                asked = request
+                                composing = com.craftflowtechnologies.meetingmind.core.work.pages.PageWords.audienceOf(request)
+                            }
+                        )
                     }
                 }
                 error?.let { Text(it, style = MM.type.secondary, color = MM.colors.danger, modifier = Modifier.padding(top = MM.space.m)) }

@@ -53,19 +53,33 @@ enum class AssistantTool(val id: String, val kind: Kind, val signature: String, 
 
     // Work: project scope. Reads are free; writes apply at once with Undo (through ChangeApplier);
     // CONFIRM tools only apply when the person taps the proposal.
-    READ_PROJECT("read_project", Kind.READ, "{}", "The project in view: name, status, counts, open and overdue tasks, owners and next deadline."),
-    LIST_PROJECT_ITEMS("list_project_items", Kind.READ, "{\"kind\": \"DECISION\"|\"RISK\"|\"QUESTION\"|\"REQUIREMENT\"|\"COMMITMENT\"|null}", "Decisions, risks, questions and requirements of the project, each with an id, status and source."),
-    SEARCH_PROJECT("search_project", Kind.READ, "{\"query\": string}", "Notes and items in the project that match the query, with ids and excerpts."),
+    READ_PROJECT("read_project", Kind.READ, "{\"project\": string|null}", "A project (the one in view when project is null): name, status, counts, open and overdue tasks, owners and next deadline."),
+    LIST_PROJECT_ITEMS("list_project_items", Kind.READ, "{\"kind\": \"DECISION\"|\"RISK\"|\"QUESTION\"|\"REQUIREMENT\"|\"COMMITMENT\"|null, \"project\": string|null}", "Decisions, risks, questions and requirements of the project, each with an id, status and source."),
+    SEARCH_PROJECT("search_project", Kind.READ, "{\"query\": string, \"project\": string|null}", "Notes and items in the project that match the query, with ids and excerpts."),
     UPDATE_TASK("update_task", Kind.WRITE, "{\"task_id\": string, \"due\": \"YYYY-MM-DD\"|null, \"owner\": string|null, \"title\": string|null, \"project_id\": string|null}", "Reschedule, reassign, rename or move a task. Only the fields given change."),
     FILE_NOTE("file_note", Kind.WRITE, "{\"note_id\": string, \"project_id\": string}", "File an existing note into a project."),
     APPEND_TO_NOTE("append_to_note", Kind.WRITE, "{\"note_id\": string, \"markdown\": string}", "Add Markdown to the end of any note."),
     CLOSE_TASKS("close_tasks", Kind.CONFIRM, "{\"task_ids\": [string], \"reason\": string}", "Mark tasks done. The person taps to apply."),
     SET_ITEM_STATUS("set_item_status", Kind.CONFIRM, "{\"item_id\": string, \"status\": \"ACTIVE\"|\"SUPERSEDED\"|\"REVERSED\"|\"ANSWERED\"|\"DROPPED\"|\"COMPLETED\"|\"CANCELLED\"|\"CLOSED\", \"reason\": string}", "Set a decision, risk, question or commitment to a new status. The person taps to apply."),
-    MERGE_TASKS("merge_tasks", Kind.CONFIRM, "{\"keep_id\": string, \"merge_ids\": [string]}", "Merge duplicate tasks into one. The person taps to apply.");
+    MERGE_TASKS("merge_tasks", Kind.CONFIRM, "{\"keep_id\": string, \"merge_ids\": [string]}", "Merge duplicate tasks into one. The person taps to apply."),
+
+    // Work, from anywhere in Work: no project has to be open. Every line these return starts with
+    // the id to cite or act on.
+    LIST_PROJECTS("list_projects", Kind.READ, "{}", "Every Work project with its id, status, open and overdue task counts, and next deadline."),
+    FIND_PERSON("find_person", Kind.READ, "{\"name\": string}", "A person in the people list: who they are, the tasks they own, what they owe the person and what the person owes them, and recent meetings with them."),
+    LIST_MEETINGS("list_meetings", Kind.READ, "{\"when\": \"today\"|\"week\"|\"recent\"|null}", "Meetings on the calendar today or in the next seven days with who is in them, or (recent) recorded meetings with their summaries."),
+    LIST_WORK_ITEMS("list_work_items", Kind.READ, "{\"kind\": \"DECISION\"|\"RISK\"|\"QUESTION\"|\"REQUIREMENT\"|\"COMMITMENT\"|null, \"project\": string|null, \"person\": string|null, \"open\": boolean|null}", "Decisions, risks, questions, requirements and promises across all Work projects, each with an id, status, project and due date."),
+    SEARCH_WORK("search_work", Kind.READ, "{\"query\": string, \"project\": string|null}", "Search Work notes, recordings and items. Each result names its source, to cite."),
+    GET_BRIEF("get_brief", Kind.READ, "{\"project\": string|null, \"person\": string|null}", "What matters now for a project or a person: open items with the words they came from, recent meetings and recent changes. Read this before preparing someone for a meeting.");
 
     enum class Kind { READ, WRITE, CONFIRM }
 
     companion object {
+        private const val PROJECT_ARG = "Optional project id or name; omit for the project in view."
+
+        /** Reads that work across all of Work, with no project open. */
+        val WORK_WIDE: Set<AssistantTool> get() = setOf(LIST_PROJECTS, FIND_PERSON, LIST_MEETINGS, LIST_WORK_ITEMS, SEARCH_WORK, GET_BRIEF)
+
         fun byId(id: String) = entries.firstOrNull { it.id == id.trim().lowercase() }
 
         fun describe(tools: Collection<AssistantTool>) = tools.joinToString("\n") { "- ${it.id} ${it.signature}: ${it.doc}" }
@@ -100,9 +114,32 @@ enum class AssistantTool(val id: String, val kind: Kind, val signature: String, 
                     str("status", "Optional: open (default), done, or all.")
                     bool("overdue", "Optional: true for tasks past their due date only.")
                 }
-                READ_PROJECT -> Unit
-                LIST_PROJECT_ITEMS -> str("kind", "Optional kind: DECISION, RISK, QUESTION, REQUIREMENT or COMMITMENT.")
-                SEARCH_PROJECT -> str("query", "Keywords to search in the project.", req = true)
+                READ_PROJECT -> str("project", PROJECT_ARG)
+                LIST_PROJECT_ITEMS -> {
+                    str("kind", "Optional kind: DECISION, RISK, QUESTION, REQUIREMENT or COMMITMENT.")
+                    str("project", PROJECT_ARG)
+                }
+                SEARCH_PROJECT -> {
+                    str("query", "Keywords to search in the project.", req = true)
+                    str("project", PROJECT_ARG)
+                }
+                LIST_PROJECTS -> Unit
+                FIND_PERSON -> str("name", "The person's name, or part of it.", req = true)
+                LIST_MEETINGS -> str("when", "Optional: today (default), week, or recent for recorded meetings.")
+                LIST_WORK_ITEMS -> {
+                    str("kind", "Optional kind: DECISION, RISK, QUESTION, REQUIREMENT or COMMITMENT.")
+                    str("project", "Optional project id or name.")
+                    str("person", "Optional person name: items they own or are owed.")
+                    bool("open", "Optional: true for items still open only.")
+                }
+                SEARCH_WORK -> {
+                    str("query", "Keywords to search for.", req = true)
+                    str("project", "Optional project id or name to search inside.")
+                }
+                GET_BRIEF -> {
+                    str("project", "Project id or name. Give this or person.")
+                    str("person", "Person name. Give this or project.")
+                }
                 UPDATE_TASK -> {
                     str("task_id", "Id returned by list_tasks.", req = true)
                     str("due", "New due date YYYY-MM-DD.")
@@ -253,7 +290,10 @@ data class AssistantScope(
     val projectConfidential: Boolean = false,
     /** The space chip: which part of Work, Personal, Faith or Learning Zuri reads and changes. */
     val space: AssistantSpace = AssistantSpace.EVERYTHING
-)
+) {
+    /** Zuri is working in Work: a project is open, or the space chip says Work. Never true in Faith. */
+    val work: Boolean get() = !faith && (projectId != null || space == AssistantSpace.WORK)
+}
 
 /** A change the assistant made or proposes, shown as a card under its reply. */
 data class AssistantAction(
@@ -309,7 +349,9 @@ data class AssistantMessage(
     /** Live tool execution telemetry pills (with running/done/failed indicators). */
     val toolSteps: List<AssistantToolStep> = emptyList(),
     /** True while SSE response tokens are still arriving. */
-    val streaming: Boolean = false
+    val streaming: Boolean = false,
+    /** Set when the phone's model answered instead of the cloud one: what happened and what to do about it. */
+    val notice: String? = null
 )
 
 /** Live UI snapshot emitted by [AssistantEngine.replyStream]. */
@@ -325,21 +367,40 @@ class AssistantEngine(
     private val maxRounds: Int = 5,
     private val model: String = DefaultAiModelRouter.GEMINI_INTELLIGENCE_MODEL,
     private val localModelProvider: (suspend () -> ResolvedLanguageModel?)? = null,
-    private val forceLocal: Boolean = false
+    private val forceLocal: Boolean = false,
+    /** Why [forceLocal] is set, when it is: the person chose on-device mode, or this note stays on the phone. */
+    private val forcedWhy: ZuriRules.PhoneWhy = ZuriRules.PhoneWhy.OFFLINE_CHOSEN
 ) {
-    fun scopedTools(): List<AssistantTool> {
-        val scope = host.scope
-        return AssistantTool.entries.filter { t ->
+    fun scopedTools(): List<AssistantTool> = toolsFor(host.scope)
+
+    companion object {
+        /**
+         * The tools Zuri is offered in [scope]. In Work she gets the Work-wide reads and no Bible
+         * tools. The project reads take a project by name, so they are offered anywhere in Work.
+         */
+        fun toolsFor(scope: AssistantScope): List<AssistantTool> = AssistantTool.entries.filter { t ->
             when (t) {
                 AssistantTool.READ_NOTE, AssistantTool.INSERT_BLOCKS, AssistantTool.REPLACE_BLOCKS, AssistantTool.DELETE_BLOCKS -> scope.noteId != null
-                AssistantTool.INSERT_SCRIPTURE -> scope.noteId != null && !scope.learning
+                AssistantTool.INSERT_SCRIPTURE -> scope.noteId != null && !scope.learning && !scope.work
                 AssistantTool.READ_TRANSCRIPT -> scope.meetingId != null
                 AssistantTool.LIST_PRAYER_REQUESTS, AssistantTool.CREATE_PRAYER_REQUEST, AssistantTool.MARK_PRAYER_ANSWERED -> scope.faith
-                AssistantTool.GET_VERSES, AssistantTool.CROSS_REFERENCES, AssistantTool.COMMENTARY, AssistantTool.COMPARE_TRANSLATIONS, AssistantTool.ORIGINAL -> !scope.learning || scope.faith
+                AssistantTool.GET_VERSES, AssistantTool.CROSS_REFERENCES, AssistantTool.COMMENTARY, AssistantTool.COMPARE_TRANSLATIONS, AssistantTool.ORIGINAL ->
+                    (!scope.learning || scope.faith) && !scope.work
                 AssistantTool.LIST_COURSES, AssistantTool.GET_STUDY_CONCEPTS, AssistantTool.CREATE_FLASHCARDS, AssistantTool.CREATE_COURSE, AssistantTool.CREATE_EXAM_GOAL -> scope.learning
-                AssistantTool.READ_PROJECT, AssistantTool.LIST_PROJECT_ITEMS, AssistantTool.SEARCH_PROJECT -> scope.projectId != null
+                AssistantTool.READ_PROJECT, AssistantTool.LIST_PROJECT_ITEMS, AssistantTool.SEARCH_PROJECT -> scope.work
+                // In Work a task is closed with close_tasks, which the person taps to apply.
+                AssistantTool.COMPLETE_TASK -> !scope.work
+                AssistantTool.LIST_PROJECTS, AssistantTool.FIND_PERSON, AssistantTool.LIST_MEETINGS, AssistantTool.LIST_WORK_ITEMS,
+                AssistantTool.SEARCH_WORK, AssistantTool.GET_BRIEF -> scope.work
                 else -> true
             }
+        }
+
+        /** The contract Zuri answers under: Faith's, Work's, or the everyday notes one. */
+        fun contractId(scope: AssistantScope): String = when {
+            scope.faith -> "faith_assistant"
+            scope.work -> "work_assistant"
+            else -> "notes_assistant"
         }
     }
 
@@ -349,7 +410,7 @@ class AssistantEngine(
         val scope = host.scope
         val parts = mutableListOf<String>()
         if (scope.faith) parts += Prompts.faithContract
-        parts += Prompts.get(if (scope.faith) "faith_assistant" else "notes_assistant").system()
+        parts += Prompts.get(contractId(scope)).system()
         if (scope.sermon) parts += Prompts.get("sermon_study").system()
         if (scope.learning) {
             val domainHint = scope.subjectDomain?.let { "Subject domain: $it. " }.orEmpty()
@@ -426,6 +487,7 @@ class AssistantEngine(
         val results = StringBuilder()
         var finalSay = ""
         var currentStatus = "Thinking"
+        var phoneWhy: ZuriRules.PhoneWhy? = null
 
         fun snapshot(
             text: String = finalSay,
@@ -450,7 +512,8 @@ class AssistantEngine(
                     provider = providerOverride ?: com.craftflowtechnologies.meetingmind.ai.cloud.DeepSeek.lastProvider,
                     thinking = thinkingAccum.toString().takeIf { it.isNotBlank() },
                     toolSteps = toolSteps.toList(),
-                    streaming = streaming
+                    streaming = streaming,
+                    notice = if (error) null else ZuriRules.phoneNotice(phoneWhy)
                 ),
                 statusLabel = currentStatus,
                 done = done
@@ -469,10 +532,12 @@ class AssistantEngine(
                     snapshot(
                         text = if (scope.projectConfidential) {
                             ZuriRules.CONFIDENTIAL_NO_MODEL
+                        } else if (forceLocal && forcedWhy == ZuriRules.PhoneWhy.OFFLINE_CHOSEN) {
+                            "You are in on-device mode and no on-device model is installed. Turn on Internet mode in Settings → AI Engine and Zuri will answer."
                         } else if (forceLocal) {
                             "This note stays on your device, and no on-device language model is installed yet. Download one in Settings → AI Engine."
                         } else {
-                            "No AI model is ready yet. Enable Internet mode or download an on-device model in Settings → AI Engine."
+                            "Zuri could not reach the cloud. Check your connection and ask again."
                         },
                         streaming = false,
                         done = true,
@@ -481,6 +546,11 @@ class AssistantEngine(
                     )
                 )
                 return@flow
+            }
+            phoneWhy = when {
+                scope.projectConfidential -> ZuriRules.PhoneWhy.LOCKED
+                forceLocal -> forcedWhy
+                else -> ZuriRules.PhoneWhy.CLOUD_NOT_READY
             }
             runLocalRounds(
                 local = local,
@@ -561,6 +631,7 @@ class AssistantEngine(
                 val err = streamFailure!!
                 val local = if (round == 1 && finalSay.isBlank() && actions.isEmpty()) localModelProvider?.invoke() else null
                 if (local != null) {
+                    phoneWhy = ZuriRules.PhoneWhy.CLOUD_FAILED
                     runLocalRounds(
                         local = local,
                         tools = tools,
@@ -599,7 +670,8 @@ class AssistantEngine(
                 if (roundVisibleText.isNotBlank()) finalSay = roundVisibleText.toString().trim()
                 val mapped = mutableListOf<Pair<ToolCall, String?>>()
                 for (nc in nativeCalls.take(6)) {
-                    val t = AssistantTool.byId(nc.name)
+                    // A tool that is not on offer in this scope is not run, whatever the model asks for.
+                    val t = AssistantTool.byId(nc.name)?.takeIf { it in tools }
                     if (t == null) unknownNames += nc.name
                     else mapped += ToolCall(t, runCatching { JSONObject(nc.argsJson) }.getOrDefault(JSONObject())) to nc.id
                 }
@@ -608,14 +680,19 @@ class AssistantEngine(
                 val legacy = AssistantProtocol.parse(rawRoundText)
                 if (legacy.say.isNotBlank()) finalSay = legacy.say
                 unknownNames += legacy.unknownTools
-                parsedCalls = legacy.calls.take(6).map { it to null }
+                unknownNames += legacy.calls.filter { it.tool !in tools }.map { it.tool.id }
+                parsedCalls = legacy.calls.filter { it.tool in tools }.take(6).map { it to null }
             } else {
                 if (rawRoundText.isNotBlank()) finalSay = rawRoundText.trim()
                 parsedCalls = emptyList()
             }
 
-            unknownNames.forEach { results.append("[error] unknown tool '$it'\n") }
-            if (parsedCalls.isEmpty()) break
+            unknownNames.forEach { results.append("[error] '$it' is not a tool you have here\n") }
+            if (parsedCalls.isEmpty()) {
+                // Asked only for tools it does not have here: tell it so and let it answer another way.
+                if (unknownNames.isNotEmpty() && !isLastRound) continue
+                break
+            }
 
             // Record model turn in structured conversation history
             val modelParts = JSONArray()
@@ -708,7 +785,7 @@ class AssistantEngine(
         val localMaxRounds = maxRounds.coerceAtMost(3)
         val systemPrompt = buildString {
             if (scope.faith) appendLine(Prompts.faithContract.trim())
-            appendLine(Prompts.get(if (scope.faith) "faith_assistant" else "notes_assistant").system())
+            appendLine(Prompts.get(contractId(scope)).system())
             if (scope.learning) appendLine("Tutor mode: ground answers in lecture notes/concepts and explain clearly.")
             appendLine("Available tools (JSON):")
             tools.forEach { t -> appendLine("- ${t.id} ${t.signature}: ${t.doc}") }
@@ -762,7 +839,8 @@ class AssistantEngine(
                     break
                 }
 
-                val calls = turn.calls.take(4)
+                val calls = turn.calls.filter { it.tool in tools }.take(4)
+                if (calls.isEmpty()) break
                 val stepIds = calls.mapIndexed { idx, c ->
                     val stepId = "local_${round}_$idx"
                     toolSteps += AssistantToolStep(stepId, labelForRunningTool(c), AssistantToolStep.State.RUNNING)
@@ -848,6 +926,12 @@ class AssistantEngine(
         AssistantTool.CLOSE_TASKS -> "Preparing task closes…"
         AssistantTool.SET_ITEM_STATUS -> "Preparing status change…"
         AssistantTool.MERGE_TASKS -> "Preparing merge…"
+        AssistantTool.LIST_PROJECTS -> "Looking across projects…"
+        AssistantTool.FIND_PERSON -> "Looking up ${call.str("name") ?: "a person"}…"
+        AssistantTool.LIST_MEETINGS -> "Checking meetings…"
+        AssistantTool.LIST_WORK_ITEMS -> "Checking decisions and promises…"
+        AssistantTool.SEARCH_WORK -> "Searching your work…"
+        AssistantTool.GET_BRIEF -> "Reading the brief…"
     }
 
     /**

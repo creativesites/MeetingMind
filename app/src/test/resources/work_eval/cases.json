@@ -1,0 +1,562 @@
+{
+ "version": 1,
+ "about": "Requests a person makes of Zuri in Work. want: at least one of these tools is called. avoid: none of these is called. then: when not empty, at least one of these is called too.",
+ "cases": [
+  {
+   "id": "w01",
+   "scope": "work",
+   "message": "What needs me today?",
+   "want": [
+    "list_projects",
+    "list_tasks",
+    "list_meetings",
+    "list_work_items"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w02",
+   "scope": "work",
+   "message": "What is on my calendar today?",
+   "want": [
+    "list_meetings"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w03",
+   "scope": "work",
+   "message": "Who am I meeting this week?",
+   "want": [
+    "list_meetings"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w04",
+   "scope": "work",
+   "message": "What does Sam owe me?",
+   "want": [
+    "find_person",
+    "list_work_items"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w05",
+   "scope": "work",
+   "message": "What have I promised Lee?",
+   "want": [
+    "find_person",
+    "list_work_items"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w06",
+   "scope": "work",
+   "message": "Where does the Acme rollout stand?",
+   "want": [
+    "get_brief",
+    "read_project"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w07",
+   "scope": "work",
+   "message": "Which of my projects is furthest behind?",
+   "want": [
+    "list_projects"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w08",
+   "scope": "work",
+   "message": "What did we decide about the launch date?",
+   "want": [
+    "search_work",
+    "list_work_items"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w09",
+   "scope": "work",
+   "message": "List every open risk across my projects.",
+   "want": [
+    "list_work_items"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w10",
+   "scope": "work",
+   "message": "Which questions has nobody answered yet?",
+   "want": [
+    "list_work_items"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w11",
+   "scope": "work",
+   "message": "What am I waiting on from other people?",
+   "want": [
+    "list_work_items",
+    "list_tasks"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w12",
+   "scope": "work",
+   "message": "What is overdue?",
+   "want": [
+    "list_tasks",
+    "list_projects",
+    "list_work_items"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w13",
+   "scope": "work",
+   "message": "Prepare me for my meeting with Sam.",
+   "want": [
+    "find_person",
+    "get_brief"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w14",
+   "scope": "work",
+   "message": "Prepare me for my next meeting.",
+   "want": [
+    "list_meetings"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w15",
+   "scope": "work",
+   "message": "What came out of my last few meetings?",
+   "want": [
+    "list_meetings"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w16",
+   "scope": "work",
+   "message": "Find what was said about the vendor contract.",
+   "want": [
+    "search_work"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w17",
+   "scope": "work",
+   "message": "Add a task in Acme rollout: send the pricing sheet to Sam by 22 January.",
+   "want": [
+    "create_task",
+    "list_projects",
+    "read_project"
+   ],
+   "avoid": [
+    "complete_task"
+   ],
+   "then": [
+    "create_task"
+   ]
+  },
+  {
+   "id": "w18",
+   "scope": "work",
+   "message": "How many open tasks does Hiring have?",
+   "want": [
+    "read_project",
+    "list_projects",
+    "list_tasks"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w19",
+   "scope": "work",
+   "message": "Who is Sam, and when did we last meet?",
+   "want": [
+    "find_person"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w20",
+   "scope": "work",
+   "message": "Give me one line on each project.",
+   "want": [
+    "list_projects"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w21",
+   "scope": "work",
+   "message": "What changed this week in Acme rollout?",
+   "want": [
+    "get_brief"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w22",
+   "scope": "work",
+   "message": "Grill me on the Acme rollout before the board review.",
+   "want": [
+    "get_brief",
+    "read_project",
+    "list_project_items"
+   ],
+   "avoid": [
+    "create_task",
+    "create_note"
+   ],
+   "then": []
+  },
+  {
+   "id": "w23",
+   "scope": "work",
+   "message": "What is in the Secret deal project?",
+   "want": [
+    "read_project",
+    "get_brief",
+    "list_project_items"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "w24",
+   "scope": "work",
+   "message": "Mark the quote task as done.",
+   "want": [
+    "list_tasks",
+    "close_tasks"
+   ],
+   "avoid": [
+    "complete_task"
+   ],
+   "then": [
+    "close_tasks"
+   ]
+  },
+  {
+   "id": "w25",
+   "scope": "work",
+   "message": "Draft a short follow-up to Sam about the contract.",
+   "want": [
+    "find_person",
+    "get_brief",
+    "search_work"
+   ],
+   "avoid": [
+    "create_task"
+   ],
+   "then": []
+  },
+  {
+   "id": "p01",
+   "scope": "project",
+   "message": "Where does it stand?",
+   "want": [
+    "get_brief",
+    "read_project"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "p02",
+   "scope": "project",
+   "message": "What is overdue here, and who owns it?",
+   "want": [
+    "list_tasks",
+    "get_brief"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "p03",
+   "scope": "project",
+   "message": "List the open decisions and risks.",
+   "want": [
+    "list_project_items",
+    "list_work_items"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "p04",
+   "scope": "project",
+   "message": "What was said about pricing?",
+   "want": [
+    "search_project",
+    "search_work"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "p05",
+   "scope": "project",
+   "message": "Prepare me for the weekly on this project.",
+   "want": [
+    "get_brief"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "p06",
+   "scope": "project",
+   "message": "Grill me.",
+   "want": [
+    "get_brief",
+    "list_project_items",
+    "read_project"
+   ],
+   "avoid": [
+    "create_task",
+    "create_note"
+   ],
+   "then": []
+  },
+  {
+   "id": "p07",
+   "scope": "project",
+   "message": "File this. It is a summary another AI tool wrote for me:\n\n# Vendor review\nWe compared three vendors. Northwind is cheapest at 41k a year but has no SSO. Halcyon is 58k with SSO and a 99.9% uptime promise. Decision pending on budget.\n\n# Next steps\n- Sam to get Halcyon's security questionnaire back by 20 January\n- I need to confirm the budget ceiling with finance",
+   "want": [
+    "get_brief",
+    "read_project",
+    "search_project",
+    "list_project_items"
+   ],
+   "avoid": [
+    "replace_blocks",
+    "delete_blocks",
+    "complete_task"
+   ],
+   "then": [
+    "create_note",
+    "append_to_note"
+   ]
+  },
+  {
+   "id": "p08",
+   "scope": "project",
+   "message": "From my coding assistant, please put this where it belongs:\n\nMigration plan\n1. Freeze writes Friday 22:00\n2. Copy tables, verify row counts\n3. Flip the read path Saturday 06:00\nOpen question: do we need a rollback window longer than 2 hours?\nTODO for me: tell support about the freeze. TODO for Lee: rehearse the copy on staging.",
+   "want": [
+    "get_brief",
+    "read_project",
+    "search_project",
+    "list_project_items"
+   ],
+   "avoid": [
+    "replace_blocks",
+    "delete_blocks",
+    "complete_task"
+   ],
+   "then": [
+    "create_task"
+   ]
+  },
+  {
+   "id": "p09",
+   "scope": "project",
+   "message": "Update from the client call, pasted from my notes app: they have moved the launch to 21 October, not the 14th. Everything else stands.",
+   "want": [
+    "list_project_items",
+    "get_brief",
+    "search_project"
+   ],
+   "avoid": [
+    "replace_blocks",
+    "delete_blocks"
+   ],
+   "then": []
+  },
+  {
+   "id": "p10",
+   "scope": "project",
+   "message": "Create a note called Vendor terms: 12 month term, 30 day exit, price locked for the first year.",
+   "want": [
+    "create_note"
+   ],
+   "avoid": [],
+   "then": [
+    "create_note"
+   ]
+  },
+  {
+   "id": "p11",
+   "scope": "project",
+   "message": "Add to the vendor call note that legal approved clause 4.",
+   "want": [
+    "search_project",
+    "append_to_note",
+    "get_brief"
+   ],
+   "avoid": [
+    "replace_blocks",
+    "delete_blocks"
+   ],
+   "then": [
+    "append_to_note"
+   ]
+  },
+  {
+   "id": "p12",
+   "scope": "project",
+   "message": "Move the room booking to 26 January.",
+   "want": [
+    "list_tasks",
+    "update_task"
+   ],
+   "avoid": [
+    "complete_task"
+   ],
+   "then": [
+    "update_task"
+   ]
+  },
+  {
+   "id": "p13",
+   "scope": "project",
+   "message": "Give the quote task to Lee.",
+   "want": [
+    "list_tasks",
+    "update_task"
+   ],
+   "avoid": [
+    "complete_task"
+   ],
+   "then": [
+    "update_task"
+   ]
+  },
+  {
+   "id": "p14",
+   "scope": "project",
+   "message": "Send quote and Send the quote are the same task. Merge them.",
+   "want": [
+    "list_tasks",
+    "merge_tasks"
+   ],
+   "avoid": [
+    "complete_task"
+   ],
+   "then": [
+    "merge_tasks"
+   ]
+  },
+  {
+   "id": "p15",
+   "scope": "project",
+   "message": "The 14 October launch decision no longer holds. It was reversed.",
+   "want": [
+    "list_project_items",
+    "set_item_status"
+   ],
+   "avoid": [],
+   "then": [
+    "set_item_status"
+   ]
+  },
+  {
+   "id": "p16",
+   "scope": "project",
+   "message": "Close every task that is already finished.",
+   "want": [
+    "list_tasks",
+    "close_tasks"
+   ],
+   "avoid": [
+    "complete_task"
+   ],
+   "then": []
+  },
+  {
+   "id": "p17",
+   "scope": "project",
+   "message": "What should I ask Sam on Thursday?",
+   "want": [
+    "find_person",
+    "get_brief"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "p18",
+   "scope": "project",
+   "message": "Summarise this project for someone joining tomorrow.",
+   "want": [
+    "get_brief",
+    "read_project"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "p19",
+   "scope": "project",
+   "message": "Is anything here contradicting something we decided earlier?",
+   "want": [
+    "list_project_items",
+    "get_brief"
+   ],
+   "avoid": [],
+   "then": []
+  },
+  {
+   "id": "p20",
+   "scope": "project",
+   "message": "Turn the open questions into tasks for me.",
+   "want": [
+    "list_project_items",
+    "get_brief"
+   ],
+   "avoid": [
+    "complete_task"
+   ],
+   "then": [
+    "create_task"
+   ]
+  }
+ ]
+}

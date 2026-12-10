@@ -1,6 +1,6 @@
 # MeetingMind — AI Architecture
 
-This documents the **actual** AI runtimes/models present in the codebase today, and the **target** local-first architecture they need to be replaced with.
+This documents the **actual** AI runtimes/models present in the codebase today, and the ~~**target** local-first architecture they need to be replaced with~~. **Struck out 2026-12-10 (founder: cloud first; see `agents/PRODUCT.md`).**
 
 ## 0. Status Update — P0 Privacy Reconciliation
 

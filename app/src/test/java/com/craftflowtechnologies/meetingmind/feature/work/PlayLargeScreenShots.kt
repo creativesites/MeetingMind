@@ -125,11 +125,9 @@ class PlayLargeScreenShots {
                 ) {
                     Column(Modifier.fillMaxSize().background(MM.colors.background)) {
                         Box(Modifier.weight(1f)) { content() }
-                        VerticalBar(
-                            items = WorkSegment.entries.map { VerticalBarItem(it.barKey, it.label, it.icon()) },
-                            selected = name.substringBefore('_').let { if (it == "home") "pulse" else "notes" },
-                            onSelect = {},
-                            homeItem = {}
+                        WorkBottomBar(
+                            segment = if (name.substringBefore('_') == "home") WorkSegment.PULSE else WorkSegment.NOTES,
+                            onSelect = {}, onHome = {}, onZuri = {}
                         )
                     }
                 }

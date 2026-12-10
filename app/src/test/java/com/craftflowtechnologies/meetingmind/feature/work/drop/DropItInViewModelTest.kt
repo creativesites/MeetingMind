@@ -106,7 +106,7 @@ class DropItInViewModelTest {
         assertEquals(DropStep.REVIEW, review.step)
         assertEquals(3, review.pieces.size)
         assertEquals(3, review.selected.size)
-        assertEquals(2, review.freeLeft)
+        assertEquals(DropAllowance.FREE_PER_MONTH - 1, review.freeLeft)
         assertEquals(1, tally.stored.used)
 
         // Untick the question, then file the other two.

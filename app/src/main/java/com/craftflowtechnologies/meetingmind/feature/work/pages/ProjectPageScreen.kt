@@ -4,6 +4,9 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -80,8 +83,13 @@ fun ProjectPageScreen(
     var stored by remember(pageId) { mutableStateOf<ProjectPage?>(null) }
     var loaded by remember(pageId) { mutableStateOf(false) }
     var draft by remember(pageId) { mutableStateOf<List<PageComponent>?>(null) }
-    var message by remember(pageId) { mutableStateOf<String?>(null) }
+    // A page that came out as the standard layout says why, once, when it opens.
+    var message by remember(pageId) { mutableStateOf<String?>(PageComposeNotes.take(pageId)) }
     var busy by remember(pageId) { mutableStateOf(false) }
+    var words by remember(pageId) { mutableStateOf("") }
+    var revising by remember(pageId) { mutableStateOf(false) }
+    // The page as it was before the last change in words, so one tap puts it back.
+    var before by remember(pageId) { mutableStateOf<ProjectPage?>(null) }
     var menu by remember { mutableStateOf(false) }
     var addMenu by remember { mutableStateOf(false) }
     var confidential by remember(projectId) { mutableStateOf<Boolean?>(null) }
@@ -105,7 +113,33 @@ fun ProjectPageScreen(
         value = resolveAll(services.resolver, projectId, components)
     }
 
-    Scaffold(containerColor = SurfaceBase) { padding ->
+    Scaffold(
+        containerColor = SurfaceBase,
+        bottomBar = {
+            // Ask for a change in words. Hidden while the parts are edited by hand, and for a locked project.
+            if (page != null && !editing && confidential == false) {
+                Column(Modifier.fillMaxWidth().background(SurfaceBase).navigationBarsPadding().imePadding().padding(horizontal = MM.space.l, vertical = MM.space.s)) {
+                    PageAskField(
+                        text = words, onText = { words = it }, hint = PageAskCopy.CHANGE_HINT, busy = revising,
+                        onSend = {
+                            val request = words
+                            revising = true
+                            scope.launch {
+                                val result = services.composer.revise(page, request)
+                                revising = false
+                                message = result.why
+                                if (result.changed) {
+                                    before = page
+                                    stored = services.repository.save(result.page)
+                                    words = ""
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).testTag("project_page")) {
             Row(
                 Modifier.fillMaxWidth().statusBarsPadding().padding(start = MM.space.xs, end = MM.space.xs, top = MM.space.xs),
@@ -138,7 +172,7 @@ fun ProjectPageScreen(
                                 scope.launch {
                                     val after = services.composer.refreshWords(page, fullAccess)
                                     busy = false
-                                    if (after == page) message = "The words need Internet mode. The numbers are already live."
+                                    if (after == page) message = "Zuri could not reach the cloud, so the words are as they were. The numbers are already live."
                                     else {
                                         stored = services.repository.save(after)
                                         message = "Words refreshed. Numbers were not changed."
@@ -164,7 +198,14 @@ fun ProjectPageScreen(
             message?.let {
                 Text(it, style = MM.type.secondary, color = MM.colors.inkSecondary, modifier = Modifier.padding(horizontal = MM.space.l, vertical = MM.space.xs))
             }
+            before?.let { was ->
+                TextButton(
+                    onClick = { scope.launch { stored = services.repository.save(was); before = null; message = "Put back the way it was." } },
+                    modifier = Modifier.padding(horizontal = MM.space.s).testTag("page_revise_undo")
+                ) { Text("Undo the change", style = MM.type.bodyStrong, color = MM.colors.accent) }
+            }
             if (busy) Text("Writing the words…", style = MM.type.secondary, color = MM.colors.inkMuted, modifier = Modifier.padding(horizontal = MM.space.l))
+            if (revising) Text(PageAskCopy.WORKING, style = MM.type.secondary, color = MM.colors.inkMuted, modifier = Modifier.padding(horizontal = MM.space.l).testTag("page_revising"))
 
             LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 48.dp)) {
                 items(components, key = { it.id }) { c ->

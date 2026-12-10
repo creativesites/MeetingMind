@@ -127,7 +127,7 @@ class DropSplitterTest {
     @Test fun aFailedOrEmptyReplyFallsBackToo() = runBlocking {
         val failed = splitter.split(pile, emptyList(), emptySet(), FakeModel(reply = null))
         assertFalse(failed.usedModel)
-        assertTrue(failed.notice!!.contains("didn't answer"))
+        assertTrue(failed.notice!!.contains("did not answer"))
         assertEquals(2, failed.set.changes.size)
 
         val garbled = splitter.split(pile, emptyList(), emptySet(), FakeModel("sorry, I can't help with that"))

@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.craftflowtechnologies.meetingmind.ai.work.DropProject
@@ -50,8 +51,10 @@ import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 
 /** "Drop it in": paste or share a messy pile, split it into pieces, review, file (or undo). */
 @Composable
-fun DropItInScreen(viewModel: DropItInViewModel, onNavigateBack: () -> Unit) {
+fun DropItInScreen(viewModel: DropItInViewModel, onNavigateBack: () -> Unit, projectId: String? = null) {
     val state by viewModel.state.collectAsState()
+    // Opened from a project: the paste is read against what is already in it.
+    androidx.compose.runtime.LaunchedEffect(projectId) { viewModel.readAgainst(projectId) }
     val context = LocalContext.current
     Column(
         Modifier
@@ -64,7 +67,7 @@ fun DropItInScreen(viewModel: DropItInViewModel, onNavigateBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(MM.space.m)
     ) {
         ScreenHeader(
-            title = "Drop it in",
+            title = if (state.inHand != null) "Hand it to Zuri" else "Drop it in",
             leading = {
                 Text(
                     "Back", style = MM.type.bodyStrong, color = MM.colors.accent,
@@ -73,9 +76,10 @@ fun DropItInScreen(viewModel: DropItInViewModel, onNavigateBack: () -> Unit) {
             }
         )
         Text(
-            "Paste it, share it, forget it. I'll put each piece where it belongs.",
+            DropCopy.lead(state.inHand?.name),
             style = MM.type.secondary, color = MM.colors.inkSecondary
         )
+        if (state.step == DropStep.IDLE) state.notice?.let { Text(it, style = MM.type.caption, color = MM.colors.inkSecondary) }
         when (state.step) {
             DropStep.IDLE -> PasteStep(
                 text = state.text,
@@ -90,15 +94,20 @@ fun DropItInScreen(viewModel: DropItInViewModel, onNavigateBack: () -> Unit) {
                 selected = state.selected,
                 projects = state.projects,
                 notice = state.notice,
+                summary = state.summary,
+                question = state.question,
+                inHand = state.inHand,
                 dropped = state.dropped.map { it.reason },
                 freeLeft = state.freeLeft,
+                filedAtOnce = state.filedAtOnce,
+                onUndo = viewModel::undo,
                 onToggle = viewModel::toggle,
                 onProject = viewModel::setProject,
                 onFile = viewModel::file,
                 onOneNote = viewModel::keepAsOneNote,
                 onStartOver = viewModel::backToPaste
             )
-            DropStep.DONE -> DoneStep(filed = state.filed, skipped = state.skipped.map { it.reason }, onUndo = viewModel::undo, onDone = onNavigateBack)
+            DropStep.DONE -> DoneStep(filed = state.filed, handled = state.filedAtOnce > 0, pagesUpdated = state.pagesUpdated, skipped = state.skipped.map { it.reason }, onUndo = viewModel::undo, onDone = onNavigateBack)
             DropStep.UNDONE -> UndoneStep(onDone = onNavigateBack)
         }
     }
@@ -122,7 +131,7 @@ private fun PasteStep(
     ) {
         if (text.isEmpty()) {
             Text(
-                "Agent output, chat logs, status dumps from several projects. Paste it here.",
+                "Output from another AI tool, a chat log, an email, meeting notes. Paste it here.",
                 style = MM.type.body, color = MM.colors.inkMuted
             )
         }
@@ -140,7 +149,7 @@ private fun PasteStep(
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
         SecondaryButton("Paste from clipboard", onPaste, Modifier.weight(1f))
-        PrimaryButton("Split it", onSplit, Modifier.weight(1f), enabled = text.isNotBlank())
+        PrimaryButton("Make sense of it", onSplit, Modifier.weight(1f), enabled = text.isNotBlank())
     }
 }
 
@@ -149,7 +158,7 @@ private fun ReadingStep(words: Int) {
     Column(Modifier.fillMaxWidth().padding(vertical = MM.space.xl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(MM.space.m)) {
         CircularProgressIndicator(color = MM.colors.accent)
         Text(
-            "Reading $words words. Finding tasks, decisions and who they're for.",
+            "Reading $words words against what you already have. Finding the notes, tasks and decisions in it.",
             style = MM.type.secondary, color = MM.colors.inkSecondary
         )
     }
@@ -161,8 +170,13 @@ private fun ReviewStep(
     selected: Set<String>,
     projects: List<DropProject>,
     notice: String?,
+    summary: String?,
+    question: String?,
+    inHand: DropProject?,
     dropped: List<String>,
     freeLeft: Int?,
+    filedAtOnce: Int = 0,
+    onUndo: () -> Unit = {},
     onToggle: (String) -> Unit,
     onProject: (String, String?) -> Unit,
     onFile: () -> Unit,
@@ -171,16 +185,43 @@ private fun ReviewStep(
 ) {
     val names = projects.associate { it.id to it.name }
     val chosen = pieces.count { it.id in selected }
-    if (pieces.isEmpty()) {
+    if (filedAtOnce > 0) {
+        Column(
+            Modifier.fillMaxWidth().clip(MM.radius.card).background(MM.colors.accentWash).padding(MM.space.m).testTag("drop_handled"),
+            verticalArrangement = Arrangement.spacedBy(MM.space.xs)
+        ) {
+            Text("Filed $filedAtOnce new ${if (filedAtOnce == 1) "thing" else "things"}", style = MM.type.bodyStrong, color = MM.colors.ink)
+            Text(DropItInViewModel.HANDLED, style = MM.type.secondary, color = MM.colors.inkSecondary)
+            Text("Undo", style = MM.type.bodyStrong, color = MM.colors.accent, modifier = Modifier.clickable(onClick = onUndo).testTag("drop_handled_undo"))
+        }
+    }
+    if (pieces.isEmpty() && filedAtOnce > 0) {
+        // Everything that could be filed is filed; only Zuri's question is left on the screen.
+    } else if (pieces.isEmpty()) {
         Text("Nothing to file from that. Keep it as one note instead, or start over.", style = MM.type.body, color = MM.colors.ink)
     } else {
-        Text("${pieces.size} ${if (pieces.size == 1) "piece" else "pieces"}", style = MM.type.title, color = MM.colors.ink)
-        Text("Untick anything that's wrong, then file.", style = MM.type.secondary, color = MM.colors.inkSecondary)
+        Text("Here is what I made of it", style = MM.type.title, color = MM.colors.ink)
+        summary?.let { Text(it, style = MM.type.body, color = MM.colors.ink) }
+        Text(
+            if (filedAtOnce > 0) DropRows.countLine(pieces) + ". " + DropItInViewModel.HANDLED_REST
+            else DropRows.countLine(pieces) + ". Untick anything that is wrong, then file. Nothing changes until you do.",
+            style = MM.type.secondary, color = MM.colors.inkSecondary
+        )
+    }
+    question?.let { q ->
+        Column(
+            Modifier.fillMaxWidth().clip(MM.radius.card).background(MM.colors.accentWash).padding(MM.space.m).testTag("drop_question"),
+            verticalArrangement = Arrangement.spacedBy(MM.space.xs)
+        ) {
+            Text("ONE THING I WAS NOT SURE ABOUT", style = MM.type.overline, color = MM.colors.accent)
+            Text(q, style = MM.type.body, color = MM.colors.ink)
+        }
     }
     notice?.let { Text(it, style = MM.type.caption, color = MM.colors.inkSecondary) }
-    freeLeft?.let { Text("Free plan: $it smart ${if (it == 1) "drop" else "drops"} left this month.", style = MM.type.caption, color = MM.colors.inkSecondary) }
+    freeLeft?.let { Text("Free plan: $it ${if (it == 1) "paste" else "pastes"} left this month.", style = MM.type.caption, color = MM.colors.inkSecondary) }
 
-    pieces.groupBy { DropRows.projectOf(it) }.forEach { (projectId, group) ->
+    val (updates, fresh) = pieces.partition(DropRows::isUpdate)
+    fresh.groupBy { DropRows.projectOf(it) }.forEach { (projectId, group) ->
         Text(
             (projectId?.let { names[it] } ?: "No project").uppercase(),
             style = MM.type.overline, color = MM.colors.inkSecondary
@@ -194,6 +235,23 @@ private fun ReviewStep(
                 allowNone = change !is Change.CreateItem,
                 onToggle = { onToggle(change.id) },
                 onProject = { onProject(change.id, it) }
+            )
+        }
+    }
+    if (updates.isNotEmpty()) {
+        Text(
+            "UPDATES TO WHAT IS ALREADY IN ${(inHand?.name ?: "the project").uppercase()}",
+            style = MM.type.overline, color = MM.colors.inkSecondary
+        )
+        updates.forEach { change ->
+            PieceRow(
+                change = change,
+                checked = change.id in selected,
+                whereLabel = null,
+                projects = projects,
+                allowNone = false,
+                onToggle = { onToggle(change.id) },
+                onProject = {}
             )
         }
     }
@@ -220,7 +278,8 @@ private fun ReviewStep(
 private fun PieceRow(
     change: Change,
     checked: Boolean,
-    whereLabel: String,
+    /** The project a new piece goes to. Null for an update, which stays where its row is. */
+    whereLabel: String?,
     projects: List<DropProject>,
     allowNone: Boolean,
     onToggle: () -> Unit,
@@ -252,7 +311,7 @@ private fun PieceRow(
             Text(DropRows.kindLabel(change), style = MM.type.overline, color = MM.colors.inkSecondary, maxLines = 1)
             Text(DropRows.titleOf(change), style = MM.type.body, color = MM.colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Box {
+        if (whereLabel != null) Box {
             Text(
                 whereLabel, style = MM.type.caption, color = MM.colors.accent, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clip(MM.radius.pill).background(MM.colors.accentWash).clickable { menu = true }.padding(horizontal = MM.space.s, vertical = MM.space.xs)
@@ -270,8 +329,15 @@ private fun PieceRow(
 }
 
 @Composable
-private fun DoneStep(filed: Int, skipped: List<String>, onUndo: () -> Unit, onDone: () -> Unit) {
+private fun DoneStep(filed: Int, handled: Boolean = false, pagesUpdated: Int, skipped: List<String>, onUndo: () -> Unit, onDone: () -> Unit) {
     Text("Filed $filed ${if (filed == 1) "piece" else "pieces"}", style = MM.type.title, color = MM.colors.ink)
+    if (handled) Text(DropItInViewModel.HANDLED, style = MM.type.secondary, color = MM.colors.inkSecondary, modifier = Modifier.testTag("drop_handled_done"))
+    if (pagesUpdated > 0) {
+        Text(
+            "Brought $pagesUpdated project ${if (pagesUpdated == 1) "page" else "pages"} up to date.",
+            style = MM.type.body, color = MM.colors.ink, modifier = Modifier.testTag("drop_pages_updated")
+        )
+    }
     Text(
         "Undo puts every piece back the way it was.",
         style = MM.type.secondary, color = MM.colors.inkSecondary
@@ -287,4 +353,11 @@ private fun DoneStep(filed: Int, skipped: List<String>, onUndo: () -> Unit, onDo
 private fun UndoneStep(onDone: () -> Unit) {
     Text("Undone. Nothing was filed.", style = MM.type.title, color = MM.colors.ink)
     PrimaryButton("Done", onDone, Modifier.fillMaxWidth())
+}
+
+/** The words of the paste screen that depend on where it was opened from. */
+object DropCopy {
+    fun lead(projectName: String?): String =
+        if (projectName == null) "Paste it, share it, forget it. I'll put each piece where it belongs."
+        else "Paste anything. I read it against what is already in $projectName, add to what is there, and put each new part where it belongs."
 }

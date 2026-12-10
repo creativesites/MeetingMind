@@ -28,7 +28,23 @@ enum class AssistantSpace(val label: String, val notebookSpace: NotebookSpace?) 
 object ZuriRules {
     const val NEEDS_INTERNET = "This needs Internet mode"
     const val CONFIDENTIAL_NO_MODEL =
-        "This project is confidential, so it stays on your phone. Download an on-device model in Settings → AI Engine."
+        "You locked this project, so it stays on your phone, and no on-device model is installed. Unlock the project and Zuri will answer."
+
+    /**
+     * Cloud first (AGENTS.md): Zuri answers from the cloud model. When a turn runs on the phone's
+     * model instead, the person is told so, and why, under the answer. Null when the cloud answered.
+     */
+    fun phoneNotice(why: PhoneWhy?): String? = when (why) {
+        null -> null
+        PhoneWhy.LOCKED -> "You locked this project, so this came from the phone's model and is basic. Unlock the project for Zuri's full answers."
+        PhoneWhy.KEPT_ON_PHONE -> "This is set to stay on this phone, so this came from the phone's model and is basic."
+        PhoneWhy.OFFLINE_CHOSEN -> "You are in on-device mode, so this came from the phone's model and is basic. Turn on Internet mode in Settings → AI Engine for Zuri's full answers."
+        PhoneWhy.CLOUD_NOT_READY -> "Zuri could not reach the cloud, so this came from the phone's model and is basic. Ask again when you are online."
+        PhoneWhy.CLOUD_FAILED -> "The cloud did not answer, so this came from the phone's model and is basic. Ask again for a full answer."
+    }
+
+    /** Why a turn ran on the phone's model. */
+    enum class PhoneWhy { LOCKED, KEPT_ON_PHONE, OFFLINE_CHOSEN, CLOUD_NOT_READY, CLOUD_FAILED }
 
     /** The longest question the phone model takes on. */
     const val PHONE_QUESTION_MAX_CHARS = 240

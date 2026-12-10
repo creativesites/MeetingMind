@@ -358,7 +358,7 @@ summary"*:
 to be screenshotted.
 
 - Confidential material prints a confidentiality line.
-- For sensitive profiles the prose is written by the on-device model only.
+- For sensitive profiles the prose is written by the on-device model only. **Under review (2026-12-10, cloud first; see `agents/PRODUCT.md`): a privacy lock, so not struck out without the founder.**
 
 This is the first thing to demo, and the feature people show to someone else.
 

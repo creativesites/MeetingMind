@@ -1,6 +1,8 @@
 package com.craftflowtechnologies.meetingmind.core.work
 
 import android.content.Context
+import com.craftflowtechnologies.meetingmind.ai.assistant.ZuriRules
+import com.craftflowtechnologies.meetingmind.ai.assistant.ZuriRules.PhoneWhy
 import com.craftflowtechnologies.meetingmind.ai.cloud.GeminiTransport
 import com.craftflowtechnologies.meetingmind.ai.llm.LanguageModel
 import com.craftflowtechnologies.meetingmind.ai.modelmanagement.ModelStorage
@@ -19,6 +21,26 @@ import kotlinx.coroutines.withContext
  */
 fun interface WorkModels {
     suspend fun forPack(sensitive: Boolean): LanguageModel?
+
+    /**
+     * Cloud first (AGENTS.md): the model for a piece of Work writing, and where it runs. Unlike
+     * [forPack], a cloud route here never slips to the phone's model without saying so: the caller
+     * gets the cloud model itself, and when it gets the phone's model instead it gets the reason,
+     * to show the person. Anything [sensitive] still only ever meets the phone's model.
+     */
+    suspend fun route(sensitive: Boolean): WorkRoute {
+        val model = forPack(sensitive)
+        return WorkRoute(model, cloud = model != null && !sensitive, why = if (sensitive) PhoneWhy.LOCKED else null)
+    }
+}
+
+/**
+ * Where a piece of Work writing runs. [cloud] is true for the cloud model. Otherwise [why] says
+ * why not, and [model] is the phone's model when one is installed (the backup), or null.
+ */
+data class WorkRoute(val model: LanguageModel?, val cloud: Boolean, val why: PhoneWhy?) {
+    /** What to tell the person when the cloud model is not the one answering. Null on a cloud route. */
+    val notice: String? get() = if (cloud) null else ZuriRules.phoneNotice(why ?: PhoneWhy.CLOUD_NOT_READY)
 }
 
 class DeviceWorkModels(
@@ -31,6 +53,16 @@ class DeviceWorkModels(
         val factory = LanguageModelFactory(context, modelStorage, transport)
         if (sensitive) return factory.resolveLocal(ModelCapability.SYNTHESIS, ModelTier.RECOMMENDED)?.languageModel
         return factory.resolveWithFallback(profile(), ModelCapability.SYNTHESIS, ModelTier.RECOMMENDED)?.languageModel
+    }
+
+    override suspend fun route(sensitive: Boolean): WorkRoute {
+        val factory = LanguageModelFactory(context, modelStorage, transport)
+        val phone = { factory.resolveLocal(ModelCapability.SYNTHESIS, ModelTier.RECOMMENDED)?.languageModel }
+        if (sensitive) return WorkRoute(phone(), cloud = false, why = PhoneWhy.LOCKED)
+        if (profile() != ProcessingProfile.INTERNET) return WorkRoute(phone(), cloud = false, why = PhoneWhy.OFFLINE_CHOSEN)
+        val cloud = factory.resolve(ProcessingProfile.INTERNET, ModelCapability.SYNTHESIS, ModelTier.RECOMMENDED)
+        return if (cloud?.isCloud == true) WorkRoute(cloud.languageModel, cloud = true, why = null)
+        else WorkRoute(cloud?.languageModel, cloud = false, why = PhoneWhy.CLOUD_NOT_READY)
     }
 }
 

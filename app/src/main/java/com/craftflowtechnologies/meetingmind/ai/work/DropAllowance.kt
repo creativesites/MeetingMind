@@ -9,12 +9,13 @@ import java.time.ZoneId
 data class DropTally(val month: String, val used: Int)
 
 /**
- * The Free allowance for "Drop it in": 3 cloud-sorted drops a month. Pro (DEEP_SYNTHESIS) and the
+ * The Free allowance for pastes Zuri reads: 50 a month (founder decision, 2026-12-10: a small
+ * limit means nobody uses it). Pro (DEEP_SYNTHESIS) and the
  * closed-testing build are unlimited. Pure, so the counter and the month roll-over are tested
  * without a Context. A drop that falls back to the deterministic split does not use one.
  */
 object DropAllowance {
-    const val FREE_PER_MONTH = 3
+    const val FREE_PER_MONTH = 50
 
     fun monthOf(epochMs: Long, zone: ZoneId): String = YearMonth.from(Instant.ofEpochMilli(epochMs).atZone(zone)).toString()
 
