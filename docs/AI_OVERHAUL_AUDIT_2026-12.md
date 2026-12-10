@@ -155,7 +155,12 @@ speaking all the time is the worst case ≈ **$0.69**. Set `LIVE_SESSION_ACTIONS
 
 ## 8. Tests run
 - Proxy: `npm test` in `server/gemini-proxy`: **39 pass, 0 fail**.
-- App: see `agents/STATUS.md` (2026-12-10 entry) for the targeted and full-suite results of this branch.
+- App, targeted (`CloudParagraphsTest`, `LiveEndpointTest`, `BillingModelTest`, `OkHttpLiveTransportTest`,
+  `LiveSessionControllerTest`, `LiveReconnectTest`, `GeminiTranscriptionEngineTest`, `GeminiRouteInteractionsTest`,
+  `GeminiSpeechClientTest`, `GeminiReadingEngineTest`, `VoiceTest`, `ReadingRecoveryTest`, `AssistantVoiceRecoveryTest`,
+  `PrayWithMeTest`): **136 pass, 0 fail**.
+- App, full suite: 5,866 tests; only the known older failures plus order- or timing-dependent ones that pass when run
+  alone (details in `agents/STATUS.md`). `assembleDebug` succeeds.
 - **Not run:** anything on a phone. No device is attached to this environment; every live-voice and mic change needs the
   S20+ checklist below.
 
