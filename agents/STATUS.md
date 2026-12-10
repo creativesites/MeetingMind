@@ -1,6 +1,8 @@
 # Status
 
-Updated: 2026-12-10. **Live on Google Play: v60** (v61 tested on S20+). **v62** (`1.0-v62`) bundle built and handed over; replaces v61. Next: **v63** on `ccr-193c8c6b-bozoxb`, with Personal round 2 and the Work agents merged (2026-12-09). Room schema 36 (Work's `project_pages`, migration 35→36).
+Updated: 2026-12-10. **Live on Google Play: v60**; **v63** (`1.0-v63`) bundle built 2026-12-09 and handed over with `docs/release-notes/v63.md`. Next: **v64** on `ccr-193c8c6b-bozoxb`: Personal round 3 and the AI overhaul are merged into `main`. Waiting for the Circles redesign and Work, ready (`ccr-5bba39ff-039xs7`, Android tests not run yet) before building. Before v64 ships: deploy `server/gemini-proxy`, test one Pray With Me live-token session on the S20+, declare calendar data in Play's Data safety form if Zuri sends event titles or guests to the cloud. Room schema 36.
+
+**Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
 ## AI overhaul: managed live voice, mic recovery, cloud paragraphs (2026-12-10, branch `ccr-1277c1d7-rlwx13`, not merged)
 - **Record:** `docs/AI_OVERHAUL_AUDIT_2026-12.md` (bug register, feature routing, verified Gemini prices, cost per 10/30/60 min, what is still open).
