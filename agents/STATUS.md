@@ -2,6 +2,12 @@
 
 Updated: 2026-12-09. **Live on Google Play: v60** (v61 tested on S20+). **v62** (`1.0-v62`) bundle built and handed over; replaces v61. Next: **v63** on `ccr-193c8c6b-bozoxb`, with Personal round 2 and the Work agents merged (2026-12-09). Room schema 36 (Work's `project_pages`, migration 35→36).
 
+## Work, ready: audit and redesign proposal (2026-12-10, branch `ccr-5bba39ff-039xs7`, AWAITING FOUNDER APPROVAL)
+- Nothing built. Audit, design and five-step plan in `design/work-ready/` (artifact `a3978a6b-91d3-4bbd-af81-a4a6d787c58f`).
+- Founder's answers: design for anyone with meetings; feeling is sharp and prepared; Zuri's autonomy is set per project; fix the page builder first.
+- Audit findings to keep in mind: Work Today is about eight screens long with two skylines; in Work, Zuri runs on the in-note prompt, is offered the Bible tools, and has project tools only inside a project; the Ask screen (`ScopedAsk`) and the Zuri sheet (`AssistantEngine`) are separate engines; `PageComposer` shows the model labels only and falls back to the fixed layout without saying so.
+- Open decisions: the direction; Bytes leaving Work Today (reverses 2026-12-08); "Handle safe things" as Pro (`AUTOMATION_RECIPES`); build order (agent first is recommended).
+
 ## Home: First Light hero and the companion's stage (2026-12-09, branch `ccr-5bba39ff-039xs7`, merged for v63)
 - **State:** merged into `ccr-193c8c6b-bozoxb` and compiled there. Two compile fixes (a nullable local-model call in `CompanionPlayEngine`, a trailing lambda in `HorizonHome` that landed on `records`). The hero's `horizon_hero_action` tag moved onto the clickable button. The stage's script fades out under the companion's name. While the journal is locked, the stage leaves reflections and gratitude out too. Screenshots recorded and reviewed in both themes (`build/outputs/roborazzi/first_light_*`, `stage_*`).
 - **Design:** `design/home-first-light/` (README and `index.html`; artifact `010ea33e-073d-4d17-9b7f-3fad5acb1865`).
