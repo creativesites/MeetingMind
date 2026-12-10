@@ -207,6 +207,7 @@ fun CirclesListContent(
         if (onCreateInSpace != null) onCreateInSpace(mapped) else onCreate()
     }
     var isRefreshing by remember { mutableStateOf(false) }
+    var ringSpin by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
     val ready = state as? CirclesListState.Ready
     Column(Modifier.fillMaxSize().background(MM.colors.background).statusBarsPadding()) {
@@ -311,6 +312,7 @@ fun CirclesListContent(
                     onRefresh = {
                         scope.launch {
                             isRefreshing = true
+                            ringSpin++
                             onRefresh()
                             kotlinx.coroutines.delay(600)
                             isRefreshing = false
@@ -360,6 +362,10 @@ fun CirclesListContent(
                             }
                         } else {
                             val featured = filteredCircles.first()
+                            // The ring: all my circles at a glance, when there are enough to make one.
+                            if (filteredCircles.size >= 3 && searchQuery.isBlank()) item(key = "ring") {
+                                CirclesRing(filteredCircles, unread, onOpen, spinKey = ringSpin)
+                            }
                             item(key = "featured_${featured.id}") {
                                 CirclesReveal(1, Modifier.animateItem()) { FeaturedCircleCard(featured, unread = unread[featured.id], muted = notify?.forCircle(featured.id)?.mode == com.craftflowtechnologies.meetingmind.core.circles2.CircleNotifyMode.Muted) { onOpen(featured.id) } }
                             }

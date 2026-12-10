@@ -583,13 +583,34 @@ fun CircleHomeContent(
                     com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
                 }
             }
-            if (circle != null && !state.gone) {
-                // The circle's cover, edge to edge under the status bar: tall on Home, a strip on the other tabs.
+            if (circle != null && !state.gone && tab == CircleTab.Home) {
+                // The circle's scene, edge to edge under the status bar, on Home only.
                 CircleCoverHeader(
                     circle = circle, subtitle = circleSubtitle(circle, state.isAdmin),
-                    tall = tab == CircleTab.Home, onBack = onBack, onSearch = onSearch,
+                    tall = true, onBack = onBack, onSearch = onSearch,
                     onInvite = if (canInvite) onInvite else null, menu = menu
                 )
+            } else if (circle != null && !state.gone) {
+                // Updates, Chat and People get a slim header: the room for reading and typing matters more there.
+                CirclesTopBar(
+                    title = circle.name,
+                    subtitle = when (tab) {
+                        CircleTab.Chat -> if (circle.memberCount == 1) "Chat · 1 member" else "Chat · ${circle.memberCount} members"
+                        CircleTab.Updates -> "Updates"
+                        else -> "People"
+                    },
+                    onBack = onBack,
+                    leading = {
+                        CircleCoverImage(
+                            circle.coverPath, circle.template, circle.space, circle.id,
+                            Modifier.size(36.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)), contentDescription = null, thumb = true
+                        )
+                    },
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                ) {
+                    CirclesHeaderAction(Icons.Rounded.Search, "Search in circle", onSearch)
+                    menu(MM.colors.ink)
+                }
             } else {
                 CirclesTopBar(
                     title = circle?.name ?: "Circle", onBack = onBack,
@@ -652,6 +673,7 @@ fun CircleHomeContent(
                         tab = tab,
                         isWork = circle.isWork,
                         chatUnread = if (tab == CircleTab.Chat) 0 else chat.unread,
+                        updatesUnread = if (tab == CircleTab.Updates) 0 else state.unreadFeedCount,
                         onTab = onTab,
                         onCompose = onCompose
                     )
