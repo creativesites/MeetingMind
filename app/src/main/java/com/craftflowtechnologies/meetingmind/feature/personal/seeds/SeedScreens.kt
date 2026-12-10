@@ -120,7 +120,10 @@ fun PlantSeedScreen(
     onClearVoice: () -> Unit,
     onPlant: (SeedForm) -> Unit,
     modifier: Modifier = Modifier,
-    startName: String = ""
+    startName: String = "",
+    /** "Write out my voice notes": the voice note is written out once the seed is planted. */
+    autoWrite: Boolean = true,
+    onAutoWrite: (Boolean) -> Unit = {}
 ) {
     val c = seedUi(dark)
     var name by rememberSaveable { mutableStateOf(startName) }
@@ -160,6 +163,7 @@ fun PlantSeedScreen(
                         IconButton(onClick = onClearVoice, modifier = Modifier.size(40.dp)) { Icon(Icons.Outlined.Close, contentDescription = "Remove the voice note", tint = c.paperInkSoft) }
                     }
                 }
+                if (voice.recording || voiceKept != null) AutoWriteRow(autoWrite, c, onAutoWrite)
             }
             JournalLabel("What kind of seed", c)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -183,9 +187,10 @@ fun PlantSeedScreen(
             Spacer(Modifier.height(8.dp))
         }
         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-            JournalPill("Plant it", c, "seed_plant_it", PillKind.GOLD, Icons.Outlined.Spa, enabled = name.isNotBlank() && !voice.recording) {
+            JournalPill("Plant it", c, "seed_plant_it", PillKind.GOLD, Icons.Outlined.Spa, enabled = (name.isNotBlank() || voiceKept != null) && !voice.recording) {
                 val finalTags = if (tagText.isNotBlank()) SeedKeys.cleanTags(tags + tagText) else tags
-                onPlant(SeedForm(name, details, kind, finalTags, link, check))
+                // A seed said out loud with no name yet: Zuri names it from the words once they are written out.
+                onPlant(SeedForm(name.ifBlank { SeedKeys.SPOKEN_TITLE }, details, kind, finalTags, link, check))
             }
         }
     }
@@ -258,7 +263,11 @@ fun SeedCardScreen(
     onTask: () -> Unit,
     onLetGo: () -> Unit,
     onOpenNote: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Voice notes being written out, or that could not be, by path. */
+    writing: Map<String, SeedWriteState> = emptyMap(),
+    onWriteOut: (path: String, ms: Long?) -> Unit = { _, _ -> },
+    onEditWords: (path: String, text: String) -> Unit = { _, _ -> }
 ) {
     val c = seedUi(dark)
     var note by rememberSaveable(seed.id) { mutableStateOf("") }
@@ -279,12 +288,17 @@ fun SeedCardScreen(
                     Text(l, color = c.ink, fontFamily = InterFamily, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            seed.d.voice?.let { p -> VoiceRow(p, seed.d.voiceMs, playing == p, c) { onPlay(p) } }
+            seed.d.voice?.let { p ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VoiceRow(p, seed.d.voiceMs, playing == p, c) { onPlay(p) }
+                    WrittenOut(p, seed.d.voiceText, writing[p], c, "seed_voice", { onWriteOut(p, seed.d.voiceMs) }) { onEditWords(p, it) }
+                }
+            }
             Row(verticalAlignment = Alignment.Bottom) {
                 JournalLabel("Watered ${seed.d.waters.size} ${if (seed.d.waters.size == 1) "time" else "times"}", c, Modifier.weight(1f))
                 Text("each note helps it grow", color = c.inkSoft, fontFamily = CaveatFamily, fontSize = 17.sp)
             }
-            Timeline(seed, playing, c, onPlay)
+            Timeline(seed, playing, c, onPlay, writing, onWriteOut, onEditWords)
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.paper).padding(14.dp).testTag("seed_water"),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -368,6 +382,74 @@ private fun Packet(seed: SeedUi, c: JournalUi) {
     }
 }
 
+/**
+ * A voice note's words: written out by Zuri (editable), being written, or a "Write it out" button.
+ * Never invented: when nothing can write it out, it says how to turn that on.
+ */
+@Composable
+private fun WrittenOut(path: String, text: String?, state: SeedWriteState?, c: JournalUi, tag: String, onWrite: () -> Unit, onEdit: (String) -> Unit) {
+    var editing by rememberSaveable(path) { mutableStateOf(false) }
+    var draft by rememberSaveable(path) { mutableStateOf("") }
+    when {
+        editing -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            JournalField(draft, { draft = it.take(4_000) }, "What you said", c, "${tag}_words_field", minHeight = 96, singleLine = false)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                JournalPill("Cancel", c, "${tag}_words_cancel", PillKind.QUIET) { editing = false }
+                JournalPill("Save", c, "${tag}_words_save", PillKind.ACCENT, enabled = draft.isNotBlank()) { onEdit(draft); editing = false }
+            }
+        }
+        text != null -> Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.paper).padding(horizontal = 14.dp, vertical = 10.dp).testTag("${tag}_words"),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(text, color = c.paperInk, fontFamily = FrauncesFamily, fontSize = 16.sp, lineHeight = 24.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Written out by Zuri from your voice", color = c.paperInkSoft, fontFamily = CaveatFamily, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text(
+                    "Edit", color = c.accent.takeUnless { c.isDark } ?: c.paperInk, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { draft = text; editing = true }
+                        .padding(horizontal = 10.dp, vertical = 8.dp).testTag("${tag}_words_edit")
+                )
+            }
+        }
+        state == SeedWriteState.WRITING -> Row(
+            Modifier.padding(start = 4.dp).testTag("${tag}_writing"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            androidx.compose.material3.CircularProgressIndicator(Modifier.size(14.dp), color = c.accent, strokeWidth = 2.dp)
+            Text("Writing it out…", color = c.inkSoft, fontFamily = CaveatFamily, fontSize = 17.sp)
+        }
+        else -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).background(c.chip)
+                    .clickable(role = Role.Button, onClick = onWrite).padding(horizontal = 14.dp).testTag("${tag}_write_out"),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(Icons.Outlined.EditNote, contentDescription = null, tint = c.ink, modifier = Modifier.size(18.dp))
+                Text(if (state == SeedWriteState.FAILED) "Try writing it out again" else "Write it out", color = c.ink, fontFamily = InterFamily, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+            }
+            if (state == SeedWriteState.NO_MODEL) Text(
+                "To write voice notes out, turn on cloud AI for your notes, or download the phone's speech model in Setup.",
+                color = c.inkSoft, fontFamily = InterFamily, fontSize = 12.sp, lineHeight = 17.sp
+            )
+        }
+    }
+}
+
+/** "Write out my voice notes", on the planting page. */
+@Composable
+private fun AutoWriteRow(on: Boolean, c: JournalUi, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Switch, onClickLabel = "Write out my voice notes") { onChange(!on) }.testTag("seed_auto_write"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Write out my voice notes", color = c.paperInk, fontFamily = InterFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+            Text("With cloud AI like your notes, or the phone's own model", color = c.paperInkSoft, fontFamily = InterFamily, fontSize = 12.sp)
+        }
+        androidx.compose.material3.Switch(checked = on, onCheckedChange = null)
+    }
+}
+
 @Composable
 private fun VoiceRow(path: String, ms: Long?, playing: Boolean, c: JournalUi, onPlay: () -> Unit) {
     Row(
@@ -385,7 +467,10 @@ private fun VoiceRow(path: String, ms: Long?, playing: Boolean, c: JournalUi, on
 
 /** Waterings, newest first, down a little stem; planting is the first entry. */
 @Composable
-private fun Timeline(seed: SeedUi, playing: String?, c: JournalUi, onPlay: (String) -> Unit) {
+private fun Timeline(
+    seed: SeedUi, playing: String?, c: JournalUi, onPlay: (String) -> Unit,
+    writing: Map<String, SeedWriteState>, onWriteOut: (String, Long?) -> Unit, onEditWords: (String, String) -> Unit
+) {
     val rows = seed.d.waters.reversed()
     Column(Modifier.fillMaxWidth().testTag("seed_timeline")) {
         rows.forEach { w ->
@@ -408,6 +493,7 @@ private fun Timeline(seed: SeedUi, playing: String?, c: JournalUi, onPlay: (Stri
                         Icon(if (playing == p) Icons.Outlined.Pause else Icons.Outlined.PlayArrow, contentDescription = null, tint = c.ink, modifier = Modifier.size(18.dp))
                         Text(if (playing == p) "Playing" else "Play", color = c.ink, fontFamily = InterFamily, fontSize = 13.sp)
                     }
+                    WrittenOut(p, w.said, writing[p], c, "seed_water_${w.at}", { onWriteOut(p, w.durationMs) }) { onEditWords(p, it) }
                 }
             }
         }

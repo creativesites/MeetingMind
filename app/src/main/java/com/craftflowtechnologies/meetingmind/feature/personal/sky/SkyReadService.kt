@@ -31,13 +31,30 @@ import java.util.concurrent.Executors
  */
 class IsolatedSkyReader(
     private val context: Context,
-    private val inProcess: SkyReader = ModelSkyReader(DeviceSkyModel(context))
+    private val inProcess: SkyReader = ModelSkyReader(DeviceSkyModel(context)),
+    private val cloud: SkyReader = CloudSkyReader(AppCloudSkyModel(context))
 ) : SkyReader {
 
-    /** Finding the model only looks at what is installed; nothing native is loaded here. */
-    override suspend fun route(): SkyRoute = inProcess.route()
+    /** The cloud when the journal's settings allow it, else the phone. Nothing native is loaded here. */
+    override suspend fun route(): SkyRoute =
+        cloud.route().takeIf { it == SkyRoute.CLOUD } ?: inProcess.route()
 
+    /**
+     * The cloud first, like the journal's pages. If the cloud can't answer (offline, out of
+     * allowance), the phone's own model tries, in its own process.
+     */
     override suspend fun read(name: String, entries: List<String>): SkyReadOutcome {
+        if (cloud.route() == SkyRoute.CLOUD) {
+            Breadcrumbs.log("sky", "read: in the cloud, ${entries.size} entries")
+            val outcome = runCatching { cloud.read(name, entries) }.getOrElse { SkyReadOutcome.Failed(ModelSkyReader.FAILED) }
+            if (outcome is SkyReadOutcome.Written) return outcome
+            if (inProcess.route() == SkyRoute.NONE) return outcome as? SkyReadOutcome.Failed ?: SkyReadOutcome.Failed(ModelSkyReader.FAILED)
+            Breadcrumbs.log("sky", "read: the cloud gave nothing, trying the phone's model")
+        }
+        return readOnDevice(name, entries)
+    }
+
+    private suspend fun readOnDevice(name: String, entries: List<String>): SkyReadOutcome {
         val app = context.applicationContext
         val outcome = CompletableDeferred<SkyReadOutcome>()
         val handler = Handler(Looper.getMainLooper()) { message ->
@@ -59,6 +76,8 @@ class IsolatedSkyReader(
                     data = Bundle().apply {
                         putString(SkyReadProtocol.KEY_NAME, name)
                         putStringArrayList(SkyReadProtocol.KEY_ENTRIES, ArrayList(entries))
+                        // The :zuri process never reads Settings, so it is told which model the person chose.
+                        putString(SkyReadProtocol.KEY_MODEL, com.craftflowtechnologies.meetingmind.ai.modelmanagement.LlmModelResolver.userSelectedModelId)
                     }
                     replyTo = ours
                 }
@@ -122,6 +141,9 @@ class SkyReadService : Service() {
             val reply = message.replyTo
             val name = message.data.getString(SkyReadProtocol.KEY_NAME)
             val entries = message.data.getStringArrayList(SkyReadProtocol.KEY_ENTRIES).orEmpty()
+            message.data.getString(SkyReadProtocol.KEY_MODEL)?.let {
+                com.craftflowtechnologies.meetingmind.ai.modelmanagement.LlmModelResolver.userSelectedModelId = it
+            }
             if (reply != null && name != null) {
                 busy = true
                 worker.execute { read(reply, name, entries) }
@@ -172,4 +194,5 @@ internal object SkyReadProtocol {
     const val KEY_NAME = "name"
     const val KEY_ENTRIES = "entries"
     const val KEY_TEXT = "text"
+    const val KEY_MODEL = "model"
 }

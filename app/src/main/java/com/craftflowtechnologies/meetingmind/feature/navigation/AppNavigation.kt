@@ -42,6 +42,7 @@ object Routes {
     const val PERSONAL_SKY = "personal/sky"
     const val PERSONAL_SEEDS = "personal/seeds"
     const val PERSONAL_SEED_PLANT = "personal/seed_plant"
+    const val PERSONAL_SEED_SAY = "personal/seed_say"
     const val PERSONAL_SEED = "personal/seed/{noteId}"
     fun seedRoute(noteId: String) = "personal/seed/" + android.net.Uri.encode(noteId)
     /** The lantern: answering the day's question out loud. No question means today's. */

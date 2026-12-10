@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.craftflowtechnologies.meetingmind.core.model.NotebookSpace
 import com.craftflowtechnologies.meetingmind.core.ui.mm.MMPreviewFrame
 import com.craftflowtechnologies.meetingmind.ui.theme.GardenPhase
@@ -108,5 +109,41 @@ class SeedJarScreenshotTest {
         rule.onNodeWithTag("seeds_keep_s1").performClick()
         assertEquals("s1", kept)
         rule.onNodeWithTag("seeds_task_s2").assertIsDisplayed()
+    }
+
+    /** A jar well past the old twelve: thirty ideas, some watered this week. */
+    private val many = (1..30).map { i ->
+        SeedIdeaUi("m$i", "Idea number $i", nov - i * day, waters = if (i % 4 == 0) 2 else 0, lastWaterAt = if (i % 4 == 0) nov + 2 * day else null)
+    }
+
+    @Test fun seeds_full_light() {
+        rule.setContent {
+            MMPreviewFrame(false) {
+                SeedJarScreen(
+                    state = SeedJarUiState(phase = GardenPhase.DUSK, tab = SeedTab.IDEAS, ideas = many, selectedIdeaId = null), onBack = {}, onOpenNote = {},
+                    onCaptureIdea = {}, onTab = {}, onSelectIdea = {}, onMove = { _, _ -> }, onKeep = {}, onMakeTask = {}, now = nov + 3 * day
+                )
+            }
+        }
+        rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/personal/seeds_full_light.png")
+    }
+
+    @Test fun `every idea is in the jar, a seed lifts out on a tap, and Say a seed starts by voice`() {
+        var picked: String? = null
+        var said = 0
+        rule.setContent {
+            MMPreviewFrame(false) {
+                SeedJarScreen(
+                    state = SeedJarUiState(phase = GardenPhase.DAY, tab = SeedTab.IDEAS, ideas = many, selectedIdeaId = null), onBack = {}, onOpenNote = {},
+                    onCaptureIdea = {}, onTab = {}, onSelectIdea = { picked = it }, onMove = { _, _ -> }, onKeep = {}, onMakeTask = {},
+                    onSayIdea = { said++ }, now = nov + 3 * day
+                )
+            }
+        }
+        many.forEach { rule.onNodeWithTag("seeds_seed_${it.id}").assertExists() }
+        rule.onNodeWithTag("seeds_seed_m30").performClick()
+        assertEquals("m30", picked)
+        rule.onNodeWithTag("seeds_say_idea").performScrollTo().performClick()
+        assertEquals(1, said)
     }
 }

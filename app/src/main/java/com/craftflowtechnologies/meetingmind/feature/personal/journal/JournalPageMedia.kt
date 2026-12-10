@@ -201,6 +201,7 @@ private fun VideoPolaroid(m: PageMedia, tilt: Float, onClick: () -> Unit) {
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).background(JournalColors.Band), contentAlignment = Alignment.Center) {
             frame?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            LiveVideoPreview(m.id, m.path, Modifier.fillMaxSize())
             Box(Modifier.size(38.dp).clip(CircleShape).background(JournalColors.Shadow), contentAlignment = Alignment.Center) {
                 Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = JournalColors.Paper)
             }

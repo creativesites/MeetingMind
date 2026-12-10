@@ -29,7 +29,15 @@ enum class SeedKind(val label: String, val packet: String) {
 enum class SeedCheck(val label: String) { WEEK("In a week"), TWO_WEEKS("In 2 weeks"), MONTH("In a month"), NONE("Never") }
 
 /** One watering: a note, a photo or a voice note added later, with when. */
-data class SeedWater(val at: Long, val text: String? = null, val path: String? = null, val kind: String? = null, val durationMs: Long? = null) {
+data class SeedWater(
+    val at: Long,
+    val text: String? = null,
+    val path: String? = null,
+    val kind: String? = null,
+    val durationMs: Long? = null,
+    /** A voice water, written out ("Write it out"). */
+    val said: String? = null
+) {
     val isPhoto: Boolean get() = kind == PHOTO
     val isVoice: Boolean get() = kind == VOICE
 
@@ -48,7 +56,9 @@ data class SeedDetails(
     val photo: String? = null,
     val voice: String? = null,
     val voiceMs: Long? = null,
-    val waters: List<SeedWater> = emptyList()
+    val waters: List<SeedWater> = emptyList(),
+    /** The voice note, written out ("Write it out"); the person can edit it. */
+    val voiceText: String? = null
 )
 
 /** A seed as its card shows it. */
@@ -70,6 +80,18 @@ object SeedKeys {
     const val VOICE = "seed_voice"
     const val VOICE_MS = "seed_voice_ms"
     const val WATERS = "seed_waters"
+    const val VOICE_TEXT = "seed_voice_text"
+    /** The name a seed said out loud gets until its words are written out and name it. */
+    const val SPOKEN_TITLE = "A seed you said"
+
+    /** A name from what was said: the first few words, up to the first sentence's end. */
+    fun nameFrom(said: String): String? {
+        val first = said.trim().split(Regex("(?<=[.!?])\\s+")).firstOrNull()?.trim().orEmpty()
+        val words = first.trimEnd('.', '!', '?', ',').split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return null
+        val name = words.take(7).joinToString(" ")
+        return (if (words.size > 7) "$name…" else name).replaceFirstChar { it.uppercase() }
+    }
 
     const val MAX_TAGS = 6
     const val MAX_TAG = 24
@@ -82,7 +104,8 @@ object SeedKeys {
         photo = m[PHOTO]?.takeIf { it.isNotEmpty() },
         voice = m[VOICE]?.takeIf { it.isNotEmpty() },
         voiceMs = m[VOICE_MS]?.toLongOrNull(),
-        waters = waters(m[WATERS])
+        waters = waters(m[WATERS]),
+        voiceText = m[VOICE_TEXT]?.trim()?.takeIf { it.isNotEmpty() }
     )
 
     /** The metadata for [d] (empty values clear a key). */
@@ -94,7 +117,8 @@ object SeedKeys {
         PHOTO to d.photo.orEmpty(),
         VOICE to d.voice.orEmpty(),
         VOICE_MS to d.voiceMs?.toString().orEmpty(),
-        WATERS to encodeWaters(d.waters)
+        WATERS to encodeWaters(d.waters),
+        VOICE_TEXT to d.voiceText?.trim().orEmpty()
     )
 
     fun tags(raw: String?): List<String> = cleanTags(raw?.split(',').orEmpty())
@@ -113,7 +137,8 @@ object SeedKeys {
                 text = o.optString("text").takeIf { it.isNotBlank() },
                 path = o.optString("path").takeIf { it.isNotBlank() },
                 kind = o.optString("kind").takeIf { it.isNotBlank() },
-                durationMs = o.optLong("ms").takeIf { it > 0 }
+                durationMs = o.optLong("ms").takeIf { it > 0 },
+                said = o.optString("said").takeIf { it.isNotBlank() }
             ).takeIf { it.at > 0 && (it.text != null || it.path != null) }
         }.sortedBy { it.at }
     }
@@ -126,6 +151,7 @@ object SeedKeys {
                 w.path?.let { put("path", it) }
                 w.kind?.let { put("kind", it) }
                 w.durationMs?.let { put("ms", it) }
+                w.said?.let { put("said", it) }
             })
         }
     }.toString()

@@ -36,7 +36,7 @@ class RoomReflectionSource(app: Application) : ReflectionSource {
     override fun observe(): Flow<List<ReflectionEntry>> =
         notes.observeNotesForWorkflows(PersonalViewModel.REFLECTIONS).map { list ->
             val tags = db.noteDao().getAllNoteTags().groupBy({ it.noteId }, { it.name })
-            list.map { note ->
+            list.filter { it.metadata[RoomSkyReadKeeper.SKY_READ] == null }.map { note ->
                 ReflectionEntry(
                     id = note.id,
                     text = listOf(note.title, note.plainText).filter { it.isNotBlank() }.joinToString(" "),
@@ -55,8 +55,44 @@ enum class ZuriPhase { IDLE, READING, WRITTEN, NEEDS_SETUP, FAILED }
 data class ZuriState(
     val name: String? = null,
     val phase: ZuriPhase = ZuriPhase.IDLE,
-    val text: String = ""
+    val text: String = "",
+    /** Written in the cloud (like the journal's pages) rather than on this phone. */
+    val cloud: Boolean = false,
+    /** Kept in the journal ("Keep it in my journal"). */
+    val kept: Boolean = false
 )
+
+/** Keeps a written read as a journal page. Room in the app; a fake in tests. */
+fun interface SkyReadKeeper {
+    suspend fun keep(theme: String, text: String): Boolean
+}
+
+/**
+ * A journal page holding Zuri's read. Marked [SKY_READ] so the sky never counts it as one of the
+ * person's own reflections (it would become a star, and feed the next read).
+ */
+class RoomSkyReadKeeper(private val app: Application) : SkyReadKeeper {
+    override suspend fun keep(theme: String, text: String): Boolean {
+        val notes = NoteRepository(app, MeetMindDatabase.getInstance(app))
+        val blocks = text.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotEmpty() }.mapIndexed { i, para ->
+            com.craftflowtechnologies.meetingmind.core.model.NoteBlock(
+                id = NoteRepository.newId("block"), noteId = "", position = i,
+                type = com.craftflowtechnologies.meetingmind.core.model.NoteBlockType.PARAGRAPH,
+                content = com.craftflowtechnologies.meetingmind.core.notes.RichText.plain(para)
+            )
+        }
+        notes.createNote(
+            workflow = com.craftflowtechnologies.meetingmind.core.model.RecordingType.JOURNAL,
+            title = app.getString(com.craftflowtechnologies.meetingmind.R.string.sky_letter_page_title, theme),
+            metadata = mapOf(SKY_READ to theme),
+            initialBlocks = blocks,
+            useTemplate = false
+        )
+        return true
+    }
+
+    companion object { const val SKY_READ = "sky_read" }
+}
 
 /** Everything the sky shows for one month. */
 @Immutable
@@ -78,7 +114,7 @@ data class SkyUiState(
     /** The month at a glance: "9 reflections on 7 days. Mostly Okay." */
     val monthSummary: String? = null,
     val zuri: ZuriState = ZuriState(),
-    /** Whether Zuri's read can run on this phone. NONE means the on-device model is not installed. */
+    /** Where Zuri's read runs: the cloud (as the journal's settings allow), this phone, or NONE when neither can. */
     val route: SkyRoute = SkyRoute.NONE,
     /** Whether this person may ask for Zuri's read. When false the locked card shows instead. */
     val zuriAllowed: Boolean = false
@@ -86,13 +122,14 @@ data class SkyUiState(
 
 /**
  * The sky's state: the month's reflections, their constellations and the chosen one, and Zuri's
- * read. Everything runs on this phone. Reflections are private notes and never leave the device.
+ * read. The sky itself runs on this phone; Zuri's read follows the journal's "Where Zuri thinks".
  */
 class SkyViewModel(
     app: Application,
     private val source: ReflectionSource = RoomReflectionSource(app),
     private val reader: SkyReader = IsolatedSkyReader(app),
     private val access: SkyAccess = SkyAccess.gate(app),
+    private val keeper: SkyReadKeeper = RoomSkyReadKeeper(app),
     private val zone: ZoneId = ZoneId.systemDefault(),
     initialMonth: YearMonth = YearMonth.now(zone)
 ) : AndroidViewModel(app) {
@@ -142,12 +179,23 @@ class SkyViewModel(
         zuri.value = ZuriState(name = constellation.name, phase = ZuriPhase.READING)
         viewModelScope.launch {
             zuri.value = when (val outcome = reader.read(constellation.name, texts)) {
-                is SkyReadOutcome.Written -> ZuriState(constellation.name, ZuriPhase.WRITTEN, outcome.text)
+                is SkyReadOutcome.Written -> ZuriState(constellation.name, ZuriPhase.WRITTEN, outcome.text, outcome.cloud)
                 SkyReadOutcome.NoModel -> ZuriState(constellation.name, ZuriPhase.NEEDS_SETUP)
                 is SkyReadOutcome.Failed -> ZuriState(constellation.name, ZuriPhase.FAILED, outcome.line)
             }
         }
         return true
+    }
+
+    /** "Keep it in my journal": the written read becomes a journal page, once. */
+    fun keepRead() {
+        val z = zuri.value
+        if (z.phase != ZuriPhase.WRITTEN || z.kept || z.name == null) return
+        zuri.value = z.copy(kept = true)
+        viewModelScope.launch {
+            val ok = runCatching { keeper.keep(z.name, z.text) }.getOrDefault(false)
+            if (!ok && zuri.value.text == z.text) zuri.value = zuri.value.copy(kept = false)
+        }
     }
 
     private fun build(

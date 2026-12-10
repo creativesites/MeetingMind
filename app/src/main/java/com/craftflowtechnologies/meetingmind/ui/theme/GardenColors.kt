@@ -121,6 +121,10 @@ object GardenColors {
     val Seed = Color(0xFFB47A3C)
     val Mound = Color(0x33FFFFFF)
     val Star = Color(0xFFFFFFFF)
+    /** Your sky's moon, and the haze of the Milky Way. */
+    val Moon = Color(0xFFFFF3D2)
+    val MoonGlow = Color(0x40FFE9B0)
+    val MilkyWay = Color(0x1AE8E4FF)
     /** Stars on the light sky, a star chart on paper: ink blue, with the chosen constellation in deep gold. */
     val ChartInk = Color(0xFF2B3A67)
 

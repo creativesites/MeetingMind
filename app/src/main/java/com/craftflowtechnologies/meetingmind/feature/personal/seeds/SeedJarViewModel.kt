@@ -24,7 +24,14 @@ import java.time.LocalTime
 enum class SeedTab { IDEAS, TO_SORT }
 
 /** One idea in the jar: what the seed shows and what the card under the jar says. */
-data class SeedIdeaUi(val id: String, val title: String, val createdAt: Long)
+data class SeedIdeaUi(
+    val id: String,
+    val title: String,
+    val createdAt: Long,
+    /** How many times it has been watered, and when last: watered seeds glow, and sprout for a week. */
+    val waters: Int = 0,
+    val lastWaterAt: Long? = null
+)
 
 /**
  * One note in To sort. [kind] is the workflow's name ("Voice Memo"); [suggestion] is the primary
@@ -64,7 +71,10 @@ class SeedJarViewModel(app: Application) : AndroidViewModel(app) {
         val untitled = app.getString(R.string.seeds_untitled)
         SeedJarUiState(
             phase = GardenTime.phase(now),
-            ideas = ideas.map { SeedIdeaUi(it.id, SeedJarRepository.titleOf(it, untitled), it.createdAt) },
+            ideas = ideas.map {
+                val waters = SeedKeys.read(it.metadata).waters
+                SeedIdeaUi(it.id, SeedJarRepository.titleOf(it, untitled), it.createdAt, waters.size, waters.maxOfOrNull { w -> w.at })
+            },
             toSort = sortable.map { note ->
                 val suggestion = SeedSort.suggest(listOf(note.title, note.plainText).joinToString(" "), who.spaces)
                 val target = (suggestion as? Suggestion.MoveTo)?.space

@@ -35,6 +35,9 @@ data class SeedForm(
     val voice: File? = null
 )
 
+/** A voice note on its way to words. */
+enum class SeedWriteState { WRITING, NO_MODEL, FAILED }
+
 /** Seeds with details: planting one, watering it, and what it grows into. */
 class SeedViewModel(app: Application) : AndroidViewModel(app) {
     private val db = MeetMindDatabase.getInstance(app)
@@ -45,6 +48,48 @@ class SeedViewModel(app: Application) : AndroidViewModel(app) {
     val seeds: StateFlow<List<SeedUi>?> = notes.observeNotesForWorkflows(listOf(RecordingType.IDEA))
         .map { list -> list.sortedByDescending { it.createdAt }.map(SeedKeys::ui) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val writer = SeedVoiceWriter.forApp(app)
+    private val _writing = kotlinx.coroutines.flow.MutableStateFlow<Map<String, SeedWriteState>>(emptyMap())
+    /** Voice notes being written out, or that could not be, by their file's path. */
+    val writing: StateFlow<Map<String, SeedWriteState>> = _writing
+
+    /** "Write out my voice notes": new voice notes are written out as soon as they are kept. */
+    val autoWrite = kotlinx.coroutines.flow.MutableStateFlow(SeedVoicePrefs.autoWrite(app))
+    fun setAutoWrite(on: Boolean) { autoWrite.value = on; SeedVoicePrefs.setAutoWrite(getApplication(), on) }
+
+    /**
+     * Writes a voice note out: the seed's own ([path] is its voice) or a voice water's. The words
+     * are kept on the seed, under the recording; the recording stays as it was.
+     */
+    fun writeOut(seedId: String, path: String, durationMs: Long?) {
+        if (_writing.value[path] == SeedWriteState.WRITING) return
+        _writing.value = _writing.value + (path to SeedWriteState.WRITING)
+        viewModelScope.launch {
+            val outcome = runCatching { writer.write(File(path), durationMs ?: 0L) }.getOrDefault(SeedWriteOutcome.Failed)
+            val text = (outcome as? SeedWriteOutcome.Written)?.text
+            if (text != null) runCatching { keepWords(seedId, path, text) }
+            _writing.value = if (text != null) _writing.value - path else _writing.value + (path to when (outcome) {
+                SeedWriteOutcome.NoModel -> SeedWriteState.NO_MODEL
+                else -> SeedWriteState.FAILED
+            })
+        }
+    }
+
+    /** The person's own fix to what was written out. */
+    fun editWords(seedId: String, path: String, text: String) = write { keepWords(seedId, path, text.trim()) }
+
+    private suspend fun keepWords(seedId: String, path: String, text: String) {
+        val d = notes.getNote(seedId)?.metadata?.let(SeedKeys::read) ?: return
+        if (d.voice == path) {
+            notes.setMetadata(seedId, SeedKeys.VOICE_TEXT, text)
+            // Said out loud with no name: the words name it.
+            if (notes.getNote(seedId)?.title == SeedKeys.SPOKEN_TITLE) SeedKeys.nameFrom(text)?.let { notes.renameNote(seedId, it) }
+        } else {
+            val waters = d.waters.map { if (it.path == path) it.copy(said = text.takeIf { t -> t.isNotEmpty() }) else it }
+            notes.setMetadata(seedId, SeedKeys.WATERS, SeedKeys.encodeWaters(waters))
+        }
+    }
 
     /** Every tag used so far, most used first, for suggestions. */
     fun knownTags(all: List<SeedUi>): List<String> =
@@ -65,6 +110,7 @@ class SeedViewModel(app: Application) : AndroidViewModel(app) {
         form.voice?.let { f -> adoptVoice(note.id, f)?.let { a -> appendBlock(note.id, a); d = d.copy(voice = a.path, voiceMs = a.durationMs) } }
         if (d != details) SeedKeys.write(d).forEach { (k, v) -> if (k == SeedKeys.PHOTO || k == SeedKeys.VOICE || k == SeedKeys.VOICE_MS) notes.setMetadata(note.id, k, v) }
         SeedReminders.schedule(getApplication(), note.id, details.checkOn)
+        if (autoWrite.value) d.voice?.let { writeOut(note.id, it, d.voiceMs) }
         return note.id
     }
 
@@ -79,6 +125,7 @@ class SeedViewModel(app: Application) : AndroidViewModel(app) {
         if (added.isEmpty()) return@write
         val current = notes.getNote(seed.id)?.metadata?.let(SeedKeys::read) ?: seed.d
         notes.setMetadata(seed.id, SeedKeys.WATERS, SeedKeys.encodeWaters(current.waters + added))
+        if (autoWrite.value) added.filter { it.isVoice }.forEach { w -> w.path?.let { writeOut(seed.id, it, w.durationMs) } }
     }
 
     fun setCheck(seed: SeedUi, check: SeedCheck) = write {
