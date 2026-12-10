@@ -16,7 +16,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,7 +60,7 @@ internal fun PageAskField(
             .border(1.dp, c.line, RoundedCornerShape(28.dp)).padding(start = MM.space.m, end = MM.space.xs).testTag("page_ask_field"),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = c.accent)
+        Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = c.accent)
         BasicTextField(
             value = text,
             onValueChange = { onText(it.take(PageWords.MAX_REQUEST)) },

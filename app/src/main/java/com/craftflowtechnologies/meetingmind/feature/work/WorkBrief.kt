@@ -32,7 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material3.Icon
@@ -312,7 +312,7 @@ internal fun ZuriField(onAsk: () -> Unit, onPaste: () -> Unit, modifier: Modifie
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(MM.space.s)
     ) {
-        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = c.accent)
+        Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = c.accent)
         Text(hint, style = MM.type.body, color = c.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Box(
             Modifier.size(MMSize.minTouch).clip(CircleShape).clickable(role = Role.Button, onClick = onPaste)

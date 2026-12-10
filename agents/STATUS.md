@@ -1,10 +1,16 @@
 # Status
 
-Updated: 2026-12-10. **Live on Google Play: v60**; **v63** (`1.0-v63`) bundle built 2026-12-09 and handed over with `docs/release-notes/v63.md`. Next: **v64** on `ccr-193c8c6b-bozoxb`: Personal round 3 and the AI overhaul are merged into `main`. Waiting for the Circles redesign and Work, ready (`ccr-5bba39ff-039xs7`, Android tests not run yet) before building. Before v64 ships: deploy `server/gemini-proxy`, test one Pray With Me live-token session on the S20+, declare calendar data in Play's Data safety form if Zuri sends event titles or guests to the cloud. Room schema 36.
+Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle built 2026-12-10 and handed over with `docs/release-notes/v64.md` (Personal round 3, AI overhaul, Circles, promo-code redeem). Next: **v65** on `ccr-193c8c6b-bozoxb`: Work, ready (merged after v64) and three fixes (weekly letter JSON, dates as Sky themes, Home's night card and header). Before v64/v65 ship: deploy `server/gemini-proxy`, `server/circles-api` and `firestore.rules`; test one Pray With Me live-token session on the S20+; declare calendar data in Play's Data safety form if Zuri sends event titles or guests to the cloud. Room schema 36.
 
 **Promo codes (2026-12-10, for v64):** lifetime codes were hard to redeem. The redeem sheet now has a code box that opens `play.google.com/redeem?code=…` already filled in (`PaywallViewModel.redeemUrl`), says to open the app straight after (Play refunds a purchase the app never acknowledges), and shows "Code not working?" with the person's RevenueCat ID to copy. With that ID the founder grants Pro for life in RevenueCat (Customers → the ID → Grant entitlement → `meetingmind_pro`, Lifetime); the app and the proxy read plans from RevenueCat entitlements, so a grant works however Google Play treats the code. Tests: `RedeemUrlTest`, `PaywallPremiumScreenshotTest.redeemSheet`.
 
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
+
+## Fixes after v64 (2026-12-10, for v65)
+- **Weekly letter showed raw JSON:** `GeminiLanguageModel.generate` always asks for JSON, so plain requests came back wrapped. `AiMarkdown.plainReply` unwraps them for Zuri's weekly letter, Ask your journal and Zuri's read; a letter already kept as JSON is cleaned when shown. Test: `AiMarkdownTest`.
+- **Sky themes picked dates:** day and month names (and short forms) are stop words in `ReflectionThemes`. Test: `ReflectionThemesTest`.
+- **Home after dark:** "Plan tomorrow" / "See the day" stack below 360 dp of card width; the compact header is solid and fades in over about 24 dp. The founder's "top bar overlapping text" was not reproduced; this is the likeliest cause. Test: `HorizonNightScreenshotTest`.
+- **Work merge:** full suite 6,039 tests; the only new failure was the no-sparkles rule (Work used `AutoAwesome`), now a speech bubble like the journal.
 
 ## Work, ready (approved 2026-12-10, branch `ccr-5bba39ff-039xs7`, merged for v65 on 2026-12-10; full suite run at merge, see below)
 - **Approved by the founder 2026-12-10** ("implement end to end"). Design and seven-step plan in `design/work-ready/` (artifact `a3978a6b-91d3-4bbd-af81-a4a6d787c58f`).

@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Handshake
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AddTask
 import androidx.compose.material.icons.filled.CheckCircle
@@ -674,7 +674,7 @@ internal fun WorkBottomBar(segment: WorkSegment, onSelect: (WorkSegment) -> Unit
         selected = WorkBar.selectedKey(segment).orEmpty(),
         onSelect = { key -> WorkBar.PLACES.firstOrNull { it.barKey == key }?.let(onSelect) },
         homeItem = onHome,
-        action = com.craftflowtechnologies.meetingmind.core.ui.SpaceBarAction("Zuri", Icons.Rounded.AutoAwesome, MM.colors.accent, MM.colors.onAccent, onZuri)
+        action = com.craftflowtechnologies.meetingmind.core.ui.SpaceBarAction("Zuri", Icons.Outlined.ChatBubbleOutline, MM.colors.accent, MM.colors.onAccent, onZuri)
     )
 }
 
