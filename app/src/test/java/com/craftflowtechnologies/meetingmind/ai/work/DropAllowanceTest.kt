@@ -34,7 +34,7 @@ class DropAllowanceTest {
     }
 
     @Test fun theCounterResetsInANewMonth() {
-        val used = DropTally(dec, 3)
+        val used = DropTally(dec, DropAllowance.FREE_PER_MONTH)
         assertFalse(DropAllowance.mayUseCloud(false, used, dec))
         assertTrue(DropAllowance.mayUseCloud(false, used, jan))
         assertEquals(DropTally(jan, 0), DropAllowance.forMonth(used, jan))
@@ -42,7 +42,7 @@ class DropAllowanceTest {
     }
 
     @Test fun unlimitedPlansAreNeverCountedOrStopped() {
-        val used = DropTally(dec, 3)
+        val used = DropTally(dec, DropAllowance.FREE_PER_MONTH)
         assertTrue(DropAllowance.mayUseCloud(unlimited = true, stored = used, month = dec))
         assertEquals(used, DropAllowance.spend(used, dec, unlimited = true))
     }

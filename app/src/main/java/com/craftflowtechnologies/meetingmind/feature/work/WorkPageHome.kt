@@ -133,7 +133,7 @@ internal object WorkHomeRules {
     const val PEOPLE_SHOWN = 8
     const val NEEDS_SHOWN = 4
 
-    /** The Needs-you key of the Inbox need. The Inbox tray draws it, so the needs list leaves it out. */
+    /** The Needs-you key of the Inbox need. It shows in Needs you, since Today has no Inbox tray now. */
     const val INBOX_NEED_KEY = "inbox"
 
     /** The tasks the home lists: overdue first, then due today, earliest first. Tasks with no date, or due later, wait in Tasks. */
@@ -193,7 +193,7 @@ internal fun WorkHomePane(
     val brief = WorkBriefRules.build(model)
     // Needs swiped away stay away for this session only; nothing is saved.
     var dismissed by remember { mutableStateOf(emptySet<String>()) }
-    val needs = model.needs.filter { it.key != WorkHomeRules.INBOX_NEED_KEY && it.key !in dismissed }
+    val needs = model.needs.filter { it.key !in dismissed }
     val next = (model.now as? WorkNow.Next)?.takeIf { brief.state == BriefState.LIVE || brief.state == BriefState.BEFORE }
     val inHandId = model.projects.firstOrNull()?.id?.takeIf { brief.state == BriefState.BETWEEN }
     val gutter = Modifier.fillMaxWidth().padding(horizontal = MM.space.l)
