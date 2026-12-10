@@ -141,7 +141,9 @@ internal fun AlivePrepareContent(
     onOpenNote: ((String) -> Unit)?,
     onSetStatus: (ItemEntity, ItemStatus) -> Unit,
     onRecord: (() -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** The person's own agenda, with Grill me and Prepare me. Null leaves it out (tests, previews). */
+    ownAgenda: (@Composable () -> Unit)? = null
 ) {
     val c = MM.colors
     val context = LocalContext.current
@@ -218,6 +220,9 @@ internal fun AlivePrepareContent(
         ) {
             item(key = "prep-hero") {
                 AlivePrepareHero(headline, subtitle, countdown, guests, isSheet, onBack, onOpenFull)
+            }
+            if (ownAgenda != null) item(key = "prep-own") {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { ownAgenda() }
             }
 
             if (pack != null) {

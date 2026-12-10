@@ -67,7 +67,8 @@ fun PrepareScreen(
     PrepareContent(
         target = target, headline = headline, clock = clock, pack = pack, material = material,
         onNavigateBack = onNavigateBack, onOpenMeeting = onOpenMeeting, onOpenNote = onOpenNote,
-        onSource = { source = it }, onRecord = { recordPicker = true }, onSetStatus = setStatus
+        onSource = { source = it }, onRecord = { recordPicker = true }, onSetStatus = setStatus,
+        ownAgenda = { OwnAgendaSlot(target, headline, projectId, onOpenNote = onOpenNote) }
     )
 
     source?.let { s ->
@@ -105,7 +106,8 @@ internal fun PrepareContent(
     onOpenNote: (String) -> Unit,
     onSource: (SourceRef) -> Unit,
     onRecord: () -> Unit,
-    onSetStatus: (ItemEntity, ItemStatus) -> Unit = { _, _ -> }
+    onSetStatus: (ItemEntity, ItemStatus) -> Unit = { _, _ -> },
+    ownAgenda: (@Composable () -> Unit)? = null
 ) {
     AlivePrepareContent(
         target = target,
@@ -122,7 +124,8 @@ internal fun PrepareContent(
         onOpenItem = { itemId, meetingId -> onSource(SourceRef(itemId = itemId, meetingId = meetingId)) },
         onOpenNote = onOpenNote,
         onSetStatus = onSetStatus,
-        onRecord = onRecord
+        onRecord = onRecord,
+        ownAgenda = ownAgenda
     )
 }
 

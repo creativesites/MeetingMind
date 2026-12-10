@@ -24,6 +24,25 @@ import java.util.Locale
  */
 enum class WorkSegment(val label: String) { PULSE("Today"), TASKS("Tasks"), NOTES("Notes"), PROJECTS("Projects"), DECISIONS("Decisions"), CALENDAR("Calendar") }
 
+/**
+ * Work's bar: Today, Projects, Zuri in the middle, Promises, Notes. Promises holds both the task
+ * ledger and the decisions, so either pane lights it. The week's calendar is opened from the menu
+ * and lights no place.
+ */
+object WorkBar {
+    val PLACES = listOf(WorkSegment.PULSE, WorkSegment.PROJECTS, WorkSegment.TASKS, WorkSegment.NOTES)
+    const val PROMISES = "Promises"
+
+    fun label(segment: WorkSegment): String = if (segment == WorkSegment.TASKS) PROMISES else segment.label
+
+    /** The bar key that is lit while [segment] shows, or null when none is. */
+    fun selectedKey(segment: WorkSegment): String? = when (segment) {
+        WorkSegment.DECISIONS -> WorkSegment.TASKS.barKey
+        WorkSegment.CALENDAR -> null
+        else -> segment.barKey
+    }
+}
+
 /** The key a pane is known by in [com.craftflowtechnologies.meetingmind.core.ui.work.VerticalBar] and its test tags. */
 val WorkSegment.barKey: String get() = name.lowercase()
 

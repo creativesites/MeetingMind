@@ -1487,7 +1487,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onHome = { navigateToPrimary(com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.HOME) },
                 onOpenTaskPage = { navController.navigate(Routes.tasksOpenRoute(taskId = it)) },
                 onOpenTaskList = { navController.navigate(Routes.tasksOpenRoute(listId = it)) },
-                onOpenDropIt = { navController.navigate(Routes.dropItIn()) }
+                onOpenDropIt = { projectId -> navController.navigate(Routes.dropItIn(projectId)) }
             )
         }
         composable(Routes.WEEKLY_REVIEW) {

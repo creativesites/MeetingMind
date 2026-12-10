@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Handshake
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AddTask
 import androidx.compose.material.icons.filled.CheckCircle
@@ -131,7 +133,7 @@ fun WorkPageScreen(
     /** Opens a Tasks list (a project's tasks) in Tasks. Null opens the project page instead. */
     onOpenTaskList: ((String) -> Unit)? = null,
     /** Opens "Drop it in" (paste or share a pile of text and file its pieces). */
-    onOpenDropIt: () -> Unit = {}
+    onOpenDropIt: (projectId: String?) -> Unit = {}
 ) {
     val segment by page.segment.collectAsState()
     val query by page.query.collectAsState()
@@ -170,6 +172,8 @@ fun WorkPageScreen(
     var editing by remember { mutableStateOf<WorkTask?>(null) }
     var nudging by remember { mutableStateOf<WorkTask?>(null) }
     var asking by remember { mutableStateOf(false) }
+    var zuriOpen by remember { mutableStateOf(false) }
+    var bytesOpen by remember { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var selectedIds by rememberSaveable(stateSaver = listSaver<Set<String>, String>({ it.toList() }, { it.toSet() })) { mutableStateOf(emptySet<String>()) }
     val snackbar = remember { SnackbarHostState() }
@@ -459,7 +463,9 @@ fun WorkPageScreen(
             }
         },
         onAllPeople = { onOpenAll(WorkTab.PEOPLE) },
-        onAsk = { asking = true }
+        onAsk = { asking = true },
+        onZuri = { zuriOpen = true },
+        onPaste = { projectId -> onOpenDropIt(projectId) }
     )
 
     // ---------------------------------------------------------------- actions
@@ -485,13 +491,16 @@ fun WorkPageScreen(
         WorkMenuAction("Record meeting") { recordPicker = true },
         WorkMenuAction("Write note") { viewModel.newBlankNote(null, onOpenNote) },
         clipboard?.let { WorkMenuAction("Paste notes") { ClipboardPaste.pasteAsNote(context, viewModel, null, onOpenNote) } },
-        WorkMenuAction("Drop it in", onClick = onOpenDropIt),
+        WorkMenuAction("Hand Zuri a paste") { onOpenDropIt(null) },
         WorkMenuAction("Add task") { page.select(WorkSegment.TASKS) },
         WorkMenuAction("Import", onClick = onImport),
         WorkMenuAction("Add to Inbox", onClick = onOpenInbox)
     )
     val moreActions = listOf(
+        WorkMenuAction("Ask Zuri") { zuriOpen = true },
         WorkMenuAction("Ask about my work") { asking = true },
+        WorkMenuAction("This week") { page.select(WorkSegment.CALENDAR) },
+        WorkMenuAction("Bytes") { bytesOpen = true },
         WorkMenuAction("Weekly review", onClick = onOpenWeeklyReview),
         WorkMenuAction("Friday wrap", onClick = onOpenFridayWrap),
         WorkMenuAction("Autopilot · Pro") { showAutopilotSheet = true },
@@ -510,22 +519,21 @@ fun WorkPageScreen(
             onCalendar = onOpenScheduler,
             onCircles = onOpenCircles,
             onSettings = onOpenSettings,
-            onWhatWork = { showWhatWork = true }
+            onWhatWork = { showWhatWork = true },
+            onThisWeek = { page.select(WorkSegment.CALENDAR) },
+            onBytes = { bytesOpen = true }
         )
     }
-    val barItems = WorkSegment.entries.map { VerticalBarItem(it.barKey, it.label, it.barIcon()) }
 
     Scaffold(
         containerColor = MM.colors.background,
         snackbarHost = { AliveSnackbarHost(snackbar) },
         bottomBar = {
-            VerticalBar(
-                items = barItems,
-                selected = segment.barKey,
-                onSelect = { key ->
-                    WorkSegment.entries.firstOrNull { it.barKey == key }?.let { s -> searching = false; page.select(s) }
-                },
-                homeItem = onHome ?: onNavigateBack
+            WorkBottomBar(
+                segment = segment,
+                onSelect = { s -> searching = false; page.select(s) },
+                onHome = onHome ?: onNavigateBack,
+                onZuri = { zuriOpen = true }
             )
         }
     ) { padding ->
@@ -560,22 +568,27 @@ fun WorkPageScreen(
                                     addActions = addActions, moreActions = moreActions, menuSection = workMenu
                                 )
                             },
-                            stats = homeStats,
-                            actions = WorkHomeActions(onOpenTower = onOpenProject, onByte = ::openByte, onBookMeeting = onOpenScheduler, onDropItIn = onOpenDropIt)
                         ) {
                             // Every Work recording in every state, so the one just recorded is here straight away.
                             WorkRecentSection(recentRows, onOpen = ::openRecent, onAll = { page.select(WorkSegment.NOTES) })
                         }
-                        WorkSegment.TASKS -> WorkTasksPane(
-                            onOpenTask = ::openTask,
-                            onOpenList = { id -> onOpenTaskList?.invoke(id) ?: onOpenProject(id) }
+                        WorkSegment.TASKS, WorkSegment.DECISIONS -> WorkPromisesPane(
+                            decisions = segment == WorkSegment.DECISIONS,
+                            onSwitch = { decisions -> page.select(if (decisions) WorkSegment.DECISIONS else WorkSegment.TASKS) },
+                            stats = homeStats,
+                            ledger = {
+                                WorkTasksPane(
+                                    onOpenTask = ::openTask,
+                                    onOpenList = { id -> onOpenTaskList?.invoke(id) ?: onOpenProject(id) }
+                                )
+                            },
+                            decisionsPane = { WorkDecisionsPane(viewModel = viewModel, onOpenMeeting = onOpenMeeting) }
                         )
                         WorkSegment.NOTES -> NotesContent(query, notes, now, projects, selectedIds, notesList, notesActions)
                         WorkSegment.PROJECTS -> WorkProjectsPane(
                             viewModel = viewModel, projectWord = terms.project, initialTab = ProjectsTab.PROJECTS, now = now,
                             onOpenProject = onOpenProject, onOpenPerson = onOpenPerson, onNewProject = { newProject = true }
                         )
-                        WorkSegment.DECISIONS -> WorkDecisionsPane(viewModel = viewModel, onOpenMeeting = onOpenMeeting)
                         WorkSegment.CALENDAR -> WorkCalendarPane(homeStats.week, homeStats.calendarGranted, now, onBook = onOpenScheduler)
                     }
                 }
@@ -599,6 +612,24 @@ fun WorkPageScreen(
         "Move to ${terms.project.lowercase()}", projects, moving.singleOrNull()?.notebookId, noneLabel = "No ${terms.project.lowercase()}",
         onPick = { id -> moving.forEach { page.move(it, id) }; moving = emptyList(); selectedIds = emptySet() }, onDismiss = { moving = emptyList() }
     )
+    if (zuriOpen) {
+        // One Zuri across Work: the same conversation from the bar, the field and the sky.
+        val zuri = viewModel<com.craftflowtechnologies.meetingmind.feature.assistant.WorkZuriViewModel>()
+        com.craftflowtechnologies.meetingmind.feature.assistant.AssistantSheet(
+            session = zuri.work, onOpenNote = onOpenNote, onOpenTasks = { zuriOpen = false; page.select(WorkSegment.TASKS) }, onDismiss = { zuriOpen = false }
+        )
+    }
+    if (bytesOpen) {
+        if (homeStats.bytes.isEmpty()) {
+            LaunchedEffect(Unit) { bytesOpen = false; snackbar.showSnackbar("No Bytes yet. They come from your recorded meetings.", duration = SnackbarDuration.Short) }
+        } else {
+            com.craftflowtechnologies.meetingmind.feature.work.home.WorkByteViewer(
+                bytes = homeStats.bytes, startIndex = 0,
+                onAction = { byte -> bytesOpen = false; openByte(byte) },
+                onClose = { bytesOpen = false }
+            )
+        }
+    }
     if (asking) ScopedAskSheet(com.craftflowtechnologies.meetingmind.ai.assistant.AskScope(), viewModel, onOpenMeeting, onOpenNote, onDismiss = { asking = false })
     preparing?.let { PrepareSheet(it, viewModel, onOpenMeeting, onDismiss = { preparing = null }, onRecordInto = prepRecord, onOpenNote = onOpenNote) }
     nudging?.let { NudgeSheet(it, viewModel) { nudging = null } }
@@ -632,10 +663,25 @@ fun WorkPageScreen(
     }
 }
 
+/**
+ * Work's bottom bar: Today, Projects, Zuri in the middle, Promises, Notes. Used by the screen and by
+ * the screenshot tests, so both draw the same bar.
+ */
+@Composable
+internal fun WorkBottomBar(segment: WorkSegment, onSelect: (WorkSegment) -> Unit, onHome: (() -> Unit)?, onZuri: () -> Unit) {
+    VerticalBar(
+        items = WorkBar.PLACES.map { VerticalBarItem(it.barKey, WorkBar.label(it), it.barIcon()) },
+        selected = WorkBar.selectedKey(segment).orEmpty(),
+        onSelect = { key -> WorkBar.PLACES.firstOrNull { it.barKey == key }?.let(onSelect) },
+        homeItem = onHome,
+        action = com.craftflowtechnologies.meetingmind.core.ui.SpaceBarAction("Zuri", Icons.Rounded.AutoAwesome, MM.colors.accent, MM.colors.onAccent, onZuri)
+    )
+}
+
 /** A pane's bar icon. */
 private fun WorkSegment.barIcon(): ImageVector = when (this) {
     WorkSegment.PULSE -> Icons.Rounded.Today
-    WorkSegment.TASKS -> Icons.Rounded.Check
+    WorkSegment.TASKS -> Icons.Rounded.Handshake
     WorkSegment.NOTES -> Icons.Rounded.Notes
     WorkSegment.PROJECTS -> Icons.Rounded.FolderOpen
     WorkSegment.DECISIONS -> Icons.Rounded.Flag
@@ -669,16 +715,21 @@ internal fun workMenuSection(
     onCalendar: () -> Unit,
     onCircles: () -> Unit,
     onSettings: () -> Unit,
-    onWhatWork: () -> Unit
+    onWhatWork: () -> Unit,
+    /** The week's calendar pane and the Bytes viewer; both left Today's page and live here. */
+    onThisWeek: (() -> Unit)? = null,
+    onBytes: (() -> Unit)? = null
 ): com.craftflowtechnologies.meetingmind.core.navigation.MenuSection {
     fun row(id: String, label: String, icon: com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon, action: () -> Unit, hint: String? = null) =
         com.craftflowtechnologies.meetingmind.core.navigation.MenuEntry(id, label, icon, com.craftflowtechnologies.meetingmind.core.navigation.MenuTarget.Run(action), hint)
     return com.craftflowtechnologies.meetingmind.core.navigation.MenuSection(
-        "work", "Work", listOf(
+        "work", "Work", listOfNotNull(
             row("work.ask", "Ask about my work", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.AI, onAsk, "Answers from your meetings, with the moment each was said"),
             row("work.inbox", "Inbox", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.INBOX, onInbox, "Voice notes, files and scans to file"),
             row("work.tasks", "Tasks", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.TASKS, onTasks),
             row("work.review", "Weekly review", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.REVIEW, onWeeklyReview),
+            onThisWeek?.let { row("work.week", "This week", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.PLAN, it, "The next seven days of meetings") },
+            onBytes?.let { row("work.bytes", "Bytes", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.PULSE, it, "Short facts from your recorded meetings") },
             row("work.autopilot", "Autopilot", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.PLAN, onAutopilot, "Drafts after each recording · Pro"),
             row("work.calendar", "Calendar", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.PLAN, onCalendar, "Book a meeting in your calendar, with an agenda from a project"),
             row("work.circles", "Team circles", com.craftflowtechnologies.meetingmind.core.navigation.MenuIcon.CIRCLES, onCircles),

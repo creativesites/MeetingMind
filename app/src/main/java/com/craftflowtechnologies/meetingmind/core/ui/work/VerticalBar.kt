@@ -50,11 +50,13 @@ fun VerticalBar(
     selected: String,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
-    homeItem: (() -> Unit)? = null
+    homeItem: (() -> Unit)? = null,
+    /** A filled action between the places (Work's Zuri). Null leaves the bar as places only. */
+    action: com.craftflowtechnologies.meetingmind.core.ui.SpaceBarAction? = null
 ) {
     // Work's places, on the one bar every space shares (core/ui/SpaceBar.kt).
     com.craftflowtechnologies.meetingmind.core.ui.SpaceBar(
         space = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK,
-        items = items, selected = selected, onSelect = onSelect, onHome = homeItem, modifier = modifier
+        items = items, selected = selected, onSelect = onSelect, onHome = homeItem, modifier = modifier, action = action
     )
 }

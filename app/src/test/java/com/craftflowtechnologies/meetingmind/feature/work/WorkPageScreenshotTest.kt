@@ -68,17 +68,14 @@ class WorkPageScreenshotTest {
                 ) {
                     Column(Modifier.fillMaxSize().background(MM.colors.background)) {
                         Box(Modifier.weight(1f)) { content() }
-                        VerticalBar(
-                            items = listOf(
-                                VerticalBarItem("pulse", "Today", Icons.Filled.Warning),
-                                VerticalBarItem("tasks", "Tasks", Icons.Filled.Warning),
-                                VerticalBarItem("notes", "Notes", Icons.Filled.Warning),
-                                VerticalBarItem("projects", "Projects", Icons.Filled.Warning),
-                                VerticalBarItem("decisions", "Decisions", Icons.Filled.Warning)
-                            ),
-                            selected = name.substringBefore('_').let { if (it == "home") "pulse" else "notes" },
-                            onSelect = {},
-                            homeItem = {}
+                        // The screen's own bar: Today, Projects, Zuri, Promises, Notes.
+                        WorkBottomBar(
+                            segment = when (name.substringBefore('_')) {
+                                "today" -> WorkSegment.PULSE
+                                "calendar" -> WorkSegment.CALENDAR
+                                else -> WorkSegment.NOTES
+                            },
+                            onSelect = {}, onHome = {}, onZuri = {}
                         )
                     }
                 }
@@ -112,8 +109,10 @@ class WorkPageScreenshotTest {
 
     private fun task(id: String, title: String, line: String, overdue: Boolean = false) = WorkHomeTask(id, title, line, overdue, {}, {})
 
-    private fun homeModel(now: WorkNow, needs: List<PulseNeed> = emptyList(), tasks: List<WorkHomeTask> = emptyList(), full: Boolean = true) = WorkHomeModel(
+    private fun homeModel(now: WorkNow, needs: List<PulseNeed> = emptyList(), tasks: List<WorkHomeTask> = emptyList(), full: Boolean = true, toReview: Int = 0) = WorkHomeModel(
         now = now,
+        toReviewCount = toReview,
+        firstDay = !full,
         needs = needs,
         needsTotal = needs.size,
         tasks = tasks,
@@ -190,8 +189,22 @@ class WorkPageScreenshotTest {
         )
     )
 
-    @Composable private fun HomeCase(m: WorkHomeModel, recent: Boolean = true, stats: WorkHomeStats = homeStats) =
-        WorkHomePane(m, rememberLazyListState(), hasRecent = recent, stats = stats) { RecentCase() }
+    @Composable private fun HomeCase(m: WorkHomeModel, recent: Boolean = true) =
+        WorkHomePane(m, rememberLazyListState(), hasRecent = recent) { RecentCase() }
+
+    private val twoTasks = listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00"))
+    private val soon = WorkNow.Next(
+        whenLabel = "in 25 min", title = "Acme design review", withLine = "With Priya, Sam +1", blocks = emptyList(), now = LocalTime.of(10, 35),
+        thenLine = "Then: Board prep · 15:00", onRecord = {}, onPrepare = {}, minutesToGo = 25
+    )
+
+    // The brief in its other states: the ring before a meeting, the project in hand between meetings, and after one.
+    @Test fun brief_before_ring_light() = shoot("today_before", false) { HomeCase(homeModel(soon, needs, twoTasks)) }
+    @Test fun brief_before_ring_dark() = shoot("today_before", true) { HomeCase(homeModel(soon, needs, twoTasks)) }
+    @Test fun brief_between_light() = shoot("today_between", false) { HomeCase(homeModel(WorkNow.Free("2 meetings earlier today", {}, {}), needs, twoTasks)) }
+    @Test fun brief_between_dark() = shoot("today_between", true) { HomeCase(homeModel(WorkNow.Free("2 meetings earlier today", {}, {}), needs, twoTasks)) }
+    @Test fun brief_after_light() = shoot("today_after", false) { HomeCase(homeModel(WorkNow.Free("2 meetings earlier today", {}, {}), needs, twoTasks, toReview = 1)) }
+    @Test fun brief_after_dark() = shoot("today_after", true) { HomeCase(homeModel(WorkNow.Free("2 meetings earlier today", {}, {}), needs, twoTasks, toReview = 1)) }
     @Composable private fun NotesCase(q: NotesQuery, s: PagedState<WorkNoteItem>) =
         NotesContent(q, s, now, emptyList(), emptySet(), rememberLazyListState(), NotesActions())
 
@@ -205,8 +218,8 @@ class WorkPageScreenshotTest {
     @Test fun home_full_length_light() = shoot("today_full_length", false) { HomeCase(homeModel(next, needs, listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
     @Test fun home_free_day_light() = shoot("today_free", false) { HomeCase(homeModel(WorkNow.Free("2 meetings earlier today", {}, {}), emptyList(), listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
     @Test fun home_free_day_dark() = shoot("today_free", true) { HomeCase(homeModel(WorkNow.Free("2 meetings earlier today", {}, {}), emptyList(), listOf(task("t1", "Send the revised quote to Acme", "Overdue · Yesterday · Acme kickoff", overdue = true), task("t2", "SSO change-request estimate", "Due 15:00")))) }
-    @Test fun home_first_day_light() = shoot("today_empty", false) { HomeCase(homeModel(WorkNow.Free(null, {}, {}), full = false), recent = false, stats = WorkHomeStats()) }
-    @Test fun home_first_day_dark() = shoot("today_empty", true) { HomeCase(homeModel(WorkNow.Free(null, {}, {}), full = false), recent = false, stats = WorkHomeStats()) }
+    @Test fun home_first_day_light() = shoot("today_empty", false) { HomeCase(homeModel(WorkNow.Free(null, {}, {}), full = false), recent = false) }
+    @Test fun home_first_day_dark() = shoot("today_empty", true) { HomeCase(homeModel(WorkNow.Free(null, {}, {}), full = false), recent = false) }
     @Test fun calendar_tab_light() = shoot("calendar_tab", false) {
         WorkCalendarPane(
             listOf(AgendaDay(LocalDate.of(2025, 10, 9), listOf(CalendarEvent(1, now + hour, now + 2 * hour, "Acme design review", "Room 4", false, "Work", null)))),

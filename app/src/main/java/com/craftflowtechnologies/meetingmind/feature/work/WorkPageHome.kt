@@ -13,8 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -26,26 +24,19 @@ import com.craftflowtechnologies.meetingmind.feature.work.alive.aliveRise
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import java.time.DayOfWeek
 import java.time.Instant
-import com.craftflowtechnologies.meetingmind.core.work.stats.WorkByte
-import com.craftflowtechnologies.meetingmind.feature.work.home.BookMeetingLink
-import com.craftflowtechnologies.meetingmind.feature.work.home.DropItInBar
-import com.craftflowtechnologies.meetingmind.feature.work.home.WorkBytesSection
-import com.craftflowtechnologies.meetingmind.feature.work.home.WorkByteViewer
-import com.craftflowtechnologies.meetingmind.feature.work.home.WorkHomeStats
-import com.craftflowtechnologies.meetingmind.feature.work.home.WorkSkylineHeader
-import com.craftflowtechnologies.meetingmind.feature.work.home.WorkStatChips
-import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 import java.time.LocalTime
 import java.time.ZoneId
 
 /**
- * The Work page's Today pane, drawn as the skyline home. Top to bottom:
- *  1. The sky: the day's meetings as towers, the top row (search, Inbox, menus), a greeting and Zuri's line.
- *  2. The moment card, chosen from real state: Up next, Live, to check after meetings, Friday afternoon, or the start.
- *  3. Promises: what you owe, and what is owed to you, each row with its tick, and Nudge for the late ones.
- *  4. Needs you: the ranked needs as cards that can be swiped away for this session. The verb still does the action.
- *  5. The Inbox tray, when anything waits to be filed.
- *  6. Projects, People, Recent recordings, and the Ask card.
+ * The Work page's Today pane. It is one object, the brief (see [WorkBrief]), and little else:
+ *  1. The sky: the day's meetings as towers, the top row (search, Inbox, menus), a greeting, and Zuri saying the
+ *     brief's one sentence. Tapping her opens the conversation.
+ *  2. The folder: what matters now (before a meeting, between meetings, after one, a first day), up to three
+ *     numbered lines, and one button.
+ *  3. The field: paste, ask or tell Zuri.
+ *  4. Needs you: the ranked needs as cards that can be swiped away for this session.
+ *  5. The week's review on a Friday afternoon, and the recent recordings.
+ * Promises, projects and people have their own places in the bar; Bytes and the week are in the menu.
  * An empty part draws nothing. MM tokens only.
  */
 internal class WorkHomeModel(
@@ -84,7 +75,11 @@ internal class WorkHomeModel(
     /** Nothing yet at all: no meetings, recordings, tasks or projects. */
     val firstDay: Boolean = false,
     /** The date for the top row, e.g. "Thu 3 Dec". */
-    val dateLabel: String = ""
+    val dateLabel: String = "",
+    /** Opens Zuri across Work. */
+    val onZuri: () -> Unit = {},
+    /** Opens "Hand it to Zuri" with the clipboard, read against the project given (or none). */
+    val onPaste: (projectId: String?) -> Unit = {}
 )
 
 /** The Now card: the next meeting today, or nothing left on the calendar. */
@@ -127,9 +122,6 @@ internal class WorkHomeTask(
 /** A project or a person on the home: a name, one line, and where it opens. */
 internal class WorkHomeLink(val id: String, val name: String, val line: String?, val onOpen: () -> Unit)
 
-/** Which card the Today page's moment shows. */
-internal enum class HomeMoment { LIVE, UP_NEXT, REVIEW, FRIDAY, START, FREE }
-
 /** The two sides of Promises. */
 internal enum class PromiseSide { YOU_OWE, OWED_TO_YOU }
 
@@ -166,19 +158,6 @@ internal object WorkHomeRules {
         else -> "$meetingsEnded meetings earlier today"
     }
 
-    /**
-     * The moment the Today card shows, from real state, in this order: a meeting live now; the next meeting; meetings
-     * with recordings to check; Friday afternoon; a first day with nothing in it; otherwise a free day.
-     */
-    fun momentOf(now: WorkNow, toReviewCount: Int, fridayAfternoon: Boolean, firstDay: Boolean): HomeMoment = when {
-        now is WorkNow.Next && now.live -> HomeMoment.LIVE
-        now is WorkNow.Next -> HomeMoment.UP_NEXT
-        toReviewCount > 0 -> HomeMoment.REVIEW
-        fridayAfternoon -> HomeMoment.FRIDAY
-        firstDay -> HomeMoment.START
-        else -> HomeMoment.FREE
-    }
-
     /** Friday from noon on, in the zone given. */
     fun isFridayAfternoon(nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean {
         val t = Instant.ofEpochMilli(nowMs).atZone(zone)
@@ -193,30 +172,11 @@ internal object WorkHomeRules {
         else -> "Good evening."
     }
 
-    /** Zuri's line for the moment. It names only what the data holds. */
-    fun zuriLine(moment: HomeMoment, now: WorkNow, toReviewCount: Int): String = when (moment) {
-        HomeMoment.LIVE -> (now as? WorkNow.Next)?.let { "${it.title} has started. Shall I take notes as we go?" } ?: ""
-        HomeMoment.UP_NEXT -> (now as? WorkNow.Next)?.let { "Next up is ${it.title}, ${it.whenLabel.lowercase()}." } ?: ""
-        HomeMoment.REVIEW -> if (toReviewCount == 1) "One meeting is ready to check. Wrap it up when you have a minute."
-            else "$toReviewCount meetings are ready to check. Wrap them up when you have a minute."
-        HomeMoment.FRIDAY -> "Your week is ready to review."
-        HomeMoment.START -> "Record one conversation and this city starts to build."
-        HomeMoment.FREE -> (now as? WorkNow.Free)?.doneLine?.let { "$it. Nothing else is on the calendar." } ?: "Nothing else is on the calendar today."
-    }
-
     /** A tower's time as "9:30–10:15", for the tooltip. */
     fun towerTime(startMin: Int, endMin: Int): String = "${clock(startMin)}–${clock(endMin)}"
 
     private fun clock(m: Int): String = "%d:%02d".format(m / 60, m % 60)
 }
-
-/** What the home's skyline, Bytes, meeting card and drop bar do. The screen supplies them; the defaults do nothing. */
-internal class WorkHomeActions(
-    val onOpenTower: (String) -> Unit = {},
-    val onByte: (WorkByte) -> Unit = {},
-    val onBookMeeting: () -> Unit = {},
-    val onDropItIn: () -> Unit = {}
-)
 
 @Composable
 internal fun WorkHomePane(
@@ -227,21 +187,15 @@ internal fun WorkHomePane(
     hasRecent: Boolean = false,
     /** The top row drawn on the sky: search, Inbox and the menus. */
     topBar: @Composable () -> Unit = {},
-    /** The project skyline, streak, momentum and Bytes. Empty until the home's figures load. */
-    stats: WorkHomeStats = WorkHomeStats(),
-    actions: WorkHomeActions = WorkHomeActions(),
     /** The Recent section, drawn by the shared card. */
     recent: @Composable () -> Unit = {}
 ) {
-    val moment = WorkHomeRules.momentOf(model.now, model.toReviewCount, model.fridayAfternoon, model.firstDay)
+    val brief = WorkBriefRules.build(model)
     // Needs swiped away stay away for this session only; nothing is saved.
     var dismissed by remember { mutableStateOf(emptySet<String>()) }
-    var side by remember { mutableStateOf(PromiseSide.YOU_OWE) }
     val needs = model.needs.filter { it.key != WorkHomeRules.INBOX_NEED_KEY && it.key !in dismissed }
-    // Bytes stand in for the Needs-you list; "See all" brings the list back. With no Bytes it shows as before.
-    var needsOpen by rememberSaveable { mutableStateOf(false) }
-    var viewing by rememberSaveable { mutableIntStateOf(-1) }
-    val showNeeds = needs.isNotEmpty() && (stats.bytes.isEmpty() || needsOpen)
+    val next = (model.now as? WorkNow.Next)?.takeIf { brief.state == BriefState.LIVE || brief.state == BriefState.BEFORE }
+    val inHandId = model.projects.firstOrNull()?.id?.takeIf { brief.state == BriefState.BETWEEN }
     val gutter = Modifier.fillMaxWidth().padding(horizontal = MM.space.l)
 
     LazyColumn(
@@ -253,74 +207,29 @@ internal fun WorkHomePane(
             AliveTodaySky(
                 towers = model.towers, nowMin = model.nowMin,
                 greeting = WorkHomeRules.greeting(model.nowMin, model.firstDay),
-                zuriLine = WorkHomeRules.zuriLine(moment, model.now, model.toReviewCount),
-                topBar = topBar
+                zuriLine = brief.sentence,
+                topBar = topBar,
+                onZuri = model.onZuri
             )
         }
-        item(key = "moment") {
+        item(key = "brief") {
             Column(gutter.aliveRise(0)) {
-                AliveTodayMoment(
-                    moment = moment, now = model.now,
-                    toReviewCount = model.toReviewCount, onReview = model.onReview,
-                    week = model.week,
-                    onWeeklyReview = model.onWeeklyReview
-                )
-                BookMeetingLink(actions.onBookMeeting, Modifier.padding(top = MM.space.xs))
+                WorkBriefCard(brief, withLine = next?.withLine, thenLine = next?.thenLine, onMore = model.onAllTasks)
             }
         }
-        item(key = "promises") {
-            Column(gutter.aliveRise(1)) {
-                PromisesCard(
-                    side = side, onSide = { side = it },
-                    owe = model.tasks, oweTotal = model.tasksTotal, onAllTasks = model.onAllTasks,
-                    owed = model.owed, owedTotal = model.owedTotal, waitingLine = model.waitingLine, onWaiting = model.onWaiting
-                )
-            }
+        item(key = "field") {
+            Column(gutter.aliveRise(1)) { ZuriField(onAsk = model.onZuri, onPaste = { model.onPaste(inHandId) }) }
         }
-        if (stats.bytes.isNotEmpty()) item(key = "bytes") {
-            Column(gutter.aliveRise(1)) {
-                WorkBytesSection(
-                    stats.bytes, onOpen = { viewing = it },
-                    actionLabel = if (needsOpen) "Hide" else "See all",
-                    onAction = { needsOpen = !needsOpen }
-                )
-            }
-        }
-        if (showNeeds) item(key = "needs") {
+        if (needs.isNotEmpty()) item(key = "needs") {
             Column(gutter.aliveRise(2)) {
                 NeedsSection(needs = needs, total = model.needsTotal, onDismiss = { key -> dismissed = dismissed + key })
             }
         }
-        if (stats.towers.isNotEmpty()) item(key = "skyline") {
-            Column(gutter.aliveRise(1)) { WorkSkylineHeader(stats.towers, actions.onOpenTower) }
-        }
-        if (stats.loaded) item(key = "chips") {
-            Column(gutter.aliveRise(1)) { WorkStatChips(stats.streak, stats.momentum) }
-        }
-        if (model.inboxCount > 0) item(key = "inbox") {
-            Column(gutter.aliveRise(3)) { InboxTray(count = model.inboxCount, onOpen = model.onInbox) }
-        }
-        if (model.projects.isNotEmpty()) item(key = "projects") {
-            ProjectsStrip(title = model.projectsTitle, projects = model.projects, onAll = model.onAllProjects)
-        }
-        if (model.people.isNotEmpty()) item(key = "people") {
-            PeopleStrip(title = model.peopleTitle, people = model.people, onAll = model.onAllPeople)
+        if (model.fridayAfternoon) item(key = "friday") {
+            Column(gutter.aliveRise(3)) { FridayLine(model.week, model.onWeeklyReview) }
         }
         if (hasRecent) item(key = "recent") {
             Column(gutter.aliveRise(4)) { recent() }
         }
-        item(key = "drop") {
-            Column(gutter.aliveRise(5)) { DropItInBar(actions.onDropItIn) }
-        }
-        item(key = "ask") {
-            Column(gutter.aliveRise(5)) { AskCard(onAsk = model.onAsk) }
-        }
-    }
-    if (viewing >= 0 && stats.bytes.isNotEmpty()) {
-        WorkByteViewer(
-            bytes = stats.bytes, startIndex = viewing,
-            onAction = { byte -> viewing = -1; actions.onByte(byte) },
-            onClose = { viewing = -1 }
-        )
     }
 }

@@ -1,6 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.work
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,7 +73,9 @@ internal fun AliveTodaySky(
     greeting: String,
     zuriLine: String,
     topBar: @Composable () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Tapping Zuri or her line opens the conversation. Null leaves them as they are. */
+    onZuri: (() -> Unit)? = null
 ) {
     val sky = remember(nowMin) { TimeOfDaySky.at(nowMin / 60, nowMin % 60) }
     val night = sky.phase == SkyPhase.NIGHT || sky.phase == SkyPhase.DUSK
@@ -103,7 +106,9 @@ internal fun AliveTodaySky(
             Spacer(Modifier.height(MM.space.m))
             Text(greeting, style = MM.type.title.copy(shadow = textShadow), color = ink)
             Row(
-                Modifier.fillMaxWidth().padding(top = MM.space.m),
+                Modifier.fillMaxWidth().padding(top = MM.space.m)
+                    .then(if (onZuri != null) Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Ask Zuri", onClick = onZuri) else Modifier)
+                    .testTag("work_home_zuri_line"),
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(MM.space.s)
             ) {
