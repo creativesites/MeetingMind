@@ -198,6 +198,8 @@ fun ContextScreen(
     onOpenPaywall: () -> Unit = {},
     /** Make a page for this project (S8). */
     onMakePage: (projectId: String) -> Unit = {},
+    /** Opens the paste screen, read against this project. */
+    onPaste: (projectId: String) -> Unit = {},
     /** Opens one saved page of this project (S8). */
     onOpenPage: (projectId: String, pageId: String) -> Unit = { _, _ -> }
 ) {
@@ -234,6 +236,7 @@ fun ContextScreen(
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var detailsOpen by remember { mutableStateOf(false) }
+    var dialOpen by remember { mutableStateOf(false) }
     var orgOpen by remember { mutableStateOf(false) }
     var contactOpen by remember { mutableStateOf(false) }
     var merging by remember { mutableStateOf(false) }
@@ -326,6 +329,7 @@ fun ContextScreen(
                                 DropdownMenuItem(text = { Text("Mark $s") }, onClick = { menu = false; project?.let { viewModel.updateProject(it, status = s) } })
                             }
                             DropdownMenuItem(text = { Text("Project details") }, onClick = { menu = false; detailsOpen = true })
+                            DropdownMenuItem(text = { Text("How much Zuri does") }, onClick = { menu = false; dialOpen = true })
                             DropdownMenuItem(text = { Text("Book a meeting") }, onClick = { menu = false; onOpenScheduler(id) })
                         }
                         ContextType.PERSON -> {
@@ -450,6 +454,8 @@ fun ContextScreen(
                 AliveChipRow(Modifier.padding(top = 14.dp)) {
                     // A project's Ask opens Zuri in that project's scope; other pages keep the scoped Ask.
                     AliveChip("Ask", onClick = { if (type == ContextType.PROJECT) zuriOpen = true else overlay = ContextOverlay.ASK }, tone = AliveChipTone.ACCENT)
+                    // Hand Zuri anything: output from another tool, an email, notes. Read against this project.
+                    if (type == ContextType.PROJECT) AliveChip("Paste", onClick = { onPaste(id) })
                     AliveChip(if (confidential) "Brief (on this phone)" else "Brief", onClick = { onOpenBrief(briefTarget(type, id)) })
                     AliveChip("Prepare next", onClick = { overlay = ContextOverlay.PREPARE })
                     if (type == ContextType.PROJECT) AliveChip(
@@ -516,6 +522,7 @@ fun ContextScreen(
                         if (type == ContextType.PROJECT) {
                             projectOverviewHeaderItems(id, page, viewModel, fullAccess = paidTidy, onOpenPaywall = onOpenPaywall)
                             projectPagesItems(id, viewModel, onMakePage = { onMakePage(id) }, onOpenPage = { pageId -> onOpenPage(id, pageId) })
+                            zuriDidItems(id, changeKey = page.items.size to page.tasks.size)
                         }
                         aliveProjectOverview(page, actions)
                     }
@@ -597,6 +604,19 @@ fun ContextScreen(
         renaming = false
         project?.let { viewModel.updateProject(it, name = new) }
         person?.let { viewModel.rename(it, new) }
+    }
+    if (dialOpen && type == ContextType.PROJECT) project?.let { p ->
+        val appContext = LocalContext.current
+        ZuriDialDialog(
+            current = com.craftflowtechnologies.meetingmind.core.work.ZuriDials.of(p.propertiesJson),
+            mayHandle = remember { ZuriDialGate.mayHandle(appContext) },
+            locked = p.confidential,
+            onDismiss = { dialOpen = false },
+            onOpenPaywall = { dialOpen = false; onOpenPaywall() }
+        ) { picked ->
+            dialOpen = false
+            viewModel.updateProject(p, dial = picked)
+        }
     }
     if (detailsOpen && type == ContextType.PROJECT) ProjectDetailsDialog(st?.projectProps.orEmpty(), onDismiss = { detailsOpen = false }) { status, start, end, props ->
         detailsOpen = false

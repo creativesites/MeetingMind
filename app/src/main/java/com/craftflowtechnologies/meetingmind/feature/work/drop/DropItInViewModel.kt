@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.work.drop
 
+import com.craftflowtechnologies.meetingmind.core.work.ZuriDial
+import com.craftflowtechnologies.meetingmind.core.work.ZuriDials
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
@@ -8,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.craftflowtechnologies.meetingmind.ai.llm.LanguageModel
 import com.craftflowtechnologies.meetingmind.ai.modelmanagement.LocalModelStorage
 import com.craftflowtechnologies.meetingmind.ai.work.DropAllowance
+import com.craftflowtechnologies.meetingmind.ai.work.DropContexts
 import com.craftflowtechnologies.meetingmind.ai.work.DropProject
 import com.craftflowtechnologies.meetingmind.ai.work.DropSplitter
 import com.craftflowtechnologies.meetingmind.ai.work.DropTallyStore
@@ -57,7 +60,19 @@ data class DropItInState(
     val skipped: List<SkippedChange> = emptyList(),
     val undone: Int = 0,
     /** Cloud drops left this month for a Free plan; null when unlimited. */
-    val freeLeft: Int? = null
+    val freeLeft: Int? = null,
+    /** The project the paste is read against, when the screen was opened from one. Never a confidential project. */
+    val inHand: DropProject? = null,
+    /** Zuri's one sentence on what the paste was. */
+    val summary: String? = null,
+    /** The one thing Zuri could not place. */
+    val question: String? = null,
+    /** How many of the project's pages were brought up to date, or made, after filing. */
+    val pagesUpdated: Int = 0,
+    /** The dial in force for the project in hand. Propose when there is no project. */
+    val dial: ZuriDial = ZuriDial.PROPOSE,
+    /** How many new things Zuri filed at once under "Handle safe things", before any tap. */
+    val filedAtOnce: Int = 0
 )
 
 /** Plain labels for one piece. Kept pure so the review rows are tested without the screen. */
@@ -66,6 +81,15 @@ object DropRows {
         is Change.CreateNote -> "NOTE"
         is Change.CreateTask -> listOfNotNull("TASK", c.ownerName?.trim()?.takeIf { it.isNotEmpty() }?.uppercase()).joinToString(" · ")
         is Change.CreateItem -> c.kind.name.replace('_', ' ')
+        is Change.AppendToNote -> "ADD TO A NOTE"
+        is Change.SetItemStatus -> when (c.status.name) {
+            "ANSWERED" -> "QUESTION ANSWERED"
+            "SUPERSEDED" -> "DECISION REPLACED"
+            "REVERSED" -> "DECISION REVERSED"
+            else -> "NOW ${c.status.name}"
+        }
+        is Change.UpdateTask -> "TASK CHANGED"
+        is Change.CloseTasks -> if (c.taskIds.size == 1) "TASK DONE" else "${c.taskIds.size} TASKS DONE"
         else -> "CHANGE"
     }
 
@@ -74,6 +98,19 @@ object DropRows {
         is Change.CreateTask -> c.title
         is Change.CreateItem -> c.text
         else -> c.label
+    }
+
+    /** True for a piece that changes something already in the project, not a new piece. */
+    fun isUpdate(c: Change): Boolean = c !is Change.CreateNote && c !is Change.CreateTask && c !is Change.CreateItem
+
+    /** What the review says under a count: "3 new, 2 updates". */
+    fun countLine(pieces: List<Change>): String {
+        val updates = pieces.count(::isUpdate)
+        val fresh = pieces.size - updates
+        return listOfNotNull(
+            fresh.takeIf { it > 0 }?.let { "$it new" },
+            updates.takeIf { it > 0 }?.let { "$it ${if (it == 1) "update" else "updates"} to what is there" }
+        ).joinToString(", ")
     }
 
     fun projectOf(c: Change): String? = when (c) {
@@ -112,7 +149,13 @@ class DropItInDeps(
     val unlimited: () -> Boolean,
     val tally: DropTallyStore,
     val clock: () -> Long = System::currentTimeMillis,
-    val zone: ZoneId = ZoneId.systemDefault()
+    val zone: ZoneId = ZoneId.systemDefault(),
+    /** Why the cloud model is not the one reading, in words for the screen. Null when it is, or when unknown. */
+    val whyNoCloud: suspend () -> String? = { null },
+    /** Brings the pages of these projects up to date after a paste is filed, making a first one when it helps. Returns how many. */
+    val pages: suspend (projectIds: Set<String>) -> Int = { 0 },
+    /** Whether the plan allows "Handle safe things". */
+    val mayHandle: () -> Boolean = { false }
 ) {
     companion object {
         fun forApp(app: Application): DropItInDeps {
@@ -127,7 +170,18 @@ class DropItInDeps(
                 notes = NoteRepository(app, db),
                 splitter = DropSplitter(validator),
                 validator = validator,
-                models = { workModels.forPack(sensitive = false) },
+                // Cloud first: a paste is read by the cloud model or not at all. The phone's model is
+                // not asked to read a long paste; the plain split is used and the screen says why.
+                models = { workModels.route(sensitive = false).takeIf { it.cloud }?.model },
+                whyNoCloud = {
+                    val route = workModels.route(sensitive = false)
+                    when {
+                        route.cloud -> null
+                        route.why == com.craftflowtechnologies.meetingmind.ai.assistant.ZuriRules.PhoneWhy.OFFLINE_CHOSEN -> DropItInViewModel.OFFLINE_CHOSEN
+                        else -> DropItInViewModel.CLOUD_NOT_READY
+                    }
+                },
+                pages = { ids -> com.craftflowtechnologies.meetingmind.feature.work.pages.PageServices.afterPaste(app, ids) },
                 unlimited = {
                     DropAllowance.unlimited(
                         canDeepSynthesis = FeatureGate.can(Capability.DEEP_SYNTHESIS),
@@ -135,6 +189,7 @@ class DropItInDeps(
                     )
                 },
                 tally = PrefsDropTallyStore(app),
+                mayHandle = { com.craftflowtechnologies.meetingmind.feature.work.ZuriDialGate.mayHandle(app) },
             )
         }
     }
@@ -176,7 +231,8 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
     val state: StateFlow<DropItInState> = _state.asStateFlow()
 
     private val applier = ChangeApplier(deps.database, deps.notes, deps.clock)
-    private var applied: AppliedChangeSet? = null
+    /** Every batch this screen wrote, oldest first. Undo puts all of them back. */
+    private val appliedSets = mutableListOf<AppliedChangeSet>()
 
     init {
         DropItInHandoff.takeText()?.let { text -> _state.update { it.copy(text = text) } }
@@ -194,6 +250,31 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
 
     fun setText(text: String) = _state.update { it.copy(text = text) }
 
+    /**
+     * Reads the paste against one project: what is already in it is shown to Zuri, so she adds to
+     * it instead of filing duplicates. A project the person locked is never read against.
+     */
+    fun readAgainst(projectId: String?) {
+        if (projectId == null) return
+        viewModelScope.launch { readAgainstNow(projectId) }
+    }
+
+    suspend fun readAgainstNow(projectId: String) {
+        val (safe, confidential) = projectsNow()
+        val project = safe.firstOrNull { it.id == projectId }
+        val stored = if (project == null) ZuriDials.DEFAULT else withContext(Dispatchers.IO) {
+            ZuriDials.of(deps.database.workDao().observeProjects().first().firstOrNull { it.id == projectId }?.propertiesJson)
+        }
+        _state.update {
+            it.copy(
+                inHand = project,
+                dial = ZuriDials.inForce(stored, mayHandle = deps.mayHandle(), locked = project == null),
+                projects = safe,
+                notice = if (projectId in confidential) LOCKED_PROJECT else it.notice
+            )
+        }
+    }
+
     fun split() {
         viewModelScope.launch { splitNow() }
     }
@@ -210,21 +291,47 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
         val stored = deps.tally.read()
         val allowed = DropAllowance.mayUseCloud(unlimited, stored, month)
         val model = if (allowed) deps.models() else null
-        val result = deps.splitter.split(text, safe, confidential, model)
+        val inHand = _state.value.inHand?.takeIf { p -> safe.any { it.id == p.id } }
+        val context = if (model != null && inHand != null) DropContexts.forProject(deps.database, inHand, deps.zone) else null
+        val result = deps.splitter.split(text, safe, confidential, model, context, noModelNotice = if (allowed && model == null) deps.whyNoCloud() else null)
         if (result.usedModel && !unlimited) deps.tally.write(DropAllowance.spend(stored, month, unlimited))
         val notice = when {
             !allowed && !unlimited -> ALLOWANCE_USED
             else -> result.notice
         }
+        // Handle safe things: what only adds to the project in hand is filed now, with Undo.
+        // Only Zuri's own reading counts; the plain split by headings is never filed unasked.
+        val atOnce = if (result.usedModel && inHand != null) {
+            ZuriDials.fileAtOnce(_state.value.dial, result.set.changes).filter { DropRows.projectOf(it) == inHand.id }
+        } else emptyList()
+        var filedAtOnce = 0
+        var pagesAtOnce = 0
+        if (atOnce.isNotEmpty()) {
+            val validated = deps.validator.validate(ChangeSet("drop_${UUID.randomUUID()}", "Dropped text", atOnce, deps.clock()))
+            val done = applier.apply(validated.kept)
+            if (done.applied.isNotEmpty()) {
+                appliedSets += done
+                com.craftflowtechnologies.meetingmind.core.agent.ZuriUndo.remember(done)
+                filedAtOnce = done.applied.size
+                pagesAtOnce = runCatching { deps.pages(setOf(inHand!!.id)) }.getOrDefault(0)
+            }
+        }
+        val handled = if (filedAtOnce > 0) atOnce.map { it.id }.toSet() else emptySet()
+        val waiting = result.set.changes.filter { it.id !in handled }
+        val nothingLeft = filedAtOnce > 0 && waiting.isEmpty() && result.question == null
         _state.update {
             it.copy(
-                step = DropStep.REVIEW,
-                pieces = result.set.changes,
-                selected = result.set.changes.map { c -> c.id }.toSet(),
+                step = if (nothingLeft) DropStep.DONE else DropStep.REVIEW,
+                pieces = waiting,
+                selected = waiting.map { c -> c.id }.toSet(),
+                filedAtOnce = filedAtOnce,
+                pagesUpdated = pagesAtOnce,
                 dropped = result.dropped,
                 projects = safe,
                 notice = notice,
-                filed = 0,
+                summary = result.summary,
+                question = result.question,
+                filed = if (nothingLeft) filedAtOnce else 0,
                 skipped = emptyList(),
                 undone = 0,
                 freeLeft = if (unlimited) null else DropAllowance.remaining(deps.tally.read(), month)
@@ -262,9 +369,17 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
         if (chosen.isEmpty()) return 0
         val validated = deps.validator.validate(ChangeSet("drop_${UUID.randomUUID()}", "Dropped text", chosen, deps.clock()))
         val result = applier.apply(validated.kept)
-        applied = result
+        appliedSets += result
+        com.craftflowtechnologies.meetingmind.core.agent.ZuriUndo.remember(result)
         val skipped = validated.dropped.map { SkippedChange(it.change, it.reason) } + result.skipped
-        _state.update { it.copy(step = DropStep.DONE, filed = result.applied.size, skipped = skipped) }
+        _state.update { it.copy(step = DropStep.DONE, filed = result.applied.size + s.filedAtOnce, skipped = skipped) }
+        // The project's pages are one more place the paste lands: bring them up to date now.
+        val touched = (chosen.mapNotNull { DropRows.projectOf(it) } + listOfNotNull(s.inHand?.id.takeIf { chosen.any(DropRows::isUpdate) })).toSet()
+        // Under Watch nothing changes without a tap, and that includes the pages.
+        if (s.dial != ZuriDial.WATCH && result.applied.isNotEmpty() && touched.isNotEmpty()) {
+            val pages = runCatching { deps.pages(touched) }.getOrDefault(0)
+            if (pages > 0) _state.update { it.copy(pagesUpdated = maxOf(pages, it.pagesUpdated)) }
+        }
         return result.applied.size
     }
 
@@ -274,14 +389,15 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
 
     /** Puts back everything the last File wrote. Returns the number of steps undone. */
     suspend fun undoNow(): Int {
-        val last = applied ?: return 0
-        val count = last.undoAll()
+        if (appliedSets.isEmpty()) return 0
+        val count = appliedSets.asReversed().sumOf { it.undoAll() }
+        appliedSets.clear()
         _state.update { it.copy(step = DropStep.UNDONE, undone = count) }
         return count
     }
 
     /** Back to the paste box, keeping the text. */
-    fun backToPaste() = _state.update { it.copy(step = DropStep.IDLE, pieces = emptyList(), selected = emptySet(), dropped = emptyList(), notice = null) }
+    fun backToPaste() = _state.update { it.copy(step = DropStep.IDLE, pieces = emptyList(), selected = emptySet(), dropped = emptyList(), notice = null, filedAtOnce = 0) }
 
     /** Live projects, and the ids of the confidential ones (which never leave the phone). */
     private suspend fun projectsNow(): Pair<List<DropProject>, Set<String>> = withContext(Dispatchers.IO) {
@@ -294,6 +410,11 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
         runCatching { JSONObject(propertiesJson ?: "{}").optBoolean("confidential") }.getOrDefault(false)
 
     companion object {
-        const val ALLOWANCE_USED = "This month's ${DropAllowance.FREE_PER_MONTH} smart drops are used. This is split by headings and bullets. See plans for unlimited drops."
+        const val ALLOWANCE_USED = "This month's ${DropAllowance.FREE_PER_MONTH} pastes are used, so this is split by headings and bullets. See plans for unlimited pastes."
+        const val OFFLINE_CHOSEN = "You are in on-device mode, so this is split by headings and bullets. Turn on Internet mode in Settings → AI Engine and Zuri will read it properly."
+        const val CLOUD_NOT_READY = "Zuri could not reach the cloud, so this is split by headings and bullets. Nothing was lost. Try again when you are online."
+        const val HANDLED = "This project is set to Handle safe things, so Zuri filed the new things at once. Undo puts them all back."
+        const val HANDLED_REST = "The rest changes what is already there, so it waits for you."
+        const val LOCKED_PROJECT = "You locked this project, so Zuri does not read pastes against it. Unlock it on the project page, or file the pieces yourself."
     }
 }

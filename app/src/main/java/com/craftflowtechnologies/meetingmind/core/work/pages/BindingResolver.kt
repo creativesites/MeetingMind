@@ -70,6 +70,11 @@ class BindingResolver(
         ctx.stats.owners.mapNotNull { it.ownerId }.distinct().forEach { id ->
             ctx.snapshot.personNames[id]?.let { out += EvidenceItem("person:$id", it) }
         }
+        // The project's latest notes, with how each starts, so the words can be about what is in them.
+        database.workDao().noteIdsInProject(projectId).mapNotNull { database.noteDao().getById(it) }
+            .filter { !it.isPrivate && it.deletedAt == null && it.plainText.isNotBlank() }
+            .sortedByDescending { it.updatedAt }.take(MAX_NOTE_EVIDENCE)
+            .forEach { n -> out += EvidenceItem("note:${n.id}", "Note \"${n.title.ifBlank { "Untitled" }}\": ${n.plainText.replace('\n', ' ').trim().take(NOTE_EXCERPT)}") }
         return out
     }
 
@@ -213,6 +218,8 @@ class BindingResolver(
 
     companion object {
         const val MAX_EVIDENCE = 60
+        const val MAX_NOTE_EVIDENCE = 8
+        const val NOTE_EXCERPT = 280
         const val MAX_TIMELINE = 20
         const val LAST_WINDOW_MS = 28L * 24 * 60 * 60 * 1000
         private val DAY_FMT = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())

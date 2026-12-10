@@ -80,7 +80,8 @@ fun ProjectPageScreen(
     var stored by remember(pageId) { mutableStateOf<ProjectPage?>(null) }
     var loaded by remember(pageId) { mutableStateOf(false) }
     var draft by remember(pageId) { mutableStateOf<List<PageComponent>?>(null) }
-    var message by remember(pageId) { mutableStateOf<String?>(null) }
+    // A page that came out as the standard layout says why, once, when it opens.
+    var message by remember(pageId) { mutableStateOf<String?>(PageComposeNotes.take(pageId)) }
     var busy by remember(pageId) { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var addMenu by remember { mutableStateOf(false) }
@@ -138,7 +139,7 @@ fun ProjectPageScreen(
                                 scope.launch {
                                     val after = services.composer.refreshWords(page, fullAccess)
                                     busy = false
-                                    if (after == page) message = "The words need Internet mode. The numbers are already live."
+                                    if (after == page) message = "Zuri could not reach the cloud, so the words are as they were. The numbers are already live."
                                     else {
                                         stored = services.repository.save(after)
                                         message = "Words refreshed. Numbers were not changed."

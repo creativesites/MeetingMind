@@ -25,7 +25,13 @@ import org.json.JSONObject
 import java.util.UUID
 
 /** A composed page and how it was made. [dropped] counts the model's parts the rules removed. */
-data class ComposedPage(val page: ProjectPage, val usedCloud: Boolean, val dropped: Int)
+data class ComposedPage(
+    val page: ProjectPage,
+    val usedCloud: Boolean,
+    val dropped: Int,
+    /** When Zuri did not compose this page: the plain reason, for the screen. Never left unsaid. */
+    val why: String? = null
+)
 
 /**
  * Makes a project page for an audience. The model only chooses parts, orders them and writes the
@@ -48,21 +54,31 @@ class PageComposer(
         val evidence = resolver.evidence(projectId, clock())
         val known = evidence.map { it.citation }.toSet()
         val fallback = fallbackComponents(projectId, audience)
-        if (!TidyPolicy.cloudAllowed(fullAccess, project.confidential)) {
-            return ComposedPage(page(projectId, project.name, audience, fallback), usedCloud = false, dropped = 0)
+        fun standard(why: String, dropped: Int = 0) =
+            ComposedPage(page(projectId, project.name, audience, fallback), usedCloud = false, dropped = dropped, why = "$STANDARD_LAYOUT $why")
+        if (project.confidential) return standard("You locked this project, so Zuri did not read it to write the page.")
+        if (!fullAccess) return standard("Your plan's composed page for this project is used.")
+        // Cloud first: the cloud model composes the page, or the standard layout is used and says why.
+        val route = models?.route(sensitive = false)
+        if (route == null || !route.cloud || route.model == null) {
+            return standard(
+                if (route?.why == com.craftflowtechnologies.meetingmind.ai.assistant.ZuriRules.PhoneWhy.OFFLINE_CHOSEN) {
+                    "You are in on-device mode. Turn on Internet mode in Settings → AI Engine and make the page again."
+                } else {
+                    "Zuri could not reach the cloud. Make the page again when you are online."
+                }
+            )
         }
-        val model = models?.forPack(sensitive = false)
-            ?: return ComposedPage(page(projectId, project.name, audience, fallback), usedCloud = false, dropped = 0)
+        val model: LanguageModel = route.model
         val raw = try {
-            (model.generate(PageComposerPrompt.compose(project.name, audience, evidence), maxOutputTokens = 1400) as? AiResult.Success)?.value
+            (model.generate(PageComposerPrompt.compose(project.name, audience, evidence), maxOutputTokens = 2000) as? AiResult.Success)?.value
         } finally {
             runCatching { onModelFinished() }
-        }
-        val root = raw?.let(::jsonObjectIn)
-        if (root == null) return ComposedPage(page(projectId, project.name, audience, fallback), usedCloud = false, dropped = 0)
+        } ?: return standard("Zuri did not answer. Make the page again in a moment.")
+        val root = jsonObjectIn(raw) ?: return standard("Zuri's reply could not be read. Make the page again in a moment.")
         val parsed = PageSpecParser.parse(root, newId)
         val kept = PageRules.check(parsed.components, known)
-        if (kept.isEmpty()) return ComposedPage(page(projectId, project.name, audience, fallback), usedCloud = false, dropped = parsed.dropped)
+        if (kept.isEmpty()) return standard("None of the parts Zuri chose passed the checks.", dropped = parsed.dropped)
         val title = parsed.title?.takeIf { it.isNotBlank() } ?: defaultTitle(project.name, audience)
         return ComposedPage(
             page = ProjectPage(newId(), projectId, title, audience, kept),
@@ -79,7 +95,7 @@ class PageComposer(
         val project = projectInfo(page.projectId) ?: return page
         if (!TidyPolicy.cloudAllowed(fullAccess, project.confidential)) return page
         if (page.components.none { it.type.isProse }) return page
-        val model = models?.forPack(sensitive = false) ?: return page
+        val model = models?.route(sensitive = false)?.takeIf { it.cloud }?.model ?: return page
         val evidence = resolver.evidence(page.projectId, clock())
         val known = evidence.map { it.citation }.toSet()
         val raw = try {
@@ -164,6 +180,8 @@ class PageComposer(
     }
 
     companion object {
+        const val STANDARD_LAYOUT = "Standard layout."
+
         fun defaultTitle(projectName: String, audience: PageAudience): String = "$projectName · " + when (audience) {
             PageAudience.ME -> "my view"
             PageAudience.TEAM -> "team board"
@@ -199,6 +217,8 @@ internal object PageComposerPrompt {
         appendLine("Prose parts (WHERE_IT_STANDS, CALLOUT, QUOTE) have \"text\" and \"citations\": a list of ids copied exactly from the evidence list below. A prose part with no citation is dropped.")
         appendLine("Never write a number, a percentage or a date in prose. Every figure comes from a data part.")
         appendLine("Each part has \"title\" (a short plain heading).")
+        appendLine("Write the prose for this reader: say what matters to them first, in plain words, from the evidence only. Two to four sentences a part. Name the decision, risk or note you mean instead of writing in general terms. If the evidence is thin, say less; never pad.")
+        appendLine("Choose parts that have something to show for this project. Do not add a part whose data would be empty.")
         appendLine()
         appendLine("Evidence (id | label):")
         appendLine(evidence.joinToString("\n") { "- ${it.citation} | ${it.label}" }.ifBlank { "- none" })

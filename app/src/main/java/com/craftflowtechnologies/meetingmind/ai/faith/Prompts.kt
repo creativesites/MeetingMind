@@ -45,7 +45,7 @@ object Prompts {
     /** Every prompt asset under `assets/prompts/` — kept in sync with that directory's contents. */
     val ALL = listOf(
         "faith_contract", "devotional", "sermon_study", "ask_sermon", "scene_classifier", "faith_assistant",
-        "bible_session", "notes_assistant", "ask_everything", "create_faith", "create_general"
+        "bible_session", "notes_assistant", "ask_everything", "create_faith", "create_general", "work_assistant"
     )
 
     fun get(id: String): PromptAsset = cache.getOrPut(id) {

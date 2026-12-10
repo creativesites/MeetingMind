@@ -18,15 +18,19 @@ class DropAllowanceTest {
         assertEquals(jan, DropAllowance.monthOf(lateDecember, ZoneOffset.ofHours(1)))
     }
 
-    @Test fun freePlanGetsThreeCloudDropsAMonth() {
+    @Test fun freePlanGetsFiftyPastesAMonth() {
         var tally = DropTally(dec, 0)
         repeat(DropAllowance.FREE_PER_MONTH) {
             assertTrue(DropAllowance.mayUseCloud(unlimited = false, stored = tally, month = dec))
             tally = DropAllowance.spend(tally, dec, unlimited = false)
         }
-        assertEquals(3, tally.used)
+        assertEquals(DropAllowance.FREE_PER_MONTH, tally.used)
         assertFalse(DropAllowance.mayUseCloud(unlimited = false, stored = tally, month = dec))
         assertEquals(0, DropAllowance.remaining(tally, dec))
+    }
+
+    @Test fun fiftyIsTheFreeLimit() {
+        assertEquals(50, DropAllowance.FREE_PER_MONTH)
     }
 
     @Test fun theCounterResetsInANewMonth() {

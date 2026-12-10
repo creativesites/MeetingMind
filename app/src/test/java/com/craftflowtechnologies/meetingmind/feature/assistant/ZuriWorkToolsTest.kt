@@ -129,6 +129,17 @@ class ZuriWorkToolsTest {
         assertNotNull(db.taskDao().getById(created.id)?.deletedAt)
     }
 
+    @Test fun inAProjectSetToWatchEveryChangeWaitsForATap() = runBlocking {
+        db.notebookDao().upsert(project("quiet", "Quiet", "{\"zuri\":\"watch\"}"))
+        val quiet = projectScope("quiet")
+        val write = zuri.write(call(AssistantTool.CREATE_TASK, "{\"title\":\"Send deck\"}"), "actw", quiet)!!
+        assertTrue(write.action.needsConfirmation)
+        assertTrue(db.taskDao().getOpen().none { it.title == "Send deck" })
+
+        assertTrue(write.confirm!!.invoke())
+        assertEquals("quiet", db.taskDao().getOpen().single { it.title == "Send deck" }.listId)
+    }
+
     @Test fun taskWithoutAProjectStaysOnTheAppsOwnPath() = runBlocking {
         val plain = AssistantScope(title = "Notes", faith = false, kindLabel = "Notes")
         assertNull(zuri.write(call(AssistantTool.CREATE_TASK, "{\"title\":\"Call Lee\"}"), "act2", plain))

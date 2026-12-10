@@ -44,6 +44,11 @@ class AssistantSession(
     /** Added to the spoken conversation's instructions: who is speaking, and how (the companion's stage). */
     private val voicePersona: (() -> String?)? = null
 ) {
+    companion object {
+        /** The label of the session Zuri runs across all of Work. */
+        const val WORK_LABEL = "Work"
+    }
+
     private val _messages = MutableStateFlow<List<AssistantMessage>>(emptyList())
     val messages: StateFlow<List<AssistantMessage>> = _messages.asStateFlow()
 
@@ -84,8 +89,12 @@ class AssistantSession(
     private fun fallbackScope(): AssistantScope {
         val today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy"))
         val isLearning = libraryLabel.equals("Learning", ignoreCase = true)
-        return AssistantScope(libraryLabel, faithLibrary, libraryLabel, today = today, learning = isLearning)
+        return AssistantScope(libraryLabel, faithLibrary, libraryLabel, today = today, learning = isLearning, space = librarySpace)
     }
+
+    /** Zuri opened from Work with no project in view works across all of Work. */
+    private val librarySpace: AssistantSpace
+        get() = if (!faithLibrary && libraryLabel.equals(WORK_LABEL, ignoreCase = true)) AssistantSpace.WORK else AssistantSpace.EVERYTHING
 
     /** Changes the space chip: which part of Work, Personal, Faith or Learning Zuri works in. */
     fun setSpace(space: AssistantSpace) {
@@ -114,7 +123,7 @@ class AssistantSession(
             )
         }
         if (noteId == null) {
-            return AssistantScope(libraryLabel, faithLibrary, libraryLabel, today = today, learning = isLearningLibrary)
+            return AssistantScope(libraryLabel, faithLibrary, libraryLabel, today = today, learning = isLearningLibrary, space = librarySpace)
         }
         val db = MeetMindDatabase.getInstance(app)
         val directSession = db.learningSessionDao().getById(noteId)
@@ -154,10 +163,18 @@ class AssistantSession(
         return when {
             s == null -> emptyList()
             s.projectId != null -> listOf(
-                AssistantSuggestion("Where does it stand?", "Read this project and tell me where it stands, what is overdue, and what needs a decision."),
-                AssistantSuggestion("Overdue tasks", "List the overdue tasks in this project with their owners."),
-                AssistantSuggestion("Open decisions and risks", "List the open decisions, risks and questions in this project, with their status."),
+                AssistantSuggestion("Where does it stand?", "Read the brief for this project and tell me where it stands, what is overdue, and what needs a decision."),
+                AssistantSuggestion("Prepare me", "Prepare me for my next meeting on this project: what I promised, what I am owed, what is still open and what changed since last time."),
+                AssistantSuggestion("Grill me", "Grill me on this project before my next meeting. One hard question at a time, from the gaps and risks in what is recorded."),
+                AssistantSuggestion("File this…", "Make sense of this and put each part where it belongs in this project:\n\n"),
                 AssistantSuggestion("What was said about…", "Search this project for what was said about ")
+            )
+            s.work -> listOf(
+                AssistantSuggestion("What needs me today?", "Look across my projects, promises and today's meetings and tell me what needs me today, most pressing first."),
+                AssistantSuggestion("Prepare me for my next meeting", "Check my calendar for my next meeting and prepare me: who is in it, what I promised them, what they owe me and what is still open."),
+                AssistantSuggestion("What am I waiting on?", "List what other people owe me across my projects, oldest first, with who and since when."),
+                AssistantSuggestion("Where does a project stand…", "Where does this project stand, and what is overdue: "),
+                AssistantSuggestion("What did we decide about…", "Search my work for what was decided about ")
             )
             s.learning && s.noteId != null -> listOf(
                 AssistantSuggestion("Generate 5 flashcards", "Read this lecture note and create 5 high-yield active-recall flashcards using create_flashcards."),
@@ -226,6 +243,12 @@ class AssistantSession(
                     prefs.processingProfile
                 }
                 val forceLocal = effectiveProfile == com.craftflowtechnologies.meetingmind.core.model.ProcessingProfile.OFFLINE
+                // The person's own on-device choice, or a note that has to stay on this phone: said under the answer.
+                val forcedWhy = if (prefs.processingProfile == com.craftflowtechnologies.meetingmind.core.model.ProcessingProfile.OFFLINE) {
+                    com.craftflowtechnologies.meetingmind.ai.assistant.ZuriRules.PhoneWhy.OFFLINE_CHOSEN
+                } else {
+                    com.craftflowtechnologies.meetingmind.ai.assistant.ZuriRules.PhoneWhy.KEPT_ON_PHONE
+                }
                 val localProvider: suspend () -> com.craftflowtechnologies.meetingmind.ai.routing.ResolvedLanguageModel? = {
                     com.craftflowtechnologies.meetingmind.ai.routing.LanguageModelFactory(
                         context = app,
@@ -240,7 +263,8 @@ class AssistantSession(
                     transport = transport,
                     host = host(),
                     localModelProvider = localProvider,
-                    forceLocal = forceLocal
+                    forceLocal = forceLocal,
+                    forcedWhy = forcedWhy
                 )
                 var lastUiEmitMs = 0L
                 var lastToolCount = -1
@@ -409,6 +433,11 @@ class AssistantSession(
 /** Zuri on a project page: one conversation per project, kept while the app's view model lives. */
 class WorkZuriViewModel(private val app: Application) : AndroidViewModel(app) {
     private val projectSessions = mutableMapOf<String, AssistantSession>()
+
+    /** Zuri across all of Work, with no project in view: one conversation, kept while the view model lives. */
+    val work: AssistantSession by lazy {
+        AssistantSession(app, viewModelScope, noteId = null, bridge = null, libraryLabel = AssistantSession.WORK_LABEL)
+    }
 
     fun forProject(projectId: String): AssistantSession = projectSessions.getOrPut(projectId) {
         AssistantSession(app, viewModelScope, noteId = null, bridge = null, libraryLabel = "Project", projectId = projectId)

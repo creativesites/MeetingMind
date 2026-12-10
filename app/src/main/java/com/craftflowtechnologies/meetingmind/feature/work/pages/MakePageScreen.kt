@@ -77,6 +77,7 @@ fun MakePageScreen(
             error = "This project is no longer here."
             composing = null
         } else {
+            PageComposeNotes.put(composed.page.id, composed.why)
             onOpenPage(services.repository.save(composed.page))
         }
     }

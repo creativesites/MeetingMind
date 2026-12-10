@@ -55,7 +55,20 @@ class AppAssistantHost(
     private val learning = com.craftflowtechnologies.meetingmind.core.repository.LearningRepository(db)
     private val tasks = TaskReminders.repository(context)
     private val bible by lazy { ScriptureService.library(context) }
-    private val zuri = ZuriWorkTools(db, notes)
+    private val zuri = ZuriWorkTools(
+        db, notes,
+        // The calendar is read only when the person has turned it on and granted the permission.
+        calendar = { from, to ->
+            val events = com.craftflowtechnologies.meetingmind.core.calendar.CalendarEvents(context)
+            val on = com.craftflowtechnologies.meetingmind.core.datastore.UserPreferencesManager(context).preferencesFlow.first().calendarEnabled
+            if (!on || !events.hasPermission()) null
+            else events.between(from, to).take(30).map { e ->
+                val people = e.copy(attendees = events.attendees(e.eventId, e.ownerAccount)).otherPeople
+                UpcomingMeeting(e.title, e.begin, e.end, e.allDay, people)
+            }
+        },
+        staysOnPhone = { meetingId -> com.craftflowtechnologies.meetingmind.core.work.WorkPrivacy.mustStayOnDevice(context, meetingId = meetingId) }
+    )
 
     /** True for a turn that goes to the cloud model; confidential project data is kept out of those. */
     private var cloudTurn = false

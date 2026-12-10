@@ -18,8 +18,20 @@ import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
 import com.craftflowtechnologies.meetingmind.core.database.NotebookEntity
 import com.craftflowtechnologies.meetingmind.core.repository.NoteRepository
 import com.craftflowtechnologies.meetingmind.core.scripture.BibleStore
+import com.craftflowtechnologies.meetingmind.ai.assistant.AskScope
+import com.craftflowtechnologies.meetingmind.ai.assistant.ScopedAsk
+import com.craftflowtechnologies.meetingmind.ai.assistant.SourceKind
+import com.craftflowtechnologies.meetingmind.core.database.ItemEntity
+import com.craftflowtechnologies.meetingmind.core.work.ContextPackBuilder
+import com.craftflowtechnologies.meetingmind.core.work.ContextType
+import com.craftflowtechnologies.meetingmind.core.work.Direction
 import com.craftflowtechnologies.meetingmind.core.work.DueDates
+import com.craftflowtechnologies.meetingmind.core.work.ItemKind
 import com.craftflowtechnologies.meetingmind.core.work.ItemStatus
+import com.craftflowtechnologies.meetingmind.core.work.PackScope
+import com.craftflowtechnologies.meetingmind.core.work.WorkTypeNames
+import com.craftflowtechnologies.meetingmind.core.work.itemKind
+import com.craftflowtechnologies.meetingmind.core.work.itemStatus
 import com.craftflowtechnologies.meetingmind.core.work.stats.WorkStatsRepository
 import org.json.JSONObject
 import java.time.Instant
@@ -43,11 +55,18 @@ internal class ZuriWrite(
  * can be undone. Writes that replace, close, merge or change a status only come back as proposals.
  * A confidential project's data is never returned on a cloud turn.
  */
+/** One meeting on the calendar, as `list_meetings` reports it. */
+internal data class UpcomingMeeting(val title: String, val begin: Long, val end: Long, val allDay: Boolean, val people: List<String>)
+
 internal class ZuriWorkTools(
     private val db: MeetMindDatabase,
     private val notes: NoteRepository,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val zone: ZoneId = ZoneId.systemDefault()
+    private val zone: ZoneId = ZoneId.systemDefault(),
+    /** Calendar events in a stretch of time, soonest first. Null when the person has not let the app read the calendar. */
+    private val calendar: (suspend (from: Long, to: Long) -> List<UpcomingMeeting>?)? = null,
+    /** True for a recording that must stay on this phone. Its words are kept out of cloud turns. */
+    private val staysOnPhone: suspend (meetingId: String) -> Boolean = { false }
 ) {
     private val applier = ChangeApplier(db, notes, clock)
     private val stats = WorkStatsRepository(db, zone, clock)
@@ -56,10 +75,17 @@ internal class ZuriWorkTools(
 
     /** A read this class handles, or null when the tool is not one of its reads. */
     suspend fun read(call: ToolCall, scope: AssistantScope, cloud: Boolean): ToolResult? = when (call.tool) {
-        AssistantTool.READ_PROJECT -> readProject(scope.projectId, cloud)
-        AssistantTool.LIST_PROJECT_ITEMS -> listProjectItems(scope.projectId, call.str("kind")?.uppercase(), cloud)
-        AssistantTool.SEARCH_PROJECT -> searchProject(scope.projectId, call.str("query").orEmpty(), cloud)
+        // A project named in the call wins over the one in view, so these work from Work home too.
+        AssistantTool.READ_PROJECT -> readProject(call.str("project") ?: scope.projectId, cloud)
+        AssistantTool.LIST_PROJECT_ITEMS -> listProjectItems(call.str("project") ?: scope.projectId, call.str("kind")?.uppercase(), cloud)
+        AssistantTool.SEARCH_PROJECT -> searchProject(call.str("project") ?: scope.projectId, call.str("query").orEmpty(), cloud)
         AssistantTool.LIST_TASKS -> listTasks(call, scope, cloud)
+        AssistantTool.LIST_PROJECTS -> listProjects(cloud)
+        AssistantTool.FIND_PERSON -> findPerson(call.str("name"), cloud)
+        AssistantTool.LIST_MEETINGS -> listMeetings(call.str("when")?.lowercase(), cloud)
+        AssistantTool.LIST_WORK_ITEMS -> listWorkItems(call, cloud)
+        AssistantTool.SEARCH_WORK -> searchWork(call.str("query").orEmpty(), call.str("project"), cloud)
+        AssistantTool.GET_BRIEF -> brief(call.str("project") ?: scope.projectId.takeIf { call.str("person") == null }, call.str("person"), cloud)
         else -> null
     }
 
@@ -206,10 +232,238 @@ internal class ZuriWorkTools(
         return ToolResult("Read ${picked.size} tasks", text)
     }
 
+    // ------------------------------------------------------------------ reads across Work
+
+    private suspend fun workProjects(): List<NotebookEntity> =
+        db.notebookDao().getAll().filter { it.kind == PROJECT && it.deletedAt == null && it.archivedAt == null && it.space == WORK }
+
+    /** Every Work project, busiest first. A confidential one is named on a cloud turn, and nothing more. */
+    private suspend fun listProjects(cloud: Boolean): ToolResult {
+        val projects = workProjects()
+        if (projects.isEmpty()) return ToolResult("No projects", "there are no Work projects yet")
+        val lines = projects.map { p ->
+            if (!visible(p.id, cloud)) return@map 0 to "${p.id} | ${p.name} | locked: confidential, not readable here"
+            val st = stats.projectStats(p.id)
+            if (st == null) return@map 0 to "${p.id} | ${p.name} | nothing counted yet"
+            val next = st.nextDeadline?.let { ", next deadline ${day(it.dueAt)} (${it.title.take(60)})" }.orEmpty()
+            (st.overdue * 100 + st.openTasks) to
+                "${p.id} | ${p.name} | ${st.status.ifBlank { "active" }} | ${st.openTasks} open tasks, ${st.overdue} overdue, ${st.done} of ${st.scope} done$next"
+        }.sortedByDescending { it.first }.map { it.second }
+        return ToolResult("Read ${projects.size} project${if (projects.size == 1) "" else "s"}", lines.take(40).joinToString("\n"))
+    }
+
+    /** A person, what is open with them either way, and the last recordings they were in. */
+    private suspend fun findPerson(name: String?, cloud: Boolean): ToolResult {
+        val wanted = name?.trim().orEmpty()
+        if (wanted.isEmpty()) return ToolResult("No person", "error: find_person needs a name", ok = false)
+        val people = db.workDao().allPeople().filter { it.kind == "PERSON" }
+        val matches = people.filter { it.name.equals(wanted, ignoreCase = true) }
+            .ifEmpty { people.filter { p -> p.name.contains(wanted, ignoreCase = true) || aliases(p.aliasesJson).any { it.contains(wanted, ignoreCase = true) } } }
+        if (matches.isEmpty()) return ToolResult("No person", "no person called $wanted in the people list")
+        if (matches.size > 1) {
+            return ToolResult("Found ${matches.size} people", "several people match; ask which one: " + matches.take(8).joinToString { it.name })
+        }
+        val person = matches.first()
+        val org = person.orgId?.let { db.peopleDao().getById(it) }
+        if (cloud && (person.confidential || org?.confidential == true)) {
+            return ToolResult("Confidential person", "error: ${person.name} is marked confidential, so they can only be read on this phone", ok = false)
+        }
+        val now = clock()
+        val today = DueDates.startOfDay(now)
+        val projects = db.notebookDao().getAll().associateBy { it.id }
+        val items = db.itemDao().allLive().filter { (it.ownerPersonId == person.id || it.counterpartyPersonId == person.id) && !it.itemStatus.isEnd && !hidden(it, cloud) }
+        val tasks = db.taskDao().getOpen().filter { it.deletedAt == null && it.personId == person.id && visible(it.listId, cloud) }
+        val meetings = db.workDao().noteIdsFor(person.id).mapNotNull { noteId -> db.noteDao().getMeetingsForNote(noteId).firstOrNull() }
+            .filter { !(cloud && staysOnPhone(it.id)) }.sortedByDescending { it.createdAt }.take(5)
+        val body = buildString {
+            append("name: ${person.name}\n")
+            person.relationship?.takeIf { it.isNotBlank() }?.let { append("role: $it\n") }
+            org?.let { append("organisation: ${it.name}\n") }
+            person.lastSeenAt?.let { append("last met: ${day(it)}\n") }
+            if (tasks.isNotEmpty()) {
+                append("open tasks they own:\n")
+                tasks.take(15).forEach { t ->
+                    val due = t.dueAt?.let { " (due ${day(it)}${if (it < today) ", overdue" else ""})" }.orEmpty()
+                    append("${t.id}: ${t.title}$due\n")
+                }
+            }
+            val promises = items.filter { it.itemKind == ItemKind.COMMITMENT }
+            val theirs = promises.filter { it.direction == Direction.THEIRS.name || (it.direction == null && it.ownerPersonId == person.id) }
+            val mine = promises - theirs.toSet()
+            if (theirs.isNotEmpty()) {
+                append("they owe the person:\n")
+                theirs.take(12).forEach { append(itemLine(it, projects, today)).append('\n') }
+            }
+            if (mine.isNotEmpty()) {
+                append("the person owes them:\n")
+                mine.take(12).forEach { append(itemLine(it, projects, today)).append('\n') }
+            }
+            val other = items - promises.toSet()
+            if (other.isNotEmpty()) {
+                append("other open items with them:\n")
+                other.take(12).forEach { append(itemLine(it, projects, today)).append('\n') }
+            }
+            if (meetings.isNotEmpty()) {
+                append("recent meetings:\n")
+                meetings.forEach { m -> append("${m.id}: ${m.title} (${day(m.createdAt)})\n") }
+            }
+            if (tasks.isEmpty() && items.isEmpty() && meetings.isEmpty()) append("nothing is open with them and no meetings are recorded\n")
+        }
+        return ToolResult("Looked up ${person.name}", body.take(6000))
+    }
+
+    /** The calendar today or this week, or the latest Work recordings with their summaries. */
+    private suspend fun listMeetings(whenArg: String?, cloud: Boolean): ToolResult {
+        val now = clock()
+        if (whenArg == "recent") {
+            val recent = db.workDao().allMeetings().filter { it.recordingType in WorkTypeNames && !(cloud && staysOnPhone(it.id)) }.take(12)
+            if (recent.isEmpty()) return ToolResult("No recordings", "no Work meetings have been recorded yet")
+            val text = recent.joinToString("\n") { m ->
+                "${m.id}: ${m.title} (${day(m.createdAt)})" + (m.summaryText?.trim()?.takeIf { it.isNotEmpty() }?.let { " — ${it.take(300)}" }.orEmpty())
+            }
+            return ToolResult("Read ${recent.size} recorded meeting${if (recent.size == 1) "" else "s"}", text)
+        }
+        val week = whenArg == "week"
+        val from = if (week) now else DueDates.startOfDay(now)
+        val to = DueDates.startOfDay(now) + (if (week) 8 else 1) * DAY
+        val events = calendar?.invoke(from, to)
+            ?: return ToolResult("Calendar is off", "the app has not been allowed to read the calendar, so upcoming meetings are not known. The person can turn it on in Work settings.")
+        if (events.isEmpty()) return ToolResult("No meetings", "nothing on the calendar ${if (week) "in the next seven days" else "today"}")
+        val text = events.take(30).joinToString("\n") { e ->
+            val at = Instant.ofEpochMilli(e.begin).atZone(zone)
+            val time = if (e.allDay) "all day" else "%02d:%02d".format(at.hour, at.minute)
+            val state = when {
+                e.allDay -> ""
+                e.end <= now -> ", over"
+                e.begin <= now -> ", on now"
+                else -> ""
+            }
+            val who = if (e.people.isEmpty()) "" else " with " + e.people.take(8).joinToString()
+            "${at.toLocalDate()} ${at.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }} $time$state: ${e.title.ifBlank { "Untitled" }}$who"
+        }
+        return ToolResult("Read ${events.size} meeting${if (events.size == 1) "" else "s"}", text)
+    }
+
+    /** Decisions, risks, questions, requirements and promises across every Work project. */
+    private suspend fun listWorkItems(call: ToolCall, cloud: Boolean): ToolResult {
+        val kind = call.str("kind")?.uppercase()
+        val projectId = call.str("project")?.let { ref ->
+            resolveProject(ref)?.id ?: return ToolResult("No project", "no project called $ref", ok = false)
+        }
+        if (projectId != null && !visible(projectId, cloud)) return refused()
+        val personId = call.str("person")?.let { name ->
+            db.peopleDao().findByName(name)?.takeIf { it.deletedAt == null }?.id
+                ?: return ToolResult("No person", "no person called $name in the people list")
+        }
+        val openOnly = call.args.has("open") && !call.args.isNull("open") && call.args.optBoolean("open")
+        val projects = db.notebookDao().getAll().associateBy { it.id }
+        val today = DueDates.startOfDay(clock())
+        val items = db.itemDao().allLive().filter { i ->
+            (kind == null || i.kind == kind) &&
+                (projectId == null || i.projectId == projectId) &&
+                (personId == null || i.ownerPersonId == personId || i.counterpartyPersonId == personId) &&
+                (!openOnly || !i.itemStatus.isEnd) &&
+                !hidden(i, cloud)
+        }.sortedWith(compareByDescending<ItemEntity> { !it.itemStatus.isEnd }.thenByDescending { it.updatedAt })
+        if (items.isEmpty()) return ToolResult("No items", "nothing recorded matches")
+        val text = items.take(40).map { itemLine(it, projects, today) }.joinToString("\n")
+        val more = if (items.size > 40) "\n(${items.size - 40} more not shown; narrow by kind, project or person)" else ""
+        return ToolResult("Read ${items.size.coerceAtMost(40)} item${if (items.size == 1) "" else "s"}", text + more)
+    }
+
+    /** Notes, recordings and items across Work that match, each led by the source to cite. */
+    private suspend fun searchWork(query: String, projectRef: String?, cloud: Boolean): ToolResult {
+        if (query.isBlank()) return ToolResult("Searched Work", "error: empty query", ok = false)
+        val project = projectRef?.let { resolveProject(it) ?: return ToolResult("No project", "no project called $it", ok = false) }
+        if (project != null && !visible(project.id, cloud)) return refused()
+        val askScope = if (project != null) AskScope(ContextType.PROJECT, project.id, label = project.name) else AskScope()
+        val projects = db.notebookDao().getAll().associateBy { it.id }
+        val lines = mutableListOf<String>()
+        // Notes and recordings come from the same scoped search Ask uses.
+        ScopedAsk(db, null, clock = clock).gather(query, askScope).filter { it.kind != SourceKind.ITEM }.forEach { src ->
+            val note = src.noteId?.let { db.noteDao().getById(it) }
+            if (note != null && (!visible(note.notebookId, cloud) || com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hides(note.workflow))) return@forEach
+            if (cloud && src.meetingId?.let { staysOnPhone(it) } == true) return@forEach
+            val where = when {
+                note != null -> "note ${note.id} \"${src.title}\"" + (note.notebookId?.let { projects[it]?.name }?.let { " in $it" }.orEmpty())
+                src.meetingId != null -> "recording ${src.meetingId} \"${src.title}\"" + (src.startMs?.let { " at ${clockTime(it)}" }.orEmpty())
+                else -> src.title
+            }
+            lines += "$where${src.date?.let { " (${day(it)})" }.orEmpty()}: ${src.text.trim().take(400)}"
+        }
+        val terms = com.craftflowtechnologies.meetingmind.ai.assistant.AskEverything.terms(query).ifEmpty { listOf(query) }
+        val today = DueDates.startOfDay(clock())
+        db.itemDao().allLive()
+            .filter { i -> (project == null || i.projectId == project.id) && terms.any { i.text.contains(it, ignoreCase = true) } && !hidden(i, cloud) }
+            .sortedByDescending { it.updatedAt }.take(10)
+            .forEach { lines += "item " + itemLine(it, projects, today) }
+        val scopeName = project?.name ?: "Work"
+        return ToolResult("Searched $scopeName · ${lines.size}", lines.take(24).joinToString("\n").ifBlank { "nothing in $scopeName matches \"$query\"" })
+    }
+
+    /** What matters now for a project or a person: the context pack, then the project's latest notes. */
+    private suspend fun brief(projectRef: String?, personName: String?, cloud: Boolean): ToolResult {
+        val packs = ContextPackBuilder(db, clock = clock)
+        if (personName != null) {
+            val person = db.peopleDao().findByName(personName)?.takeIf { it.deletedAt == null }
+                ?: return ToolResult("No person", "no person called $personName in the people list")
+            if (cloud && (person.confidential || person.orgId?.let { db.peopleDao().getById(it)?.confidential } == true)) {
+                return ToolResult("Confidential person", "error: ${person.name} is marked confidential, so they can only be read on this phone", ok = false)
+            }
+            val pack = packs.build(PackScope.Entity(ContextType.PERSON, person.id))
+            val kept = pack.copy(items = pack.items.filter { !hidden(it, cloud) }, meetings = pack.meetings.filter { !(cloud && staysOnPhone(it.id)) })
+            return ToolResult("Read the brief for ${person.name}", kept.render().ifBlank { "nothing is recorded with ${person.name} yet" }.take(6000))
+        }
+        val project = resolveProject(projectRef) ?: return ToolResult("No project", "error: get_brief needs a project or a person", ok = false)
+        if (!visible(project.id, cloud)) return refused()
+        val pack = packs.build(PackScope.Entity(ContextType.PROJECT, project.id))
+        val kept = pack.copy(meetings = pack.meetings.filter { !(cloud && staysOnPhone(it.id)) })
+        val latestNotes = db.workDao().noteIdsInProject(project.id).mapNotNull { db.noteDao().getById(it) }
+            .filter { !it.isPrivate && it.deletedAt == null }.sortedByDescending { it.updatedAt }.take(8)
+        val body = buildString {
+            append("project: ${project.name}\n")
+            stats.projectStats(project.id)?.let { st ->
+                append("tasks: ${st.openTasks} open, ${st.overdue} overdue, ${st.done} of ${st.scope} done\n")
+                st.nextDeadline?.let { append("next deadline: ${it.title.take(80)} on ${day(it.dueAt)}\n") }
+            }
+            val rendered = kept.render()
+            if (rendered.isNotBlank()) append(rendered).append('\n')
+            if (latestNotes.isNotEmpty()) {
+                append("Latest notes:\n")
+                latestNotes.forEach { n -> append("[${n.id}] \"${n.title.ifBlank { "Untitled" }}\" (${day(n.updatedAt)}): ${n.plainText.replace('\n', ' ').trim().take(220)}\n") }
+            }
+            if (rendered.isBlank() && latestNotes.isEmpty()) append("nothing is recorded in this project yet\n")
+        }
+        return ToolResult("Read the brief for ${project.name}", body.take(7000))
+    }
+
+    /** `id | KIND STATUS | text | project, owner, due`. */
+    private suspend fun itemLine(i: ItemEntity, projects: Map<String, NotebookEntity>, startOfToday: Long): String {
+        val extras = listOfNotNull(
+            i.projectId?.let { projects[it]?.name }?.let { "project $it" },
+            i.ownerPersonId?.let { db.peopleDao().getById(it)?.name }?.let { "owner $it" },
+            i.dueAt?.let { "due ${day(it)}${if (!i.itemStatus.isEnd && it < startOfToday) ", overdue" else ""}" },
+            i.severity?.let { "severity ${it.lowercase()}" }
+        )
+        return "${i.id} | ${i.kind} ${i.status} | ${i.text.take(220)}" + if (extras.isEmpty()) "" else " | ${extras.joinToString(", ")}"
+    }
+
+    /** An item a cloud turn must not see: its project is confidential, or its recording stays on this phone. */
+    private suspend fun hidden(i: ItemEntity, cloud: Boolean): Boolean =
+        cloud && (confidential(i.projectId) || i.meetingId?.let { staysOnPhone(it) } == true)
+
+    private fun day(at: Long): LocalDate = Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
+
+    private fun clockTime(ms: Long): String = "%d:%02d".format(ms / 60_000, (ms / 1000) % 60)
+
+    private fun aliases(json: String): List<String> =
+        runCatching { org.json.JSONArray(json).let { a -> (0 until a.length()).map { a.optString(it) } } }.getOrDefault(emptyList())
+
     // ------------------------------------------------------------------ writes
 
     /** A write this class handles, or null when the call belongs to the app's own path. */
     suspend fun write(call: ToolCall, actionId: String, scope: AssistantScope): ZuriWrite? {
+        projectInView = scope.projectId
         return when (call.tool) {
             // With a project (named or the one in view), the task and note join it through ChangeApplier.
             AssistantTool.CREATE_TASK -> {
@@ -338,8 +592,11 @@ internal class ZuriWorkTools(
         label: String,
         openNoteId: String? = null
     ): ZuriWrite {
+        // Watch: the person set this project so that nothing changes until they tap.
+        if (watching(change)) return proposal(actionId, change, label, text)
         val applied: AppliedChangeSet = applier.apply(ChangeSet(actionId, label, listOf(change), clock()))
         if (applied.applied.isEmpty()) return fail(actionId, applied.skipped.firstOrNull()?.reason ?: "nothing to change")
+        com.craftflowtechnologies.meetingmind.core.agent.ZuriUndo.remember(applied)
         return ZuriWrite(
             result = ToolResult(chip, text),
             action = AssistantAction(actionId, label, openNoteId = openNoteId),
@@ -358,6 +615,7 @@ internal class ZuriWorkTools(
             confirm = {
                 val result = applier.apply(set)
                 applied = result
+                com.craftflowtechnologies.meetingmind.core.agent.ZuriUndo.remember(result)
                 result.applied.isNotEmpty()
             }
         )
@@ -367,6 +625,22 @@ internal class ZuriWorkTools(
         result = ToolResult("Couldn't do that", "error: $why", ok = false),
         action = AssistantAction(actionId, why, state = AssistantAction.State.DISCARDED)
     )
+
+    /** The project open on screen for the write being handled. */
+    private var projectInView: String? = null
+
+    /** True when the project this change lands in is set to Watch. */
+    private suspend fun watching(change: Change): Boolean {
+        val projectId = when (change) {
+            is Change.CreateTask -> change.projectId
+            is Change.CreateNote -> change.projectId
+            is Change.CreateItem -> change.projectId
+            is Change.FileNote -> change.projectId
+            else -> null
+        } ?: projectInView ?: return false
+        val props = db.notebookDao().getById(projectId)?.propertiesJson
+        return com.craftflowtechnologies.meetingmind.core.work.ZuriDials.of(props) == com.craftflowtechnologies.meetingmind.core.work.ZuriDial.WATCH
+    }
 
     private fun source(scope: AssistantScope) = ChangeSource(label = "Asked Zuri", noteId = scope.noteId)
 
@@ -396,6 +670,8 @@ internal class ZuriWorkTools(
 
     private companion object {
         const val PROJECT = "PROJECT"
+        const val WORK = "WORK"
+        const val DAY = 86_400_000L
 
         fun confidentialJson(json: String): Boolean = runCatching { JSONObject(json).optBoolean("confidential") }.getOrDefault(false)
     }

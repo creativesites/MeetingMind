@@ -433,7 +433,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
     LaunchedEffect(dropOpen) {
         if (dropOpen) {
             com.craftflowtechnologies.meetingmind.feature.work.drop.DropItInHandoff.consumeOpen()
-            navController.navigate(Routes.DROP_IT_IN) { launchSingleTop = true }
+            navController.navigate(Routes.dropItIn()) { launchSingleTop = true }
         }
     }
 
@@ -1487,7 +1487,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onHome = { navigateToPrimary(com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.HOME) },
                 onOpenTaskPage = { navController.navigate(Routes.tasksOpenRoute(taskId = it)) },
                 onOpenTaskList = { navController.navigate(Routes.tasksOpenRoute(listId = it)) },
-                onOpenDropIt = { navController.navigate(Routes.DROP_IT_IN) }
+                onOpenDropIt = { navController.navigate(Routes.dropItIn()) }
             )
         }
         composable(Routes.WEEKLY_REVIEW) {
@@ -1605,6 +1605,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenScheduler = { projectId -> navController.navigate(Routes.schedulerRoute(projectId)) },
                 onOpenPaywall = { navController.navigate(Routes.paywallRoute(com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger.PREMIUM_ACTION.name)) },
                 onMakePage = { pid -> navController.navigate(Routes.projectPageNewRoute(pid)) },
+                onPaste = { pid -> navController.navigate(Routes.dropItIn(pid)) },
                 onOpenPage = { pid, pageId -> navController.navigate(Routes.projectPageRoute(pid, pageId)) }
             )
         }
@@ -1677,10 +1678,10 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onNavigateBack = { navController.popBackStack() }
             )
         }
-        composable(Routes.DROP_IT_IN) {
+        composable(Routes.DROP_IT_IN, arguments = listOf(navArgument("project") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
             val app = context.applicationContext as android.app.Application
             val dropVm: com.craftflowtechnologies.meetingmind.feature.work.drop.DropItInViewModel = viewModel(factory = com.craftflowtechnologies.meetingmind.feature.work.drop.DropItInViewModel.Factory(app))
-            com.craftflowtechnologies.meetingmind.feature.work.drop.DropItInScreen(viewModel = dropVm, onNavigateBack = { navController.popBackStack() })
+            com.craftflowtechnologies.meetingmind.feature.work.drop.DropItInScreen(viewModel = dropVm, onNavigateBack = { navController.popBackStack() }, projectId = entry.arguments?.getString("project"))
         }
         composable(Routes.WORK_SETTINGS) {
             val vm = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController)
