@@ -33,7 +33,9 @@ Local Memory
 Ask [Recording] / Share / Export
 ```
 
-## 2. Core Principle: Local-First, No Backend Dependency
+## 2. ~~Core Principle: Local-First, No Backend Dependency~~
+
+> **Struck out 2026-12-10 (founder: cloud first; see `agents/PRODUCT.md`).** What follows is the original principle, kept as history.
 
 Once required models are downloaded, the following must work with the device fully offline:
 

@@ -146,7 +146,7 @@ are dropped, as in Study Studio.
 ## 8. Decisions for the founder
 
 1. **Which AI.** Tidy and pages need the cloud model (Gemini through the metered proxy). The phone's model (Qwen 1.5B) can answer and make single changes, but it can't reliably read a whole project and plan many changes. Proposal: Ask and act works on both; Tidy and Make a page need Internet mode and say so plainly.
-2. **Confidential projects.** A project marked confidential, or with "keep on this phone" on, never goes to the cloud. Proposal: on those projects Tidy and pages run on the phone's model in a smaller form, or don't run, with a calm "This project stays on your phone" card. **Founder's call.**
+2. **Confidential projects.** A project marked confidential, or with "keep on this phone" on, never goes to the cloud. ~~Proposal: on those projects Tidy and pages run on the phone's model in a smaller form, or don't run,~~ **Struck out 2026-12-10 (founder: cloud first; see `agents/PRODUCT.md`).** No smaller on-phone form. with a calm "This project stays on your phone" card. **Founder's call.**
 3. **Plans.** Proposal, using the existing gates:
    - Ask and act, and single changes: free, within the allowance.
    - Tidy this project and project pages: Pro (`DEEP_SYNTHESIS`).

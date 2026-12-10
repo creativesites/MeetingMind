@@ -1,6 +1,6 @@
 # Work, ready
 
-Audit, new design and plan for the Work vertical (2026-12-10). **Direction approved 2026-12-10; five smaller decisions still open (end of the page). Nothing is built.**
+Audit, new design and plan for the Work vertical (2026-12-10). **Direction approved 2026-12-10; one decision still open (end of the page: what a project the person locked themselves does). Nothing is built.**
 
 `index.html` is the published page. Founder's answers that shaped it: design for anyone with
 meetings; the feeling is sharp and prepared; how much Zuri does is set per project; fix the page

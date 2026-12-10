@@ -143,7 +143,7 @@ td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
     <div class="eyebrow">MeetingMind · Work · audit, new design and plan · for approval</div>
     <h1>Work, ready.</h1>
     <p class="lede">Walk in ready. Walk out done. And in the long hours between, hand Zuri anything and it keeps the project in order.</p>
-    <p>Second version, after your review. You approved the direction, the agent first, Bytes leaving Work Today, and the dial's top setting for every paid plan. You also told me where you really spend your time: between meetings, working on a project with AI tools, wanting to paste what they produce into MeetingMind and have it understood, filed, and used to prepare you. That is now the centre of the design. Nothing here is built yet.</p>
+    <p>Third version. Since the last one you settled four more things: Zuri flags your notes and never edits them; the app is cloud first and nothing is designed around the phone's model; Free gets 50 pastes a month; Grill me is text first. You also corrected how I had split things up: pages are not a separate feature. A paste, a note, a task and a page are all places one agent puts information. The page and the plan now say that. Nothing here is built yet.</p>
   </div>
 
   <h2>The audit, in short</h2>
@@ -160,6 +160,34 @@ td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
     <div><b>Confusing, because of the doors</b><span>Tasks is a tab, a menu row and a card. Ask is a screen and a sheet that behave differently. Inbox and Drop it in both mean “give it to me and I'll file it”.</span></div>
     <div><b>The agent has no Work brain</b><span>Zuri runs on the in-note prompt (“be brief, under 120 words”). Its project tools only switch on inside a project, so from Work home it can only keyword-search notes. It cannot see people, meetings, the calendar or decisions across projects.</span></div>
     <div><b>Pages fall back in silence</b><span>The composer shows the model a list of labels, never the notes. It forbids numbers and dates in prose and drops anything uncited. When that leaves nothing, or the reply fails to parse, you get the fixed template with no word of why. And you can only pick one of four audiences.</span></div>
+  </div>
+
+  <h2>Cloud first</h2>
+  <div class="col">
+    <p>You were right to be annoyed that I asked. The app started on the phone's model and the code and documents still behave as if it were the point. That is why good features feel absent: they are quietly handed to a small model that cannot do them.</p>
+    <p>I have written the rule into the team's rules and struck out the old ones where they were written, so no agent asks this again:</p>
+    <ul>
+      <li><strong>Every AI feature is designed, built, tested and judged on the cloud model.</strong></li>
+      <li><strong>The phone's model is a backup:</strong> no connection, or a Free user out of allowance. When it is used, the screen says so.</li>
+      <li><strong>A feature that cannot be done well on the phone is not done badly there.</strong> It waits for a connection and says so.</li>
+    </ul>
+    <h3>Struck out in the documents</h3>
+    <ul>
+      <li><s>“Privacy: offline first”</s> and <s>“Offline (default)”</s> in the README</li>
+      <li><s>“Offline remains the default”</s> in the version 1 plan</li>
+      <li><s>“Core Principle: Local-First”</s> in the original spec, and <s>“100% local-first”</s> and the <s>“target local-first architecture”</s> in two architecture documents</li>
+      <li><s>“On those projects Tidy and pages run on the phone's model in a smaller form”</s> in the Work agent plan</li>
+      <li><s>My own question 2</s> from the last version of this page</li>
+    </ul>
+    <h3>Still in the code, to change in step 1</h3>
+    <ul>
+      <li>If a person's AI mode was never set, the app treats it as Offline, and every AI feature runs on the phone.</li>
+      <li>Choosing “On device” in onboarding sets the whole app to Offline, not just recording.</li>
+      <li>When a cloud call fails, the app switches to the phone's model without a word.</li>
+      <li>A Free user's recordings under five minutes are written on the phone by default.</li>
+      <li>The page builder, Tidy, Drop it in and Zuri each fall back to a fixed layout or the phone's model without saying so.</li>
+    </ul>
+    <p>The last four reach beyond Work. I will fix them for Work in step 1 and list the rest for whoever owns those areas, unless you want me to change them everywhere.</p>
   </div>
 
   <h2>The idea: one brief, about what matters now</h2>
@@ -264,6 +292,7 @@ td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
       <li><strong>It writes real notes.</strong> One or several, with headings, lists, tables and code kept as they were, each titled for what it is.</li>
       <li><strong>It updates what is already there.</strong> If the paste changes the auth approach, the note that describes auth is updated and the old text is kept in its history.</li>
       <li><strong>It pulls out what you would have to.</strong> Tasks with owners and dates, decisions, open questions, and what replaces what.</li>
+      <li><strong>It keeps the project's pages true.</strong> If the paste changes the plan, the overview page changes with it. If there is no page and the project now needs one, it makes one.</li>
       <li><strong>It asks when it is unsure,</strong> one short question, and never guesses a project or an owner.</li>
       <li><strong>It never rewrites your own words.</strong> Notes you wrote are flagged “this may be out of date”, with the reason. Notes Zuri wrote are its to keep current.</li>
     </ul>
@@ -283,7 +312,7 @@ td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
         </div>
         <div class="field"><span>Add a note for Zuri…</span><span class="send"></span></div>
       </div>
-      <figcaption><b>Paste</b>Zuri shows what it is doing and asks one question instead of guessing. A confidential project is read on the phone only, and says so.</figcaption>
+      <figcaption><b>Paste</b>Zuri shows what it is doing and asks one question instead of guessing.</figcaption>
     </figure>
 
     <figure>
@@ -296,9 +325,10 @@ td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
           <div class="r"><div><b>Rollback checklist</b><span>9 steps</span></div><span class="act">Open</span></div>
           <div class="rule"><span>Updated</span><span>1 note</span></div>
           <div class="r"><div><b>Architecture · Sessions</b><span>Cookies → short-lived tokens. Old text kept.</span></div><span class="act">Compare</span></div>
-          <div class="rule"><span>Pulled out</span></div>
+          <div class="rule"><span>Pulled out and placed</span></div>
           <div class="r"><div><b>3 tasks</b><span>2 yours, 1 for Sam Okafor · Fri</span></div><span class="act">See</span></div>
           <div class="r"><div><b>1 decision replaces another</b><span class="warn">Needs you: tokens, not cookies</span></div><span class="act">Confirm</span></div>
+          <div class="r"><div><b>Page updated: Project overview</b><span>Status line and the timeline</span></div><span class="act">Open</span></div>
           <div class="r"><div><b>Possibly out of date</b><span>Your note “Login flow”, 2 Dec</span></div><span class="act">Look</span></div>
         </div>
         <div class="field"><span>Move the table to its own note…</span><span class="send"></span></div>
@@ -386,9 +416,9 @@ td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
     </figure>
   </div>
 
-  <h2>A project is a page, and you can ask for another</h2>
+  <h2>Pages are one more place Zuri puts things</h2>
   <div class="col">
-    <p>Today “Make a page” is a hidden extra that offers four audiences. In the new Work the project <em>is</em> a living page, and the same field that takes a paste takes a request: say what page you want and who it is for.</p>
+    <p>Today “Make a page” is a hidden extra that offers four audiences, and nothing ever updates a page afterwards. In the new Work a page is one of the places the agent files information, next to notes, tasks and decisions. It updates a page when something you paste or record changes what the page says, creates one when a project needs it, and builds one on request in the same field that takes a paste.</p>
   </div>
   <div class="phones">
     <figure>
@@ -455,8 +485,8 @@ td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
           <div class="r"><time>13:03</time><div><b>Updated “Where it stands”</b></div><span class="act">Undo</span></div>
           <div class="rule"><span>Hiring · proposes</span></div>
           <div class="r"><time>09:50</time><div><b>2 changes waiting</b><span>Close 1 task, name 1 owner</span></div><span class="act">Review</span></div>
-          <div class="rule"><span>Board · confidential · watches</span></div>
-          <div class="r"><div><span>Stays on this phone. Nothing done.</span></div></div>
+          <div class="rule"><span>Board · locked to this phone</span></div>
+          <div class="r"><div><span>You locked this project. Zuri is off here.</span></div><span class="act">Unlock</span></div>
         </div>
         <div class="bar"><b>Today</b><span>Projects</span><svg class="z" role="img" aria-label="Zuri" width="40" height="40"><use href="#zuri"/></svg><span>Promises</span><span>Notes</span></div>
       </div>
@@ -483,9 +513,9 @@ td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
       <tr><th>Setting</th><th>What Zuri does on its own</th><th>What waits for you</th></tr>
       <tr><td>Watch</td><td>Nothing. It answers when asked.</td><td>Everything</td></tr>
       <tr><td>Propose</td><td>Prepares changes after each meeting.</td><td>Applying any of them</td></tr>
-      <tr><td>Handle safe things</td><td>Files a meeting's notes and the new notes and tasks from a paste. Updates notes Zuri wrote. Closes a task when someone in the meeting says it is done, and keeps the moment. Adds new promises. Refreshes “Where it stands”.</td><td>Changing or replacing a decision, moving a date, merging or deleting anything, and anything that leaves the phone (invites, shares)</td></tr>
+      <tr><td>Handle safe things</td><td>Files a meeting's notes and the new notes and tasks from a paste. Updates notes and pages Zuri wrote. Closes a task when someone in the meeting says it is done, and keeps the moment. Adds new promises. Refreshes “Where it stands”.</td><td>Changing or replacing a decision, moving a date, merging or deleting anything, and anything that leaves the phone (invites, shares)</td></tr>
     </table></div>
-    <p>Handle safe things is for every paid plan. Watch and Propose are for everyone. A confidential project never goes to the cloud, as now, so its dial stops at what the phone can do by itself.</p>
+    <p>Handle safe things is for every paid plan. Watch and Propose are for everyone.</p>
 
     <h2>Where everything goes</h2>
     <p>Your rule is “never remove a capability to simplify”. Nothing is removed. Things move to where they are used.</p>
@@ -533,30 +563,31 @@ td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
 
     <h2>The plan</h2>
     <ol class="steps">
-      <li><strong>Zuri's Work brain.</strong> Work instructions, tool scoping, the new read and write tools, one engine, and a fixed set of about forty real Work requests, including pastes from AI tools. No screens change. Proof: the score, before and after.</li>
-      <li><strong>Hand it anything.</strong> The paste that reads against the project: several formatted notes, updates with history, tasks, decisions, one question when unsure, the “what I made of it” review, and the dial in its first form. Proof: tests on real-shaped pastes (a Claude Code summary, a ChatGPT plan, an email thread), that your own notes are never edited, and that nothing reaches the cloud for a confidential project.</li>
+      <li><strong>Cloud first, and Zuri's Work brain.</strong> Work's AI calls go to the cloud model and say so plainly when they cannot. Then Work instructions, tool scoping, the new read and write tools (notes, tasks, decisions and pages alike), one engine, and a fixed set of about forty real Work requests, including pastes from AI tools. No screens change. Proof: the score, before and after.</li>
+      <li><strong>Hand it anything.</strong> The paste that reads against the project and puts each thing where it belongs: several formatted notes, updates with history, tasks, decisions, pages updated or created, one question when unsure, the “what I made of it” review, and the dial in its first form. This step includes the rebuilt page composer, because the agent needs it to keep pages true. Proof: tests on real-shaped pastes (a Claude Code summary, a ChatGPT plan, an email thread), that your own notes are never edited, and that a page changes when its facts do.</li>
       <li><strong>The project keeps itself in order.</strong> Headings Zuri maintains, “since you were last here”, “matters now”, Loose, and the record of what Zuri did with Undo.</li>
       <li><strong>Today becomes the brief.</strong> The folder in its states (between, before, after, first day), the single skyline strip, the four-place bar, the field and the “+”. Proof: screenshots in both themes and three screen sizes.</li>
-      <li><strong>Prepare and Grill me.</strong> Your own agenda and details, Zuri's additions from the notes, the grilling by text and by voice, and what it adds to the brief.</li>
-      <li><strong>Ask for a page.</strong> The composer rebuilt as above, visible steps, changes in words, honest fallbacks.</li>
+      <li><strong>Prepare and Grill me.</strong> Your own agenda and details, Zuri's additions from the notes, the grilling by text with the mic one tap away, and what it adds to the brief.</li>
+      <li><strong>Ask for a page, in words.</strong> Requests and changes typed into the field, with visible steps. The composer itself arrived in step 2.</li>
       <li><strong>Polish and a phone.</strong> The stamp, the flip, empty states everywhere in Work, then a pass on your S20+.</li>
     </ol>
-    <p>Each step ships on its own and leaves Work working. Recording, transcription, calendar write, billing gates and the confidential rule are not changed. Step 2 needs note history for updates and step 3 needs a heading per note; I will confirm against the database what already exists before proposing any new table.</p>
+    <p>Each step ships on its own and leaves Work working. Recording, transcription, calendar write and billing gates are not changed. Step 2 needs note history for updates and step 3 needs a heading per note; I will confirm against the database what already exists before proposing any new table.</p>
 
     <h2>Settled</h2>
     <ul>
       <li>The direction, with between-meetings work at the centre.</li>
+      <li>Cloud first. Nothing is designed around the phone's model.</li>
       <li>The agent first.</li>
+      <li>One agent places everything: notes, tasks, decisions and pages.</li>
+      <li>Zuri flags your own notes and never edits them.</li>
       <li>Bytes leave Work Today and return as “Needs you” in the brief.</li>
       <li>Handle safe things for every paid plan; Watch and Propose for everyone.</li>
+      <li>Free gets 50 pastes a month.</li>
+      <li>Grill me is text first, with the mic one tap away.</li>
     </ul>
 
-    <h2>Still to decide</h2>
-    <div class="ask"><b>1. When a paste contradicts a note you wrote</b><span>My recommendation: <em>flag it, never edit it</em>. Zuri updates only notes it wrote and keeps the old text. This follows your rule that Zuri never edits the person's own words.</span></div>
-    <div class="ask"><b>2. Pastes and the cloud</b><span>Making sense of a long paste needs the cloud model. My recommendation: <em>say so on first use</em>, and for a confidential project do a smaller job on the phone (file it as one formatted note, pull out the obvious tasks) and say that too.</span></div>
-    <div class="ask"><b>3. How many pastes are free</b><span>Today Free gets 3 drops a month. My recommendation: <em>keep 3</em> for the full version, and let Free always file a paste as one formatted note with no limit.</span></div>
-    <div class="ask"><b>4. Grill me: voice or text first</b><span>My recommendation: <em>text first, with the mic one tap away</em>, using the live voice the companion's stage already has.</span></div>
-    <div class="ask"><b>5. Pages moved back in the order</b><span>You named the page builder as the dynamic UI to fix first. With what you have now told me, I have put the paste and the organised project ahead of it. Say if you want pages earlier.</span></div>
+    <h2>One thing I did not strike out</h2>
+    <div class="ask"><b>Projects and recordings a person has locked themselves</b><span>A person can mark a project confidential or a recording “keep on this phone”, and the Clinical and Legal work profiles do the same. That is their choice, not a default, and the app's Google Play data safety answers promise it. I did not strike these out, because changing them changes a promise already made to users and to Google. My recommendation: <em>keep the lock, make no on-phone imitation of any feature, and show “You locked this project. Unlock for Zuri” with one tap.</em> Nobody gets a poor version; they get the real one or a clear choice.</span></div>
   </div>
 </main>
 </body>

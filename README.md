@@ -85,11 +85,13 @@ Faith space with a Bible, daily devotionals and prayer tools.
 
 ---
 
-## Privacy: offline first
+## ~~Privacy: offline first~~
+
+> **Struck out 2026-12-10 (founder: cloud first; see `agents/PRODUCT.md`).** The app is cloud first. The table below describes the two modes; Offline is the backup, not the default the product is designed around.
 
 | Mode | What happens to your audio |
 | --- | --- |
-| **Offline** (default) | Everything runs on the phone. Nothing leaves it. |
+| **Offline** ~~(default)~~ | Everything runs on the phone. Nothing leaves it. |
 | **Internet** (opt in) | Gemini transcribes and summarises. Recordings go to Google. Uses your own API key (entered in the app), or, on a MeetingMind plan, MeetingMind's managed service (`server/gemini-proxy`), which holds the key server-side. A managed release build contains no Gemini key; only closed-tester builds carry a built-in one. |
 
 A setting that can't be read always falls back to Offline, so the app never starts uploading by

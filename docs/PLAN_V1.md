@@ -19,7 +19,7 @@ Three decisions shape everything below:
 | Decision | Consequence |
 | --- | --- |
 | **The Note is the primary object.** A recording is a *source* a note has. | New `NoteEntity`; every existing recording gets a note in the migration. |
-| **Internet mode covers every AI stage.** Offline remains the default. | One `LanguageModelFactory`; nothing reaches for a local model directly any more. |
+| **Internet mode covers every AI stage.** ~~Offline remains the default.~~ **Struck out 2026-12-10 (founder: cloud first; see `agents/PRODUCT.md`).** | One `LanguageModelFactory`; nothing reaches for a local model directly any more. |
 | **Scripture comes from the YouVersion Platform.** | Notes store *references*; verse text is fetched live with attribution. |
 
 ## 2. Scope

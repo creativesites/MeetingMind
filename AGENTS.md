@@ -31,6 +31,7 @@ These rules apply to every agent working in this repository, human or AI. Keep t
 ## Product rules that must not be broken
 
 Full list: `agents/PRODUCT.md`. The short version:
+- **Cloud first (founder decision, 2026-12-10).** MeetingMind is a cloud app. Every AI feature is designed, built, tested and judged on the cloud model. The phone's model is a backup for when there is no connection and for Free users who are out of allowance. Never design a feature around the phone's model, never offer a smaller on-phone version of a feature as a design option, and never hand a feature to the phone's model without telling the person. Older text that says local first, offline first or "Offline is the default" is struck out.
 - Generic by default. Personal context only when the person turns it on.
 - Experience first, notes after: a prominent button starts the experience its label names; "Write…" buttons are quiet.
 - A devotional is never empty. The bundled reading is always the fallback.

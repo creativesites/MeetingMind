@@ -3,6 +3,22 @@
 ## Team
 - Preferred model for the project: the Haiku-tier model, for the CTO and every sub-agent. Use another tier only when the founder asks for it for a specific task.
 
+## Cloud first (founder decision, 2026-12-10)
+- MeetingMind began as an on-device app. It is now a cloud app. "The quality is poor, so it's like the feature is not even there" (founder, on features routed to the phone's model).
+- Every AI feature is designed, built, tested and judged on the cloud model.
+- The phone's model is a backup: no connection, or a Free user out of allowance. When it is used, the screen says so. It is never the designed path and never a reason to ask the founder for a decision.
+- A feature that cannot be done well on the phone's model is not done badly there. It waits for a connection and says so.
+- Rules struck out by this decision (each is marked where it was written):
+  - "Offline (default)" and "Privacy: offline first" (`README.md`); "Offline remains the default" (`docs/PLAN_V1.md`); "Core Principle: Local-First" (`docs/MVP_SPEC.md`); "100% local-first" (`docs/FUTURE_BACKEND.md`); the "target local-first architecture" (`docs/AI_ARCHITECTURE.md`).
+  - "On those projects Tidy and pages run on the phone's model in a smaller form" (`docs/planning/WORK_AGENT_PLAN_2026-12-08.md` §8.2).
+- Code that still follows the old rules, to be changed (Work first, in `design/work-ready/` step 1):
+  - `LanguageModelFactory.resolveWithFallback`: any profile other than Internet, or a cloud failure, silently uses the phone's model.
+  - `ProcessingProfile.fromNameOrDefault`: an unset profile is Offline, so every AI feature runs on the phone.
+  - `AiRoutingPrefs.shortOnPhone = true`: a Free user's recordings under five minutes are written on the phone by default.
+  - Onboarding's "On device" choice sets the whole app to Offline.
+  - `PageComposer`, `ProjectTidier`, `DropSplitter`, `AssistantEngine`: fall back to a fixed layout or the phone's model without saying so.
+- **Not struck out, waiting for the founder:** a project the person has marked confidential, a recording marked "keep on this phone", the Clinical and Legal work profiles, and Zuri's read of the journal are the person's own privacy choices, and they are declared to Google Play in `docs/DATA_SAFETY.md`. Proposal: keep the lock, make no on-phone imitation of the feature, and offer "Unlock for Zuri" in one tap.
+
 ## Scope
 - MVP: transcription (offline and online), workflows, the Work vertical, the Faith vertical, the Learning vertical.
 - Learning is in the MVP and the first Play release (founder decision, 2026-11-16; replaces the earlier cut). Release 1 scope is in `design/learning-vertical-design-spec.md`.

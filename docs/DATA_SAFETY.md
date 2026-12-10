@@ -113,7 +113,7 @@ Until then, this file's "not wired to any UI" note must stay accurate.
 
 ## Personal ("Your garden") — what leaves the phone
 - **Nothing new.** Answers to the day's question are private Journal recordings and follow the same transcription and processing rules as any other recording. Practices, kept days, the seed jar and the sky's themes are computed and stored on the phone.
-- **Zuri's read** (Your sky, a paid feature) runs only on the phone's own language model. Reflections are private notes, so this read has no cloud route; without an on-device model it is not available.
+- **Under review (2026-12-10, cloud first; see `agents/PRODUCT.md`). Still true of the shipped app, so not struck out:** **Zuri's read** (Your sky, a paid feature) runs only on the phone's own language model. Reflections are private notes, so this read has no cloud route; without an on-device model it is not available.
 
 ## Read to Me (text to speech) — what leaves the phone
 
