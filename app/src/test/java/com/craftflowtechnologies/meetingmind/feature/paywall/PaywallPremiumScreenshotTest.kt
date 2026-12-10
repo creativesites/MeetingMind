@@ -198,4 +198,19 @@ class PaywallPremiumScreenshotTest {
         compose.awaitTag("upgrade_see_plans")
         compose.capture("upgrade_dialog")
     }
+
+    /** The redeem sheet: a code box that fills in Google Play's page, and the support ID for when a code won't work. */
+    @Test fun redeemSheet() {
+        compose.show {
+            Box(Modifier.fillMaxSize().background(MM.colors.background)) {
+                RedeemCodeSheet(
+                    owned = Entitlements(), canOpenStore = true, supportId = "\$RCAnonymousID:3f9a2c71d0e84b5f9c1a7e2b6d4f8a90",
+                    onOpenPlay = {}, onAlreadyRedeemed = {}, onDismiss = {}
+                )
+            }
+        }
+        compose.onNodeWithTag("paywall_redeem_code_field").assertIsDisplayed()
+        compose.onNodeWithTag("paywall_redeem_help").performScrollTo().assertIsDisplayed()
+        compose.capture("redeem_sheet")
+    }
 }

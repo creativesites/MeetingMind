@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -448,7 +449,8 @@ private fun CancelOldSubscriptionCard(modifier: Modifier = Modifier) {
 internal fun RedeemCodeSheet(
     owned: Entitlements,
     canOpenStore: Boolean,
-    onOpenPlay: () -> Unit,
+    supportId: String?,
+    onOpenPlay: (code: String) -> Unit,
     onAlreadyRedeemed: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -504,6 +506,19 @@ internal fun RedeemCodeSheet(
                     }
                 }
             }
+            // The code can be typed here: Google Play's redeem page then opens with it filled in.
+            var code by rememberSaveable { mutableStateOf("") }
+            androidx.compose.material3.OutlinedTextField(
+                value = code,
+                onValueChange = { code = it.take(PaywallViewModel.MAX_CODE_LENGTH + 16) },
+                singleLine = true,
+                label = { Text(stringResource(R.string.paywall_redeem_code_field)) },
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters,
+                    autoCorrectEnabled = false
+                ),
+                modifier = Modifier.fillMaxWidth().padding(top = MM.space.m).testTag("paywall_redeem_code_field")
+            )
             if (owned.isPaid && owned.willRenew) {
                 Column(
                     Modifier.fillMaxWidth().padding(top = MM.space.m)
@@ -525,7 +540,7 @@ internal fun RedeemCodeSheet(
                 Modifier.padding(top = MM.space.l).fillMaxWidth().height(56.dp),
                 enabled = canOpenStore,
                 showArrow = false,
-                onClick = onOpenPlay
+                onClick = { onOpenPlay(code) }
             )
             Box(
                 Modifier.padding(top = MM.space.s).fillMaxWidth().height(52.dp)
@@ -536,6 +551,51 @@ internal fun RedeemCodeSheet(
             ) {
                 Text(stringResource(R.string.paywall_redeem_already), style = MM.type.bodyStrong, color = c.ink)
             }
+            if (supportId != null) RedeemHelp(supportId)
+        }
+    }
+}
+
+/**
+ * "Code not working?": the person's support id, to copy and send to MeetingMind. The plan is then granted in
+ * RevenueCat directly, which works whatever Google Play says about the code (country, account, expired promotion).
+ */
+@Composable
+private fun RedeemHelp(supportId: String) {
+    val c = MM.colors
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(top = MM.space.l).testTag("paywall_redeem_help")) {
+        Text(stringResource(R.string.paywall_redeem_help_title), style = MM.type.bodyStrong, color = c.ink)
+        Text(
+            stringResource(R.string.paywall_redeem_help_body),
+            style = MM.type.caption, color = c.inkSecondary, modifier = Modifier.padding(top = 2.dp)
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(top = MM.space.s)
+                .clip(MM.radius.card).background(c.surface)
+                .border(MMSize.hairline, c.lineSoft, MM.radius.card)
+                .padding(horizontal = MM.space.m, vertical = MM.space.s),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                supportId, style = MM.type.caption, color = c.ink, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(MM.space.s))
+            Text(
+                stringResource(if (copied) R.string.paywall_redeem_help_copied else R.string.paywall_redeem_help_copy),
+                style = MM.type.bodyStrong, color = PaywallColors.AccentInk,
+                modifier = Modifier
+                    .clip(MM.radius.pill)
+                    .clickable(role = Role.Button) {
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(supportId))
+                        copied = true
+                    }
+                    .padding(horizontal = MM.space.s, vertical = MM.space.xs)
+                    .testTag("paywall_redeem_copy_id")
+            )
         }
     }
 }

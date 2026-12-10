@@ -182,15 +182,24 @@ class PaywallViewModel @JvmOverloads constructor(
     /** What the person owned before opening Play's redeem page: coming back with the same plan is not a redemption. */
     private var ownedBeforeRedeem: Entitlements = Entitlements()
 
-    /** Opens Google Play's "Redeem code" page. Promo and lifetime codes are redeemed in Google Play. */
-    fun redeemCode(activity: Activity?) {
+    /**
+     * Opens Google Play's "Redeem code" page, with [code] already filled in when the person typed one. Promo and
+     * lifetime codes are redeemed in Google Play.
+     */
+    fun redeemCode(activity: Activity?, code: String = "") {
         Analytics.track(Events.RESTORE_TAPPED, "source" to "redeem_code")
         val owned = gateway.entitlements.value.effective(System.currentTimeMillis())
         redeemingOverRenewingSub = owned.isPaid && owned.willRenew
         ownedBeforeRedeem = owned
         redeeming = true
-        openLink(activity, PLAY_REDEEM_URL)
+        openLink(activity, redeemUrl(code))
     }
+
+    /**
+     * The id RevenueCat knows this person by. When a Google Play code won't redeem, they send it to us and the
+     * plan is granted in RevenueCat directly (the app and the AI service both read the plan from there).
+     */
+    fun supportId(): String? = runCatching { gateway.appUserId() }.getOrNull()?.takeIf { it.isNotBlank() }
 
     /**
      * Back from the Play Store: ask Google Play for the person's purchases, so a redeemed code shows as Pro (and
@@ -278,5 +287,13 @@ class PaywallViewModel @JvmOverloads constructor(
 
         /** Google Play's page for redeeming a promo or gift code. */
         const val PLAY_REDEEM_URL = "https://play.google.com/redeem"
+
+        /** A code as Google Play takes it: letters and digits only, upper case (spaces, dashes and stray characters dropped). */
+        fun cleanCode(raw: String): String = raw.filter { it.isLetterOrDigit() && it.code < 128 }.uppercase().take(MAX_CODE_LENGTH)
+
+        /** Play's redeem page, with the code filled in when there is one. */
+        fun redeemUrl(code: String): String = cleanCode(code).let { if (it.isEmpty()) PLAY_REDEEM_URL else "$PLAY_REDEEM_URL?code=$it" }
+
+        const val MAX_CODE_LENGTH = 64
     }
 }

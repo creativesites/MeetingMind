@@ -210,9 +210,10 @@ private fun PaywallContent(trigger: PaywallTrigger, onClose: () -> Unit, feature
             RedeemCodeSheet(
                 owned = owned,
                 canOpenStore = activity != null,
-                onOpenPlay = {
+                supportId = androidx.compose.runtime.remember { vm.supportId() },
+                onOpenPlay = { code ->
                     redeemOpen = false
-                    vm.redeemCode(activity)
+                    vm.redeemCode(activity, code)
                 },
                 onAlreadyRedeemed = {
                     redeemOpen = false

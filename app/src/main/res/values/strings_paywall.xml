@@ -139,11 +139,16 @@
     <string name="paywall_redeem_step_1_title">Open Google Play</string>
     <string name="paywall_redeem_step_1_body">Tap below to go straight to Google Play\'s redeem screen.</string>
     <string name="paywall_redeem_step_2_title">Enter your code</string>
-    <string name="paywall_redeem_step_2_body">Paste your code and confirm — it\'s added to your Google account at $0.</string>
+    <string name="paywall_redeem_step_2_body">If you typed it below, it\'s already filled in. Confirm, and it\'s added to your Google account at no cost.</string>
     <string name="paywall_redeem_step_3_title">Come right back here</string>
-    <string name="paywall_redeem_step_3_body">MeetingMind checks Google Play automatically and unlocks your plan right away.</string>
+    <string name="paywall_redeem_step_3_body">Open MeetingMind straight after, so Google Play can finish the redemption. Your plan unlocks right away.</string>
     <string name="paywall_redeem_upgrade_title">Upgrading from a subscription?</string>
     <string name="paywall_redeem_upgrade_body">After redeeming a Lifetime code, cancel your old monthly or yearly subscription in Google Play so it doesn\'t renew.</string>
     <string name="paywall_redeem_open_play">Open Google Play to redeem</string>
     <string name="paywall_redeem_already">I already redeemed a code</string>
+    <string name="paywall_redeem_code_field">Your code (optional)</string>
+    <string name="paywall_redeem_help_title">Code not working?</string>
+    <string name="paywall_redeem_help_body">Copy your support ID and send it to us with your code. We\'ll add your plan to your account directly.</string>
+    <string name="paywall_redeem_help_copy">Copy</string>
+    <string name="paywall_redeem_help_copied">Copied</string>
 </resources>
