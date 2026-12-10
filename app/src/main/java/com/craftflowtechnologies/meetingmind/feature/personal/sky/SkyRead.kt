@@ -10,16 +10,19 @@ import com.craftflowtechnologies.meetingmind.core.billing.TieringModeStore
 import com.craftflowtechnologies.meetingmind.core.model.ModelCapability
 import com.craftflowtechnologies.meetingmind.core.model.ModelTier
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
+import com.craftflowtechnologies.meetingmind.core.model.ProcessingProfile
 
 /**
- * Where Zuri's read is written. Always this phone: reflections are private notes and never leave
- * the device, so there is no cloud route. [NONE] means no on-device model is installed yet.
+ * Where Zuri's read is written. [CLOUD] follows the journal: Journal helpers' "Where Zuri thinks" is
+ * "Like your notes" and the notes use the internet. Otherwise [ON_DEVICE], with the phone's own
+ * model. [NONE] means neither is available (no cloud for this person and no on-device model yet).
  */
-enum class SkyRoute { ON_DEVICE, NONE }
+enum class SkyRoute { CLOUD, ON_DEVICE, NONE }
 
 /** What Zuri's read came to. */
 sealed interface SkyReadOutcome {
-    data class Written(val text: String) : SkyReadOutcome
+    data class Written(val text: String, val cloud: Boolean = false) : SkyReadOutcome
 
     /** No on-device model is installed: the card offers Setup. */
     data object NoModel : SkyReadOutcome
@@ -204,5 +207,52 @@ class ModelSkyReader(private val local: LocalSkyModel) : SkyReader {
     companion object {
         const val DEVICE_TIMEOUT_MS = 90_000L
         const val FAILED = "Zuri couldn't write the read just now. Your reflections are unchanged."
+    }
+}
+
+/**
+ * The cloud model for Zuri's read, or null when the read should stay on the phone. Follows the
+ * journal page writer: only when Journal helpers' "Where Zuri thinks" is "Like your notes" and the
+ * notes themselves use the internet.
+ */
+fun interface CloudSkyModel {
+    suspend fun resolve(): LanguageModel?
+}
+
+class AppCloudSkyModel(private val context: Context) : CloudSkyModel {
+    override suspend fun resolve(): LanguageModel? = runCatching {
+        if (com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalHelpersStore.read(context).phoneOnly) return null
+        val profile = com.craftflowtechnologies.meetingmind.core.datastore.UserPreferencesManager(context.applicationContext)
+            .preferencesFlow.first().processingProfile
+        if (profile != ProcessingProfile.INTERNET) return null
+        val factory = com.craftflowtechnologies.meetingmind.ai.routing.LanguageModelFactory(
+            context = context,
+            modelStorage = com.craftflowtechnologies.meetingmind.ai.modelmanagement.LocalModelStorage(context),
+            geminiTransport = com.craftflowtechnologies.meetingmind.ai.cloud.CloudAi.transport(context)
+        )
+        factory.resolve(profile, ModelCapability.SYNTHESIS)?.takeIf { it.isCloud }?.languageModel
+    }.getOrNull()
+}
+
+/** Zuri's read in the cloud, in the app's own process (nothing native runs, so nothing can crash it). */
+class CloudSkyReader(private val cloud: CloudSkyModel) : SkyReader {
+    override suspend fun route(): SkyRoute = if (cloud.resolve() != null) SkyRoute.CLOUD else SkyRoute.NONE
+
+    override suspend fun read(name: String, entries: List<String>): SkyReadOutcome {
+        val model = cloud.resolve() ?: return SkyReadOutcome.NoModel
+        val raw = withTimeoutOrNull(CLOUD_TIMEOUT_MS) {
+            runCatching { model.generate(SkyReadPrompt.prompt(name, entries), maxOutputTokens = SkyReadInput.REPLY_TOKENS) }.getOrNull()
+        }
+        val text = (raw as? AiResult.Success)?.value?.let { SkyReadPrompt.parse(it) }
+        if (text == null) {
+            com.craftflowtechnologies.meetingmind.core.diagnostics.Breadcrumbs.log(
+                "sky", "cloud read: ${when (raw) { null -> "no answer in time"; is AiResult.Failed -> "failed: ${raw.message}"; else -> raw::class.simpleName }}"
+            )
+        }
+        return text?.let { SkyReadOutcome.Written(it, cloud = true) } ?: SkyReadOutcome.Failed(ModelSkyReader.FAILED)
+    }
+
+    companion object {
+        const val CLOUD_TIMEOUT_MS = 60_000L
     }
 }

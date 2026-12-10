@@ -55,7 +55,9 @@ enum class ZuriPhase { IDLE, READING, WRITTEN, NEEDS_SETUP, FAILED }
 data class ZuriState(
     val name: String? = null,
     val phase: ZuriPhase = ZuriPhase.IDLE,
-    val text: String = ""
+    val text: String = "",
+    /** Written in the cloud (like the journal's pages) rather than on this phone. */
+    val cloud: Boolean = false
 )
 
 /** Everything the sky shows for one month. */
@@ -78,7 +80,7 @@ data class SkyUiState(
     /** The month at a glance: "9 reflections on 7 days. Mostly Okay." */
     val monthSummary: String? = null,
     val zuri: ZuriState = ZuriState(),
-    /** Whether Zuri's read can run on this phone. NONE means the on-device model is not installed. */
+    /** Where Zuri's read runs: the cloud (as the journal's settings allow), this phone, or NONE when neither can. */
     val route: SkyRoute = SkyRoute.NONE,
     /** Whether this person may ask for Zuri's read. When false the locked card shows instead. */
     val zuriAllowed: Boolean = false
@@ -86,7 +88,7 @@ data class SkyUiState(
 
 /**
  * The sky's state: the month's reflections, their constellations and the chosen one, and Zuri's
- * read. Everything runs on this phone. Reflections are private notes and never leave the device.
+ * read. The sky itself runs on this phone; Zuri's read follows the journal's "Where Zuri thinks".
  */
 class SkyViewModel(
     app: Application,
@@ -142,7 +144,7 @@ class SkyViewModel(
         zuri.value = ZuriState(name = constellation.name, phase = ZuriPhase.READING)
         viewModelScope.launch {
             zuri.value = when (val outcome = reader.read(constellation.name, texts)) {
-                is SkyReadOutcome.Written -> ZuriState(constellation.name, ZuriPhase.WRITTEN, outcome.text)
+                is SkyReadOutcome.Written -> ZuriState(constellation.name, ZuriPhase.WRITTEN, outcome.text, outcome.cloud)
                 SkyReadOutcome.NoModel -> ZuriState(constellation.name, ZuriPhase.NEEDS_SETUP)
                 is SkyReadOutcome.Failed -> ZuriState(constellation.name, ZuriPhase.FAILED, outcome.line)
             }

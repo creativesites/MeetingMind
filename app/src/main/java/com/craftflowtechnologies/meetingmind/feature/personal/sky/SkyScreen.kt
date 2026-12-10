@@ -437,8 +437,8 @@ private fun QuotesBlock(quotes: List<SkyQuote>, p: GardenPalette, onOpenNote: (S
 }
 
 /**
- * Zuri's read, on this phone only. With no on-device model installed the card says why and offers
- * Setup; otherwise it offers the read and shows the text with the source line "Read on this phone".
+ * Zuri's read, in the cloud or on this phone (the journal's "Where Zuri thinks"). When neither can
+ * run the card says why and offers Setup; otherwise it offers the read and says where it was written.
  */
 @Composable
 private fun ZuriSection(state: SkyUiState, p: GardenPalette, onRequest: () -> Unit, onOpenSetup: () -> Unit) {
@@ -457,7 +457,7 @@ private fun ZuriSection(state: SkyUiState, p: GardenPalette, onRequest: () -> Un
             }
             ZuriPhase.WRITTEN -> Column(Modifier.testTag("sky_zuri_text"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(zuri.text, color = p.ink, fontFamily = GardenSerif, fontSize = 17.sp, lineHeight = 24.sp)
-                Text(stringResource(R.string.sky_source_device), color = p.inkSoft, fontFamily = InterFamily, fontSize = 12.sp)
+                Text(stringResource(if (zuri.cloud) R.string.sky_source_cloud else R.string.sky_source_device), color = p.inkSoft, fontFamily = InterFamily, fontSize = 12.sp)
             }
             ZuriPhase.NEEDS_SETUP -> SetupNeeded(p, onOpenSetup)
             ZuriPhase.FAILED -> Text(zuri.text, color = p.inkSoft, fontFamily = InterFamily, fontSize = 13.sp, lineHeight = 18.sp)

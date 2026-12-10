@@ -19,7 +19,8 @@
     <string name="sky_zuri">Zuri\'s read</string>
     <string name="sky_zuri_reading">Zuri is reading…</string>
     <string name="sky_source_device">Read on this phone</string>
-    <string name="sky_setup_needed">Zuri\'s read runs on this phone, so your reflections never leave it. Download the on-phone model in Setup to use it.</string>
+    <string name="sky_source_cloud">Written by Zuri, like your journal\'s pages</string>
+    <string name="sky_setup_needed">Zuri\'s read needs a model. Turn on cloud AI for your notes, or download the on-phone model in Setup.</string>
     <string name="sky_setup">Set up</string>
     <string name="sky_locked">Zuri\'s read across your reflections comes with MeetingMind Pro or BYOK.</string>
     <string name="sky_see_plans">See plans</string>
