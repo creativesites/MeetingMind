@@ -308,31 +308,47 @@ fun HorizonCloseDayCard(model: HorizonCloseDay, modifier: Modifier = Modifier) {
                 model.lines.forEach { DayLine(it) }
             }
             Spacer(Modifier.height(18.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                HorizonPill(
-                    label = model.primaryLabel,
-                    icon = Icons.Rounded.DarkMode,
-                    contentColor = HorizonColors.NightCard,
-                    container = HorizonColors.NightInk,
-                    outline = null,
-                    onClick = model.onPrimary,
-                    modifier = Modifier.weight(1f)
-                )
-                if (secondary != null && onSecondary != null) {
+            // Two pills side by side only when both labels fit whole; on a phone (or with large text) they
+            // stack, so "Plan tomorrow" is never cut to "Plan tomo…".
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+                val sideBySide = secondary == null || maxWidth >= CloseDaySideBySide * fontScale.coerceAtLeast(1f)
+                val primary: @Composable (Modifier) -> Unit = { m ->
                     HorizonPill(
+                        label = model.primaryLabel,
+                        icon = Icons.Rounded.DarkMode,
+                        contentColor = HorizonColors.NightCard,
+                        container = HorizonColors.NightInk,
+                        outline = null,
+                        onClick = model.onPrimary,
+                        modifier = m.testTag("horizon_closeday_primary")
+                    )
+                }
+                val second: @Composable (Modifier) -> Unit = { m ->
+                    if (secondary != null && onSecondary != null) HorizonPill(
                         label = secondary,
                         icon = null,
                         contentColor = HorizonColors.NightInk,
                         container = null,
                         outline = HorizonColors.NightInk.copy(alpha = 0.3f),
                         onClick = onSecondary,
-                        modifier = Modifier.weight(1f)
+                        modifier = m.testTag("horizon_closeday_secondary")
                     )
+                }
+                if (sideBySide) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    primary(Modifier.weight(1f))
+                    if (secondary != null) second(Modifier.weight(1f))
+                } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    primary(Modifier.fillMaxWidth())
+                    second(Modifier.fillMaxWidth())
                 }
             }
         }
     }
 }
+
+/** The card's inner width at which "Plan tomorrow" and "See the day" both fit whole side by side. */
+private val CloseDaySideBySide = 360.dp
 
 /**
  * "Needs you": a deck of up to three cards. Later, the action, or a horizontal swipe past 35% flies the top

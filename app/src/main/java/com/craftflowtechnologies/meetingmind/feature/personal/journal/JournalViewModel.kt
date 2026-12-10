@@ -149,7 +149,12 @@ class JournalViewModel @JvmOverloads constructor(
         if (!JournalHelpersStore.read(app).letter || _ask.value.letterLoading) return
         val prefs = app.getSharedPreferences("journal_letters", android.content.Context.MODE_PRIVATE)
         val week = JournalAsk.weekKey(today)
-        prefs.getString(week, null)?.let { _ask.value = _ask.value.copy(letter = it); return }
+        // A letter kept before the JSON fix is cleaned on the way out, and kept clean.
+        prefs.getString(week, null)?.let { kept ->
+            val clean = com.craftflowtechnologies.meetingmind.core.notes.AiMarkdown.plainReply(kept)
+            if (clean != kept) prefs.edit().putString(week, clean).apply()
+            _ask.value = _ask.value.copy(letter = clean); return
+        }
         _ask.value = _ask.value.copy(letterLoading = true)
         viewModelScope.launch {
             val text = runCatching { JournalAsk.letter(state.value.entries.filterNot { it.isSealed(today) }, today, models) }.getOrNull()

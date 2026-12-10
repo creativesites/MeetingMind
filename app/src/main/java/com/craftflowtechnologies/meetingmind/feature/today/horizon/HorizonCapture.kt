@@ -484,7 +484,8 @@ fun HorizonCompactHeader(
                 translationY = (1f - v) * -8.dp.toPx()
             }
             .drawBehind {
-                drawRect(color = surface.copy(alpha = 0.92f))
+                // Solid: at 92% the page's own text showed through under the header's title.
+                drawRect(color = surface)
                 val stroke = 1.dp.toPx()
                 drawRect(color = line, topLeft = Offset(0f, size.height - stroke), size = Size(size.width, stroke))
             }

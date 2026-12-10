@@ -197,4 +197,15 @@ class AiMarkdownTest {
         val block = NoteBlock("q", "n", 0, NoteBlockType.PARAGRAPH, RichText.plain(sentence), source = BlockSource.AI)
         assertEquals(listOf(block), AiMarkdown.repairBlocks(listOf(block)))
     }
+
+    @Test fun `a letter the cloud wrote as JSON reads as a letter`() {
+        val letter = "Dear you,\n\nThis week you kept coming back to rest.\n\nZuri"
+        val expected = "Dear you,\n\nThis week you kept coming back to rest.\n\nZuri"
+        assertEquals(expected, AiMarkdown.plainReply("{\"letter\": \"Dear you,\\n\\nThis week you kept coming back to rest.\\n\\nZuri\"}"))
+        assertEquals(expected, AiMarkdown.plainReply("```json\n{\"letter\": \"Dear you,\\n\\nThis week you kept coming back to rest.\\n\\nZuri\"}\n```"))
+        assertEquals("Dear you, a quiet week.", AiMarkdown.plainReply("\"Dear you, a quiet week.\""))
+        assertEquals(letter, AiMarkdown.plainReply("  $letter  "))
+        // Split across keys, the parts still read in order.
+        assertEquals("Dear you,\n\nA quiet week.\n\nZuri", AiMarkdown.plainReply("{\"greeting\":\"Dear you,\",\"body\":\"A quiet week.\",\"signoff\":\"Zuri\"}"))
+    }
 }

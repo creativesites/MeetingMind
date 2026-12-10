@@ -38,6 +38,22 @@ object AiMarkdown {
     fun isAiSource(source: BlockSource): Boolean = source in AI_SOURCES
 
     /**
+     * A reply that should be plain prose (a letter, a short read, an answer) as prose. The cloud model
+     * often answers in JSON even when asked for words (`{"letter": "Dear you, ..."}`, sometimes in a
+     * ```json fence): the strings come out, joined as paragraphs. A reply that is one quoted string
+     * loses its quotes. Prose comes back as it was, trimmed.
+     */
+    fun plainReply(raw: String): String {
+        var t = raw.trim()
+        if (t.startsWith("```")) {
+            t = (if ('\n' in t) t.substringAfter('\n') else "").trimEnd().removeSuffix("```").trim()
+        }
+        unwrapJson(t, strict = false)?.let { return it.trim() }
+        if (t.startsWith("\"")) Scan(t).wholeString()?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        return t
+    }
+
+    /**
      * An AI reply as Markdown: a JSON wrapper (bare, or in a ```json fence) unwrapped, and a
      * ```markdown fence around the whole reply removed. Anything else comes back as it was.
      */

@@ -475,7 +475,8 @@ fun HorizonHome(
     val headerVisible by remember {
         derivedStateOf {
             if (listState.firstVisibleItemIndex > 0) 1f
-            else ((listState.firstVisibleItemScrollOffset - skyGonePx) / (skyGonePx * 0.3f)).coerceIn(0f, 1f)
+            // A short fade (about 24 dp of scroll): a long one left the header half see-through over the text.
+            else ((listState.firstVisibleItemScrollOffset - skyGonePx) / (skyGonePx * 0.08f)).coerceIn(0f, 1f)
         }
     }
 

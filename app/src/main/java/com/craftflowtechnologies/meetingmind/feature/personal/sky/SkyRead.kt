@@ -157,7 +157,8 @@ object SkyReadPrompt {
     }
 
     /** The reply as text, or null when the model gave nothing usable. */
-    fun parse(reply: String): String? = reply.trim().removeSurrounding("\"").trim().takeIf { it.isNotEmpty() }
+    fun parse(reply: String): String? =
+        com.craftflowtechnologies.meetingmind.core.notes.AiMarkdown.plainReply(reply).removeSurrounding("\"").trim().takeIf { it.isNotEmpty() }
 }
 
 /**

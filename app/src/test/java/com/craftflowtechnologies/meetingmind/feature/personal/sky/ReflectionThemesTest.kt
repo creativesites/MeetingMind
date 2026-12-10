@@ -1,6 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.personal.sky
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -71,6 +72,19 @@ class ReflectionThemesTest {
             )
         )
         assertEquals(listOf("a", "b"), found.single().entryIds)
+    }
+
+    @Test fun `dates and day names are never themes`() {
+        val found = ReflectionThemes.find(
+            listOf(
+                ReflectionEntry("a", "Thursday, 10 December. Long walk with Mum, then rest.", 1),
+                ReflectionEntry("b", "Thursday 3 December: rest felt earned this month.", 2),
+                ReflectionEntry("c", "Thu, Dec 17. Another Thursday of rest.", 3)
+            )
+        )
+        val names = found.map { it.name.lowercase() }
+        assertTrue(names.toString(), "rest" in names)
+        listOf("thursday", "december", "thu", "dec", "month").forEach { assertFalse(names.toString(), it in names) }
     }
 
     @Test fun `tags count as themes too`() {

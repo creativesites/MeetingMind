@@ -118,6 +118,12 @@ object ReflectionThemes {
         "little", "well", "right", "better", "able", "take", "took", "come", "came", "look", "looked", "keep",
         "kept", "tell", "told", "seem", "seemed", "trying", "tried", "first", "last", "next", "long", "start",
         "started", "anyway", "else", "away", "whole", "part",
+        // the calendar: a page's date ("Thursday, 10 December") is when, not what it is about
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+        "mon", "tue", "tues", "wed", "thu", "thur", "thurs", "fri", "sat", "sun",
+        "january", "february", "march", "april", "june", "july", "august", "september", "october",
+        "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct",
+        "nov", "dec", "month", "months", "year", "years",
         // the headings a processed recording carries, which are not what it is about
         "overview", "summary", "key", "point", "points", "cleaned", "note", "notes", "transcript", "speaker",
         "highlight", "highlights", "action", "actions", "item", "items", "takeaway", "takeaways", "journal",

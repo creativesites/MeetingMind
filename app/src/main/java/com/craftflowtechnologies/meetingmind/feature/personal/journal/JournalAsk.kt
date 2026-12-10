@@ -106,7 +106,7 @@ object JournalAsk {
         val pages = choose(question, entries, today, budget)
         if (pages.isEmpty()) return AiResult.Success(JournalAnswer("There are no pages to look through yet.", emptyList()))
         return when (val r = model.generate(prompt(question, pages), maxOutputTokens = REPLY_TOKENS)) {
-            is AiResult.Success -> AiResult.Success(JournalAnswer(r.value.trim(), pages))
+            is AiResult.Success -> AiResult.Success(JournalAnswer(com.craftflowtechnologies.meetingmind.core.notes.AiMarkdown.plainReply(r.value), pages))
             is AiResult.Failed -> r
             else -> AiResult.Failed("Zuri couldn't read your pages just now.", retryable = true)
         }
@@ -135,6 +135,6 @@ object JournalAsk {
         var used = 0
         val fitted = pages.asReversed().takeWhile { p -> (used + p.text.length.coerceAtMost(900) + 30 <= budget).also { if (it) used += p.text.length.coerceAtMost(900) + 30 } }.asReversed()
         if (fitted.size < 2) return null
-        return (model.generate(letterPrompt(fitted), maxOutputTokens = 350) as? AiResult.Success)?.value?.trim()?.takeIf { it.isNotEmpty() }
+        return (model.generate(letterPrompt(fitted), maxOutputTokens = 350) as? AiResult.Success)?.value?.let { com.craftflowtechnologies.meetingmind.core.notes.AiMarkdown.plainReply(it) }?.takeIf { it.isNotEmpty() }
     }
 }
