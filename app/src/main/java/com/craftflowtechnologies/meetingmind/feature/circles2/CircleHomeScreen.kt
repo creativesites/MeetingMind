@@ -1,5 +1,8 @@
 package com.craftflowtechnologies.meetingmind.feature.circles2
 
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.produceState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -575,6 +578,8 @@ fun CircleHomeContent(
             runCatching { context.startActivity(intent) }
         }
     }
+    // The Home scene folds as the page scrolls up and opens again at the top (reduced motion: the same, it follows the finger).
+    val fold = rememberHeaderFold(HEADER_TALL - HEADER_FOLDED)
     Box(Modifier.fillMaxSize().background(MM.colors.background)) {
         // Edge to edge: the top and the sides clear the status bar and cutouts here; the bottom is cleared by the dock
         // (or, while it steps aside for the keyboard, by the content itself), so nothing sits under 3-button navigation.
@@ -600,7 +605,7 @@ fun CircleHomeContent(
                 // The circle's scene, edge to edge under the status bar, on Home only.
                 CircleCoverHeader(
                     circle = circle, subtitle = circleSubtitle(circle, state.isAdmin),
-                    tall = true, onBack = onBack, onSearch = onSearch,
+                    fold = fold.fraction, onBack = onBack, onSearch = onSearch,
                     onInvite = if (canInvite) onInvite else null, menu = menu
                 )
             } else if (circle != null && !state.gone) {
@@ -664,7 +669,9 @@ fun CircleHomeContent(
                     // While the keyboard is up the dock steps aside, so the page itself clears the navigation bar and the keyboard.
                     val pageInsets = if (showDock) Modifier else Modifier.navigationBarsPadding().imePadding()
                     when (tab) {
-                        CircleTab.Home -> CircleHomeTab(state, now, feed, homeNav, Modifier.weight(1f).then(pageInsets))
+                        CircleTab.Home -> androidx.compose.runtime.CompositionLocalProvider(LocalCircleId provides (circle?.id ?: ""), LocalCircleName provides (circle?.name ?: "")) {
+                            CircleHomeTab(state, now, feed, homeNav, Modifier.weight(1f).nestedScroll(fold.connection).then(pageInsets))
+                        }
                         CircleTab.Updates -> FeedTab(
                             state, now, feed, Modifier.weight(1f).then(pageInsets), savedDraft = savedDraft,
                             homeSections = false, filterRequest = updatesFilter, onFilterConsumed = onFilterConsumed
@@ -861,20 +868,22 @@ private fun CircleMenuItem(icon: androidx.compose.ui.graphics.vector.ImageVector
 
 /**
  * The circle's cover as its header: the cover image when one is set, otherwise the painted field.
- * Glass buttons ride on it, and the name and kind sit at its foot. [tall] on Home;
- * a shorter strip on Updates, Chat and People so the page keeps its room.
+ * Glass buttons ride on it, and the name and kind sit at its foot. Home only: it folds to a bar as the page
+ * scrolls up and opens again at the top. Updates, Chat and People use the slim top bar instead.
  */
 @Composable
 private fun CircleCoverHeader(
     circle: com.craftflowtechnologies.meetingmind.core.circles2.Circle,
     subtitle: String,
-    tall: Boolean,
+    /** 0 open, 1 folded to a bar. */
+    fold: Float,
     onBack: () -> Unit,
     onSearch: () -> Unit,
     onInvite: (() -> Unit)?,
     menu: @Composable (tint: Color) -> Unit
 ) {
-    val height by androidx.compose.animation.core.animateDpAsState(if (tall) 236.dp else 150.dp, MM.motion.standard(), label = "cover")
+    val height = HEADER_TALL - (HEADER_TALL - HEADER_FOLDED) * fold
+    val tall = fold < 0.5f
     val white = com.craftflowtechnologies.meetingmind.ui.theme.FixedWhite
     Box(Modifier.fillMaxWidth().height(height + WindowInsets.statusBars.asPaddingValues().calculateTopPadding())) {
         CircleCoverImage(circle.coverPath, circle.template, circle.space, circle.id, Modifier.matchParentSize(), contentDescription = null)
@@ -898,10 +907,10 @@ private fun CircleCoverHeader(
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 14.dp)) {
             Text(
                 circle.name, color = white, fontFamily = com.craftflowtechnologies.meetingmind.ui.theme.OutfitFamily, fontWeight = FontWeight.SemiBold,
-                fontSize = if (tall) 28.sp else 22.sp, lineHeight = if (tall) 32.sp else 26.sp, maxLines = if (tall) 2 else 1,
+                fontSize = (28f - 8f * fold).sp, lineHeight = (32f - 8f * fold).sp, maxLines = if (tall) 2 else 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }
             )
-            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (fold < 0.95f) Row(Modifier.padding(top = 4.dp).graphicsLayer { alpha = 1f - fold }, verticalAlignment = Alignment.CenterVertically) {
                 Text(subtitle, style = MM.type.caption, color = white.copy(alpha = 0.92f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -916,4 +925,42 @@ private fun CoverGlass(content: @Composable () -> Unit) {
             .border(1.dp, com.craftflowtechnologies.meetingmind.ui.theme.CircleCoverColors.GlassLine, CircleShape),
         contentAlignment = Alignment.Center
     ) { content() }
+}
+
+private val HEADER_TALL = 236.dp
+private val HEADER_FOLDED = 112.dp
+
+/** How far the Home scene has folded, driven by the page's own scrolling. */
+@Stable
+internal class HeaderFold(private val rangePx: Float) {
+    var offsetPx by androidx.compose.runtime.mutableFloatStateOf(0f)
+        private set
+    val fraction: Float get() = if (rangePx <= 0f) 0f else (offsetPx / rangePx).coerceIn(0f, 1f)
+
+    /** Folds before the list scrolls up; opens only once the list is back at its top. */
+    val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+            val dy = available.y
+            if (dy >= 0f) return androidx.compose.ui.geometry.Offset.Zero
+            val next = (offsetPx - dy).coerceIn(0f, rangePx)
+            val used = next - offsetPx
+            offsetPx = next
+            return androidx.compose.ui.geometry.Offset(0f, -used)
+        }
+
+        override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+            val dy = available.y
+            if (dy <= 0f) return androidx.compose.ui.geometry.Offset.Zero
+            val next = (offsetPx - dy).coerceIn(0f, rangePx)
+            val used = offsetPx - next
+            offsetPx = next
+            return androidx.compose.ui.geometry.Offset(0f, used)
+        }
+    }
+}
+
+@Composable
+internal fun rememberHeaderFold(range: androidx.compose.ui.unit.Dp): HeaderFold {
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { range.toPx() }
+    return remember(px) { HeaderFold(px) }
 }

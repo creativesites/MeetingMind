@@ -61,12 +61,156 @@ class HomeNav(
     val onCatchUp: () -> Unit = {}
 )
 
-/** Circle Home: Faith's living room or Work's status board. */
+/** Circle Home: Faith's living room, Work's status board, a study room, or Family and friends' front porch. */
 @Composable
 fun CircleHomeTab(state: CircleHomeUiState, now: Long, actions: FeedActions, nav: HomeNav, modifier: Modifier = Modifier) {
     val circle = state.circle ?: return
-    if (circle.isWork) WorkOverview(circle, state, now, actions, nav, modifier)
-    else FaithHome(circle, state, now, actions, nav, modifier)
+    when {
+        circle.isWork -> WorkOverview(circle, state, now, actions, nav, modifier)
+        circle.isLearning -> StudyRoom(circle, state, now, actions, nav, modifier)
+        circle.isGeneral -> FrontPorch(circle, state, now, actions, nav, modifier)
+        else -> FaithHome(circle, state, now, actions, nav, modifier)
+    }
+}
+
+// ---------------------------------------------------------------- Study room
+
+/**
+ * Study room: what's on the table (lectures, cards and notes people shared to keep), the open questions, the next
+ * study sessions and the faces of the group. Sharing comes first because that is what a study group is for.
+ */
+@Composable
+private fun StudyRoom(circle: Circle, state: CircleHomeUiState, now: Long, actions: FeedActions, nav: HomeNav, modifier: Modifier) {
+    val d = remember(state.posts, state.events, state.members, state.unreadFeedCount, now) { CircleHomeDigest.faith(state, now) }
+    val live = remember(state.posts) { state.posts.filter { !it.post.deleted } }
+    val table = remember(live) { live.filter { it.post.type == PostType.Shared }.sortedByDescending { it.post.createdAt }.take(3) }
+    val questions = remember(live) {
+        live.filter { (it.post.type == PostType.Study || it.post.type == PostType.Note) && it.post.body.trimEnd().endsWith("?") && !it.post.isResolved }
+            .sortedByDescending { it.post.createdAt }.take(3)
+    }
+    LazyColumn(
+        modifier,
+        contentPadding = PaddingValues(start = MM.space.l, end = MM.space.l, top = MM.space.s, bottom = MM.space.xl),
+        verticalArrangement = Arrangement.spacedBy(MM.space.l)
+    ) {
+        state.failure?.let { f -> item(key = "failure") { StatusLine(StatusKind.Warning, f.message) } }
+        item(key = "banner") { CirclesReveal(0) { HomeBanner(circle, d.faces, state.myUid, nav) } }
+        if (d.newSinceVisit > 0) item(key = "since") { SinceStrip(d.newSinceVisit, state.lastVisitAt, now, nav.onCatchUp) }
+        if (table.isEmpty() && questions.isEmpty() && d.gatherings.isEmpty()) {
+            item(key = "welcome") {
+                WarmCard {
+                    Overline("Welcome")
+                    Text("This is ${circle.name}'s study room.", style = MM.type.heading, color = MM.colors.ink)
+                    Text("Share a lecture, practice cards or your notes with the ＋ below, so everyone can keep a copy and study from it.", style = MM.type.body, color = MM.colors.inkSecondary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
+                        VerbChip("Ask a question", selected = false, onClick = { actions.onStartPost(if (PostType.Study in circle.settings.allowedTypes) PostType.Study else PostType.Note) })
+                    }
+                }
+            }
+        } else {
+            item(key = "table") {
+                CirclesReveal(1) {
+                    Column(verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
+                        SectionHeader("On the table", actionLabel = if (table.isNotEmpty()) "Everything" else null, onAction = { nav.onOpenUpdates(null) })
+                        if (table.isEmpty()) Text("Nothing shared to study from yet. Use ＋ to share a lecture or notes.", style = MM.type.secondary, color = MM.colors.inkSecondary)
+                        table.forEach { fp -> SharedPostCard(circle.id, circle.name, fp.post, if (fp.mine) "You" else fp.post.authorName ?: "Member", fp.mine) }
+                    }
+                }
+            }
+            if (questions.isNotEmpty()) item(key = "questions") {
+                Column(verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
+                    SectionHeader("Open questions")
+                    questions.forEach { fp ->
+                        MMCard(onClick = { actions.onOpenThread(fp.post) }) {
+                            Text(fp.post.body, style = MM.type.body, color = MM.colors.ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            val n = fp.post.counts.comments
+                            Text(
+                                "${fp.post.authorName ?: "Member"} · ${if (n == 0) "no answers yet" else if (n == 1) "1 answer" else "$n answers"}",
+                                style = MM.type.caption, color = MM.colors.inkSecondary
+                            )
+                        }
+                    }
+                }
+            }
+            item(key = "sessions") {
+                Gatherings(d.gatherings, now, actions.onOpenEvent, if (state.canModerate) actions.onNewEvent else null, word = "Study sessions", emptyLine = "No study sessions planned yet.")
+            }
+        }
+        item(key = "faces") { FacesRow(circle, d.faces, state.myUid, nav, actions) }
+    }
+}
+
+// ---------------------------------------------------------------- Front porch
+
+/**
+ * Front porch, for family and friends: good news to celebrate, the next get-together, what people shared to keep,
+ * and the faces. Warm and light: nothing here is a task.
+ */
+@Composable
+private fun FrontPorch(circle: Circle, state: CircleHomeUiState, now: Long, actions: FeedActions, nav: HomeNav, modifier: Modifier) {
+    val d = remember(state.posts, state.events, state.members, state.unreadFeedCount, now) { CircleHomeDigest.faith(state, now) }
+    val live = remember(state.posts) { state.posts.filter { !it.post.deleted } }
+    val good = remember(live, now) {
+        live.filter { it.post.type == PostType.Achievement || it.post.type == PostType.Encouragement || it.post.type == PostType.Testimony }
+            .filter { it.post.createdAt >= now - 14 * 86_400_000L }
+            .sortedByDescending { it.post.createdAt }.take(3)
+    }
+    val shared = remember(live) { live.filter { it.post.type == PostType.Shared }.sortedByDescending { it.post.createdAt }.take(2) }
+    LazyColumn(
+        modifier,
+        contentPadding = PaddingValues(start = MM.space.l, end = MM.space.l, top = MM.space.s, bottom = MM.space.xl),
+        verticalArrangement = Arrangement.spacedBy(MM.space.l)
+    ) {
+        state.failure?.let { f -> item(key = "failure") { StatusLine(StatusKind.Warning, f.message) } }
+        item(key = "banner") { CirclesReveal(0) { HomeBanner(circle, d.faces, state.myUid, nav) } }
+        if (d.newSinceVisit > 0) item(key = "since") { SinceStrip(d.newSinceVisit, state.lastVisitAt, now, nav.onCatchUp) }
+        if (good.isEmpty() && shared.isEmpty() && d.gatherings.isEmpty() && d.quiet) {
+            item(key = "welcome") {
+                WarmCard {
+                    Overline("Welcome")
+                    Text("Pull up a chair on ${circle.name}'s porch.", style = MM.type.heading, color = MM.colors.ink)
+                    Text("Wins, plans and everyday news will gather here. Start with something small.", style = MM.type.body, color = MM.colors.inkSecondary)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
+                        listOf(PostType.Achievement, PostType.Encouragement, PostType.Note)
+                            .filter { it == PostType.Note || it in circle.settings.allowedTypes }
+                            .forEach { t -> VerbChip(t.verb, selected = false, onClick = { actions.onStartPost(t) }) }
+                    }
+                }
+            }
+        } else {
+            item(key = "good") {
+                CirclesReveal(1) {
+                    Column(verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
+                        SectionHeader("Good news", actionLabel = if (good.isNotEmpty()) "All updates" else null, onAction = { nav.onOpenUpdates(null) })
+                        if (good.isEmpty()) Text("No wins shared in the last two weeks.", style = MM.type.secondary, color = MM.colors.inkSecondary)
+                        good.forEach { fp ->
+                            val p = fp.post
+                            WarmCard(onClick = { actions.onOpenThread(p) }) {
+                                Overline(p.type.label)
+                                Text(p.body, style = MM.type.body, color = MM.colors.ink, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                                Text("${p.authorName ?: "Member"} · ${relativeTime(now, p.createdAt)}", style = MM.type.caption, color = MM.colors.inkSecondary)
+                                VerbChip(
+                                    if (fp.myReaction == ReactionKind.Celebrate) "Celebrating ✓" else "Celebrate",
+                                    selected = fp.myReaction == ReactionKind.Celebrate,
+                                    onClick = { actions.onReact(p, ReactionKind.Celebrate) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            item(key = "together") {
+                Gatherings(d.gatherings, now, actions.onOpenEvent, if (state.canModerate) actions.onNewEvent else null, word = "Get-togethers", emptyLine = "Nothing planned yet.")
+            }
+            if (shared.isNotEmpty()) item(key = "shared") {
+                Column(verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
+                    SectionHeader("Shared to keep")
+                    shared.forEach { fp -> SharedPostCard(circle.id, circle.name, fp.post, if (fp.mine) "You" else fp.post.authorName ?: "Member", fp.mine) }
+                }
+            }
+        }
+        item(key = "faces") { FacesRow(circle, d.faces, state.myUid, nav, actions) }
+    }
 }
 
 // ---------------------------------------------------------------- Faith Home
@@ -195,6 +339,13 @@ private fun DevotionalHero(post: FeedPost?, canShare: Boolean, actions: FeedActi
         return
     }
     val p = post.post
+    if (p.type == PostType.Shared) {
+        Column(verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
+            Overline(if (now - p.createdAt < 86_400_000L) "Today's devotional" else "Devotional")
+            SharedPostCard(LocalCircleId.current, LocalCircleName.current, p, if (post.mine) "You" else p.authorName ?: "Member", post.mine)
+        }
+        return
+    }
     WarmCard(onClick = { actions.onOpenThread(p) }) {
         Overline(if (now - p.createdAt < 86_400_000L) "Today's devotional" else "Devotional")
         p.verseRef?.takeIf { it.isNotBlank() }?.let { ref ->
@@ -254,6 +405,7 @@ private fun HoldInPrayer(prayers: List<FeedPost>, canAsk: Boolean, actions: Feed
                 Text(p.body, style = MM.type.body, color = MM.colors.ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(MM.space.s))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
+                    PrayingCandle(fp.prayedByMe)
                     VerbChip(
                         if (fp.prayedByMe) "Praying ✓" else "I'm praying",
                         selected = fp.prayedByMe,

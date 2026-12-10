@@ -1300,10 +1300,7 @@ private fun PrayButton(count: Int, prayed: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(MM.space.xs + 2.dp)
     ) {
-        Icon(
-            if (prayed) Icons.Rounded.Check else Icons.Rounded.VolunteerActivism, null,
-            tint = if (prayed) c.goldInk else c.inkMuted, modifier = Modifier.size(18.dp)
-        )
+        if (prayed) PrayingCandle(true) else Icon(Icons.Rounded.VolunteerActivism, null, tint = c.inkMuted, modifier = Modifier.size(18.dp))
         Text(label, style = MM.type.secondary.copy(fontWeight = FontWeight.SemiBold), color = if (prayed) c.goldInk else c.inkSecondary)
     }
 }

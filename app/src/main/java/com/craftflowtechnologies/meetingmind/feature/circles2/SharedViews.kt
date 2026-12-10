@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -87,6 +88,8 @@ import kotlinx.coroutines.launch
  */
 /** The open circle's name, for "Shared by Ruth · Tuesday group" on chat cards. */
 val LocalCircleName = androidx.compose.runtime.staticCompositionLocalOf { "" }
+/** The open circle's id, for shared cards drawn where only the post is at hand. */
+val LocalCircleId = androidx.compose.runtime.staticCompositionLocalOf { "" }
 
 internal object KeptShares {
     private fun prefs(context: Context) = context.getSharedPreferences("circles_kept_shares", Context.MODE_PRIVATE)
@@ -378,5 +381,46 @@ internal fun NoCirclesForShare(kind: ShareKind, onCreate: () -> Unit) {
             )
         }
         PrimaryButton("Start a circle", onCreate)
+    }
+}
+
+/**
+ * A small candle for "I'm praying": unlit until you pray, then its flame grows in and keeps a soft flicker.
+ * Under reduced motion it is simply lit.
+ */
+@Composable
+internal fun PrayingCandle(lit: Boolean, modifier: Modifier = Modifier) {
+    val c = MM.colors
+    val reduced = rememberSystemAnimationScale() == 0f
+    val grow = remember { Animatable(if (lit) 1f else 0f) }
+    LaunchedEffect(lit) { if (reduced) grow.snapTo(if (lit) 1f else 0f) else grow.animateTo(if (lit) 1f else 0f, tween(if (lit) 420 else 200, easing = FastOutSlowInEasing)) }
+    val flicker = if (lit && !reduced) {
+        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "candle")
+        t.animateFloat(0.92f, 1.06f, androidx.compose.animation.core.infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "flicker").value
+    } else 1f
+    val wax = c.surfaceSunk
+    val wick = c.inkMuted
+    val flame = c.gold
+    val glow = c.goldWash
+    androidx.compose.foundation.Canvas(modifier.size(14.dp, 18.dp)) {
+        val w = size.width; val h = size.height
+        val bodyTop = h * 0.45f
+        drawRoundRect(wax, topLeft = androidx.compose.ui.geometry.Offset(w * 0.22f, bodyTop), size = androidx.compose.ui.geometry.Size(w * 0.56f, h - bodyTop), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+        drawRoundRect(wick, topLeft = androidx.compose.ui.geometry.Offset(w * 0.22f, bodyTop), size = androidx.compose.ui.geometry.Size(w * 0.56f, h - bodyTop), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+        drawLine(wick, androidx.compose.ui.geometry.Offset(w / 2, bodyTop), androidx.compose.ui.geometry.Offset(w / 2, bodyTop - h * 0.08f), strokeWidth = 1.dp.toPx())
+        val g = grow.value
+        if (g > 0f) {
+            val fh = h * 0.36f * g * flicker
+            val fw = w * 0.34f * g
+            val base = bodyTop - h * 0.06f
+            drawCircle(glow, radius = fh * 0.9f, center = androidx.compose.ui.geometry.Offset(w / 2, base - fh * 0.45f))
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w / 2, base - fh)
+                quadraticTo(w / 2 + fw, base - fh * 0.35f, w / 2, base)
+                quadraticTo(w / 2 - fw, base - fh * 0.35f, w / 2, base - fh)
+                close()
+            }
+            drawPath(path, flame)
+        }
     }
 }
