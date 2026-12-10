@@ -104,6 +104,11 @@ object JournalColors {
     val Polaroid = Color(0xFFFFFDF8)
     val Shadow = Color(0x40000000)
 
+    /** The MeetingMind mark blocked in gold foil on the cover; its own blue and violet glint across it. */
+    val FoilSheenBlue = Color(0xB356E0FC)
+    val FoilSheenViolet = Color(0xB3C79BFB)
+    val FoilShadow = Color(0x59000000)
+
     /** The journal lock: the strap across a shut journal, and the rim of its clasp. */
     val LeatherStrap = Color(0xFF4A2F20)
     val ClaspDeep = Color(0xFF9C7A35)

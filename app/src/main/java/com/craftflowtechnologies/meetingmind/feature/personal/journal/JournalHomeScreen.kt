@@ -179,7 +179,8 @@ fun JournalHomeScreen(
                 ClosedBook(
                     shelf, entries.size, today, progress, c,
                     onOpen = { onOpenBook(true) },
-                    modifier = Modifier.graphicsLayer { alpha = if (progress > 0.85f) (1f - progress) / 0.15f else 1f }
+                    modifier = Modifier.graphicsLayer { alpha = if (progress > 0.85f) (1f - progress) / 0.15f else 1f },
+                    animate = animate && !open
                 )
             }
             riffle?.let { id ->
@@ -220,7 +221,7 @@ internal fun bookHint(entries: List<JournalEntry>, today: LocalDate): String {
 
 /** The book lying on the desk, tilted towards you; the cover swings open on its spine as [p] goes to 1. */
 @Composable
-private fun ClosedBook(shelf: JournalShelf, pages: Int, today: LocalDate, p: Float, c: JournalUi, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+private fun ClosedBook(shelf: JournalShelf, pages: Int, today: LocalDate, p: Float, c: JournalUi, onOpen: () -> Unit, modifier: Modifier = Modifier, animate: Boolean = false) {
     val (top, bottom) = JournalColors.cover(shelf.cover.name)
     val paper = JournalColors.paper(shelf.paper.name, false)
     BoxWithConstraints(modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
@@ -265,7 +266,7 @@ private fun ClosedBook(shelf: JournalShelf, pages: Int, today: LocalDate, p: Flo
                     cameraDistance = 14f * density
                 }
             ) {
-                if (p < 0.5f) CoverFront(shelf, today, top, bottom)
+                if (p < 0.5f) CoverFront(shelf, today, top, bottom, animate)
                 else Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)).background(JournalColors.CoverInside))
             }
         }
@@ -273,7 +274,7 @@ private fun ClosedBook(shelf: JournalShelf, pages: Int, today: LocalDate, p: Flo
 }
 
 @Composable
-private fun CoverFront(shelf: JournalShelf, today: LocalDate, top: Color, bottom: Color) {
+private fun CoverFront(shelf: JournalShelf, today: LocalDate, top: Color, bottom: Color, animate: Boolean) {
     val gold = JournalColors.CoverGold
     Box(
         Modifier.fillMaxSize().clip(RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp, topStart = 3.dp, bottomStart = 3.dp))
@@ -300,6 +301,8 @@ private fun CoverFront(shelf: JournalShelf, today: LocalDate, top: Color, bottom
                 color = gold.copy(alpha = 0.85f), fontFamily = InterFamily, fontSize = 11.sp, letterSpacing = 2.sp
             )
         }
+        // The maker's mark, blocked in gold foil between the title and the owner's name.
+        FoilMark(animate = animate, modifier = Modifier.align(Alignment.Center).padding(top = 8.dp).width(66.dp).testTag("journal_cover_mark"))
         if (shelf.owner.isNotBlank()) {
             Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("THIS JOURNAL BELONGS TO", color = gold.copy(alpha = 0.7f), fontFamily = InterFamily, fontSize = 9.sp, letterSpacing = 1.5.sp)

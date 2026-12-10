@@ -38,6 +38,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.imageResource
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -98,7 +101,7 @@ internal fun DrawScope.drawDesk(d: JournalDesk, t: Float) {
     }
 }
 
-/** The cloth cover's face: sage cloth, a gold leaf and the gold-blocked title. */
+/** The cloth cover's face: sage cloth, the MeetingMind mark in gold foil and the gold-blocked title. */
 @Composable
 internal fun CoverFace(year: Int, modifier: Modifier = Modifier) {
     Box(
@@ -125,27 +128,10 @@ internal fun CoverFace(year: Int, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Canvas(Modifier.size(34.dp)) { drawGoldLeaf() }
+            FoilMark(animate = false, modifier = Modifier.width(42.dp))
             Text(stringResource(R.string.journal_cover_title), color = JournalColors.CoverGold, fontFamily = FrauncesFamily, fontWeight = FontWeight.SemiBold, fontSize = 24.sp)
             Text(year.toString(), color = JournalColors.CoverGold.copy(alpha = 0.85f), fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, letterSpacing = 3.sp)
         }
-    }
-}
-
-private fun DrawScope.drawGoldLeaf() {
-    val w = size.width
-    val leaf = Path().apply {
-        moveTo(w * 0.5f, w * 0.95f)
-        cubicTo(w * 0.05f, w * 0.7f, w * 0.12f, w * 0.2f, w * 0.5f, w * 0.04f)
-        cubicTo(w * 0.88f, w * 0.2f, w * 0.95f, w * 0.7f, w * 0.5f, w * 0.95f)
-        close()
-    }
-    drawPath(leaf, JournalColors.CoverGold)
-    drawLine(JournalColors.CoverBottom, Offset(w * 0.5f, w * 0.9f), Offset(w * 0.5f, w * 0.14f), strokeWidth = w * 0.04f)
-    for (i in 1..3) {
-        val y = w * (0.3f + i * 0.15f)
-        drawLine(JournalColors.CoverBottom, Offset(w * 0.5f, y), Offset(w * 0.3f, y - w * 0.12f), strokeWidth = w * 0.03f)
-        drawLine(JournalColors.CoverBottom, Offset(w * 0.5f, y), Offset(w * 0.7f, y - w * 0.12f), strokeWidth = w * 0.03f)
     }
 }
 
@@ -451,4 +437,59 @@ fun JournalKeptScreen(date: LocalDate, page: Int, animate: Boolean, time: State<
             }
         }
     }
+}
+
+/**
+ * The MeetingMind mark blocked in gold foil on the cover, the way a bookbinder stamps a maker's
+ * mark: the logo's own light and shade become the foil's, pressed a hair into the cloth. With
+ * [animate], its own blue and violet glint across it every few seconds, as foil catches the light.
+ */
+@Composable
+internal fun FoilMark(animate: Boolean, modifier: Modifier = Modifier) {
+    val mark = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.brand_mark)
+    val sheen = if (animate) {
+        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "foil")
+        t.animateFloat(
+            -0.6f, 1.6f,
+            androidx.compose.animation.core.infiniteRepeatable(
+                androidx.compose.animation.core.keyframes { durationMillis = 6000; -0.6f at 0; -0.6f at 3200; 1.6f at 5200 },
+            ),
+            label = "glint"
+        ).value
+    } else -1f
+    Canvas(
+        modifier.aspectRatio(mark.width.toFloat() / mark.height)
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .semantics { contentDescription = "MeetingMind" }
+    ) {
+        val dst = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt())
+        val src = androidx.compose.ui.unit.IntSize(mark.width, mark.height)
+        // Pressed into the cloth: a soft dark edge below and to the right.
+        val press = (size.width * 0.012f).coerceAtLeast(1f)
+        drawImage(
+            mark, srcSize = src, dstSize = dst, dstOffset = androidx.compose.ui.unit.IntOffset(press.toInt(), press.toInt()),
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(JournalColors.FoilShadow, androidx.compose.ui.graphics.BlendMode.SrcIn)
+        )
+        drawImage(mark, srcSize = src, dstSize = dst, colorFilter = FoilGold)
+        if (sheen > -0.5f && sheen < 1.5f) {
+            val x = size.width * sheen
+            drawRect(
+                Brush.linearGradient(
+                    listOf(Color.Transparent, JournalColors.FoilSheenBlue, JournalColors.FoilSheenViolet, Color.Transparent),
+                    start = Offset(x - size.width * 0.45f, 0f), end = Offset(x + size.width * 0.2f, size.height)
+                ),
+                blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop
+            )
+        }
+    }
+}
+
+/** The logo's brightness, in the cover's gold: deep gold in its shade, pale gold where it shines. */
+private val FoilGold: androidx.compose.ui.graphics.ColorFilter = run {
+    val g = JournalColors.CoverGold
+    fun row(c: Float) = floatArrayOf(0.30f * c * 0.8f, 0.59f * c * 0.8f, 0.11f * c * 0.8f, 0f, c * 255f * 0.42f)
+    val r = row(g.red); val gr = row(g.green); val b = row(g.blue)
+    androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+        androidx.compose.ui.graphics.ColorMatrix(r + gr + b + floatArrayOf(0f, 0f, 0f, 1f, 0f))
+    )
 }
