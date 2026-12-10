@@ -14,7 +14,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -158,7 +159,8 @@ internal fun ZuriLetter(
         Modifier.fillMaxSize()
             .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.82f), Color.Black.copy(alpha = 0.9f))))
             // Taps on the dim sky go nowhere; the letter has its own way back.
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {})
+            // (A pointer handler, not clickable: clickable would merge the letter into one button for TalkBack.)
+            .pointerInput(Unit) { detectTapGestures { } }
             .statusBarsPadding().navigationBarsPadding()
             .testTag("sky_letter")
     ) {
@@ -175,15 +177,17 @@ internal fun ZuriLetter(
             Box {
                 Column(
                     Modifier.fillMaxWidth()
-                        .graphicsLayer {
-                            // Unfolds from the top, like a folded sheet opening down.
-                            val k = unfold.value
-                            transformOrigin = TransformOrigin(0.5f, 0f)
-                            rotationX = (1f - k) * -70f
-                            scaleY = 0.35f + 0.65f * k
-                            alpha = (k * 2f).coerceAtMost(1f)
-                            cameraDistance = 16f * density
-                        }
+                        .then(
+                            // Unfolds from the top, like a folded sheet opening down; no layer once open.
+                            if (unfold.value < 1f) Modifier.graphicsLayer {
+                                val k = unfold.value
+                                transformOrigin = TransformOrigin(0.5f, 0f)
+                                rotationX = (1f - k) * -70f
+                                scaleY = 0.35f + 0.65f * k
+                                alpha = (k * 2f).coerceAtMost(1f)
+                                cameraDistance = 16f * density
+                            } else Modifier
+                        )
                         .shadow(10.dp, RoundedCornerShape(6.dp))
                         .clip(RoundedCornerShape(6.dp))
                         .background(JournalColors.Paper)

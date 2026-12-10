@@ -193,8 +193,8 @@ internal fun LivingJar(
         }
         // The paper tag on the twine.
         Text(
-            stringResource(R.string.seeds_jar_tag), color = GardenColors.PacketInkSoft, fontFamily = GardenSerif, fontStyle = FontStyle.Italic, fontSize = 11.sp,
-            modifier = Modifier.offset(x = maxWidth * 0.795f, y = maxWidth * 0.135f).rotate(12f)
+            stringResource(R.string.seeds_jar_tag), color = GardenColors.PacketInk, fontFamily = GardenSerif, fontStyle = FontStyle.Italic, fontSize = 11.sp,
+            modifier = Modifier.offset(x = maxWidth * 0.815f, y = maxWidth * 0.205f).rotate(12f)
         )
         // A 44 dp target for each seed, where it rests.
         ideas.forEachIndexed { i, idea ->
