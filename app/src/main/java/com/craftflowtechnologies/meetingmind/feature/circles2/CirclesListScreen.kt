@@ -43,6 +43,9 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VolunteerActivism
+import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -142,7 +145,16 @@ fun CirclesListScreen(
     LaunchedEffect(initialCode) {
         if (initialCode != null) { vm.onPaste(initialCode); showJoin = true; onInitialCodeHandled() }
     }
+    // What's new per circle (from my server read cursors) and my notification settings, for the rows.
+    val unread by vm.unread.collectAsStateWithLifecycle()
+    val notifyVm: NotifySettingsViewModel = viewModel(key = "circles_notify", factory = NotifySettingsViewModel.Factory(repo))
+    val notifyState by notifyVm.state.collectAsStateWithLifecycle()
+    var showNotify by rememberSaveable { mutableStateOf(false) }
+    if (showNotify) CirclesNotificationSettingsDialog(
+        notifyVm, circles = (list as? CirclesListState.Ready)?.circles.orEmpty(), onDismiss = { showNotify = false }
+    )
     CirclesListContent(
+        unread = unread, notify = notifyState.prefs, onNotificationSettings = { showNotify = true },
         state = list, join = join, showJoin = showJoin,
         onBack = onBack, onOpen = onOpenCircle, onCreate = onCreate,
         onShowJoin = { showJoin = true }, onHideJoin = { showJoin = false; vm.resetJoin() },
@@ -174,7 +186,10 @@ fun CirclesListContent(
     onLink: (android.content.Context) -> Unit = {},
     onSwitch: () -> Unit = {},
     onDismissConflict: () -> Unit = {},
-    onCreateInSpace: ((String?) -> Unit)? = null
+    onCreateInSpace: ((String?) -> Unit)? = null,
+    unread: Map<String, com.craftflowtechnologies.meetingmind.core.circles2.CircleUnread> = emptyMap(),
+    notify: com.craftflowtechnologies.meetingmind.core.circles2.NotifyPrefs? = null,
+    onNotificationSettings: (() -> Unit)? = null
 ) {
     val canAct = state !is CirclesListState.NotConnected
     val hasManyCircles = (state as? CirclesListState.Ready)?.circles?.let { it.size >= 3 } == true
@@ -211,6 +226,16 @@ fun CirclesListContent(
                 }
                 com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
             }
+            if (canAct && onNotificationSettings != null && ready?.circles?.isNotEmpty() == true) {
+                CirclesHeaderAction(Icons.Rounded.NotificationsNone, "Circles notification settings", onNotificationSettings)
+            }
+        }
+        // One quiet line when something is new, never a dashboard: which circles, and how much.
+        ready?.circles?.let { cs -> unreadSummary(cs, unread) }?.let { line ->
+            Text(
+                line, style = MM.type.secondary, color = MM.colors.inkSecondary,
+                modifier = Modifier.padding(horizontal = MM.space.l).padding(bottom = MM.space.xs).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
+            )
         }
         if (canAct) {
             Row(Modifier.padding(start = MM.space.l, end = MM.space.l, top = MM.space.xs, bottom = MM.space.s), horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
@@ -336,7 +361,7 @@ fun CirclesListContent(
                         } else {
                             val featured = filteredCircles.first()
                             item(key = "featured_${featured.id}") {
-                                CirclesReveal(1, Modifier.animateItem()) { FeaturedCircleCard(featured) { onOpen(featured.id) } }
+                                CirclesReveal(1, Modifier.animateItem()) { FeaturedCircleCard(featured, unread = unread[featured.id], muted = notify?.forCircle(featured.id)?.mode == com.craftflowtechnologies.meetingmind.core.circles2.CircleNotifyMode.Muted) { onOpen(featured.id) } }
                             }
                             if (filteredCircles.size > 1) {
                                 item(key = "all_circles") {
@@ -345,7 +370,7 @@ fun CirclesListContent(
                                             CirclesSectionTitle(if (selectedSpace == "All") "All circles" else "$selectedSpace circles")
                                             filteredCircles.drop(1).forEachIndexed { i, c ->
                                                 if (i > 0) CirclesRowDivider(startInset = 56.dp + 14.dp)
-                                                CircleRow(c) { onOpen(c.id) }
+                                                CircleRow(c, unread[c.id], notify?.forCircle(c.id)?.mode == com.craftflowtechnologies.meetingmind.core.circles2.CircleNotifyMode.Muted) { onOpen(c.id) }
                                             }
                                         }
                                     }
@@ -414,7 +439,7 @@ private fun circleKindLine(c: Circle): String =
  * when none is set) with the name and kind over it, and its description below.
  */
 @Composable
-private fun FeaturedCircleCard(c: Circle, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun FeaturedCircleCard(c: Circle, modifier: Modifier = Modifier, unread: com.craftflowtechnologies.meetingmind.core.circles2.CircleUnread? = null, muted: Boolean = false, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
@@ -442,11 +467,14 @@ private fun FeaturedCircleCard(c: Circle, modifier: Modifier = Modifier, onClick
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                val news = unread?.label()
                 Text(
-                    c.description.ifBlank { "Open ${c.name}" }, style = MM.type.secondary, color = MM.colors.inkSecondary,
+                    news ?: c.description.ifBlank { "Open ${c.name}" }, style = if (news != null) MM.type.bodyStrong else MM.type.secondary,
+                    color = if (news != null) MM.colors.ink else MM.colors.inkSecondary,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
                 )
-                Icon(Icons.Rounded.ChevronRight, null, tint = MM.colors.inkMuted, modifier = Modifier.size(MMSize.iconSmall))
+                if (muted) Icon(Icons.Rounded.NotificationsOff, "Muted", tint = MM.colors.inkMuted, modifier = Modifier.size(16.dp).padding(end = 2.dp))
+                if (unread != null && unread.any) UnreadPill(unread, muted) else Icon(Icons.Rounded.ChevronRight, null, tint = MM.colors.inkMuted, modifier = Modifier.size(MMSize.iconSmall))
             }
         }
     }
@@ -454,7 +482,8 @@ private fun FeaturedCircleCard(c: Circle, modifier: Modifier = Modifier, onClick
 
 /** One circle: a 56 dp cover, its name, its kind in the space's colour and one quiet line. */
 @Composable
-private fun CircleRow(c: Circle, onClick: () -> Unit) {
+private fun CircleRow(c: Circle, unread: com.craftflowtechnologies.meetingmind.core.circles2.CircleUnread? = null, muted: Boolean = false, onClick: () -> Unit) {
+    val news = unread?.label()
     Row(
         Modifier.fillMaxWidth().clip(MM.radius.small).clickable(onClick = onClick).heightIn(min = 80.dp).padding(vertical = MM.space.s),
         verticalAlignment = Alignment.CenterVertically,
@@ -462,13 +491,21 @@ private fun CircleRow(c: Circle, onClick: () -> Unit) {
     ) {
         CircleCoverImage(c.coverPath, c.template, c.space, c.id, Modifier.size(56.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)), thumb = true)
         Column(Modifier.weight(1f)) {
-            Text(c.name, style = MM.type.bodyStrong.copy(fontSize = 16.sp), color = MM.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                c.name, style = MM.type.bodyStrong.copy(fontSize = 16.sp, fontWeight = if (news != null) FontWeight.Bold else FontWeight.SemiBold),
+                color = MM.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
             Text(circleKindLine(c), style = MM.type.caption, fontWeight = FontWeight.SemiBold, color = spaceInk(c), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (c.description.isNotBlank()) {
+            // What's new takes the description's place; with nothing new the row is calm.
+            if (news != null) {
+                Text(news, style = MM.type.secondary, fontWeight = FontWeight.SemiBold, color = MM.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else if (c.description.isNotBlank()) {
                 Text(c.description, style = MM.type.secondary, color = MM.colors.inkSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Icon(Icons.Rounded.ChevronRight, null, tint = MM.colors.inkFaint, modifier = Modifier.size(MMSize.iconSmall))
+        if (muted) Icon(Icons.Rounded.NotificationsOff, "Muted", tint = MM.colors.inkMuted, modifier = Modifier.size(16.dp))
+        if (unread != null && unread.any) UnreadPill(unread, muted)
+        else Icon(Icons.Rounded.ChevronRight, null, tint = MM.colors.inkFaint, modifier = Modifier.size(MMSize.iconSmall))
     }
 }
 
@@ -534,5 +571,41 @@ fun JoinSheet(
         join.error?.let { StatusLine(StatusKind.Error, it) }
         if (join.pending) StatusLine(StatusKind.Info, "Request sent. An admin will let you in once they've checked it.")
         if (!join.pending) PrimaryButton(if (join.busy) "Joining..." else "Join", onJoin, enabled = join.canJoin, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/** "New in 2 circles: 5 messages, 1 post". Null when nothing is new, so the line disappears. */
+internal fun unreadSummary(circles: List<Circle>, unread: Map<String, com.craftflowtechnologies.meetingmind.core.circles2.CircleUnread>): String? {
+    val news = circles.mapNotNull { unread[it.id]?.takeIf { u -> u.any } }
+    if (news.isEmpty()) return null
+    val msgs = news.sumOf { it.chat }; val posts = news.sumOf { it.posts }
+    val more = news.any { it.chatMore || it.postsMore }
+    val parts = buildList {
+        if (msgs > 0) add(if (msgs == 1) "1 message" else "$msgs messages")
+        if (posts > 0) add(if (posts == 1) "1 post" else "$posts posts")
+    }.joinToString(", ") + if (more) " and more" else ""
+    return if (news.size == 1) "New in 1 circle: $parts" else "New in ${news.size} circles: $parts"
+}
+
+/**
+ * How much is new, as a small pill. Messages for me (mentions, replies) use the accent; everything else is quiet,
+ * and a muted circle's count is quieter still. Never red: these are invitations, not alarms.
+ */
+@Composable
+internal fun UnreadPill(u: com.craftflowtechnologies.meetingmind.core.circles2.CircleUnread, muted: Boolean) {
+    val strong = u.forMe > 0 || (!muted && u.chat > 0)
+    val n = u.total
+    val text = if (u.chatMore || u.postsMore || n > 99) "99+".takeIf { n > 99 } ?: "$n+" else "$n"
+    Surface(
+        shape = MM.radius.pill,
+        color = if (strong) MM.colors.accent else MM.colors.surfaceSunk,
+        modifier = Modifier.semantics { contentDescription = (u.label() ?: "") + if (u.forMe > 0) ", including ${u.forMe} for you" else "" }
+    ) {
+        Text(
+            if (u.forMe > 0) "@ $text" else text,
+            style = MM.type.caption, fontWeight = FontWeight.SemiBold,
+            color = if (strong) MM.colors.onAccent else MM.colors.inkSecondary,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+        )
     }
 }

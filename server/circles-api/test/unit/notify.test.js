@@ -233,3 +233,17 @@ test("scenario: announcements are important, and break through a mute", async ()
   assert.equal(W.fcm.sent.length, 1);
   assert.equal(W.fcm.sent[0].msg.lane, "circles_important");
 });
+
+test("a new post's push carries its tag in data too, so the app can replace and clear the same notification", async () => {
+  const W = world();
+  const id = await circle(W);
+  await joinAs(W, "m1", id);
+  tokens(W, "m1");
+  W.fcm.sent.length = 0;
+  const { postId } = await W.call("owner", "createPost", { circleId: id, type: "testimony", body: "Thank you all", anonymous: false });
+  const push = W.fcm.sent.find((s) => s.msg.data.postId === postId);
+  assert.ok(push, "member got a push");
+  assert.equal(push.msg.tag, `post_${postId}`);
+  assert.equal(push.msg.data.tag, `post_${postId}`);
+  assert.equal(push.msg.data.cat, "posts");
+});

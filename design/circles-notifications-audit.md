@@ -74,5 +74,5 @@ The app keeps a local copy as a floor (offline, instant), and the server value w
 
 - Per recipient burst grouping: the first chat message in a circle notifies at once; more within 30 s are counted (KV) and the next notification replaces the same one (`android.notification.tag = chat_<circleId>`) with "N new messages". Mentions and replies always send, with their own tag.
 - Channels: `circles_chat` (messages), `circles_mentions` (mentions and replies, high), `circles_posts` (posts and comments, kept), `circles` (prayer, kept), `circles_important` (high). The settings screen reads each channel's state and links to Android's page for a channel the person turned off: an app setting can't turn a blocked channel back on.
-- Tapping opens the circle and tab; chat taps land on the first unread message; a removed post shows "That post was removed".
+- Tapping opens the circle and tab; chat taps land on the first unread message; a removed post says so in its thread.
 - Reading a circle's chat clears its chat notification on this phone.

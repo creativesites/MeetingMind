@@ -95,6 +95,38 @@ class FirestoreCirclesData(private val context: Context) : CirclesData {
         ref(d, circleId).collection("members").document(uid).update(mapOf("lastReadAt" to ts())).await()
     }
 
+    override suspend fun setReadCursors(circleId: String, uid: String, chatAt: Long?, receipt: Boolean, feedAt: Long?, feedSeen: List<String>?): CirclesResult<Unit> {
+        // Chat and feed are separate writes: if one is refused (another device already moved further), the other still lands.
+        var result: CirclesResult<Unit> = CirclesResult.Ok(Unit)
+        if (chatAt != null || receipt) result = write { d ->
+            val m = hashMapOf<String, Any?>()
+            if (chatAt != null && chatAt > 0L) m["readChatAt"] = com.google.firebase.Timestamp(java.util.Date(chatAt))
+            if (receipt) m["lastReadAt"] = ts()
+            if (m.isNotEmpty()) ref(d, circleId).collection("members").document(uid).update(m).await()
+        }
+        if (feedAt != null || feedSeen != null) {
+            val r = write { d ->
+                val m = hashMapOf<String, Any?>()
+                if (feedAt != null && feedAt > 0L) m["readFeedAt"] = com.google.firebase.Timestamp(java.util.Date(feedAt))
+                if (feedSeen != null) m["feedSeen"] = feedSeen.takeLast(ReadState.MAX_SEEN)
+                if (m.isNotEmpty()) ref(d, circleId).collection("members").document(uid).update(m).await()
+            }
+            if (r is CirclesResult.Err) result = r
+        }
+        return result
+    }
+
+    override fun observeNotifyPrefs(uid: String): Flow<DataState<NotifyPrefs>> =
+        listenDoc(db?.collection("users")?.document(uid)) { _, d -> NotifyPrefs.fromMap(d?.get("notify") as? Map<*, *>) }
+
+    override fun observeMe(circleId: String, uid: String): Flow<DataState<Member?>> =
+        listenDoc(circle(circleId)?.collection("members")?.document(uid)) { id, d -> d?.let { CirclesParsing.member(id, it) } }
+
+    override fun observeRecentPosts(circleId: String, limit: Int) =
+        listenQuery(circle(circleId)?.collection("posts")?.orderBy("createdAt", Query.Direction.DESCENDING)?.limit(limit.toLong())) { s ->
+            s.mapDocs { id, d -> CirclesParsing.post(id, d) }.filter { !it.deleted }
+        }
+
     /** Mentions travel only when there are some, capped at 20. */
     private fun mentionsOf(uids: List<String>): List<String>? = uids.take(20).ifEmpty { null }
 
@@ -197,7 +229,17 @@ class FirestoreCirclesData(private val context: Context) : CirclesData {
         ref(d, circleId).collection("posts").document(postId).collection("comments").document(commentId).delete().await()
     }
 
-    override suspend fun sendMessage(circleId: String, uid: String, name: String, draft: MessageDraft) = write { d ->
+    override suspend fun sendMessage(circleId: String, uid: String, name: String, draft: MessageDraft) =
+        sendMessageWithId(circleId, uid, name, draft).map { }
+
+    override suspend fun sendMessageWithId(circleId: String, uid: String, name: String, draft: MessageDraft): CirclesResult<String?> {
+        val d = db ?: return CirclesFailure.notConnected.asResult()
+        // The id is made on the phone, so it is known even when the write waits for the network.
+        val docRef = ref(d, circleId).collection("messages").document()
+        return writeMessage(docRef, uid, name, draft).map { docRef.id }
+    }
+
+    private suspend fun writeMessage(docRef: DocumentReference, uid: String, name: String, draft: MessageDraft) = write { _ ->
         val data = hashMapOf<String, Any?>("authorUid" to uid, "displayName" to name.take(40), "createdAt" to ts(), "deleted" to false)
         when (draft) {
             is MessageDraft.Text -> { data["kind"] = "text"; data["text"] = draft.text; mentionsOf(draft.mentions)?.let { data["mentions"] = it } }
@@ -209,7 +251,7 @@ class FirestoreCirclesData(private val context: Context) : CirclesData {
                     .apply { draft.card.mood?.let { put("mood", it) }; draft.card.verseRef?.let { put("verseRef", it.take(64)) }; draft.card.verseText?.let { put("verseText", it.take(600)) } }
             }
         }
-        ref(d, circleId).collection("messages").document().set(data).await()
+        docRef.set(data).await()
     }
 
     override suspend fun editMessage(circleId: String, messageId: String, text: String) = write { d ->

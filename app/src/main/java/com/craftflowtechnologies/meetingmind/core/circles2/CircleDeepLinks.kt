@@ -38,7 +38,7 @@ object CircleDeepLinks {
         // A push shown by the system while the app was closed: the data payload arrives as extras on the launcher intent.
         val extras = intent.extras ?: return
         if (!extras.containsKey("kind")) return
-        val map = listOf("kind", "circleId", "postId").associateWith { extras.getString(it) }
+        val map = listOf("kind", "circleId", "postId", "messageId").associateWith { extras.getString(it) }
         PushRouting.fromData(map)?.let { _pendingTarget.value = it }
     }
 

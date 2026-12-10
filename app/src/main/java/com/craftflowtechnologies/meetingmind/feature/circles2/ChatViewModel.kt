@@ -36,6 +36,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.craftflowtechnologies.meetingmind.core.circles2.fold
+import com.craftflowtechnologies.meetingmind.core.circles2.ReadState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 
 @Immutable
 data class ChatUiState(
@@ -61,7 +67,9 @@ data class ChatUiState(
     val uploading: Boolean = false,
     /** The message I'm forwarding, while the composer holds its text. */
     val forwarding: ChatMessage? = null,
-    val circleId: String = ""
+    val circleId: String = "",
+    /** Where the "New messages" divider sits: my read cursor when this chat opened. It stays put while I read. */
+    val dividerAt: Long = 0L
 ) {
     fun byId(id: String?): ChatMessage? = id?.let { i -> messages.firstOrNull { it.id == i } }
 }
@@ -81,10 +89,23 @@ data class PollDraft(
     val canCreate: Boolean get() = question.isNotBlank() && cleanOptions.size >= 2 && !busy
 }
 
+/** Read-cursor writes wait this long, so scrolling through a chat costs one write, not dozens. */
+private const val READ_WRITE_DELAY_MS = 700L
+
 /** Chat, polls, shared cards, celebrations and prayer chains for one circle. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModel(val circleId: String, private val repo: CirclesRepository) : ViewModel() {
     private val myUid = MutableStateFlow<String?>(null)
+    /** The local floor of my chat cursor: covers the moment between reading and the server write landing. */
     private val readAt = MutableStateFlow(repo.store.lastRead(circleId))
+    /** My chat cursor as the server has it (null until my member doc loads). Other devices move it too. */
+    private val serverCursor = MutableStateFlow<Long?>(null)
+    private val cursor: Flow<Long> = combine(readAt, serverCursor) { local, server -> maxOf(local, server ?: 0L) }
+    private var dividerAt: Long? = null
+    private var pendingChatAt = 0L
+    private var pendingReceipt = false
+    private var receiptFor = 0L
+    private var flushJob: Job? = null
     private val reply = MutableStateFlow<ChatMessage?>(null)
     private val edit = MutableStateFlow<ChatMessage?>(null)
 
@@ -94,7 +115,14 @@ class ChatViewModel(val circleId: String, private val repo: CirclesRepository) :
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val notices: SharedFlow<String> = _messages
 
-    init { viewModelScope.launch { myUid.value = repo.uid().okOrNull } }
+    init {
+        viewModelScope.launch { myUid.value = repo.uid().okOrNull }
+        viewModelScope.launch {
+            myUid.flatMapLatest { uid -> if (uid == null) flowOf(null) else repo.data.observeMe(circleId, uid) }
+                .onEach { st -> if (st is DataState.Ready) serverCursor.value = ReadState.chatCursor(st.value, 0L) else if (st is DataState.Failed) serverCursor.value = serverCursor.value ?: 0L }
+                .collect {}
+        }
+    }
 
     private val uploading = MutableStateFlow(false)
     private val forward = MutableStateFlow<ChatMessage?>(null)
@@ -104,7 +132,7 @@ class ChatViewModel(val circleId: String, private val repo: CirclesRepository) :
     private data class Core(val ms: DataState<List<ChatMessage>>, val uid: String?, val read: Long, val reply: ChatMessage?, val edit: ChatMessage?)
     private data class Extras(val members: List<Member>, val pinnedId: String?, val typing: List<TypingUser>, val uploading: Boolean, val forwarding: ChatMessage?)
 
-    private val core: Flow<Core> = combine(repo.data.observeMessages(circleId), myUid, readAt, reply, edit) { ms, uid, read, r, e ->
+    private val core: Flow<Core> = combine(repo.data.observeMessages(circleId), myUid, cursor, reply, edit) { ms, uid, read, r, e ->
         Core(ms, uid, read, r, e)
     }
     private val extras: Flow<Extras> = combine(repo.data.observeMembers(circleId), repo.data.observeCircle(circleId), repo.data.observeTyping(circleId), uploading, forward) { members, circle, typing, up, fwd ->
@@ -116,6 +144,8 @@ class ChatViewModel(val circleId: String, private val repo: CirclesRepository) :
     val state: StateFlow<ChatUiState> = combine(core, extras, ticker) { c, x, now ->
         val list = c.ms.valueOr(emptyList())
         val meRole = x.members.firstOrNull { it.uid == c.uid }?.role
+        // The divider is fixed once both the messages and my server cursor are known, so it doesn't move as I read.
+        if (dividerAt == null && c.ms is DataState.Ready && serverCursor.value != null) dividerAt = c.read
         ChatUiState(
             loading = c.ms is DataState.Loading,
             messages = list,
@@ -123,8 +153,9 @@ class ChatViewModel(val circleId: String, private val repo: CirclesRepository) :
             myName = repo.displayName,
             isAdmin = meRole?.isAdmin == true,
             canModerate = meRole?.canModerate == true,
-            unread = list.count { it.createdAt > c.read && it.authorUid != c.uid && !it.deleted },
+            unread = ReadState.unreadMessages(list, c.uid, c.read).size,
             readAt = c.read,
+            dividerAt = dividerAt ?: c.read,
             failure = (c.ms as? DataState.Failed)?.failure,
             replyTo = c.reply, editing = c.edit,
             circleId = circleId,
@@ -141,14 +172,43 @@ class ChatViewModel(val circleId: String, private val repo: CirclesRepository) :
     fun notice(text: String) = say(text)
     private fun fail(f: CirclesFailure) = say(f.message)
 
-    /** Called while the Chat tab is on screen: everything up to now counts as read. */
+    /** Marks the whole chat read (the "Mark as read" action): everything up to the newest message. */
     fun markRead() {
         val latest = state.value.messages.maxOfOrNull { it.createdAt } ?: return
-        if (latest > readAt.value) {
-            readAt.value = latest; repo.store.setLastRead(circleId, latest)
-            // Read receipts: my last-read time on my member document. A failure costs nothing visible.
-            val uid = myUid.value ?: return
-            viewModelScope.launch { repo.data.markRead(circleId, uid) }
+        advance(latest, receipt = true)
+    }
+
+    /**
+     * Messages that are actually on screen. The cursor moves to the newest of them, never back, so opening a chat
+     * scrolled to older messages doesn't mark newer ones read, and a message that arrives while I'm at the bottom
+     * is read. [atBottom] means the newest message is on screen: then my read receipt moves too.
+     */
+    fun onSeen(visibleIds: Collection<String>, atBottom: Boolean) {
+        if (visibleIds.isEmpty()) return
+        val msgs = state.value.messages
+        val visible = msgs.filter { it.id in visibleIds }
+        val newest = msgs.maxOfOrNull { it.createdAt } ?: 0L
+        advance(ReadState.advanceChat(0L, visible), receipt = atBottom && newest > receiptFor)
+    }
+
+    private fun advance(to: Long, receipt: Boolean) {
+        if (to <= 0L) return
+        if (to > readAt.value) { readAt.value = to; repo.store.setLastRead(circleId, to) }
+        // Write to the server when it is behind (also heals a write lost when the screen closed), or for a receipt.
+        val server = serverCursor.value ?: 0L
+        if (to <= server && !receipt) return
+        if (to > pendingChatAt) pendingChatAt = to
+        if (receipt) { pendingReceipt = true; receiptFor = maxOf(receiptFor, to) }
+        flushJob?.cancel()
+        flushJob = viewModelScope.launch {
+            delay(READ_WRITE_DELAY_MS)
+            val uid = myUid.value ?: repo.uid().okOrNull ?: return@launch
+            val chatAt = pendingChatAt.takeIf { it > (serverCursor.value ?: 0L) }
+            val withReceipt = pendingReceipt
+            pendingReceipt = false
+            if (chatAt == null && !withReceipt) return@launch
+            // A failure costs nothing visible: the local floor holds, and the next look retries.
+            repo.data.setReadCursors(circleId, uid, chatAt = chatAt, receipt = withReceipt)
         }
     }
 
@@ -253,12 +313,14 @@ class ChatViewModel(val circleId: String, private val repo: CirclesRepository) :
                     forwarded != null -> MessageDraft.Forward(text, forwarded.id, mentions)
                     else -> MessageDraft.Text(text, mentions)
                 }
-                repo.data.sendMessage(circleId, uid, repo.displayName.ifBlank { "Member" }, toSend)
+                repo.data.sendMessageWithId(circleId, uid, repo.displayName.ifBlank { "Member" }, toSend)
             }
             if (result is CirclesResult.Err) { restore(text, replyTo, editing); forward.value = forwarded; fail(result.failure) }
             else if (editing == null) {
                 repo.store.recordActivity(repo.clock())
-                runCatching { repo.api.notifyChat(circleId, mentions.isNotEmpty()) }
+                // The id lets the Worker tell the people I mentioned or replied to, even if they muted this circle.
+                val messageId = (result as? CirclesResult.Ok<*>)?.value as? String
+                runCatching { repo.api.notifyChat(circleId, mentions.isNotEmpty(), messageId) }
             }
         }
     }

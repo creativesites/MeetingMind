@@ -834,7 +834,9 @@ fun ThreadSheet(
     members: List<Member> = emptyList(),
     isWorkOrLearning: Boolean = false,
     draft: String? = null,
-    onDraftChange: ((String) -> Unit)? = null
+    onDraftChange: ((String) -> Unit)? = null,
+    /** The post isn't among the circle's posts: removed, or no longer visible to me (say so instead of a blank). */
+    postGone: Boolean = false
 ) {
     var localText by remember(thread?.postId) { mutableStateOf("") }
     val text = draft ?: localText
@@ -860,6 +862,12 @@ fun ThreadSheet(
             }
         }
 
+        if (post == null && postGone) {
+            com.craftflowtechnologies.meetingmind.core.ui.mm.StatusLine(
+                com.craftflowtechnologies.meetingmind.core.ui.mm.StatusKind.Info,
+                "That post was removed, or it's older than what's shown here."
+            )
+        }
         if (post != null) {
             Surface(
                 shape = MM.radius.card,

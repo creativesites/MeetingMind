@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -134,13 +135,18 @@ class CircleRhythmWorker(context: Context, params: WorkerParameters) : Worker(co
 
 /** Notifications and the Daily rhythm, from the Circle's ⋯ menu. */
 @Composable
-fun CircleRhythmSheet(circleId: String, name: String, isWork: Boolean, muted: Boolean, onMute: (Boolean) -> Unit, onDismiss: () -> Unit) {
+fun CircleRhythmSheet(
+    circleId: String, name: String, isWork: Boolean, muted: Boolean, onMute: (Boolean) -> Unit, onDismiss: () -> Unit,
+    /** This circle's notification choices (Everything, Custom, Muted). Replaces the plain mute switch when given. */
+    notifyContent: (@Composable () -> Unit)? = null
+) {
     val context = LocalContext.current
     var setting by remember(circleId) { mutableStateOf(CircleRhythm.get(context, circleId)) }
     fun save(s: Setting) { setting = s; CircleRhythm.set(context, circleId, name, isWork, s) }
-    CircleSheet(onDismiss) {
-        Text("Notifications", style = MM.type.title, color = MM.colors.ink)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    CircleSheet(onDismiss) { Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(MM.space.m)) {
+        if (notifyContent != null) notifyContent()
+        else Text("Notifications", style = MM.type.title, color = MM.colors.ink)
+        if (notifyContent == null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Posts and chat", style = MM.type.bodyStrong, color = MM.colors.ink)
                 Text(
@@ -174,7 +180,7 @@ fun CircleRhythmSheet(circleId: String, name: String, isWork: Boolean, muted: Bo
                 Text("Notifications are off for MeetingMind, so the rhythm can't reach you yet.", style = MM.type.caption, color = MM.colors.danger)
             }
         }
-    }
+    } }
 }
 
 private typealias Setting = CircleRhythm.Setting

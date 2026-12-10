@@ -55,7 +55,9 @@ object CirclesParsing {
         Member(
             uid, str(d, "displayName")?.ifBlank { null } ?: "Member", Role.from(str(d, "role")), d["muted"] == true, millis(d["joinedAt"]),
             str(d, "title")?.ifBlank { null }, millis(d["lastReadAt"]), (d["avatarVersion"] as? Number)?.toLong(),
-            external = d["external"] == true
+            external = d["external"] == true,
+            readChatAt = millis(d["readChatAt"]), readFeedAt = millis(d["readFeedAt"]),
+            feedSeen = (d["feedSeen"] as? List<*>).orEmpty().filterIsInstance<String>().take(ReadState.MAX_SEEN)
         )
 
     private fun counts(m: Map<String, Any?>): PostCounts {

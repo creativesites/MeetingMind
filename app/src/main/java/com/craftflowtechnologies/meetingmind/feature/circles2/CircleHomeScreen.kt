@@ -90,6 +90,13 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
     val repo = remember { Circles2.repository(context) }
     val home: CircleHomeViewModel = viewModel(key = "circle_home_$circleId", factory = CircleHomeViewModel.Factory(circleId, repo))
     val chat: ChatViewModel = viewModel(key = "circle_chat_$circleId", factory = ChatViewModel.Factory(circleId, repo))
+    // Notification settings live on my account (shared by every circle), so one view model serves them all.
+    val notifyVm: NotifySettingsViewModel = viewModel(key = "circles_notify", factory = NotifySettingsViewModel.Factory(repo))
+    val notifyState by notifyVm.state.collectAsState()
+    var showAllNotify by remember { mutableStateOf(false) }
+    val setCircleMuted: (Boolean) -> Unit = { muted ->
+        notifyVm.setCircle(circleId, if (muted) com.craftflowtechnologies.meetingmind.core.circles2.CircleNotifyMode.Muted else com.craftflowtechnologies.meetingmind.core.circles2.CircleNotifyMode.All)
+    }
     val state by home.state.collectAsStateWithLifecycle()
     val chatState by chat.state.collectAsStateWithLifecycle()
     val draft by chat.draft.collectAsStateWithLifecycle()
@@ -186,9 +193,14 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
             else -> CircleTab.Home
         }
         t.postId?.let(home::openThread)
+        // A mention or reply opens the chat at that message; plain chat pushes open at the first unread one.
+        t.messageId?.let { targetChatMessageId = it }
         com.craftflowtechnologies.meetingmind.core.circles2.CircleDeepLinks.consumeTarget()
     }
-    LaunchedEffect(tab, chatState.messages.size) { if (tab == CircleTab.Chat) chat.markRead() }
+    // Read state follows what is on screen (ChatTab reports it); reading the chat clears its notification.
+    LaunchedEffect(tab, chatState.unread) {
+        if (tab == CircleTab.Chat && chatState.unread == 0) com.craftflowtechnologies.meetingmind.core.circles2.CirclesNotifier.cancelChat(context, circleId)
+    }
     DisposableEffect(circleId, tab) {
         com.craftflowtechnologies.meetingmind.core.circles2.CirclesNotifier.activeCircleId = circleId
         com.craftflowtechnologies.meetingmind.core.circles2.CirclesNotifier.activeDestination = when (tab) {
@@ -210,11 +222,12 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
         CircleSettingsContent(
             coverBusy = coverUi.busy, coverNote = coverUi.note,
             circle = circle, me = state.me, onBack = { showSettings = false },
-            onSave = home::saveSettings, onCover = home::setCover, onMute = home::setMuted, onLeave = { home.leave { CircleRhythm.clear(context, circleId); onBack() } },
+            onSave = home::saveSettings, onCover = home::setCover, onMute = setCircleMuted, onLeave = { home.leave { CircleRhythm.clear(context, circleId); com.craftflowtechnologies.meetingmind.core.circles2.CirclesNotifier.cancelCircle(context, circleId); onBack() } },
             account = accountState, onLink = account::link, onSwitch = account::switchAccount, onDismissConflict = account::dismissConflict
         )
     } else {
         val feed = FeedActions(
+            onPostsSeen = { ids -> com.craftflowtechnologies.meetingmind.core.circles2.CirclesNotifier.cancelPosts(context, circleId, home.onPostsSeen(ids)) },
             onNewPost = { showTypes = true },
             onPray = home::pray, onReact = { p, k -> home.react(p, k) },
             onOpenThread = { home.openThread(it.id) },
@@ -248,7 +261,7 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
             onReplaceDecision = home::replaceDecision
         )
         val chatActions = ChatActions(
-            onDraft = chat::setDraft, onSend = chat::send, onReply = chat::startReply, onCancelReply = chat::cancelReply,
+            onDraft = chat::setDraft, onSeen = chat::onSeen, onSend = chat::send, onReply = chat::startReply, onCancelReply = chat::cancelReply,
             onEdit = chat::startEdit, onCancelEdit = chat::cancelEdit, onDelete = chat::delete, onReport = { reportingMessage = it },
             reactionsFor = chat::reactionsFor, onToggleReaction = chat::toggleReaction,
             pollFor = chat::pollFor, onVote = chat::vote, onClosePoll = chat::closePoll,
@@ -321,6 +334,7 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
     val threadPost = thread?.let { t -> state.posts.firstOrNull { it.post.id == t.postId }?.post }
     if (thread != null) ThreadSheet(
         post = threadPost,
+        postGone = threadPost == null && !state.loading && state.circle != null,
         thread = thread,
         myUid = state.myUid,
         isAdmin = state.canModerate,
@@ -440,8 +454,17 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
     }
     if (showRhythm && circle != null) CircleRhythmSheet(
         circleId = circle.id, name = circle.name, isWork = circle.isWork, muted = state.me?.muted == true,
-        onMute = home::setMuted, onDismiss = { showRhythm = false }
+        onMute = setCircleMuted, onDismiss = { showRhythm = false },
+        notifyContent = {
+            CircleNotifyBody(
+                circle.name, notifyState.prefs.forCircle(circle.id, state.me?.muted == true), notifyState.prefs, notifyState.saving,
+                onOpenAll = { showRhythm = false; showAllNotify = true }, error = notifyState.error, onRetry = notifyVm::retry, standalone = false
+            ) { mode, cats -> notifyVm.setCircle(circle.id, mode, cats) }
+        }
     )
+    if (showAllNotify) CirclesNotificationSettingsDialog(notifyVm, circles = listOfNotNull(circle), onDismiss = { showAllNotify = false })
+    // A mute made with an older version is carried into the new settings once.
+    LaunchedEffect(state.me?.muted, notifyState.loading) { notifyVm.adoptLegacyMute(circleId, state.me?.muted == true) }
     if (showMedia && circle != null) {
         val allMedia = remember(state.posts) { state.posts.flatMap { it.post.attachments } }
         SharedMediaSheet(circle.id, allMedia, onDismiss = { showMedia = false })

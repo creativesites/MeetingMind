@@ -156,7 +156,9 @@ class FeedActions(
     /** Decisions (D5): the author or a moderator sets Proposed or Confirmed. */
     val onSetDecisionStatus: (Post, com.craftflowtechnologies.meetingmind.core.circles2.DecisionStatus) -> Unit = { _, _ -> },
     /** Starts a new decision that replaces this one; the old one stays on record, marked replaced. */
-    val onReplaceDecision: (Post) -> Unit = {}
+    val onReplaceDecision: (Post) -> Unit = {},
+    /** Ids of the posts on screen while the app is in front (read state). */
+    val onPostsSeen: (List<String>) -> Unit = {}
 ) { companion object { val None = FeedActions() } }
 
 @Composable
@@ -295,8 +297,24 @@ fun FeedTab(
         }
     }
 
+    // Read state: the posts actually on screen while the app is in front count as seen. Pending and other items
+    // have their own keys, so only real post ids are reported.
+    val feedListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val postIds by androidx.compose.runtime.rememberUpdatedState(state.posts.map { it.post.id }.toSet())
+    val latestOnSeen by androidx.compose.runtime.rememberUpdatedState(actions.onPostsSeen)
+    LaunchedEffect(feedListState, lifecycle) {
+        kotlinx.coroutines.flow.combine(
+            androidx.compose.runtime.snapshotFlow { feedListState.layoutInfo.visibleItemsInfo.map { it.key } },
+            lifecycle.currentStateFlow
+        ) { keys, life -> if (life.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) keys else emptyList() }
+            .collect { keys ->
+                val ids = keys.filterIsInstance<String>().map { it.removePrefix("pinned_") }.filter { it in postIds }
+                if (ids.isNotEmpty()) latestOnSeen(ids)
+            }
+    }
     LazyColumn(
-        modifier, contentPadding = PaddingValues(start = MM.space.l, end = MM.space.l, top = MM.space.s, bottom = MM.space.xl),
+        modifier, state = feedListState, contentPadding = PaddingValues(start = MM.space.l, end = MM.space.l, top = MM.space.s, bottom = MM.space.xl),
         verticalArrangement = Arrangement.spacedBy(MM.space.l)
     ) {
         state.failure?.let { f -> item { StatusLine(StatusKind.Warning, f.message) } }

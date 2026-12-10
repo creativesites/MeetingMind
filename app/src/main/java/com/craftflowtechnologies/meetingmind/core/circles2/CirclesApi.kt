@@ -103,7 +103,17 @@ interface CirclesApi {
     suspend fun sendMessage(circleId: String, kind: MediaKind, uploadPath: String, text: String, replyTo: String?, durationMs: Long?, name: String?, requestId: String? = null): CirclesResult<Unit>
     suspend fun registerToken(token: String): CirclesResult<Unit>
     suspend fun unregisterToken(token: String): CirclesResult<Unit>
-    suspend fun notifyChat(circleId: String, hasMentions: Boolean): CirclesResult<Unit> = CirclesResult.Ok(Unit)
+    /**
+     * After a chat message is written: the Worker pushes it to members whose settings allow. [messageId] lets it
+     * find who was mentioned or replied to (they hear even a muted circle); without it older behaviour applies.
+     */
+    suspend fun notifyChat(circleId: String, hasMentions: Boolean, messageId: String? = null): CirclesResult<Unit> = CirclesResult.Ok(Unit)
+    /** My Circles notification settings (users/{uid}.notify), with defaults filled in. */
+    suspend fun getNotifyPrefs(): CirclesResult<NotifyPrefs> = CirclesFailure.notConnected.asResult()
+    /** Saves the global part of [prefs] (not the per-circle settings). Returns what was stored. */
+    suspend fun setNotifyPrefs(prefs: NotifyPrefs): CirclesResult<NotifyPrefs> = CirclesFailure.notConnected.asResult()
+    /** One circle's setting. [cats] is used with [CircleNotifyMode.Custom]. Returns the stored settings. */
+    suspend fun setCircleNotify(circleId: String, mode: CircleNotifyMode, cats: Map<NotifyCat, Boolean>? = null): CirclesResult<NotifyPrefs> = CirclesFailure.notConnected.asResult()
 
     /** Sets my profile photo. Returns the new avatar version, which the Worker writes onto each of my member docs. */
     suspend fun uploadAvatar(bytes: ByteArray, mime: String): CirclesResult<Long> = CirclesFailure.notConnected.asResult()
@@ -172,7 +182,7 @@ object NotConfiguredCirclesApi : CirclesApi {
     override suspend fun commentAsAuthor(circleId: String, postId: String, body: String, parentId: String?) = no<Unit>()
     override suspend fun registerToken(token: String) = no<Unit>()
     override suspend fun unregisterToken(token: String) = no<Unit>()
-    override suspend fun notifyChat(circleId: String, hasMentions: Boolean) = no<Unit>()
+    override suspend fun notifyChat(circleId: String, hasMentions: Boolean, messageId: String?) = no<Unit>()
     override suspend fun setExternal(circleId: String, uid: String, external: Boolean) = no<Unit>()
     override suspend fun setDecisionStatus(circleId: String, postId: String, status: DecisionStatus) = no<Unit>()
     override suspend fun previewInvite(code: String) = no<InvitePreview>()
@@ -508,8 +518,16 @@ class HttpCirclesApi(
 
     override suspend fun registerToken(token: String) = unit("registerToken", JSONObject().put("token", token))
     override suspend fun unregisterToken(token: String) = unit("unregisterToken", JSONObject().put("token", token))
-    override suspend fun notifyChat(circleId: String, hasMentions: Boolean) =
-        unit("notifyChat", JSONObject().put("circleId", circleId).put("hasMentions", hasMentions))
+    override suspend fun notifyChat(circleId: String, hasMentions: Boolean, messageId: String?) =
+        unit("notifyChat", JSONObject().put("circleId", circleId).put("hasMentions", hasMentions).apply { if (messageId != null) put("messageId", messageId) })
+    override suspend fun getNotifyPrefs(): CirclesResult<NotifyPrefs> =
+        call("getNotifyPrefs").map { NotifyPrefs.fromJson(it.optJSONObject("prefs")) }
+    override suspend fun setNotifyPrefs(prefs: NotifyPrefs): CirclesResult<NotifyPrefs> =
+        call("setNotifyPrefs", JSONObject().put("prefs", prefs.globalPatch())).map { NotifyPrefs.fromJson(it.optJSONObject("prefs")) }
+    override suspend fun setCircleNotify(circleId: String, mode: CircleNotifyMode, cats: Map<NotifyCat, Boolean>?): CirclesResult<NotifyPrefs> =
+        call("setCircleNotify", JSONObject().put("circleId", circleId).put("mode", mode.wire).apply {
+            if (cats != null) put("cats", JSONObject().apply { cats.forEach { (k, v) -> put(k.wire, v) } })
+        }).map { NotifyPrefs.fromJson(it.optJSONObject("prefs")) }
 
     override suspend fun setExternal(circleId: String, uid: String, external: Boolean): CirclesResult<Unit> =
         unit("setExternal", JSONObject().put("circleId", circleId).put("uid", uid).put("external", external))

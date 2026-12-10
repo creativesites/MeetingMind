@@ -59,7 +59,7 @@ async function notifyMembers(ctx, circleId, excludeUid, message, { cat = "posts"
       const rel = relations?.get(m.uid);
       return { uid: m.uid, legacyMuted: m.legacyMuted, cat: rel || cat, thread: rel && !groupRelations ? null : thread };
     }),
-    build: (c, waiting, uid) => (typeof message.build === "function" ? message.build(c, waiting, uid) : { body: message.body, data: message.data, tag }),
+    build: (c, waiting, uid) => (typeof message.build === "function" ? message.build(c, waiting, uid) : { body: message.body, data: message.data, tag: tag || message.tag || null }),
   });
 }
 /** Owners and admins only, as "important". */
@@ -104,6 +104,8 @@ const postMsg = (circleName, post, id, circleId) => ({
   title: circleName,
   body: postNotificationBody(post),
   data: { kind: "post", circleId, postId: id },
+  // One notification per post: its comments replace it, and the app clears it once the post has been seen.
+  tag: `post_${id}`,
 });
 
 // ---------- circles ----------

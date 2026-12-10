@@ -57,6 +57,8 @@ class SharedPrefsPushTokenStore(context: Context) : PushTokenStore {
 class PushTokenManager(
     private val api: CirclesApi,
     private val store: PushTokenStore,
+    /** Clears Circles notifications already on screen: they belong to the account that is going away. */
+    private val clearShown: () -> Unit = {},
     private val tokenSource: suspend () -> String?
 ) : PushRegistrar {
 
@@ -84,6 +86,7 @@ class PushTokenManager(
     }
 
     override suspend fun deactivate() {
+        clearShown()
         val registered = store.registeredToken
         store.wantsPush = false
         if (registered != null && api.isConfigured && api.unregisterToken(registered) is CirclesResult.Ok) store.registeredToken = null
@@ -92,6 +95,7 @@ class PushTokenManager(
     override suspend fun onAccountChanged() {
         // Best effort for the old account (its token is already gone if we were signed out); the new one registers fresh.
         store.registeredToken = null
+        clearShown()
         if (store.wantsPush) activate()
     }
 

@@ -195,7 +195,12 @@ data class Member(
     val lastReadAt: Long = 0L,
     val avatarVersion: Long? = null,
     /** Outside the organisation (work circles). Set by an owner or admin; shown as the EXT tag. */
-    val external: Boolean = false
+    val external: Boolean = false,
+    /** My read cursors (only meaningful on my own member doc): the newest chat message and post I've seen. */
+    val readChatAt: Long = 0L,
+    val readFeedAt: Long = 0L,
+    /** Posts newer than [readFeedAt] that I've already opened. */
+    val feedSeen: List<String> = emptyList()
 )
 
 @Immutable

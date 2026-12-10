@@ -50,12 +50,15 @@ export async function deliver({ db, fcm, kv, env, circleId, title, recipients, b
       }
       const m = build(r.cat, n, r.uid);
       if (!m) continue;
+      const tag = m.tag ? String(m.tag).slice(0, 64) : null;
       const message = {
         title: m.title || title,
         body: r.hidden ? hiddenBody(r.cat) : m.body,
-        data: { ...m.data, cat: r.cat },
+        // cat and tag travel in data too, so a push the app shows itself (app open) lands on the same channel and
+        // replaces the same notification as one the system showed.
+        data: { ...m.data, cat: r.cat, ...(tag ? { tag } : {}) },
         lane: CHANNEL[r.cat], // the Android notification channel
-        tag: m.tag || null,
+        tag,
       };
       for (const t of r.tokens) if (sends.length < max) sends.push({ uid: r.uid, token: t, message });
     }

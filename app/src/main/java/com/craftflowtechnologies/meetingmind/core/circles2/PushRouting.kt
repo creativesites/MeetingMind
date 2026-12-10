@@ -15,7 +15,7 @@ enum class CircleDestination { CirclesList, Feed, Chat }
  * Where to go. [circleId] is null for pushes that aren't about one circle (the daily digest): those open the
  * Circles list. [postId] opens that post's thread on the Feed.
  */
-data class CircleTarget(val circleId: String?, val destination: CircleDestination, val postId: String? = null)
+data class CircleTarget(val circleId: String?, val destination: CircleDestination, val postId: String? = null, val messageId: String? = null)
 
 /** Pure decoding of push data and links; the Android glue (intents, notifications) lives in feature/ and the service. */
 object PushRouting {
@@ -40,17 +40,18 @@ object PushRouting {
             PushKind.Pending, PushKind.Rejected ->
                 if (circle == null) CircleTarget(null, CircleDestination.CirclesList) else CircleTarget(circle, CircleDestination.Feed)
             PushKind.Chat, PushKind.Poll, PushKind.Chain, PushKind.Celebration ->
-                if (circle == null) CircleTarget(null, CircleDestination.CirclesList) else CircleTarget(circle, CircleDestination.Chat)
+                if (circle == null) CircleTarget(null, CircleDestination.CirclesList) else CircleTarget(circle, CircleDestination.Chat, messageId = id(data["messageId"]))
         }
     }
 
-    /** `meetingmind://c/open?circle=ID[&post=ID][&tab=chat]` — the link our own notifications carry. */
+    /** `meetingmind://c/open?circle=ID[&post=ID][&tab=chat[&msg=ID]]` — the link our own notifications carry. */
     fun uri(t: CircleTarget): String = buildString {
         append("$SCHEME://$HOST/$OPEN")
         val q = buildList {
             t.circleId?.let { add("circle=$it") }
             t.postId?.let { add("post=$it") }
             if (t.destination == CircleDestination.Chat) add("tab=chat")
+            t.messageId?.let { add("msg=$it") }
         }
         if (q.isNotEmpty()) append('?').append(q.joinToString("&"))
     }
@@ -73,7 +74,7 @@ object PushRouting {
         val post = id(params["post"])
         return when {
             circle == null -> CircleTarget(null, CircleDestination.CirclesList)
-            params["tab"] == "chat" -> CircleTarget(circle, CircleDestination.Chat)
+            params["tab"] == "chat" -> CircleTarget(circle, CircleDestination.Chat, messageId = id(params["msg"]))
             else -> CircleTarget(circle, CircleDestination.Feed, post)
         }
     }
