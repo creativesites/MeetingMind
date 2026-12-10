@@ -7,7 +7,16 @@ export const FAITH_POST_TYPES = ["prayer", "testimony", "achievement", "study", 
 export const WORK_POST_TYPES = ["task", "decision", "brief", "standup", "blocker", "announcement", "note"];
 export const LEARNING_POST_TYPES = ["study", "announcement", "encouragement", "achievement", "note"];
 export const GENERAL_POST_TYPES = ["achievement", "encouragement", "reading", "announcement", "note"];
-export const POST_TYPES = [...new Set([...FAITH_POST_TYPES, ...WORK_POST_TYPES, ...LEARNING_POST_TYPES, ...GENERAL_POST_TYPES])];
+// "shared" is something from the app (a devotional, a meeting, practice cards…) that others can keep. Every circle
+// takes it, whatever its allowedTypes: what can be shared where is decided by SHARE_KINDS_BY_SPACE.
+export const POST_TYPES = [...new Set([...FAITH_POST_TYPES, ...WORK_POST_TYPES, ...LEARNING_POST_TYPES, ...GENERAL_POST_TYPES, "shared"])];
+export const SHARE_KINDS = ["devotional", "prayer", "plan", "verse", "meeting", "cards", "lesson", "note"];
+export const SHARE_KINDS_BY_SPACE = {
+  faith: ["devotional", "prayer", "plan", "verse", "note"],
+  work: ["meeting", "note"],
+  learning: ["meeting", "cards", "lesson", "plan", "note"],
+  general: ["devotional", "prayer", "plan", "verse", "note"],
+};
 
 export const FAITH_REACTIONS = ["praying", "amen", "heart", "celebrate"];
 export const WORK_REACTIONS = ["ack", "approved", "priority", "reviewing", "win"];
@@ -256,6 +265,7 @@ export function cleanPostMeta(meta) {
     }
     if (tags.length > 0) out.tags = tags;
   }
+  if (meta.share !== undefined && meta.share !== null) out.share = cleanShare(meta.share);
   if (Array.isArray(meta.checklist)) {
     const checklist = [];
     let idx = 0;
@@ -275,13 +285,27 @@ export function cleanPostMeta(meta) {
   return Object.keys(out).length > 0 ? out : null;
 }
 
+/** The card a shared thing shows before anyone opens it. The thing itself is an uploaded JSON file. */
+export function cleanShare(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw bad("bad_request", "Bad share");
+  if (!SHARE_KINDS.includes(v.kind)) throw bad("bad_request", "Unknown share kind");
+  const out = { kind: v.kind, title: cleanText(v.title, "share.title", { max: 120 }), v: 1 };
+  const summary = cleanText(v.summary, "share.summary", { min: 0, max: 280, optional: true });
+  if (summary) out.summary = summary;
+  if (v.v !== undefined) { if (!Number.isInteger(v.v) || v.v < 1 || v.v > 99) throw bad("bad_request", "Bad share version"); out.v = v.v; }
+  if (v.minutes !== undefined) { if (!Number.isInteger(v.minutes) || v.minutes < 0 || v.minutes > 600) throw bad("bad_request", "Bad minutes"); out.minutes = v.minutes; }
+  if (v.count !== undefined) { if (!Number.isInteger(v.count) || v.count < 0 || v.count > 10000) throw bad("bad_request", "Bad count"); out.count = v.count; }
+  if (v.voice !== undefined) { if (typeof v.voice !== "boolean") throw bad("bad_request", "Bad voice"); out.voice = v.voice; }
+  return out;
+}
+
 /**
  * Decide where a new post goes and build every doc. The returned `post`/`pending` docs NEVER contain
  * the author's uid or name when anonymous; the uid lives only in `authorDoc` (postAuthors/{id}).
  */
 export function shapePost({ type, body, verseRef, anonymous, uid, authorName, settings, now, meta }) {
   if (!POST_TYPES.includes(type)) throw bad("bad_request", "Unknown post type");
-  if (type !== "note" && !settings.allowedTypes.includes(type)) throw new ApiError(403, "type_not_allowed", "This circle doesn't use that kind of post.");
+  if (type !== "note" && type !== "shared" && !settings.allowedTypes.includes(type)) throw new ApiError(403, "type_not_allowed", "This circle doesn't use that kind of post.");
   if (typeof anonymous !== "boolean") throw bad("bad_request", "anonymous must be true or false");
   if (anonymous && type !== "prayer") throw bad("bad_request", "Only prayer requests can be anonymous");
   const pending = type === "prayer" && settings.prayerApproval !== false;
@@ -300,6 +324,8 @@ export function shapePost({ type, body, verseRef, anonymous, uid, authorName, se
     }
     post.meta = cleanMeta;
   }
+  if (type === "shared" && !post.meta?.share) throw bad("bad_request", "A shared post needs what it shares.");
+  if (type !== "shared" && post.meta?.share) throw bad("bad_request", "Only shared posts carry a share.");
   if (!anonymous) { post.authorUid = uid; post.authorName = authorName; }
   const authorDoc = { authorUid: uid, anonymous, authorName: anonymous ? null : authorName, createdAt: now };
   return { pending, post, authorDoc };

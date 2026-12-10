@@ -341,6 +341,27 @@ test("read receipts: a member sets only their own lastReadAt, to the server time
   await assertFails(setDoc(doc(as("member"), `circles/${C}/members/newbie`), { role: "member", lastReadAt: serverTimestamp() }));
 });
 
+test("read cursors: a member moves their own chat and feed cursors forward, never into the future or back", async () => {
+  const me = () => doc(as("member"), `circles/${C}/members/member`);
+  const t = (ms) => Timestamp.fromMillis(ms);
+  const now = Date.now();
+  await assertSucceeds(updateDoc(me(), { readChatAt: t(now - 60_000), readFeedAt: t(now - 120_000) }));
+  await assertSucceeds(updateDoc(me(), { readChatAt: t(now - 30_000), feedSeen: ["p1", "p2"] }));
+  await assertSucceeds(updateDoc(me(), { lastReadAt: serverTimestamp(), readChatAt: t(now - 10_000) }));
+  await assertFails(updateDoc(me(), { readChatAt: t(now - 50_000) }));                 // moving back
+  await assertFails(updateDoc(me(), { readFeedAt: t(now + 3_600_000) }));              // in the future
+  await assertFails(updateDoc(me(), { readFeedAt: "yesterday" }));                    // not a time
+  await assertFails(updateDoc(me(), { feedSeen: Array.from({ length: 61 }, (_, i) => `p${i}`) }));
+  await assertFails(updateDoc(me(), { feedSeen: "p1" }));
+  await assertFails(updateDoc(me(), { readChatAt: t(now - 5_000), muted: true }));      // mute goes through the Worker
+  await assertFails(updateDoc(doc(as("member"), `circles/${C}/members/admin`), { readChatAt: t(now - 5_000) }));
+  await assertFails(updateDoc(doc(as("stranger"), `circles/${C}/members/member`), { readChatAt: t(now - 5_000) }));
+});
+
+test("notification settings on the user doc are Worker-only", async () => {
+  await assertFails(updateDoc(doc(as("member"), "users/member"), { notify: { enabled: false } }));
+});
+
 test("typing: members write only their own short-lived doc; name and expiry are capped", async () => {
   const typing = (uid) => doc(as(uid), `circles/${C}/typing/${uid}`);
   const now = () => Timestamp.fromMillis(Date.now() + 10_000);

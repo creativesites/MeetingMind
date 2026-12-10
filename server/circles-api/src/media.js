@@ -2,7 +2,7 @@
 // Worker. Clients never get R2 credentials: the Worker checks membership and writes or streams the bytes.
 // Spec: docs/CIRCLES_BACKEND_HANDOFF.md section 6.
 import { ApiError } from "./errors.js";
-import { pushToUsers } from "./fcm.js";
+import { deliver, circleMembers } from "./deliver.js";
 import { w } from "./firestore.js";
 import { hit } from "./ratelimit.js";
 import { cleanText, isAdmin, validId, LIMITS } from "./logic.js";
@@ -13,10 +13,14 @@ export const MEDIA = {
   video: { mimes: ["video/mp4", "video/webm"], max: 50 * MB },
   voice: { mimes: ["audio/mp4", "audio/aac", "audio/ogg"], max: 25 * MB },
   file: { mimes: ["application/pdf"], max: 25 * MB },
+  // Something shared from the app (a devotional, a meeting, practice cards): its words and structure as JSON.
+  share: { mimes: ["application/json"], max: 2 * MB },
 };
 export const MEDIA_RATE = { limit: 60, ttl: 3600 };
 /** Kinds a post may carry. Chat takes every kind in MEDIA; a post is a photo, video or file. */
 const POST_KINDS = ["image", "video", "file"];
+/** A shared post also carries the shared thing itself and, for a devotional, one recording. */
+const SHARED_POST_KINDS = [...POST_KINDS, "voice", "share"];
 /** A profile photo: one per user, shared by all their circles. Small enough to send as one raw PUT. */
 export const AVATAR = { mimes: ["image/jpeg", "image/png", "image/webp"], max: 2 * MB };
 export const AVATAR_RATE = { limit: 20, ttl: 3600 };
@@ -55,7 +59,7 @@ async function loadMember(ctx, circleId) {
 /** Kind, mime and size limits. */
 export function checkFile({ kind, mime, bytes }) {
   const rule = MEDIA[kind];
-  if (!rule) throw bad("kind must be image, video, voice or file.");
+  if (!rule) throw bad("kind must be image, video, voice, file or share.");
   if (!rule.mimes.includes(mime)) throw new ApiError(415, "bad_mime", "That file type isn't allowed here.");
   if (!Number.isInteger(bytes) || bytes <= 0) throw bad("bytes must be a positive whole number.");
   if (bytes > rule.max) throw new ApiError(413, "too_large", "That file is too large.");
@@ -79,6 +83,12 @@ export function sniffMime(b, mime) {
     case "video/webm": return [0x1a, 0x45, 0xdf, 0xa3].every((v, i) => b[i] === v);
     // ADTS: 12-bit sync word 0xFFF, then layer bits 00.
     case "audio/aac": return b[0] === 0xff && (b[1] & 0xf6) === 0xf0;
+    // A shared thing: a JSON object, UTF-8, optionally after a byte order mark or white space.
+    case "application/json": {
+      let i = b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf ? 3 : 0;
+      while (i < b.length && (b[i] === 0x20 || b[i] === 0x0a || b[i] === 0x0d || b[i] === 0x09)) i++;
+      return b[i] === 0x7b;
+    }
     default: return false;
   }
 }
@@ -163,7 +173,7 @@ export async function deleteMedia(ctx) {
 export async function sendMessage(ctx) {
   const circleId = validId(ctx.body.circleId, "circleId");
   const { kind, uploadPath } = ctx.body;
-  if (!MEDIA[kind]) throw bad("kind must be image, video, voice or file.");
+  if (!MEDIA[kind]) throw bad("kind must be image, video, voice, file or share.");
   uuidFromPath(circleId, uploadPath);
   const { circle, member } = await loadMember(ctx, circleId);
   const requestedId = ctx.body.requestId == null ? null : validId(ctx.body.requestId, "requestId");
@@ -198,21 +208,25 @@ export async function sendMessage(ctx) {
   if (replyTo) msg.replyTo = replyTo;
   await ctx.db.commit([w.create(`circles/${circleId}/messages/${messageId}`, msg)]);
   if (ctx.defer && ctx.fcm) {
-    const label = kind === "voice" ? "sent a voice note" : kind === "video" ? "sent a video" : kind === "image" ? "shared a photo" : "shared a file";
-    const maxPush = Math.max(0, parseInt(ctx.env?.NOTIFY_MAX || "30", 10) || 30);
+    const label = kind === "voice" ? "sent a voice note" : kind === "video" ? "sent a video" : kind === "image" ? "shared a photo" : kind === "share" ? "shared something from MeetingMind" : "shared a file";
     ctx.defer((async () => {
-      const ms = await ctx.db.query({ parent: C(circleId), collection: "members", where: [["muted", "==", false]], limit: LIMITS.membersPerCircle });
-      const uids = ms.map((m) => m.id).filter((u) => u !== ctx.uid);
-      await pushToUsers({
-        db: ctx.db,
-        fcm: ctx.fcm,
-        uids,
-        max: maxPush,
-        message: {
-          title: circle.name,
-          body: `${member.displayName} ${label}`,
-          data: { kind: "chat", circleId, messageId },
-        },
+      // Same rules as text chat: the author of the message replied to hears "replied to you" at once; everyone
+      // else gets a grouped "messages" push, each checked against their own settings.
+      let replyAuthor = null;
+      if (replyTo) {
+        const r = await ctx.db.get(`circles/${circleId}/messages/${replyTo}`);
+        if (r && r.data.authorUid !== ctx.uid) replyAuthor = r.data.authorUid;
+      }
+      const members = await circleMembers(ctx.db, circleId, ctx.uid);
+      const data = { kind: "chat", circleId, messageId };
+      await deliver({
+        db: ctx.db, fcm: ctx.fcm, kv: ctx.kv, env: ctx.env, circleId, title: circle.name, nowMs: ctx.now.getTime(),
+        recipients: members.map((m) => (m.uid === replyAuthor
+          ? { uid: m.uid, legacyMuted: m.legacyMuted, cat: "replies" }
+          : { uid: m.uid, legacyMuted: m.legacyMuted, cat: "messages", thread: "chat" })),
+        build: (cat, waiting) => (cat === "replies"
+          ? { body: `${member.displayName} replied to you`, data, tag: `mention_${circleId}_${messageId}` }
+          : { body: waiting > 0 ? `${waiting + 1} new messages` : `${member.displayName} ${label}`, data, tag: `chat_${circleId}` }),
       });
     })());
   }
@@ -223,7 +237,7 @@ export async function sendMessage(ctx) {
  * Checks the attachments on a post before it is written: at most 4 photos or videos, under this circle, uploaded by the
  * caller. Returns the stored form, with the mime and size taken from the object rather than the client.
  */
-export async function checkPostAttachments(ctx, circleId, list) {
+export async function checkPostAttachments(ctx, circleId, list, { shared = false } = {}) {
   if (list == null) return [];
   if (!Array.isArray(list) || list.length > 4) throw bad("A post can have at most 4 photos or videos.");
   const out = [];
@@ -236,9 +250,9 @@ export async function checkPostAttachments(ctx, circleId, list) {
     if (!head) throw notFound("That photo");
     const meta = head.customMetadata || {};
     if (meta.uploader !== ctx.uid) throw notMine("That photo");
-    if (!POST_KINDS.includes(meta.kind)) throw bad("Posts can only include photos, videos, or PDFs.");
+    if (!(shared ? SHARED_POST_KINDS : POST_KINDS).includes(meta.kind)) throw bad("Posts can only include photos, videos, or PDFs.");
     const item = { path: a.path, kind: meta.kind, mime: head.httpMetadata?.contentType, bytes: head.size, w: a.w ?? null, h: a.h ?? null };
-    if (meta.kind === "video") item.durationMs = optDuration(a.durationMs);
+    if (meta.kind === "video" || meta.kind === "voice") item.durationMs = optDuration(a.durationMs);
     const name = optName(a.name);
     if (name != null) item.name = name;
     out.push(item);

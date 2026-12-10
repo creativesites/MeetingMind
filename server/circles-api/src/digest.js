@@ -1,6 +1,6 @@
 // Daily prayer digest (Cron Trigger). Sends counts only, never who prayed.
 import { w } from "./firestore.js";
-import { pushToUsers } from "./fcm.js";
+import { deliver } from "./deliver.js";
 
 export async function runDigest({ db, fcm, env }) {
   const max = Math.max(1, parseInt(env.NOTIFY_MAX || "30", 10) || 30);
@@ -13,8 +13,8 @@ export async function runDigest({ db, fcm, env }) {
     if (a) perAuthor.set(a, (perAuthor.get(a) || 0) + t.data.today);
   });
   for (const [uid, n] of perAuthor) {
-    await pushToUsers({ db, fcm, uids: [uid], max: 5, message: {
-      title: "Prayer", body: n === 1 ? "1 person prayed for you today" : `${n} people prayed for you today`, data: { kind: "digest" } } });
+    await deliver({ db, fcm, env, circleId: null, title: "Prayer", nowMs: Date.now(), recipients: [{ uid, cat: "prayer" }],
+      build: () => ({ body: n === 1 ? "1 person prayed for you today" : `${n} people prayed for you today`, data: { kind: "digest" }, tag: "prayer_digest" }) });
   }
   // Subtract exactly what we reported; prayers that arrive meanwhile stay counted for tomorrow.
   await db.commit(tallies.map((t) => w.update(`prayerTally/${t.id}`, {}, { inc: { today: -t.data.today } })));

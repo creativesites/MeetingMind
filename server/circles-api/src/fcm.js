@@ -6,7 +6,7 @@ import { w } from "./firestore.js";
 export class Fcm {
   constructor({ projectId, env, fetchImpl = fetch }) { this.projectId = projectId; this.env = env; this.fetch = (...args) => Reflect.apply(fetchImpl, globalThis, args); }
   /** -> "ok" | "dead" (token is invalid, remove it) | "error" */
-  async send(token, { title, body, data = {} }) {
+  async send(token, { title, body, data = {}, lane = "circles_posts", tag = null }) {
     try {
       const at = await getAccessToken(this.env, this.fetch);
       const res = await this.fetch(`https://fcm.googleapis.com/v1/projects/${this.projectId}/messages:send`, {
@@ -19,7 +19,9 @@ export class Fcm {
             data,
             android: {
               priority: "HIGH",
-              notification: { channel_id: "circles_posts" },
+              // A tag makes a newer push replace the older one on the phone (a chat burst shows as one).
+              ...(tag ? { collapse_key: tag.slice(0, 64) } : {}),
+              notification: { channel_id: lane, ...(tag ? { tag } : {}) },
             },
           },
         }),

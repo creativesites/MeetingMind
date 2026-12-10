@@ -579,15 +579,16 @@ test("notifications: type-specific post copy, notifyChat cooldown & mentions byp
   assert.match(W.fcm.sent[0].msg.body, /shared a testimony/);
   assert.doesNotMatch(W.fcm.sent[0].msg.body, /Secret praise detail/);
 
-  // notifyChat sends once then throttles within cooldown unless hasMentions is true
+  // notifyChat sends once, then groups: a second message inside the window sends nothing more to that person
+  // (the burst is held per person now, not per circle), unless hasMentions is true.
   W.fcm.sent.length = 0;
   const r1 = await W.call("ann", "notifyChat", { circleId: id, hasMentions: false });
   assert.equal(r1.notified, true);
   assert.equal(W.fcm.sent.length, 1);
   assert.equal(W.fcm.sent[0].msg.data.kind, "chat");
+  assert.equal(W.fcm.sent[0].msg.tag, `chat_${id}`);
 
-  const r2 = await W.call("ann", "notifyChat", { circleId: id, hasMentions: false });
-  assert.equal(r2.notified, false);
+  await W.call("ann", "notifyChat", { circleId: id, hasMentions: false });
   assert.equal(W.fcm.sent.length, 1);
 
   const r3 = await W.call("ann", "notifyChat", { circleId: id, hasMentions: true });
