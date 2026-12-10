@@ -883,7 +883,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 com.craftflowtechnologies.meetingmind.feature.personal.seeds.SeedJarHost(
                     onBack = { navController.popBackStack() },
                     onOpenNote = { navController.navigate(Routes.seedRoute(it)) },
-                    onCaptureIdea = { navController.navigate(Routes.PERSONAL_SEED_PLANT) }
+                    onCaptureIdea = { navController.navigate(Routes.PERSONAL_SEED_PLANT) },
+                    onSayIdea = { navController.navigate(Routes.PERSONAL_SEED_SAY) }
                 )
             }
         }
@@ -891,6 +892,14 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             com.craftflowtechnologies.meetingmind.feature.personal.seeds.PlantSeedHost(
                 onBack = { navController.popBackStack() },
                 onPlanted = { id -> navController.navigate(Routes.seedRoute(id)) { popUpTo(Routes.PERSONAL_SEED_PLANT) { inclusive = true } } }
+            )
+        }
+        // "Say a seed": the same planting page, with the microphone already listening.
+        composable(Routes.PERSONAL_SEED_SAY) {
+            com.craftflowtechnologies.meetingmind.feature.personal.seeds.PlantSeedHost(
+                onBack = { navController.popBackStack() },
+                onPlanted = { id -> navController.navigate(Routes.seedRoute(id)) { popUpTo(Routes.PERSONAL_SEED_SAY) { inclusive = true } } },
+                startVoice = true
             )
         }
         composable(route = Routes.PERSONAL_SEED, arguments = listOf(navArgument("noteId") { type = NavType.StringType })) { entry ->

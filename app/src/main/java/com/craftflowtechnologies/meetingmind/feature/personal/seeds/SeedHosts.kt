@@ -76,7 +76,7 @@ private fun rememberSeedVoice(vm: SeedViewModel, onKept: (File, Long) -> Unit): 
 
 /** Plant a seed, for the nav graph. Opens the seed's card once planted. */
 @Composable
-fun PlantSeedHost(onBack: () -> Unit, onPlanted: (String) -> Unit, vm: SeedViewModel = viewModel()) {
+fun PlantSeedHost(onBack: () -> Unit, onPlanted: (String) -> Unit, vm: SeedViewModel = viewModel(), startVoice: Boolean = false) {
     val seeds by vm.seeds.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var photo by remember { mutableStateOf<Uri?>(null) }
@@ -84,7 +84,13 @@ fun PlantSeedHost(onBack: () -> Unit, onPlanted: (String) -> Unit, vm: SeedViewM
     var planting by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) photo = uri }
     val (voice, beginVoice) = rememberSeedVoice(vm) { f, ms -> kept?.first?.delete(); kept = f to ms }
+    // Came from "Say a seed": start listening once, not again after rotation or coming back.
+    var listened by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(startVoice) { if (startVoice && !listened) { listened = true; beginVoice() } }
+    val autoWrite by vm.autoWrite.collectAsState()
     PlantSeedScreen(
+        autoWrite = autoWrite,
+        onAutoWrite = vm::setAutoWrite,
         knownTags = vm.knownTags(seeds.orEmpty()),
         photo = photo,
         voice = voice.ui,
@@ -113,6 +119,7 @@ fun PlantSeedHost(onBack: () -> Unit, onPlanted: (String) -> Unit, vm: SeedViewM
 fun SeedCardHost(noteId: String, onBack: () -> Unit, onOpenNote: (String) -> Unit, onGrow: () -> Unit, vm: SeedViewModel = viewModel()) {
     val seeds by vm.seeds.collectAsStateWithLifecycle()
     val seed = seeds?.firstOrNull { it.id == noteId }
+    val writing by vm.writing.collectAsState()
     val player = remember { JournalClipPlayer() }
     val clip by player.state.collectAsState()
     LaunchedEffect(clip.playing) { while (clip.playing != null) { player.tick(); delay(250) } }
@@ -124,6 +131,9 @@ fun SeedCardHost(noteId: String, onBack: () -> Unit, onOpenNote: (String) -> Uni
     if (seeds == null) return
     if (seed == null) { SeedGone(MM.colors.isDark, onBack); return }
     SeedCardScreen(
+        writing = writing,
+        onWriteOut = { path, ms -> vm.writeOut(seed.id, path, ms) },
+        onEditWords = { path, text -> vm.editWords(seed.id, path, text) },
         seed = seed,
         dark = MM.colors.isDark,
         voice = voice.ui,

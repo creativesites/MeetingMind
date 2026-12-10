@@ -3,6 +3,7 @@ package com.craftflowtechnologies.meetingmind.feature.personal.sky
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.craftflowtechnologies.meetingmind.core.ui.mm.MMPreviewFrame
@@ -91,6 +92,32 @@ class SkyScreenshotTest {
 
     @Test fun sky_empty_light() = shoot("sky_empty", false, SkyUiState(loaded = true, month = november))
     @Test fun sky_empty_dark() = shoot("sky_empty", true, SkyUiState(loaded = true, month = november))
+
+    private val letter = ZuriState(
+        "Inbox", ZuriPhase.WRITTEN,
+        "Your inbox comes up on the heavy evenings, after calls, when the day is loud. On the calm mornings it waits.\n\nMaybe the quiet before it is worth keeping.",
+        cloud = true
+    )
+    @Test fun sky_letter_light() = shoot("sky_letter", false, populated(zuri = letter))
+    @Test fun sky_letter_dark() = shoot("sky_letter", true, populated(zuri = letter))
+
+    @Test fun `the letter keeps its read in the journal and lists the nights`() {
+        var keeps = 0
+        rule.setContent {
+            MMPreviewFrame(false) {
+                SkyScreen(
+                    state = populated(zuri = letter), animate = false, onBack = {}, onPreviousMonth = {}, onNextMonth = {},
+                    onSelect = {}, onOpenNote = {}, onRequestZuri = {}, onUpgrade = {}, onOpenSetup = {}, onKeepRead = { keeps++ }
+                )
+            }
+        }
+        rule.onNodeWithTag("sky_letter_night_e1").assertExists()
+        rule.onNodeWithTag("sky_letter_keep").performScrollTo().performClick()
+        assertEquals(1, keeps)
+        rule.onNodeWithTag("sky_letter_close").performClick()
+        rule.onNodeWithTag("sky_letter").assertDoesNotExist()
+        rule.onNodeWithTag("sky_letter_open").assertExists()
+    }
 
     @Test fun sky_locked_light() = shoot("sky_locked", false, populated(zuriAllowed = false))
     @Test fun sky_locked_dark() = shoot("sky_locked", true, populated(zuriAllowed = false))

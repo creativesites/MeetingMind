@@ -21,4 +21,18 @@
     <string name="seeds_move_to">Move to %1$s</string>
     <string name="seeds_add_to_tasks">Add to Tasks</string>
     <string name="seeds_keep_here">Keep here</string>
+    <string name="seeds_jar_tag">ideas</string>
+    <string name="seeds_drop_in">Drop in a seed</string>
+    <string name="seeds_say">Say a seed</string>
+    <string name="seeds_tilt_hint">Tilt your phone, the seeds roll</string>
+    <string name="seeds_tap_hint">Tap a seed to lift it out</string>
+    <string name="seeds_put_back">Put it back</string>
+    <plurals name="seeds_growing">
+        <item quantity="one">%1$d idea growing</item>
+        <item quantity="other">%1$d ideas growing</item>
+    </plurals>
+    <plurals name="seeds_watered_week">
+        <item quantity="one">%1$d watered this week</item>
+        <item quantity="other">%1$d watered this week</item>
+    </plurals>
 </resources>

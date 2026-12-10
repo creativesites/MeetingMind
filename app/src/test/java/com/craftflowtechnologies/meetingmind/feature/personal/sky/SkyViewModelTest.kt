@@ -66,11 +66,14 @@ class SkyViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private val kept = mutableListOf<Pair<String, String>>()
+
     private fun viewModel(reader: SkyReader, mode: TieringMode, canDeepSynthesis: Boolean = false) = SkyViewModel(
         app,
         source = { flowOf(entries) },
         reader = reader,
         access = SkyAccess { SkyAccess.allows(canDeepSynthesis, mode) },
+        keeper = { theme, text -> kept += theme to text; true },
         zone = zone,
         initialMonth = november
     )
@@ -97,6 +100,17 @@ class SkyViewModelTest {
         val zuri = vm.state.value.zuri
         assertEquals(ZuriPhase.WRITTEN, zuri.phase)
         assertEquals("You kept returning to Mornings.", zuri.text)
+    }
+
+    @Test fun `a written read is kept in the journal once`() = runTest(UnconfinedTestDispatcher()) {
+        val vm = viewModel(FakeReader(), TieringMode.CLOSED_TESTING)
+        vm.keepRead()
+        assertTrue("nothing to keep before the read", kept.isEmpty())
+        vm.requestZuri()
+        vm.keepRead()
+        vm.keepRead()
+        assertEquals(listOf("Mornings" to "You kept returning to Mornings."), kept)
+        assertTrue(vm.state.value.zuri.kept)
     }
 
     @Test fun `with no on-device model the read asks for Setup instead of sending anything`() = runTest(UnconfinedTestDispatcher()) {

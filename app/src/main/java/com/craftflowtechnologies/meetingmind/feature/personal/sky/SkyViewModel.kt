@@ -36,7 +36,7 @@ class RoomReflectionSource(app: Application) : ReflectionSource {
     override fun observe(): Flow<List<ReflectionEntry>> =
         notes.observeNotesForWorkflows(PersonalViewModel.REFLECTIONS).map { list ->
             val tags = db.noteDao().getAllNoteTags().groupBy({ it.noteId }, { it.name })
-            list.map { note ->
+            list.filter { it.metadata[RoomSkyReadKeeper.SKY_READ] == null }.map { note ->
                 ReflectionEntry(
                     id = note.id,
                     text = listOf(note.title, note.plainText).filter { it.isNotBlank() }.joinToString(" "),
@@ -57,8 +57,42 @@ data class ZuriState(
     val phase: ZuriPhase = ZuriPhase.IDLE,
     val text: String = "",
     /** Written in the cloud (like the journal's pages) rather than on this phone. */
-    val cloud: Boolean = false
+    val cloud: Boolean = false,
+    /** Kept in the journal ("Keep it in my journal"). */
+    val kept: Boolean = false
 )
+
+/** Keeps a written read as a journal page. Room in the app; a fake in tests. */
+fun interface SkyReadKeeper {
+    suspend fun keep(theme: String, text: String): Boolean
+}
+
+/**
+ * A journal page holding Zuri's read. Marked [SKY_READ] so the sky never counts it as one of the
+ * person's own reflections (it would become a star, and feed the next read).
+ */
+class RoomSkyReadKeeper(private val app: Application) : SkyReadKeeper {
+    override suspend fun keep(theme: String, text: String): Boolean {
+        val notes = NoteRepository(app, MeetMindDatabase.getInstance(app))
+        val blocks = text.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotEmpty() }.mapIndexed { i, para ->
+            com.craftflowtechnologies.meetingmind.core.model.NoteBlock(
+                id = NoteRepository.newId("block"), noteId = "", position = i,
+                type = com.craftflowtechnologies.meetingmind.core.model.NoteBlockType.PARAGRAPH,
+                content = com.craftflowtechnologies.meetingmind.core.notes.RichText.plain(para)
+            )
+        }
+        notes.createNote(
+            workflow = com.craftflowtechnologies.meetingmind.core.model.RecordingType.JOURNAL,
+            title = app.getString(com.craftflowtechnologies.meetingmind.R.string.sky_letter_page_title, theme),
+            metadata = mapOf(SKY_READ to theme),
+            initialBlocks = blocks,
+            useTemplate = false
+        )
+        return true
+    }
+
+    companion object { const val SKY_READ = "sky_read" }
+}
 
 /** Everything the sky shows for one month. */
 @Immutable
@@ -95,6 +129,7 @@ class SkyViewModel(
     private val source: ReflectionSource = RoomReflectionSource(app),
     private val reader: SkyReader = IsolatedSkyReader(app),
     private val access: SkyAccess = SkyAccess.gate(app),
+    private val keeper: SkyReadKeeper = RoomSkyReadKeeper(app),
     private val zone: ZoneId = ZoneId.systemDefault(),
     initialMonth: YearMonth = YearMonth.now(zone)
 ) : AndroidViewModel(app) {
@@ -150,6 +185,17 @@ class SkyViewModel(
             }
         }
         return true
+    }
+
+    /** "Keep it in my journal": the written read becomes a journal page, once. */
+    fun keepRead() {
+        val z = zuri.value
+        if (z.phase != ZuriPhase.WRITTEN || z.kept || z.name == null) return
+        zuri.value = z.copy(kept = true)
+        viewModelScope.launch {
+            val ok = runCatching { keeper.keep(z.name, z.text) }.getOrDefault(false)
+            if (!ok && zuri.value.text == z.text) zuri.value = zuri.value.copy(kept = false)
+        }
     }
 
     private fun build(

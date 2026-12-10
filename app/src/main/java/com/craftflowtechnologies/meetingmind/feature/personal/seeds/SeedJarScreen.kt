@@ -37,6 +37,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -68,17 +71,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Where the seeds sit in the jar, as fractions of its width and height, newest first. Twelve at most. */
-private val SEED_SPOTS = listOf(
-    0.36f to 0.82f, 0.50f to 0.84f, 0.64f to 0.80f,
-    0.42f to 0.68f, 0.58f to 0.66f, 0.30f to 0.56f, 0.70f to 0.54f,
-    0.50f to 0.50f, 0.38f to 0.40f, 0.62f to 0.38f, 0.50f to 0.28f, 0.44f to 0.20f
-)
-
-private val JAR_WIDTH = 220.dp
-private val JAR_HEIGHT = 280.dp
-private val SEED_TARGET = 44.dp
-
 /**
  * The seed jar: the ideas the person dropped in, the notes waiting to be sorted, and what to do
  * with them. Stateless: the host holds the view model and passes the state and callbacks down.
@@ -94,12 +86,20 @@ fun SeedJarScreen(
     onMove: (String, NotebookSpace) -> Unit,
     onKeep: (String) -> Unit,
     onMakeTask: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Starts a seed by voice: the planting screen, recording at once. */
+    onSayIdea: () -> Unit = onCaptureIdea,
+    /** The phone's tilt, -1 (left side down) to 1 (right side down): the seeds roll that way. */
+    tilt: Float = 0f,
+    /** Whether the phone can tilt the jar at all (it has the sensor), so the hint can say so. */
+    canTilt: Boolean = false,
+    animate: Boolean = false,
+    now: Long = System.currentTimeMillis()
 ) {
     val p = GardenColors.palette(state.phase, MM.colors.isDark)
     Box(modifier.fillMaxSize().background(MM.colors.background).testTag("seeds_screen")) {
         if (state.tab == SeedTab.IDEAS) {
-            IdeasLayout(state, p, onBack, onOpenNote, onCaptureIdea, onTab, onSelectIdea)
+            IdeasLayout(state, p, onBack, onOpenNote, onCaptureIdea, onSayIdea, onTab, onSelectIdea, tilt, canTilt, animate, now)
         } else {
             SortLayout(state, p, onBack, onCaptureIdea, onTab, onMove, onKeep, onMakeTask)
         }
@@ -113,20 +113,72 @@ private fun IdeasLayout(
     onBack: () -> Unit,
     onOpenNote: (String) -> Unit,
     onCaptureIdea: () -> Unit,
+    onSayIdea: () -> Unit,
     onTab: (SeedTab) -> Unit,
-    onSelectIdea: (String) -> Unit
+    onSelectIdea: (String) -> Unit,
+    tilt: Float,
+    canTilt: Boolean,
+    animate: Boolean,
+    now: Long
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        SkyHeader(p, onBack, onCaptureIdea) {
-            JarBlock(state, p, onSelectIdea, onOpenNote)
-        }
-        Column(Modifier.fillMaxWidth().heightIn(min = 240.dp).background(MM.colors.background).padding(horizontal = 20.dp, vertical = 16.dp)) {
-            SeedTabs(state, onTab)
-            // Every idea in the jar, newest first: tap to hold it up in the jar's card, or open it.
-            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.ideas.forEach { idea -> IdeaRow(idea, onSelectIdea, onOpenNote) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val sceneHeight = maxOf(maxHeight * 0.78f, 560.dp)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Box(
+                Modifier.fillMaxWidth().height(sceneHeight)
+                    .background(Brush.verticalGradient(0f to p.skyTop, 0.55f to p.skyMid, 1f to p.skyLow))
+            ) {
+                JarSceneBackdrop(p, animate, Modifier.fillMaxSize())
+                Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                    TopBar(p, onBack, subtitle = jarSubtitle(state.ideas, now))
+                    JarBlock(state, p, onSelectIdea, onOpenNote, tilt, canTilt, animate, now, Modifier.weight(1f))
+                }
+            }
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = 240.dp).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(MM.colors.background).padding(horizontal = 20.dp, vertical = 16.dp)
+            ) {
+                DropInRow(onCaptureIdea, onSayIdea)
+                Spacer(Modifier.height(16.dp))
+                SeedTabs(state, onTab)
+                // Every idea in the jar, newest first: tap to lift it out in the jar, or open it.
+                Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.ideas.forEach { idea -> IdeaRow(idea, onSelectIdea, onOpenNote) }
+                }
             }
         }
+    }
+}
+
+/** "14 ideas growing · 2 watered this week". */
+@Composable
+private fun jarSubtitle(ideas: List<SeedIdeaUi>, now: Long): String? {
+    if (ideas.isEmpty()) return null
+    val week = 7L * 24 * 60 * 60 * 1000
+    val watered = ideas.count { it.lastWaterAt?.let { at -> now - at < week } == true }
+    val growing = pluralStringResource(R.plurals.seeds_growing, ideas.size, ideas.size)
+    return if (watered == 0) growing else growing + " · " + pluralStringResource(R.plurals.seeds_watered_week, watered, watered)
+}
+
+/** Drop in a seed (gold, the main way), and a round microphone to say one. */
+@Composable
+private fun DropInRow(onCaptureIdea: () -> Unit, onSayIdea: () -> Unit) {
+    val say = stringResource(R.string.seeds_say)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).background(GardenColors.Gold)
+                .clickable(role = Role.Button, onClick = onCaptureIdea).testTag("seeds_new_idea"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(Icons.Outlined.Spa, contentDescription = null, tint = GardenColors.OnGold, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.seeds_drop_in), color = GardenColors.OnGold, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        }
+        Box(
+            Modifier.size(52.dp).clip(CircleShape).border(1.dp, MM.colors.line, CircleShape)
+                .clickable(role = Role.Button, onClick = onSayIdea).semantics { contentDescription = say }.testTag("seeds_say_idea"),
+            contentAlignment = Alignment.Center
+        ) { Icon(Icons.Outlined.Mic, contentDescription = null, tint = MM.colors.ink) }
     }
 }
 
@@ -160,7 +212,7 @@ private fun SortLayout(
     onMakeTask: (String) -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
-        SkyHeader(p, onBack, onCaptureIdea) {}
+        SkyHeader(p, onBack) {}
         Column(
             Modifier.fillMaxWidth().weight(1f).background(MM.colors.background).padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -194,23 +246,23 @@ private fun SortLayout(
 
 /** The sky: the gradient, the top bar, and whatever the tab puts under it. */
 @Composable
-private fun SkyHeader(p: GardenPalette, onBack: () -> Unit, onCaptureIdea: () -> Unit, content: @Composable () -> Unit) {
+private fun SkyHeader(p: GardenPalette, onBack: () -> Unit, content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth()
             .background(Brush.verticalGradient(0f to p.skyTop, 0.5f to p.skyMid, 1f to p.skyLow))
             .statusBarsPadding()
             .padding(bottom = 8.dp)
     ) {
-        TopBar(p, onBack, onCaptureIdea)
+        TopBar(p, onBack, subtitle = null)
         content()
     }
 }
 
 @Composable
-private fun TopBar(p: GardenPalette, onBack: () -> Unit, onCaptureIdea: () -> Unit) {
+private fun TopBar(p: GardenPalette, onBack: () -> Unit, subtitle: String?) {
     val backLabel = stringResource(R.string.seeds_back)
     Row(
-        Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 4.dp),
+        Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -222,108 +274,67 @@ private fun TopBar(p: GardenPalette, onBack: () -> Unit, onCaptureIdea: () -> Un
         ) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = p.ink)
         }
-        Text(
-            stringResource(R.string.seeds_title),
-            color = p.ink, fontFamily = GardenSerif, fontWeight = FontWeight.SemiBold, fontSize = 22.sp,
-            modifier = Modifier.weight(1f).padding(start = 4.dp)
-        )
-        Row(
-            Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(GardenColors.Gold)
-                .clickable(role = Role.Button, onClick = onCaptureIdea)
-                .padding(horizontal = 16.dp)
-                .testTag("seeds_new_idea"),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(Icons.Outlined.Spa, contentDescription = null, tint = GardenColors.OnGold, modifier = Modifier.size(18.dp))
-            Text(
-                stringResource(R.string.seeds_new_idea),
-                color = GardenColors.OnGold, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp
-            )
+        Column(Modifier.weight(1f).padding(start = 4.dp)) {
+            Text(stringResource(R.string.seeds_title), color = p.ink, fontFamily = GardenSerif, fontWeight = FontWeight.SemiBold, fontSize = 24.sp)
+            subtitle?.let { Text(it, color = p.inkSoft, fontFamily = InterFamily, fontSize = 13.sp, modifier = Modifier.testTag("seeds_subtitle")) }
         }
         com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.PERSONAL, tint = p.ink)
     }
 }
 
-/** The jar on the sky, and under it the selected idea's card, or the empty line. */
+/**
+ * The living jar on the sky, and under it the seed lifted out (its card) or a quiet hint: tap a
+ * seed, or tilt the phone.
+ */
 @Composable
-private fun JarBlock(state: SeedJarUiState, p: GardenPalette, onSelect: (String) -> Unit, onOpen: (String) -> Unit) {
+private fun JarBlock(
+    state: SeedJarUiState, p: GardenPalette, onSelect: (String) -> Unit, onOpen: (String) -> Unit,
+    tilt: Float, canTilt: Boolean, animate: Boolean, now: Long, modifier: Modifier
+) {
     val ideas = state.ideas
     val count = ideas.size
-    val selected = ideas.firstOrNull { it.id == state.selectedIdeaId } ?: ideas.firstOrNull()
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Jar(ideas, selected?.id, pluralStringResource(R.plurals.seeds_jar_count, count, count), onSelect)
-        Spacer(Modifier.height(14.dp))
-        if (selected == null) {
-            Text(
-                stringResource(R.string.seeds_empty_jar),
-                color = p.inkSoft, fontFamily = InterFamily, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center
+    val selected = ideas.firstOrNull { it.id == state.selectedIdeaId }
+    Column(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            val width = minOf(maxWidth * 0.78f, maxHeight / JarLayout.ASPECT, 320.dp)
+            LivingJar(
+                ideas, selected?.id, pluralStringResource(R.plurals.seeds_jar_count, count, count), tilt, animate, now,
+                onSelect = onSelect, modifier = Modifier.width(width)
             )
-        } else {
-            IdeaCard(selected, p, onOpen)
         }
-    }
-}
-
-@Composable
-private fun Jar(ideas: List<SeedIdeaUi>, selectedId: String?, label: String, onSelect: (String) -> Unit) {
-    val shown = ideas.take(SEED_SPOTS.size)
-    BoxWithConstraints(Modifier.width(JAR_WIDTH).height(JAR_HEIGHT).semantics { contentDescription = label }) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            // Glass body, its hairline edge, a shine down the left, and the lid.
-            drawRoundRect(
-                GardenColors.JarGlass, topLeft = Offset(w * 0.10f, h * 0.13f), size = Size(w * 0.80f, h * 0.84f),
-                cornerRadius = CornerRadius(w * 0.22f)
-            )
-            drawRoundRect(
-                GardenColors.JarLine, topLeft = Offset(w * 0.10f, h * 0.13f), size = Size(w * 0.80f, h * 0.84f),
-                cornerRadius = CornerRadius(w * 0.22f), style = Stroke(width = 2.dp.toPx())
-            )
-            drawRoundRect(
-                GardenColors.JarShine, topLeft = Offset(w * 0.20f, h * 0.24f), size = Size(w * 0.06f, h * 0.50f),
-                cornerRadius = CornerRadius(w * 0.03f)
-            )
-            drawRoundRect(
-                GardenColors.Seed, topLeft = Offset(w * 0.18f, h * 0.02f), size = Size(w * 0.64f, h * 0.10f),
-                cornerRadius = CornerRadius(w * 0.03f)
-            )
-            // One glowing seed per idea; the selected one has a ring.
-            shown.forEachIndexed { i, idea ->
-                val (fx, fy) = SEED_SPOTS[i]
-                val c = Offset(fx * w, fy * h)
-                val selected = idea.id == selectedId
-                val glow = if (selected) 0.9f else 0.6f
-                val halo = 20.dp.toPx()
-                drawCircle(
-                    Brush.radialGradient(listOf(GardenColors.EmberGlow.copy(alpha = glow), Color.Transparent), center = c, radius = halo),
-                    radius = halo, center = c
+        Spacer(Modifier.height(12.dp))
+        androidx.compose.animation.AnimatedContent(
+            targetState = selected, label = "lifted",
+            transitionSpec = {
+                (androidx.compose.animation.fadeIn(tween(if (animate) 380 else 0, delayMillis = if (animate) 260 else 0)) +
+                    androidx.compose.animation.scaleIn(tween(if (animate) 380 else 0, delayMillis = if (animate) 260 else 0), initialScale = 0.92f)) togetherWith
+                    androidx.compose.animation.fadeOut(tween(if (animate) 160 else 0))
+            }
+        ) { shown ->
+            when {
+                ideas.isEmpty() -> Text(
+                    stringResource(R.string.seeds_empty_jar), color = p.inkSoft, fontFamily = InterFamily, fontSize = 15.sp, lineHeight = 21.sp,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
                 )
-                drawCircle(if (i % 2 == 0) GardenColors.Gold else GardenColors.GoldDeep, radius = 6.dp.toPx(), center = c)
-                if (selected) drawCircle(GardenColors.Gold, radius = 14.dp.toPx(), center = c, style = Stroke(width = 2.dp.toPx()))
+                shown == null -> HintChip(if (canTilt && count > 1) stringResource(R.string.seeds_tilt_hint) else stringResource(R.string.seeds_tap_hint), p)
+                else -> IdeaCard(shown, p, onOpen, onPutBack = { onSelect(shown.id) })
             }
         }
-        // The touch targets: 44 dp around each seed, drawn above the canvas.
-        shown.forEachIndexed { i, idea ->
-            val (fx, fy) = SEED_SPOTS[i]
-            val seedLabel = stringResource(R.string.seeds_seed_description, idea.title)
-            Box(
-                Modifier.offset(x = maxWidth * fx - SEED_TARGET / 2, y = maxHeight * fy - SEED_TARGET / 2)
-                    .size(SEED_TARGET).clip(CircleShape)
-                    .selectable(selected = idea.id == selectedId, role = Role.Button, onClick = { onSelect(idea.id) })
-                    .semantics { contentDescription = seedLabel }
-                    .testTag("seeds_seed_${idea.id}")
-            )
-        }
     }
 }
 
 @Composable
-private fun IdeaCard(idea: SeedIdeaUi, p: GardenPalette, onOpen: (String) -> Unit) {
+private fun HintChip(text: String, p: GardenPalette) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Text(
+            text, color = p.inkSoft, fontFamily = InterFamily, fontSize = 12.sp,
+            modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(p.glass).padding(horizontal = 12.dp, vertical = 6.dp).testTag("seeds_hint")
+        )
+    }
+}
+
+@Composable
+private fun IdeaCard(idea: SeedIdeaUi, p: GardenPalette, onOpen: (String) -> Unit, onPutBack: () -> Unit) {
     val date = remember(idea.createdAt) { dateLabel(idea.createdAt) }
     val dropped = stringResource(R.string.seeds_dropped_in, date).uppercase()
     Column(
@@ -342,17 +353,24 @@ private fun IdeaCard(idea: SeedIdeaUi, p: GardenPalette, onOpen: (String) -> Uni
             )
         }
         Spacer(Modifier.height(14.dp))
-        Row(
-            Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(GardenColors.Gold)
-                .clickable(role = Role.Button) { onOpen(idea.id) }
-                .padding(horizontal = 22.dp)
-                .testTag("seeds_open"),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                stringResource(R.string.seeds_open),
-                color = GardenColors.OnGold, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp
-            )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(GardenColors.Gold)
+                    .clickable(role = Role.Button) { onOpen(idea.id) }
+                    .padding(horizontal = 22.dp)
+                    .testTag("seeds_open"),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    stringResource(R.string.seeds_open),
+                    color = GardenColors.OnGold, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp
+                )
+            }
+            Box(
+                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).border(1.dp, p.glassLine, RoundedCornerShape(22.dp))
+                    .clickable(role = Role.Button, onClick = onPutBack).padding(horizontal = 18.dp).testTag("seeds_put_back"),
+                contentAlignment = Alignment.Center
+            ) { Text(stringResource(R.string.seeds_put_back), color = p.ink, fontFamily = InterFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp) }
         }
     }
 }

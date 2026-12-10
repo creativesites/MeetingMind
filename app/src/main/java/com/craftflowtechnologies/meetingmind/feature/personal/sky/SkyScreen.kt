@@ -113,7 +113,8 @@ fun SkyHost(
         onOpenNote = onOpenNote,
         onRequestZuri = { vm.requestZuri() },
         onUpgrade = onUpgrade,
-        onOpenSetup = onOpenSetup
+        onOpenSetup = onOpenSetup,
+        onKeepRead = vm::keepRead
     )
 }
 
@@ -133,10 +134,14 @@ fun SkyScreen(
     onRequestZuri: () -> Unit,
     onUpgrade: () -> Unit,
     onOpenSetup: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** "Keep it in my journal", from Zuri's letter. */
+    onKeepRead: () -> Unit = {}
 ) {
     val p = GardenColors.palette(GardenPhase.NIGHT, MM.colors.isDark)
     var listing by rememberSaveable { mutableStateOf(false) }
+    // A new letter opens over the sky by itself; once closed it waits behind "Read Zuri's letter".
+    var letterOpen by rememberSaveable(state.zuri.text) { mutableStateOf(true) }
     Box(modifier.fillMaxSize().testTag("sky_screen")) {
         SkyBackdrop(p, animate, Modifier.fillMaxSize())
         Column(
@@ -146,8 +151,17 @@ fun SkyScreen(
             SkySky(state, p, animate, onSelect, Modifier.weight(1f).fillMaxWidth())
             if (state.constellations.isNotEmpty()) ChipRow(state, p, onSelect)
             PatternCard(
-                state, p, onRead = { listing = true }, onOpenNote = onOpenNote, onRequestZuri = onRequestZuri,
-                onUpgrade = onUpgrade, onOpenSetup = onOpenSetup
+                state, p, animate, onRead = { listing = true }, onOpenNote = onOpenNote, onRequestZuri = onRequestZuri,
+                onUpgrade = onUpgrade, onOpenSetup = onOpenSetup, onOpenLetter = { letterOpen = true }
+            )
+        }
+        val zuri = state.zuri
+        if (zuri.phase == ZuriPhase.WRITTEN && letterOpen) {
+            val nights = if (zuri.name == state.selected?.name) state.selectedEntries.asReversed() else emptyList()
+            ZuriLetter(
+                theme = zuri.name ?: state.selected?.name.orEmpty(), text = zuri.text, cloud = zuri.cloud, nights = nights,
+                kept = zuri.kept, animate = animate, onOpenNote = onOpenNote, onKeep = onKeepRead,
+                onAskAgain = onRequestZuri, onClose = { letterOpen = false }
             )
         }
     }
@@ -170,8 +184,19 @@ private fun SkyBackdrop(p: GardenPalette, animate: Boolean, modifier: Modifier) 
         val v by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(7000, easing = LinearEasing), RepeatMode.Restart), label = "sky_t")
         v
     } else 0.3f
+    // A shooting star crosses now and then (once every 11 seconds); none when motion is off.
+    val shoot = if (animate) {
+        val v by rememberInfiniteTransition(label = "shooting").animateFloat(0f, 1f, infiniteRepeatable(tween(11_000, easing = LinearEasing), RepeatMode.Restart), label = "shooting_t")
+        v
+    } else 1f
     Canvas(modifier) {
         drawRect(Brush.verticalGradient(0f to p.skyTop, 0.48f to p.skyMid, 0.78f to p.skyLow, 1f to p.skyLow))
+        with(SkyScene) {
+            milkyWay(p)
+            moon(p, t)
+            if (animate) shootingStar(shoot)
+            horizon(p)
+        }
         BACKDROP_STARS.forEach { u ->
             val twinkle = 0.35f + 0.65f * (0.5f + 0.5f * sin(2f * PI.toFloat() * (t + u[2])))
             drawCircle(
@@ -218,6 +243,12 @@ private fun SkyHeader(state: SkyUiState, p: GardenPalette, onBack: () -> Unit, o
                 Icon(Icons.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.sky_next_month), tint = p.inkSoft)
             }
         }
+        if (state.entries.isNotEmpty()) {
+            Text(
+                stringResource(R.string.sky_legend), color = p.inkSoft, fontFamily = InterFamily, fontSize = 12.sp, lineHeight = 17.sp,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag("sky_legend")
+            )
+        }
     }
 }
 
@@ -229,6 +260,11 @@ private fun SkySky(state: SkyUiState, p: GardenPalette, animate: Boolean, onSele
         val v by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "newest_t")
         v
     } else 0.5f
+    // The chosen constellation draws itself, star to star, each time it is chosen.
+    val draw = remember { androidx.compose.animation.core.Animatable(1f) }
+    androidx.compose.runtime.LaunchedEffect(state.selected?.name, animate) {
+        if (animate && state.selected != null) { draw.snapTo(0f); draw.animateTo(1f, tween(1600, easing = FastOutSlowInEasing)) } else draw.snapTo(1f)
+    }
     BoxWithConstraints(modifier.testTag("sky_stars")) {
         val w = maxWidth.value
         val h = maxHeight.value
@@ -238,8 +274,9 @@ private fun SkySky(state: SkyUiState, p: GardenPalette, animate: Boolean, onSele
         Canvas(
             Modifier.fillMaxSize().semantics { contentDescription = starsDescription }
         ) {
-            drawSky(state, spots, pulse, light = !p.darkScene)
+            drawSky(state, spots, pulse, light = !p.darkScene, drawn = draw.value)
         }
+        ConstellationLabels(state, spots, p, draw.value, w)
         state.constellations.forEachIndexed { i, c ->
             val pts = c.entryIds.mapNotNull { spots[it] }
             if (pts.isEmpty()) return@forEachIndexed
@@ -270,15 +307,22 @@ private fun SkySky(state: SkyUiState, p: GardenPalette, animate: Boolean, onSele
 private val TAP_SIZE = 56.dp
 private const val TAP_HALF = 28f
 
-private fun DrawScope.drawSky(state: SkyUiState, spots: Map<String, StarLayout.Point>, pulse: Float, light: Boolean = false) {
+private fun DrawScope.drawSky(state: SkyUiState, spots: Map<String, StarLayout.Point>, pulse: Float, light: Boolean = false, drawn: Float = 1f) {
     fun at(point: StarLayout.Point) = Offset(point.x.dp.toPx(), point.y.dp.toPx())
 
     val selected = state.selected
     if (selected != null) {
         val tint = if (light) GardenColors.GoldInk else tintAt(state.constellations.indexOf(selected))
         val pts = StarLayout.chain(selected.entryIds.mapNotNull { spots[it] }).map { at(it) }
+        // [drawn] runs 0..1 over the whole chain: whole segments first, then the part of the next one.
+        val reach = drawn * (pts.size - 1)
         for (i in 1 until pts.size) {
-            drawLine(tint.copy(alpha = if (light) 0.7f else 0.55f), pts[i - 1], pts[i], strokeWidth = (if (light) 1.5f else 1f).dp.toPx())
+            val part = (reach - (i - 1)).coerceIn(0f, 1f)
+            if (part <= 0f) break
+            val end = pts[i - 1] + (pts[i] - pts[i - 1]) * part
+            if (!light) drawLine(tint.copy(alpha = 0.18f), pts[i - 1], end, strokeWidth = 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(tint.copy(alpha = if (light) 0.7f else 0.7f), pts[i - 1], end, strokeWidth = (if (light) 1.5f else 1.2f).dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            if (part < 1f) drawCircle(tint, radius = 2.5f.dp.toPx(), center = end)
         }
     }
     val newest = state.entries.lastOrNull()?.id
@@ -343,11 +387,13 @@ private fun ChipRow(state: SkyUiState, p: GardenPalette, onSelect: (String) -> U
 private fun PatternCard(
     state: SkyUiState,
     p: GardenPalette,
+    animate: Boolean,
     onRead: () -> Unit,
     onOpenNote: (String) -> Unit,
     onRequestZuri: () -> Unit,
     onUpgrade: () -> Unit,
-    onOpenSetup: () -> Unit
+    onOpenSetup: () -> Unit,
+    onOpenLetter: () -> Unit
 ) {
     val shape = RoundedCornerShape(28.dp)
     Column(
@@ -371,30 +417,32 @@ private fun PatternCard(
         )
         val selected = state.selected
         if (selected != null) {
+            // The month's story first, in a sentence; then the facts behind it.
             Text(
-                state.patternLines.joinToString(" "), color = p.ink, fontFamily = GardenSerif,
-                fontSize = 21.sp, lineHeight = 28.sp
+                stringResource(R.string.sky_story, selected.name.lowercase()), color = p.ink, fontFamily = GardenSerif,
+                fontWeight = FontWeight.SemiBold, fontSize = 23.sp, lineHeight = 30.sp, modifier = Modifier.testTag("sky_story")
             )
-            if (state.insightLines.isNotEmpty()) {
-                Column(Modifier.testTag("sky_insights"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    state.insightLines.forEach { line ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(Modifier.padding(top = 8.dp).size(5.dp).clip(RoundedCornerShape(3.dp)).background(GardenColors.Gold))
-                            Text(line, color = p.ink, fontFamily = InterFamily, fontSize = 14.sp, lineHeight = 20.sp)
-                        }
-                    }
+            Text(
+                state.patternLines.joinToString(" "), color = p.inkSoft, fontFamily = InterFamily,
+                fontSize = 14.sp, lineHeight = 20.sp
+            )
+            if (state.insightLines.isNotEmpty()) FactChips(state.insightLines, p)
+            if (state.quotes.isNotEmpty()) QuotesBlock(state.quotes.take(1), p, onOpenNote)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (state.zuriAllowed && state.route != SkyRoute.NONE && state.zuri.phase != ZuriPhase.WRITTEN) {
+                    GoldButton(stringResource(R.string.sky_zuri), enabled = state.zuri.phase != ZuriPhase.READING, onClick = onRequestZuri, tag = "sky_zuri")
                 }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (state.zuri.phase == ZuriPhase.WRITTEN) {
+                    GoldButton(stringResource(R.string.sky_letter_open), enabled = true, onClick = onOpenLetter, tag = "sky_letter_open")
+                }
                 QuietButton(stringResource(R.string.sky_read_them), p, onClick = onRead, tag = "sky_read")
             }
             if (state.zuriAllowed) {
-                ZuriSection(state, p, onRequestZuri, onOpenSetup)
+                ZuriSection(state, p, animate, onOpenSetup)
             } else {
                 LockedCard(p, onUpgrade)
             }
-            // Below the actions, so Zuri's read is never pushed out of sight.
-            if (state.quotes.isNotEmpty()) QuotesBlock(state.quotes, p, onOpenNote)
+            if (state.quotes.size > 1) QuotesBlock(state.quotes.drop(1), p, onOpenNote, heading = false)
         } else {
             Text(
                 stringResource(R.string.sky_no_patterns), color = p.ink, fontFamily = GardenSerif,
@@ -406,11 +454,11 @@ private fun PatternCard(
 
 /** "In your words": the person's own sentences about the theme, each opening its note. */
 @Composable
-private fun QuotesBlock(quotes: List<SkyQuote>, p: GardenPalette, onOpenNote: (String) -> Unit) {
+private fun QuotesBlock(quotes: List<SkyQuote>, p: GardenPalette, onOpenNote: (String) -> Unit, heading: Boolean = true) {
     val context = LocalContext.current
-    Column(Modifier.testTag("sky_quotes"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            "IN YOUR WORDS", color = p.inkSoft, fontFamily = InterFamily,
+    Column(Modifier.testTag(if (heading) "sky_quotes" else "sky_quotes_more"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (heading) Text(
+            stringResource(R.string.sky_in_your_words), color = p.inkSoft, fontFamily = InterFamily,
             fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = 1.2.sp
         )
         quotes.forEach { q ->
@@ -437,32 +485,75 @@ private fun QuotesBlock(quotes: List<SkyQuote>, p: GardenPalette, onOpenNote: (S
 }
 
 /**
- * Zuri's read, in the cloud or on this phone (the journal's "Where Zuri thinks"). When neither can
- * run the card says why and offers Setup; otherwise it offers the read and says where it was written.
+ * What Zuri's read is doing below the buttons: the envelope while she writes, why it can't run, or
+ * why it failed. The letter itself opens over the sky (see [ZuriLetter]).
  */
 @Composable
-private fun ZuriSection(state: SkyUiState, p: GardenPalette, onRequest: () -> Unit, onOpenSetup: () -> Unit) {
+private fun ZuriSection(state: SkyUiState, p: GardenPalette, animate: Boolean, onOpenSetup: () -> Unit) {
     val zuri = state.zuri
-    val reading = zuri.phase == ZuriPhase.READING
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.route == SkyRoute.NONE) {
-            SetupNeeded(p, onOpenSetup)
-        } else {
-            GoldButton(stringResource(R.string.sky_zuri), enabled = !reading, onClick = onRequest, tag = "sky_zuri")
+    if (state.route == SkyRoute.NONE && zuri.phase != ZuriPhase.WRITTEN) {
+        SetupNeeded(p, onOpenSetup)
+        return
+    }
+    when (zuri.phase) {
+        ZuriPhase.READING -> Column(Modifier.fillMaxWidth().testTag("sky_zuri_reading"), horizontalAlignment = Alignment.CenterHorizontally) {
+            ZuriEnvelope(animate)
+            Text(stringResource(R.string.sky_zuri_reading), color = p.inkSoft, fontFamily = InterFamily, fontSize = 13.sp)
         }
-        when (zuri.phase) {
-            ZuriPhase.READING -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CircularProgressIndicator(Modifier.size(18.dp), color = p.ink, strokeWidth = 2.dp)
-                Text(stringResource(R.string.sky_zuri_reading), color = p.inkSoft, fontFamily = InterFamily, fontSize = 13.sp)
+        ZuriPhase.NEEDS_SETUP -> SetupNeeded(p, onOpenSetup)
+        ZuriPhase.FAILED -> Text(zuri.text, color = p.inkSoft, fontFamily = InterFamily, fontSize = 13.sp, lineHeight = 18.sp)
+        ZuriPhase.WRITTEN, ZuriPhase.IDLE -> Unit
+    }
+}
+
+/** The facts behind the story, as small glass chips. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun FactChips(lines: List<String>, p: GardenPalette) {
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.testTag("sky_insights"),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        lines.forEach { line ->
+            Row(
+                Modifier.clip(RoundedCornerShape(14.dp)).background(p.glass).border(1.dp, p.glassLine, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(Modifier.size(5.dp).clip(CircleShape).background(GardenColors.Gold))
+                Text(line, color = p.ink, fontFamily = InterFamily, fontSize = 13.sp, lineHeight = 18.sp)
             }
-            ZuriPhase.WRITTEN -> Column(Modifier.testTag("sky_zuri_text"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(zuri.text, color = p.ink, fontFamily = GardenSerif, fontSize = 17.sp, lineHeight = 24.sp)
-                Text(stringResource(if (zuri.cloud) R.string.sky_source_cloud else R.string.sky_source_device), color = p.inkSoft, fontFamily = InterFamily, fontSize = 12.sp)
-            }
-            ZuriPhase.NEEDS_SETUP -> SetupNeeded(p, onOpenSetup)
-            ZuriPhase.FAILED -> Text(zuri.text, color = p.inkSoft, fontFamily = InterFamily, fontSize = 13.sp, lineHeight = 18.sp)
-            ZuriPhase.IDLE -> Unit
         }
+    }
+}
+
+/**
+ * The chosen constellation's name beside it, and the night each of its stars was written (the day
+ * of the month) under the star. They fade in as the lines reach them.
+ */
+@Composable
+private fun ConstellationLabels(state: SkyUiState, spots: Map<String, StarLayout.Point>, p: GardenPalette, drawn: Float, width: Float) {
+    val selected = state.selected ?: return
+    val pts = selected.entryIds.mapNotNull { id -> spots[id]?.let { id to it } }
+    if (pts.isEmpty()) return
+    val byId = state.entries.associateBy { it.id }
+    val zone = java.time.ZoneId.systemDefault()
+    val ink = if (p.darkScene) tintAt(state.constellations.indexOf(selected)) else GardenColors.GoldInk
+    val alpha = ((drawn - 0.6f) / 0.4f).coerceIn(0f, 1f)
+    val top = pts.minBy { it.second.y }.second
+    val nameX = (top.x - 60f).coerceIn(4f, (width - 124f).coerceAtLeast(4f))
+    val nameY = (top.y - 30f).coerceAtLeast(0f)
+    Text(
+        selected.name, color = ink.copy(alpha = alpha), fontFamily = GardenSerif, fontStyle = FontStyle.Italic, fontSize = 15.sp,
+        textAlign = TextAlign.Center, maxLines = 1,
+        modifier = Modifier.offset(x = nameX.dp, y = nameY.dp).width(120.dp).testTag("sky_constellation_name")
+    )
+    pts.forEach { (id, pt) ->
+        val day = byId[id]?.let { java.time.Instant.ofEpochMilli(it.createdAt).atZone(zone).dayOfMonth } ?: return@forEach
+        Text(
+            day.toString(), color = p.inkSoft.copy(alpha = alpha * 0.9f), fontFamily = InterFamily, fontSize = 10.sp,
+            modifier = Modifier.offset(x = (pt.x + 5f).dp, y = (pt.y + 4f).dp)
+        )
     }
 }
 

@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,6 +41,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
@@ -144,9 +146,16 @@ object JournalLock {
 fun JournalLockGate(onBack: () -> Unit, content: @Composable () -> Unit) {
     val ready by JournalLock.controller.ready.collectAsState()
     val state by JournalLock.controller.state.collectAsState()
+    // Unlocked from the lock screen: the clasp turns and the strap slips off before the journal shows.
+    var wasLocked by remember { mutableStateOf(false) }
+    val motion = com.craftflowtechnologies.meetingmind.ui.theme.rememberSystemAnimationScale() > 0f
     when {
         !ready -> Box(Modifier.fillMaxSize().background(JournalColors.ui(MM.colors.isDark).desk))
-        state.isContentHidden -> JournalLockScreen(onBack)
+        state.isContentHidden -> {
+            SideEffect { wasLocked = true }
+            JournalLockScreen(onBack)
+        }
+        wasLocked && motion -> ClaspOpening(onDone = { wasLocked = false })
         else -> {
             if (state != AppLockState.Disabled) {
                 DisposableEffect(Unit) { JournalLock.opened(); onDispose { JournalLock.closed() } }
@@ -203,6 +212,20 @@ private fun JournalLockScreen(onBack: () -> Unit) {
     )
 }
 
+/** The clasp opening, once, after an unlock: about a second, then the journal. */
+@Composable
+private fun ClaspOpening(onDone: () -> Unit) {
+    val open = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) {
+        open.animateTo(1f, androidx.compose.animation.core.tween(1000, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        onDone()
+    }
+    JournalLockContent(
+        dark = MM.colors.isDark, availability = AppLockAvailability.Available, last = null,
+        onUnlock = {}, onUsePin = null, onBack = {}, onTurnOff = {}, onOpenSecurity = {}, opening = open.value
+    )
+}
+
 /** The gate as drawn: the journal shut with a clasp. Stateless, so it is screenshot-tested. */
 @Composable
 fun JournalLockContent(
@@ -213,7 +236,9 @@ fun JournalLockContent(
     onUsePin: (() -> Unit)?,
     onBack: () -> Unit,
     onTurnOff: () -> Unit,
-    onOpenSecurity: () -> Unit
+    onOpenSecurity: () -> Unit,
+    /** 0 shut; toward 1 the clasp turns open and the strap slips off (the moment after an unlock). */
+    opening: Float = 0f
 ) {
     val c = JournalColors.ui(dark)
     val desk = JournalColors.desk(dark)
@@ -227,7 +252,7 @@ fun JournalLockContent(
             Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
         ) {
-            ClaspedBook(Modifier.size(150.dp, 190.dp))
+            ClaspedBook(Modifier.size(150.dp, 190.dp), opening)
             Text(
                 "Your journal is locked", color = desk.ink, fontFamily = FrauncesFamily, fontWeight = FontWeight.Medium, fontSize = 28.sp,
                 textAlign = TextAlign.Center, modifier = Modifier.padding(top = 28.dp).semantics { heading() }
@@ -273,7 +298,7 @@ private fun notice(availability: AppLockAvailability, last: AuthResult?): String
 
 /** The journal shut: its leather cover, a strap across it and a gold clasp with a keyhole. */
 @Composable
-private fun ClaspedBook(modifier: Modifier) {
+private fun ClaspedBook(modifier: Modifier, opening: Float = 0f) {
     val (coverTop, coverBottom) = JournalColors.cover(BookCover.entries.first().name)
     Canvas(modifier.testTag("journal_lock_book")) {
         val w = size.width; val h = size.height
@@ -281,14 +306,21 @@ private fun ClaspedBook(modifier: Modifier) {
         drawRoundRect(JournalColors.PaperEdge, topLeft = Offset(w * 0.08f, h * 0.03f), size = Size(w * 0.9f, h * 0.95f), cornerRadius = CornerRadius(10f))
         drawRoundRect(Brush.verticalGradient(listOf(coverTop, coverBottom)), size = Size(w * 0.94f, h), cornerRadius = CornerRadius(14f))
         drawRect(JournalColors.Shadow, topLeft = Offset(w * 0.06f, 0f), size = Size(w * 0.025f, h))
-        // The strap and the clasp.
+        // The strap and the clasp. Opening: the keyhole turns a quarter (first 40%), then the strap
+        // slides off to the right and fades.
+        val turn = (opening / 0.4f).coerceIn(0f, 1f)
+        val slip = ((opening - 0.4f) / 0.6f).coerceIn(0f, 1f)
         val strapTop = h * 0.44f
-        drawRoundRect(JournalColors.LeatherStrap, topLeft = Offset(w * 0.52f, strapTop), size = Size(w * 0.48f, h * 0.14f), cornerRadius = CornerRadius(8f))
-        val clasp = Offset(w * 0.8f, strapTop + h * 0.07f)
-        drawCircle(JournalColors.CoverGold, radius = w * 0.11f, center = clasp)
-        drawCircle(JournalColors.ClaspDeep, radius = w * 0.11f, center = clasp, style = Stroke(width = 3f))
-        drawCircle(JournalColors.LeatherStrap, radius = w * 0.025f, center = clasp.copy(y = clasp.y - w * 0.015f))
-        drawRect(JournalColors.LeatherStrap, topLeft = Offset(clasp.x - w * 0.011f, clasp.y - w * 0.01f), size = Size(w * 0.022f, w * 0.05f))
+        val dx = w * 0.6f * slip * slip
+        val fade = 1f - slip
+        drawRoundRect(JournalColors.LeatherStrap.copy(alpha = fade), topLeft = Offset(w * 0.52f + dx, strapTop), size = Size(w * 0.48f, h * 0.14f), cornerRadius = CornerRadius(8f))
+        val clasp = Offset(w * 0.8f + dx, strapTop + h * 0.07f)
+        drawCircle(JournalColors.CoverGold.copy(alpha = fade), radius = w * 0.11f, center = clasp)
+        drawCircle(JournalColors.ClaspDeep.copy(alpha = fade), radius = w * 0.11f, center = clasp, style = Stroke(width = 3f))
+        rotate(90f * turn, pivot = clasp) {
+            drawCircle(JournalColors.LeatherStrap.copy(alpha = fade), radius = w * 0.025f, center = clasp.copy(y = clasp.y - w * 0.015f))
+            drawRect(JournalColors.LeatherStrap.copy(alpha = fade), topLeft = Offset(clasp.x - w * 0.011f, clasp.y - w * 0.01f), size = Size(w * 0.022f, w * 0.05f))
+        }
     }
 }
 
