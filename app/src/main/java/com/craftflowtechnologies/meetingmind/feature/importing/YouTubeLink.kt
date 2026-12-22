@@ -153,108 +153,13 @@ fun YouTubeSheetHost(state: YouTubeSheetState, navigate: (String) -> Unit) {
     LaunchedEffect(pending) {
         pending?.let { state.controller.open(null, it); YouTubeLinkRequests.consume() }
     }
-    if (state.open) YouTubeLinkSheet(
+    if (state.open) com.craftflowtechnologies.meetingmind.feature.youtube.YouTubeFlow(
         from = state.from,
         initialLink = state.link,
         courseId = state.courseId,
         onDismiss = { state.open = false },
         onGo = { route -> state.open = false; navigate(route) }
     )
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-private fun YouTubeLinkSheet(from: NotebookSpace?, initialLink: String?, courseId: String?, onDismiss: () -> Unit, onGo: (String) -> Unit) {
-    val context = LocalContext.current
-    val spaces = LocalAppIdentity.current.spaces
-    val colors = MM.colors
-    // Pre-filled from the clipboard only when Android already says it holds a link; Paste reads it on request.
-    var link by remember { mutableStateOf(initialLink ?: YouTubeClipboard.youTubeLink(context).orEmpty()) }
-    val kinds = remember(spaces) { YouTubeLinks.kindsFor(spaces) }
-    var kind by remember { mutableStateOf(YouTubeLinks.startKind(from, spaces)) }
-    val ready by produceState<Boolean?>(null) { value = runCatching { CloudAi.transport(context).refreshConfigured() }.getOrDefault(false) }
-    val parsed = remember(link) { YouTubeUrlParser.parse(link) }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = colors.surface
-    ) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding().testTag("youtube_sheet")) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                VideoBadge()
-                Spacer(Modifier.width(MM.space.m))
-                Column(Modifier.weight(1f)) {
-                    Text("Notes from a YouTube video", style = MM.type.title, color = colors.ink)
-                    Text("Paste a link to a public video. Notes, key points and timestamps come back.", style = MM.type.caption, color = colors.inkSecondary)
-                }
-                IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = "Close", tint = colors.inkMuted) }
-            }
-            Spacer(Modifier.height(MM.space.l))
-            OutlinedTextField(
-                value = link,
-                onValueChange = { link = it },
-                singleLine = true,
-                placeholder = { Text("youtube.com/watch?v=… or youtu.be/…", style = MM.type.body, color = colors.inkMuted) },
-                trailingIcon = {
-                    IconButton(onClick = { YouTubeClipboard.text(context)?.let { link = it.trim() } }, modifier = Modifier.testTag("youtube_sheet_paste")) {
-                        Icon(Icons.Rounded.ContentPaste, contentDescription = "Paste", tint = colors.accent)
-                    }
-                },
-                isError = link.isNotBlank() && parsed == null,
-                supportingText = if (link.isNotBlank() && parsed == null) {
-                    { Text("That isn't a YouTube video link.", style = MM.type.caption, color = colors.danger) }
-                } else null,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = colors.ink, unfocusedTextColor = colors.ink,
-                    focusedBorderColor = colors.accent, unfocusedBorderColor = colors.line, cursorColor = colors.accent
-                ),
-                modifier = Modifier.fillMaxWidth().testTag("youtube_sheet_link")
-            )
-            Spacer(Modifier.height(MM.space.m))
-            Text("WHAT IS IT?", style = MM.type.overline, color = colors.inkMuted)
-            Spacer(Modifier.height(MM.space.xs))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                kinds.forEach { k ->
-                    FilterChip(
-                        selected = k == kind,
-                        onClick = { kind = k },
-                        label = { Text(YouTubeLinks.label(k), style = MM.type.secondary) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = colors.surfaceRaised, labelColor = colors.inkSecondary,
-                            selectedContainerColor = colors.accentWash, selectedLabelColor = colors.ink
-                        ),
-                        modifier = Modifier.testTag("youtube_kind_${k.name.lowercase()}")
-                    )
-                }
-            }
-            if (kind == RecordingType.GENERAL) {
-                Text("Auto lets the AI decide whether it's a sermon, lecture, talk or interview.", style = MM.type.caption, color = colors.inkMuted)
-            }
-            if (courseId != null) {
-                Text("The notes go into the course you chose.", style = MM.type.caption, color = colors.inkMuted, modifier = Modifier.testTag("youtube_sheet_course"))
-            }
-            Spacer(Modifier.height(MM.space.l))
-            if (ready == false) {
-                Surface(shape = MM.radius.card, color = colors.surfaceSunk, border = BorderStroke(1.dp, colors.line), modifier = Modifier.fillMaxWidth().testTag("youtube_sheet_setup")) {
-                    Column(Modifier.padding(MM.space.m)) {
-                        Text("Needs Internet mode with Google's AI", style = MM.type.bodyStrong, color = colors.ink)
-                        Text("Videos are read online, so turn on Google's AI first. Your recordings still stay on-device.", style = MM.type.caption, color = colors.inkSecondary)
-                        TextButton(onClick = { onGo(Routes.MODELS) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                            Text("Set up Google's AI", style = MM.type.bodyStrong, color = colors.accent)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(MM.space.m))
-            }
-            Button(
-                onClick = { parsed?.let { onGo(YouTubeLinks.route(it.canonicalWatchUrl, kind)) } },
-                enabled = parsed != null && ready != false,
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-                modifier = Modifier.fillMaxWidth().height(52.dp).testTag("youtube_sheet_go")
-            ) { Text("Make notes", style = MM.type.bodyStrong) }
-        }
-    }
 }
 
 @Composable

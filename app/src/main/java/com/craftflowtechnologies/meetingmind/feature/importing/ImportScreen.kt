@@ -293,6 +293,20 @@ class ImportViewModel @JvmOverloads constructor(
     /** Persists the type/speaker context the user just chose onto the meeting row import already
      * created, then hands off to processing — called right before [onStartProcessing] so the
      * pipeline sees the real context on its very first read, never a stale GENERAL default. */
+    /** The kind and "listen out for" chosen in the video flow, saved before the video is read. */
+    suspend fun applyYouTubeChoice(type: com.craftflowtechnologies.meetingmind.core.model.RecordingType) {
+        val meetingId = _importState.value.meetingId ?: return
+        val videoId = com.craftflowtechnologies.meetingmind.core.youtube.YouTubeUrlParser.parse(_importState.value.youtubeUrl)?.videoId
+        meetingRepository.updateRecordingContext(
+            meetingId,
+            com.craftflowtechnologies.meetingmind.core.model.RecordingContext(
+                recordingType = type,
+                speakerCountPreference = 1,
+                customContext = videoId?.let { com.craftflowtechnologies.meetingmind.feature.youtube.YouTubeFocus.take(it) }
+            )
+        )
+    }
+
     suspend fun applyRecordingContext() {
         val meetingId = _importState.value.meetingId ?: return
         val state = _importState.value
