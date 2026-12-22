@@ -10,6 +10,9 @@ It is separate from the Android app: nothing in `../app` is changed, and nothing
 
 ## Put it on your iPhone (free Apple account)
 
+To build it on your own Mac with a coding agent, start with `BUILD_ON_MAC.md`. The ready-made download below exists only
+once the GitHub workflow has had a green run.
+
 1. On GitHub, open **Actions**, **iPhone trial**, the latest green run, and download **MeetingMindTrial-for-Xcode**. Unzip it.
 2. Open `MeetingMindTrial.xcodeproj` in Xcode 26.
 3. In Xcode, **Settings**, **Accounts**, add your Apple account if it isn't there.

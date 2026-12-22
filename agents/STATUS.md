@@ -9,7 +9,7 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 ## iPhone trial (2026-12-22, branch `claude/project-thread-nzq517`, not for merging yet)
 - `ios-trial/` is a separate small app that tests the iPhone plan; the Android app is untouched. Start with `ios-trial/README.md`.
 - **Checked:** the shared Kotlin (72 app files) compiles for iPhone, the database matches schema 36, and the 19 shared tests pass on Linux in a throwaway JVM copy.
-- **Not checked:** the Swift code, linking, the simulator and a real iPhone. The "iPhone trial" workflow does the first three, but GitHub refused to start it: the account is locked for a billing issue.
+- **Not checked:** the Swift code, linking, the simulator and a real iPhone. The "iPhone trial" workflow does the first three, but GitHub refused to start it: the account is locked for a billing issue. Next: a local agent builds it on the founder's Mac from `ios-trial/BUILD_ON_MAC.md`.
 
 ## Fixes after v64 (2026-12-10, for v65)
 - **Weekly letter showed raw JSON:** `GeminiLanguageModel.generate` always asks for JSON, so plain requests came back wrapped. `AiMarkdown.plainReply` unwraps them for Zuri's weekly letter, Ask your journal and Zuri's read; a letter already kept as JSON is cleaned when shown. Test: `AiMarkdownTest`.
