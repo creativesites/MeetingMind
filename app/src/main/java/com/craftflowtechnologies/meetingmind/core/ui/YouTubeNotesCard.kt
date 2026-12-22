@@ -2,8 +2,11 @@ package com.craftflowtechnologies.meetingmind.core.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +38,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.craftflowtechnologies.meetingmind.ui.theme.GardenColors
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
+import kotlinx.coroutines.launch
 
 /**
  * "Notes from a YouTube video": the one card for it everywhere (the Create sheet, Today and every
@@ -68,9 +73,12 @@ fun YouTubeNotesCard(
     val enter = remember { Animatable(if (motion.reduced) 1f else 0f) }
     // One sweep of light across the card, then still.
     val sweep = remember { Animatable(if (motion.reduced) 1f else 0f) }
+    // The little screen swings round to face the reader once, then rests. One-off, so nothing keeps ticking.
+    val swing = remember { Animatable(if (motion.reduced) 0f else 1f) }
     LaunchedEffect(motion.reduced) {
         if (motion.reduced) return@LaunchedEffect
         enter.animateTo(1f, motion.enter())
+        launch { swing.animateTo(0f, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessLow)) }
         sweep.animateTo(1f, tween(durationMillis = (SweepMs * motion.durationScale).toInt().coerceAtLeast(1), easing = LinearEasing))
     }
     // A light sheen in both themes: the page colour on light, the text colour (light) on dark.
@@ -116,9 +124,19 @@ fun YouTubeNotesCard(
                 Modifier
                     .padding(top = 6.dp, start = 6.dp)
                     .size(width = 66.dp, height = 46.dp)
+                    .graphicsLayer {
+                        rotationY = swing.value * -42f
+                        cameraDistance = 8f * density
+                    }
                     .clip(MM.radius.small)
                     .background(frame)
             ) {
+                // The same sun and hills as the video flow, so the card and the screen it opens belong together.
+                Canvas(Modifier.matchParentSize()) {
+                    drawCircle(GardenColors.Gold, radius = size.height * 0.13f, center = Offset(size.width * 0.78f, size.height * 0.27f))
+                    drawCircle(GardenColors.Mound, radius = size.width * 0.5f, center = Offset(size.width * 0.2f, size.height * 1.3f))
+                    drawCircle(GardenColors.Mound, radius = size.width * 0.45f, center = Offset(size.width * 0.85f, size.height * 1.35f))
+                }
                 Box(
                     Modifier.align(Alignment.Center).size(26.dp).clip(CircleShape).background(c.onAccent.copy(alpha = 0.22f)),
                     contentAlignment = Alignment.Center
