@@ -1,0 +1,6 @@
+build/
+.gradle/
+.kotlin/
+xcuserdata/
+DerivedData/
+iosApp/Prebuilt/

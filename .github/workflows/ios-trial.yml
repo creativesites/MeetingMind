@@ -1,0 +1,154 @@
+name: iPhone trial
+
+# Builds and checks the trial iPhone app in ios-trial/ on a Mac. It never touches the Android app, uses
+# no secrets and never calls the live AI service: the tests use a pretend one.
+#
+# Each run leaves three downloads on its page:
+#   MeetingMindTrial-for-Xcode  the project with the shared code already built: open it and press Run
+#   screenshots                 the app in an iPhone simulator
+#   test-results                the shared code's test report
+on:
+  push:
+    branches:
+      - claude/project-thread-nzq517
+    paths:
+      - 'ios-trial/**'
+      - '.github/workflows/ios-trial.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-trial-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: ios-trial
+
+jobs:
+  tests:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('ios-trial/gradle/libs.versions.toml') }}
+      - name: Run the shared code's tests in an iPhone simulator
+        run: ./gradlew :shared:iosSimulatorArm64Test --console=plain
+      - name: Check the database is the same as on Android
+        run: |
+          python3 - <<'PY'
+          import glob, json
+          android = {f.split('/')[-1]: f for f in glob.glob('../app/schemas/*MeetMindDatabase/*.json')}
+          iphone = glob.glob('shared/build/schemas/*MeetMindDatabase/*.json')
+          assert len(iphone) == 1, iphone
+          def identity(path): return json.load(open(path))['database']['identityHash']
+          name = iphone[0].split('/')[-1]
+          assert identity(iphone[0]) == identity(android[name]), f'Schema {name} differs from Android'
+          print('Same database as Android:', name, identity(iphone[0]))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: ios-trial/shared/build/reports/tests
+
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('ios-trial/gradle/libs.versions.toml') }}
+      - name: Start an iPhone simulator
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name']=='iPhone 17'][-1])")
+          echo "PHONE=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+      - name: Build the app
+        run: |
+          set -o pipefail
+          xcodebuild -project iosApp/MeetingMindTrial.xcodeproj -scheme MeetingMindTrial -configuration Debug \
+            -destination "id=$PHONE" -derivedDataPath build/xcode build | tail -60
+      - name: Open it and take pictures
+        run: |
+          app=com.craftflowtechnologies.meetingmind.trial
+          mkdir -p build/screenshots
+          xcrun simctl bootstatus "$PHONE" -b
+          xcrun simctl install "$PHONE" build/xcode/Build/Products/Debug-iphonesimulator/MeetingMindTrial.app
+          xcrun simctl privacy "$PHONE" grant microphone $app
+          xcrun simctl launch "$PHONE" $app; sleep 12
+          xcrun simctl io "$PHONE" screenshot build/screenshots/1-garden-light.png
+          xcrun simctl ui "$PHONE" appearance dark; sleep 3
+          xcrun simctl io "$PHONE" screenshot build/screenshots/2-garden-dark.png
+          SIMCTL_CHILD_TRIAL_SAMPLE=1 xcrun simctl launch --terminate-running-process "$PHONE" $app; sleep 10
+          xcrun simctl io "$PHONE" screenshot build/screenshots/3-transcript.png
+      - name: Record while another app is open, then kill it mid-recording
+        run: ./check-recorder.sh "$PHONE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: ios-trial/build/screenshots
+
+  phone:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('ios-trial/gradle/libs.versions.toml') }}
+      - name: Build the shared code for a real iPhone
+        run: ./gradlew :shared:linkReleaseFrameworkIosArm64 --console=plain
+      - name: Pack a project that needs no Java or Gradle
+        run: |
+          out=build/package/MeetingMindTrial
+          mkdir -p "$out/Prebuilt/iphoneos" "$out/Prebuilt/Fonts"
+          cp -R iosApp/ "$out/"
+          cp -R shared/build/bin/iosArm64/releaseFramework/Shared.framework "$out/Prebuilt/iphoneos/"
+          cp ../app/src/main/res/font/*.ttf "$out/Prebuilt/Fonts/"
+          cp README.md "$out/"
+          du -sh "$out"
+      - name: Build the packed project the way a person would, without signing
+        run: |
+          set -o pipefail
+          cp -R build/package/MeetingMindTrial "$RUNNER_TEMP/check"
+          cd "$RUNNER_TEMP/check"
+          xcodebuild -project MeetingMindTrial.xcodeproj -scheme MeetingMindTrial -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/xcode" CODE_SIGNING_ALLOWED=NO build | tail -60
+          app="$RUNNER_TEMP/xcode/Build/Products/Release-iphoneos/MeetingMindTrial.app"
+          ls -la "$app"
+          test -f "$app/inter_400.ttf"
+          plutil -extract UIBackgroundModes xml1 -o - "$app/Info.plist" | grep -q audio
+          plutil -extract NSMicrophoneUsageDescription raw "$app/Info.plist"
+          plutil -extract CADisableMinimumFrameDurationOnPhone raw "$app/Info.plist"
+      - name: Zip it
+        run: cd build/package && ditto -c -k --keepParent MeetingMindTrial MeetingMindTrial.zip && ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MeetingMindTrial-for-Xcode
+          path: ios-trial/build/package/MeetingMindTrial.zip
+          compression-level: 0

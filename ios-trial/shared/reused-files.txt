@@ -1,0 +1,88 @@
+# Files of the Android app that this trial compiles for iPhone, straight from ../app.
+# One path per line, under app/src/main/java/com/craftflowtechnologies/meetingmind/.
+# core/database/MeetMindDatabase.kt is also used, but only its list of tables and queries (see build.gradle.kts).
+
+# Theme: every colour and size token, light and dark.
+# Theme.kt, MMShape.kt and MMType.kt hold a few Android calls, so the trial has its own versions.
+ui/theme/AiMeterColors.kt
+ui/theme/Appearance.kt
+ui/theme/Briefing.kt
+ui/theme/CircleCoverColors.kt
+ui/theme/Color.kt
+ui/theme/CompanionColors.kt
+ui/theme/DesignSystem.kt
+ui/theme/FaithColors.kt
+ui/theme/FixedColors.kt
+ui/theme/GardenColors.kt
+ui/theme/GlowColors.kt
+ui/theme/HorizonColors.kt
+ui/theme/JournalColors.kt
+ui/theme/LearningTheme.kt
+ui/theme/MMAccent.kt
+ui/theme/OnboardingColors.kt
+ui/theme/PaywallColors.kt
+ui/theme/SchedulerPalette.kt
+ui/theme/Tokens.kt
+ui/theme/Type.kt
+ui/theme/WorkAliveColors.kt
+ui/theme/WorkPalette.kt
+
+# The Android design system's own buttons, cards and headers.
+core/ui/mm/MMButtons.kt
+core/ui/mm/MMHeaders.kt
+core/ui/mm/MMSurfaces.kt
+
+# The animated garden from Personal.
+feature/personal/garden/GardenClock.kt
+feature/personal/garden/GardenScene.kt
+feature/personal/garden/PlantArt.kt
+
+# The database: every table and every query.
+core/database/Briefs.kt
+core/database/CreateEntities.kt
+core/database/Daos.kt
+core/database/Entities.kt
+core/database/Inbox.kt
+core/database/Items.kt
+core/database/LearningDaos.kt
+core/database/LearningEntities.kt
+core/database/NoteDaos.kt
+core/database/NoteEntities.kt
+core/database/PeopleTasks.kt
+core/database/PersonalGrowthEntities.kt
+core/database/Practices.kt
+core/database/ProjectPageEntities.kt
+core/database/RecordingMarkers.kt
+core/database/Signals.kt
+core/database/WorkDao.kt
+
+# Models the database and transcription need.
+core/notes/RichText.kt
+core/learning/SubjectDomain.kt
+core/model/Enums.kt
+core/scripture/BibleBooks.kt
+core/model/LearningModels.kt
+core/model/MeetingModels.kt
+core/model/Notes.kt
+core/model/Signals.kt
+core/model/Vocabulary.kt
+core/model/Workflows.kt
+ai/llm/MeetingIntelligenceEngine.kt
+ai/notes/NoteAiEngine.kt
+
+# Cloud transcription: the engine that splits, sends, reads back and joins a recording.
+ai/cloud/GeminiChunkPlanner.kt
+ai/cloud/GeminiTranscriptionEngine.kt
+ai/cloud/GeminiTransport.kt
+ai/cloud/GlobalSpeakerResolver.kt
+ai/cloud/TranscriptFusionEngine.kt
+ai/common/AiTypes.kt
+ai/pipeline/TranscriptStructureEngine.kt
+ai/routing/AiModelRouter.kt
+ai/transcript/AsrWindowReconciler.kt
+ai/transcript/CanonicalTranscript.kt
+ai/transcript/TranscriptQualityEvaluator.kt
+ai/transcript/CanonicalTranscriptAssembler.kt
+ai/transcript/ReadableParagraphEngine.kt
+ai/transcript/WordSpeakerAttributor.kt
+ai/transcript/UtteranceBuilder.kt
