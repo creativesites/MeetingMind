@@ -87,7 +87,7 @@ class ProxyTransport(
         // One id for both tries, so the proxy counts this part of the recording once.
         val operation = UUID.randomUUID().toString()
         suspend fun ask() = send("Transcribe ${audioMs / 1000}s", 5 * 60_000L + audioMs / 3) {
-            to("/v1beta/models/${request.modelId}:generateContent")
+            address("/v1beta/models/${request.modelId}:generateContent")
             header("X-Operation-Id", operation)
             json(body)
         }
@@ -104,7 +104,7 @@ class ProxyTransport(
     private suspend fun upload(audio: File): String {
         val bytes = audio.readBytes()
         val started = send("Upload start (${bytes.size / 1024} KB)", 30_000) {
-            to("/upload/v1beta/files")
+            address("/upload/v1beta/files")
             header("X-Goog-Upload-Protocol", "resumable")
             header("X-Goog-Upload-Command", "start")
             header("X-Goog-Upload-Header-Content-Length", bytes.size.toString())
@@ -134,7 +134,7 @@ class ProxyTransport(
     private suspend fun waitUntilReady(name: String) {
         if (name.isBlank()) return
         repeat(12) { attempt ->
-            val reply = send("File check", 30_000) { to("/v1beta/$name"); method = HttpMethod.Get }
+            val reply = send("File check", 30_000) { address("/v1beta/$name"); method = HttpMethod.Get }
             when (if (reply.ok) objectOrNull(reply.body)?.optString("state") else null) {
                 "ACTIVE" -> return
                 "FAILED" -> throw Refused("The service could not read the uploaded audio.")
@@ -144,7 +144,7 @@ class ProxyTransport(
         throw Refused("The service did not finish reading the uploaded audio in time.")
     }
 
-    private fun HttpRequestBuilder.to(path: String) {
+    private fun HttpRequestBuilder.address(path: String) {
         method = HttpMethod.Post
         url(baseUrl + path)
     }
@@ -155,7 +155,7 @@ class ProxyTransport(
         val ok get() = code in 200..299
     }
 
-    private suspend fun send(label: String, timeoutMs: Long, build: HttpRequestBuilder.() -> Unit): Reply {
+    private suspend fun send(label: String, timeoutMs: Long, describe: HttpRequestBuilder.() -> Unit): Reply {
         val started = System.currentTimeMillis()
         fun seconds() = "${(System.currentTimeMillis() - started) / 1000}s"
         return try {
@@ -163,7 +163,7 @@ class ProxyTransport(
                 timeout { requestTimeoutMillis = timeoutMs; socketTimeoutMillis = timeoutMs }
                 header("X-Install-Id", installId)
                 planId().trim().takeIf { it.isNotEmpty() }?.let { header("X-RC-User", it) }
-                build()
+                describe()
             }
             val reply = Reply(response.status.value, response.bodyAsText(), response.headers)
             GeminiLog.add("$label: HTTP ${reply.code} in ${seconds()}" + if (reply.ok) "" else ": ${reply.body.take(300)}")

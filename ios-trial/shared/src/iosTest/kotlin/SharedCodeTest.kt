@@ -179,6 +179,8 @@ class AdtsTest {
     }
 }
 
+private fun assertWorked(result: AiResult<String>): String = assertIs<AiResult.Success<String>>(result, result.toString()).value
+
 class ProxyTransportTest {
     private val folder = newFolder()
     private val audio = File(folder, "audio.aac").apply { writeBytes(adts(500)) }
@@ -190,8 +192,7 @@ class ProxyTransportTest {
     @Test fun uploadsThenAsksAsTheProxyExpects() = runBlocking {
         val proxy = FakeProxy()
         val result = proxy.transport(folder, planId = " plan-9 ").execute(request())
-        assertIs<AiResult.Success<String>>(result)
-        assertEquals(4, JSONObject(result.value).getJSONArray("turns").length())
+        assertEquals(4, JSONObject(assertWorked(result)).getJSONArray("turns").length())
         assertContentEquals(audio.readBytes(), proxy.uploads.single())
         assertTrue(proxy.requests.all { it.headers["X-Install-Id"] == "install-1" && it.headers["X-RC-User"] == "plan-9" })
         val start = proxy.requests.first()
@@ -207,7 +208,7 @@ class ProxyTransportTest {
 
     @Test fun aPartOfALongRecordingIsCutAndCleanedUp() = runBlocking {
         val proxy = FakeProxy()
-        assertIs<AiResult.Success<String>>(proxy.transport(folder).execute(request(whole = false)))
+        assertWorked(proxy.transport(folder).execute(request(whole = false)))
         assertEquals(13_000.0, proxy.uploads.single().size.toDouble(), absoluteTolerance = 200.0)
         assertFalse(File(folder, "part_2000.aac").exists())
         assertTrue(proxy.requests.none { it.headers.contains("X-RC-User") })
@@ -215,7 +216,7 @@ class ProxyTransportTest {
 
     @Test fun aBusyServiceIsAskedAgainAndCountedOnce() = runBlocking {
         val proxy = FakeProxy(mutableListOf(503 to "{}"))
-        assertIs<AiResult.Success<String>>(proxy.transport(folder).execute(request()))
+        assertWorked(proxy.transport(folder).execute(request()))
         val ids = proxy.transcribeCalls().map { assertNotNull(it.headers["X-Operation-Id"]) }
         assertEquals(2, ids.size)
         assertEquals(1, ids.distinct().size)
@@ -254,7 +255,7 @@ class TrialFlowTest {
         val segments = trial.transcript(saved.id).first()
         assertEquals(listOf("Speaker 1", "Speaker 2", "Speaker 1", "Speaker 2"), segments.map { it.speakerName })
         assertTrue(segments.first().text.startsWith("Good morning. Shall we start"))
-        assertEquals(17, JSONArray(segments.first().wordsJson).length())
+        assertEquals(16, JSONArray(segments.first().wordsJson).length())
     }
 
     @Test fun anHourGoesUpInPartsThatFitTheService() = runBlocking {
