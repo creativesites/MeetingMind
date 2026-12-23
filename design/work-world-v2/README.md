@@ -1,0 +1,38 @@
+# Work town, version 2: long notes, pages built from them
+
+The same playable town as `../work-world/`, redone around one rule: **a note is long and is kept
+whole**. A project's page is a layer built on top of its notes, and every part of it links back to
+the passage it came from. Version 1 assumed short notes and split pastes into cards; that was wrong.
+
+Open `index.html`, or publish the folder as an artifact. Prototype only: no Android code changed.
+
+## The daily loop
+
+1. **Today** shows the one thing that needs you, where you stopped reading, and the next meeting.
+2. **Add**: paste a whole AI chat or email thread, speak, write, or open a text file.
+3. **What this changes**: the note is already saved; you approve what goes on the page. When it
+   disagrees with an older note (a date, a price), you choose which is right.
+4. **Project page**: only the parts the notes call for. Arrange it, or say "money first".
+5. **Ask**, **search inside every note**, **read** a long note with contents and text size.
+6. **Brief my AI**: copy where the project stands into ChatGPT, Claude or Gemini.
+
+Three sample people use the same design: a developer, an accountant, a bakery owner.
+
+## Page parts
+
+Where it stands, notes disagree, key facts, the plan (phases), to do, waiting on others, figures,
+coming up, decided, still open, watch out, snippets.
+
+## Simulated here
+
+- `organise.js` reads notes with plain rules (headings, checklists, tables, "Label: value"). In the
+  app this is Zuri's job in the cloud. Free-flowing prose gives thin results in the preview.
+- Meetings, recording, sending and the free paste allowance are pretend. Data stays in the browser.
+
+## What the app would need
+
+- `DropSplitter` sorts only the first 30,000 characters. Long pastes need reading in chunks
+  (`MarkdownChunks` already splits Markdown).
+- Page citations point at items and people. They would need to point at a passage in a note.
+- `ComponentType` has no part for key facts, disagreements, phases, tables taken from a note, or
+  code. `TABLE` is bound to app data only. A page is capped at 12 parts.
