@@ -567,6 +567,41 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         onOwnKey = { aiTimeSheet.dismiss(); navController.navigate(Routes.SETTINGS) },
         closedTesting = com.craftflowtechnologies.meetingmind.core.billing.ClosedTesting.allAccess
     )
+    /** Work as a list. It is the town's "List view", and Work itself for people who prefer it. */
+    val workList: @androidx.compose.runtime.Composable () -> Unit = {
+            val vm = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController)
+            val today: com.craftflowtechnologies.meetingmind.feature.today.TodayViewModel = viewModel()
+            val page: com.craftflowtechnologies.meetingmind.feature.work.WorkPageViewModel = viewModel(factory = com.craftflowtechnologies.meetingmind.feature.work.WorkPageViewModel.Factory)
+            com.craftflowtechnologies.meetingmind.feature.work.WorkPageScreen(
+                viewModel = vm, page = page, today = today,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                onOpenMeeting = { id, at -> navController.navigate(Routes.meetingDetailRoute(id, at)) },
+                onRecordType = { navController.navigate(Routes.recordTypeRoute(it)) },
+                onRecordEvent = { noteId, type, title, speakers -> navController.navigate(Routes.recordEventRoute(noteId, type, title, speakers)) },
+                onOpenWrapUp = { id, compose -> navController.navigate(Routes.wrapUpRoute(id, compose)) },
+                onOpenPerson = { navController.navigate(Routes.workPersonRoute(it)) },
+                onOpenProject = { navController.navigate(Routes.projectRoute(it)) },
+                onOpenAll = { navController.navigate(Routes.workAllRoute(it.name)) },
+                onOpenSettings = { navController.navigate(Routes.WORK_SETTINGS) },
+                onOpenFridayWrap = { navController.navigate(Routes.FRIDAY_WRAP) },
+                onSearch = openSearch,
+                onOpenProcessing = openProcessing,
+                onImport = { navController.navigate(Routes.IMPORT) },
+                onOpenInbox = { navController.navigate(Routes.WORK_INBOX) },
+                onOpenBrief = { navController.navigate(Routes.brief(it.kind, it.scope.cacheKey.second)) },
+                onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
+                onOpenCircle = { navController.navigate(Routes.circleDetailRoute(it)) },
+                onOpenCircles = { navController.navigate(Routes.FELLOWSHIP) },
+                onStartCircle = { navController.navigate(Routes.circleCreateRoute("work")) },
+                onOpenScheduler = { navController.navigate(Routes.schedulerRoute()) },
+                onOpenPaywall = { trigger, feature -> navController.navigate(Routes.paywallRoute(trigger.name, feature?.name)) },
+                onHome = { navigateToPrimary(com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.HOME) },
+                onOpenTaskPage = { navController.navigate(Routes.tasksOpenRoute(taskId = it)) },
+                onOpenTaskList = { navController.navigate(Routes.tasksOpenRoute(listId = it)) },
+                onOpenDropIt = { projectId -> navController.navigate(Routes.dropItIn(projectId)) }
+            )
+    }
     NavHost(
         navController = navController,
         startDestination = startRoute
@@ -1466,39 +1501,44 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
 
         // WORK (docs/PLAN_PROFESSIONAL.md §6–7)
         composable(Routes.WORK) {
-            val vm = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController)
-            val today: com.craftflowtechnologies.meetingmind.feature.today.TodayViewModel = viewModel()
-            val page: com.craftflowtechnologies.meetingmind.feature.work.WorkPageViewModel = viewModel(factory = com.craftflowtechnologies.meetingmind.feature.work.WorkPageViewModel.Factory)
-            com.craftflowtechnologies.meetingmind.feature.work.WorkPageScreen(
-                viewModel = vm, page = page, today = today,
-                onNavigateBack = { navController.popBackStack() },
-                onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
-                onOpenMeeting = { id, at -> navController.navigate(Routes.meetingDetailRoute(id, at)) },
-                onRecordType = { navController.navigate(Routes.recordTypeRoute(it)) },
-                onRecordEvent = { noteId, type, title, speakers -> navController.navigate(Routes.recordEventRoute(noteId, type, title, speakers)) },
-                onOpenWrapUp = { id, compose -> navController.navigate(Routes.wrapUpRoute(id, compose)) },
-                onOpenPerson = { navController.navigate(Routes.workPersonRoute(it)) },
-                onOpenProject = { navController.navigate(Routes.projectRoute(it)) },
-                onOpenAll = { navController.navigate(Routes.workAllRoute(it.name)) },
-                onOpenSettings = { navController.navigate(Routes.WORK_SETTINGS) },
-                onOpenFridayWrap = { navController.navigate(Routes.FRIDAY_WRAP) },
-                onSearch = openSearch,
-                onOpenProcessing = openProcessing,
-                onImport = { navController.navigate(Routes.IMPORT) },
-                onOpenInbox = { navController.navigate(Routes.WORK_INBOX) },
-                onOpenBrief = { navController.navigate(Routes.brief(it.kind, it.scope.cacheKey.second)) },
-                onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
-                onOpenCircle = { navController.navigate(Routes.circleDetailRoute(it)) },
-                onOpenCircles = { navController.navigate(Routes.FELLOWSHIP) },
-                onStartCircle = { navController.navigate(Routes.circleCreateRoute("work")) },
-                onOpenScheduler = { navController.navigate(Routes.schedulerRoute()) },
-                onOpenPaywall = { trigger, feature -> navController.navigate(Routes.paywallRoute(trigger.name, feature?.name)) },
-                onHome = { navigateToPrimary(com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.HOME) },
-                onOpenTaskPage = { navController.navigate(Routes.tasksOpenRoute(taskId = it)) },
-                onOpenTaskList = { navController.navigate(Routes.tasksOpenRoute(listId = it)) },
-                onOpenDropIt = { projectId -> navController.navigate(Routes.dropItIn(projectId)) }
+            var asList by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.craftflowtechnologies.meetingmind.feature.work.town.TownPreference.asList(context)) }
+            androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                asList = com.craftflowtechnologies.meetingmind.feature.work.town.TownPreference.asList(context)
+            }
+            if (asList) workList() else com.craftflowtechnologies.meetingmind.feature.work.town.TownScreen { target ->
+                val T = com.craftflowtechnologies.meetingmind.feature.work.town.TownTarget
+                when (target) {
+                    is com.craftflowtechnologies.meetingmind.feature.work.town.TownTarget.Project -> navController.navigate(Routes.projectPictureRoute(target.id))
+                    is com.craftflowtechnologies.meetingmind.feature.work.town.TownTarget.Task -> navController.navigate(Routes.tasksOpenRoute(taskId = target.id))
+                    is com.craftflowtechnologies.meetingmind.feature.work.town.TownTarget.Person -> navController.navigate(Routes.workPersonRoute(target.id))
+                    is com.craftflowtechnologies.meetingmind.feature.work.town.TownTarget.Note -> navController.navigate(Routes.noteRoute(target.id))
+                    is com.craftflowtechnologies.meetingmind.feature.work.town.TownTarget.Add -> navController.navigate(Routes.dropItIn(target.projectId))
+                    is com.craftflowtechnologies.meetingmind.feature.work.town.TownTarget.WrapUp -> navController.navigate(Routes.wrapUpRoute(target.meetingId))
+                    com.craftflowtechnologies.meetingmind.feature.work.town.TownTarget.Write -> navController.navigate(Routes.WORK_LIST)
+                    com.craftflowtechnologies.meetingmind.feature.work.town.TownTarget.Record -> navController.navigate(Routes.recordTypeRoute(com.craftflowtechnologies.meetingmind.core.model.RecordingType.MEETING))
+                    com.craftflowtechnologies.meetingmind.feature.work.town.TownTarget.Search -> openSearch()
+                    com.craftflowtechnologies.meetingmind.feature.work.town.TownTarget.Promises -> navController.navigate(Routes.workAllRoute("MINE"))
+                    com.craftflowtechnologies.meetingmind.feature.work.town.TownTarget.Friday -> navController.navigate(Routes.FRIDAY_WRAP)
+                    com.craftflowtechnologies.meetingmind.feature.work.town.TownTarget.ListView -> navController.navigate(Routes.WORK_LIST)
+                }
+            }
+        }
+        composable(Routes.PROJECT_PICTURE, arguments = listOf(navArgument("projectId") { type = NavType.StringType })) { entry ->
+            val projectId = entry.arguments?.getString("projectId").orEmpty()
+            val app = context.applicationContext as android.app.Application
+            val pictureVm: com.craftflowtechnologies.meetingmind.feature.work.town.ProjectPictureViewModel =
+                viewModel(factory = com.craftflowtechnologies.meetingmind.feature.work.town.ProjectPictureViewModel.factory(app, projectId))
+            com.craftflowtechnologies.meetingmind.feature.work.town.ProjectPictureScreen(
+                viewModel = pictureVm,
+                actions = com.craftflowtechnologies.meetingmind.feature.work.town.PictureActions(
+                    back = { navController.popBackStack() },
+                    openNote = { navController.navigate(Routes.noteRoute(it)) },
+                    add = { navController.navigate(Routes.dropItIn(projectId)) },
+                    everything = { navController.navigate(Routes.projectRoute(projectId)) }
+                )
             )
         }
+        composable(Routes.WORK_LIST) { workList() }
         composable(Routes.WEEKLY_REVIEW) {
             val vm = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController)
             com.craftflowtechnologies.meetingmind.feature.work.WeeklyReviewScreen(

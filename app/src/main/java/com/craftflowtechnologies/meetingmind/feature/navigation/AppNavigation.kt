@@ -130,6 +130,11 @@ object Routes {
     const val SETUP = "setup"
     // Work (docs/PLAN_PROFESSIONAL.md §6–7).
     const val WORK = "work"
+    /** Work as a list: the page the town's "List view" opens. */
+    const val WORK_LIST = "work_list"
+    /** A project's page in the town, built from its notes. */
+    const val PROJECT_PICTURE = "town/project/{projectId}"
+    fun projectPictureRoute(projectId: String) = "town/project/${android.net.Uri.encode(projectId)}"
     /** One Personal page per capability (feature/personal/garden/GardenPlace.kt), opened from the garden and the menu. */
     const val GARDEN_PLACE = "garden/{place}"
     fun gardenPlaceRoute(place: String) = "garden/$place"
