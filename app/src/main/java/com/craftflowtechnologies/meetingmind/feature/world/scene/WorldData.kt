@@ -90,7 +90,9 @@ data class WorldTap(val kind: Kind, val id: String = "") {
         PLANT, NEW_PLANT, PRACTICE, SEED, NEW_SEED, ROUTINE, JOURNEY_STEP, STAR, CAPSULE, GATE,
         QUESTION, BOOK, PAGE, DAY, SPINE, NEWER, OLDER, MOTIF,
         /** Faith: go to a place, open one of the app's screens, and the prayer clearing's things. */
-        FAITH_PLACE, OPEN, LANTERN, STONE, ORB
+        FAITH_PLACE, OPEN, LANTERN, STONE, ORB,
+        /** Circles: an island on the sea, a post, a member, an event, or one of a circle's places. */
+        CIRCLE, POST, FACE, EVENT, SPOT
     }
 }
 

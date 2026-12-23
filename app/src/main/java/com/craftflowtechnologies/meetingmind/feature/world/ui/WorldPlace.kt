@@ -120,18 +120,9 @@ fun WorldPlace(
         BackHandler { state.backToWorld() }
         Box(modifier.fillMaxSize()) {
             classic()
-            Row(
-                Modifier.align(Alignment.BottomStart)
-                    .then(if (aboveBar) Modifier else Modifier.navigationBarsPadding())
-                    .padding(12.dp).shadow(6.dp, CircleShape).clip(CircleShape).background(MM.colors.surface)
-                    .border(1.dp, MM.colors.line, CircleShape)
-                    .clickable(role = Role.Button) { state.backToWorld() }
-                    .heightIn(min = 44.dp).padding(horizontal = 16.dp).testTag("world_return"),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(Icons.Rounded.Public, contentDescription = null, tint = MM.colors.ink, modifier = Modifier.size(18.dp))
-                Text("World", color = MM.colors.ink, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            }
+            WorldReturn(
+                Modifier.align(Alignment.BottomStart).then(if (aboveBar) Modifier else Modifier.navigationBarsPadding())
+            ) { state.backToWorld() }
         }
         return
     }
@@ -152,6 +143,21 @@ fun WorldPlace(
             modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { cardHeight = it.height },
             aboveBar = aboveBar
         )
+    }
+}
+
+/** The way back from a classic screen to its world. */
+@Composable
+fun WorldReturn(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.padding(12.dp).shadow(6.dp, CircleShape).clip(CircleShape).background(MM.colors.surface)
+            .border(1.dp, MM.colors.line, CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 44.dp).padding(horizontal = 16.dp).testTag("world_return"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(Icons.Rounded.Public, contentDescription = null, tint = MM.colors.ink, modifier = Modifier.size(18.dp))
+        Text("World", color = MM.colors.ink, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
     }
 }
 

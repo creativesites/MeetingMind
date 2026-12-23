@@ -4,6 +4,7 @@ import com.craftflowtechnologies.meetingmind.feature.world.kit.motifsIn
 import com.craftflowtechnologies.meetingmind.feature.world.scene.*
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.*
 import com.craftflowtechnologies.meetingmind.feature.world.scene.journal.*
+import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.*
 
 class Shot(
     val name: String,
@@ -45,6 +46,28 @@ private val pages = listOf(
 private fun journal(view: JournalView) = JournalData(
     view = view, owner = "Ada", pages = pages, month = "2026-12", today = "2026-12-23",
     books = listOf(BookItem("2025", "2025", 120, 1), BookItem("2026", "2026", 58, 0), BookItem("garden", "Garden notes", 9, 2), BookItem("travel", "Travel", 14, 4))
+)
+
+private fun circle(kind: CircleKind, spot: CircleSpot) = CircleSceneData(
+    id = kind.name, name = "Sample", kind = kind, spot = spot,
+    faces = listOf("Grace", "David", "Ruth", "Musa", "Ada", "Tendai").mapIndexed { i, n -> FaceItem("u$i", n, intArrayOf(0x6a58a8, 0x2f8f6b, 0xe0655f, 0xc9922e, 0x4f6fc0, 0x7c3a55)[i], i < 2) },
+    hanging = listOf(HangItem("a", HangKind.PRAYER, lit = true), HangItem("b", HangKind.PRAISE, fresh = true), HangItem("c", HangKind.QUESTION), HangItem("d", HangKind.NOTE),
+        HangItem("e", HangKind.TASK, done = true), HangItem("f", HangKind.BLOCKER, fresh = true), HangItem("g", HangKind.DECISION)),
+    event = EventSign("e", "Cell group gathering", "In 4 days"), said = ChatSign("Ruth", "See you all at seven."), typing = true,
+    waiting = 1, chainHours = if (kind == CircleKind.FAITH) 9 else null, done = 2, total = 5, unread = 3
+)
+
+private fun isles(n: Int) = SeaData(
+    listOf("Tuesday cell group" to CircleKind.FAITH, "Atlas launch team" to CircleKind.WORK, "BIO 201 night owls" to CircleKind.LEARNING, "The Banda family" to CircleKind.GENERAL,
+        "Sunday choir" to CircleKind.FAITH, "Organic Chem 201" to CircleKind.LEARNING, "Board" to CircleKind.WORK)
+        .take(n).mapIndexed { i, (name, kind) -> IsleItem("$i", name, kind, unread = if (i % 3 == 0) 4 else 0) }
+)
+
+private fun circleShots(): List<Shot> = CircleKind.entries.flatMap { kind ->
+    CircleSpot.entries.map { spot -> Shot("circle-${kind.name.lowercase()}-${spot.name.lowercase()}", CircleScene(circle(kind, spot)), cardShare = .52f, frames = 150) }
+} + listOf(
+    Shot("circle-faith-night", CircleScene(circle(CircleKind.FAITH, CircleSpot.HOME)), minute = 22 * 60, cardShare = .52f, frames = 150),
+    Shot("circles-sea", SeaScene(isles(4)), cardShare = .52f), Shot("circles-sea-full", SeaScene(isles(7)), cardShare = .52f)
 )
 
 /** Made-up data, only for looking at the scenes. */
@@ -103,4 +126,4 @@ fun shots(): List<Shot> = listOf(
     Shot("days", DaysScene(journal(JournalView.DAYS)), frames = 120),
     Shot("photos", PhotosScene(journal(JournalView.PHOTOS)), frames = 120),
     Shot("shelf", ShelfScene(journal(JournalView.SHELF)), frames = 120)
-) + faithShots()
+) + faithShots() + circleShots()

@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle built 2026-12-10 and handed over with `docs/release-notes/v64.md` (Personal round 3, AI overhaul, Circles, promo-code redeem). Next: **v65** on `ccr-193c8c6b-bozoxb`: Work, ready (merged after v64) and three fixes (weekly letter JSON, dates as Sky themes, Home's night card and header). Before v64/v65 ship: deploy `server/gemini-proxy`, `server/circles-api` and `firestore.rules`; test one Pray With Me live-token session on the S20+; declare calendar data in Play's Data safety form if Zuri sends event titles or guests to the cloud. Room schema 36.
+Updated: 2026-12-23. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle built 2026-12-10 and handed over with `docs/release-notes/v64.md` (Personal round 3, AI overhaul, Circles, promo-code redeem). Next: **v65** on `ccr-193c8c6b-bozoxb`: Work, ready (merged after v64) and three fixes (weekly letter JSON, dates as Sky themes, Home's night card and header). Before v64/v65 ship: deploy `server/gemini-proxy`, `server/circles-api` and `firestore.rules`; test one Pray With Me live-token session on the S20+; declare calendar data in Play's Data safety form if Zuri sends event titles or guests to the cloud. Room schema 36.
 
 **Promo codes (2026-12-10, for v64):** lifetime codes were hard to redeem. The redeem sheet now has a code box that opens `play.google.com/redeem?code=…` already filled in (`PaywallViewModel.redeemUrl`), says to open the app straight after (Play refunds a purchase the app never acknowledges), and shows "Code not working?" with the person's RevenueCat ID to copy. With that ID the founder grants Pro for life in RevenueCat (Customers → the ID → Grant entitlement → `meetingmind_pro`, Lifetime); the app and the proxy read plans from RevenueCat entitlements, so a grant works however Google Play treats the code. Tests: `RedeemUrlTest`, `PaywallPremiumScreenshotTest.redeemSheet`.
 
@@ -12,6 +12,14 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 - Not built: approval of page changes before they happen, search/ask/brief from the town, passage highlight, meetings in the town, tables and code parts. See the design README.
 - Checked here: `assembleDebug` passes; 6,057 unit tests, 11 fail and the same 11 fail on `main` (4cfc97ba). Town page run in headless Chromium. **Not tried on a phone or with the real cloud model.**
 - Reading notes does not count against the free paste allowance; decide whether it should.
+## Circles as a playable world (2026-12-23, branch `claude/zealous-carson-cykjeq`, not merged)
+- **Approved by the founder 2026-12-23** from the design in `design/circles-world/` (what is and isn't ported is listed there).
+- **Built:** each circle is an island (faith, study, work, community) behind the same pages and dock, in a sheet that pulls up and down; the circles list is a sea of islands. "Classic view" switches back. Code: `feature/world/scene/circles`, `ui/CircleWorlds.kt`, `ui/CircleMapping.kt`. No backend or rules change.
+- **This branch includes the Personal world** (`claude/admiring-heisenberg-daf60a`), so merging it brings both.
+- **Fixed on the way:** on a circle's Home (classic header) the app menu button sat on top of the circle's ⋯ menu, so circle settings could not be opened from Home. It predates this work and is probably in v64.
+- **Checked:** drawn on desktop OpenGL and unit tested. **Not yet run on a phone or emulator.**
+- **To check on a phone:** frame rate and battery with the page over the island; typing in Chat (the sheet opens fully with the keyboard); dragging the handle; TalkBack; a long member list.
+
 ## Personal's playable world (2026-12-23, branch `claude/admiring-heisenberg-daf60a`, not merged)
 - **Built:** Personal's places are 3D worlds (OpenGL ES 2 in Kotlin, no game engine), each with a card over it and "Everything here" to the unchanged classic screen. A map (`personal/world`), a journal world (glade, pop-up book, days, photos, shelf) and small scenes on journal, writing, seed, practice, journey and capsule pages. Code in `feature/world/`; how to do the next space: `design/playable-world/SPEC.md`; approved web prototype beside it.
 - **Checked:** drawn on desktop OpenGL (`tools/worldpreview`) and unit tested. **Not yet run on a phone or emulator.**
