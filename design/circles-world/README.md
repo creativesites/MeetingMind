@@ -6,25 +6,32 @@ Open `index.html` through any local web server (`python3 -m http.server` in this
 
 ## The idea
 
-Every circle is an island. The seven places are in the same spots on every island, so the layout is learned once.
+Every circle is an island. Inside it are the app's own places, behind the app's own dock
+(Home · Updates · ＋ · Chat · People). Each place is a real page in a sheet you can pull up, and the island
+above answers what you do. Only features Circles already has are shown.
 
-| Place | Study group | Faith | Work | Friends and family | What the app already has |
-|---|---|---|---|---|---|
-| Home | Courtyard | The clearing | The quay | The porch | Circle home, unread |
-| Board | Question tree | Prayer tree | Task wall | Memory line | Posts, replies, reactions |
-| Chat | Round table | Fire circle | Deck table | Long table | Messages, polls, quiz polls |
-| Events | Sessions | Gatherings | Lighthouse | Get-togethers | Events, RSVP, bring list |
-| Relay | Study relay | Prayer chain | Review rota | Whose turn | Chains and hour slots |
-| Shelf | Shared shelf | Scripture house | Brief shed | Letter box | Shared items, Keep |
-| People | Classmates | Our people | The crew | Family | Members, roles, invite codes |
+| In the app | In the world |
+|---|---|
+| Circle list, space tabs, search, new, join | A sea of islands above the list |
+| Home (Work: Overview) | The island: study room, living room, front porch or work overview |
+| Updates, filters, composer, comments, bookmarks | Question tree, prayer tree, task wall or memory line |
+| Chat, polls, quiz polls, cards, celebrate, prayer chain | The table or fire circle; the newest message shows on a sign |
+| People, roles, join requests, invite | Members stand on the stones; requests wait on the jetty |
+| Events, RSVP, what to bring | The gathering house |
 
-## New in the design, so needing a product decision
+## What makes it playful
 
-- Catch me up: the camera walks through everything unread.
-- "This answered it" on a study question.
-- The relay outside prayer circles (chains exist only as prayer chains today).
-- Find across all circles.
+Reactions float up from your finger. Praying lights a candle. Answering a quiz, finishing a task, letting
+someone in or celebrating gets a response from Zuri and the island. Catch up walks the camera through what is new.
+
+## Simulated here
+
+- Photo, video, PDF and voice notes are placeholders.
+- Replies and typing in chat are canned.
+- Invites, email, calendar, sharing and notifications only show a message.
+- The preview holds up to six islands.
 
 ## Porting note
 
-The engine (`core.js`, `kit.js`, `scenery.js`, `post.js`, `ui.js`) is copied from the study world artifact. It is plain WebGL, so each effect can be rebuilt with OpenGL ES.
+The engine (`core.js`, `kit.js`, `scenery.js`, `post.js`, `ui.js`) is copied from the study world artifact. It
+is plain WebGL, so each effect can be rebuilt with OpenGL ES. Not yet tried on a real phone.
