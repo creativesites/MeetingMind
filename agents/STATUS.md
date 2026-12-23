@@ -14,6 +14,8 @@ Updated: 2026-12-23. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 - **Checked:** drawn on desktop OpenGL and unit tested. **Not yet run on a phone or emulator.**
 - **To check on a phone:** frame rate and battery with the page over the island; typing in Chat (the sheet opens fully with the keyboard); dragging the handle; TalkBack; a long member list.
 
+- After the first phone test, a v3 design (`design/circles-world-v3`: small card, big screen, full pages) awaits approval. Not built in the app yet.
+
 ## Personal's playable world (2026-12-23, branch `claude/admiring-heisenberg-daf60a`, not merged)
 - **Built:** Personal's places are 3D worlds (OpenGL ES 2 in Kotlin, no game engine), each with a card over it and "Everything here" to the unchanged classic screen. A map (`personal/world`), a journal world (glade, pop-up book, days, photos, shelf) and small scenes on journal, writing, seed, practice, journey and capsule pages. Code in `feature/world/`; how to do the next space: `design/playable-world/SPEC.md`; approved web prototype beside it.
 - **Checked:** drawn on desktop OpenGL (`tools/worldpreview`) and unit tested. **Not yet run on a phone or emulator.**
