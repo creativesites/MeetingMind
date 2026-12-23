@@ -87,7 +87,10 @@ private val Gold = Color(0xFFF6D365)
 @Composable
 fun PrayWithMeScreen(viewModel: PrayWithMeViewModel, startMode: PrayMode?, onNavigateBack: () -> Unit, onOpenNote: (String) -> Unit, onOpenSettings: () -> Unit) {
     val ui by viewModel.ui.collectAsState()
-    if (!ui.started) PraySetupContent(ui, startMode, onNavigateBack, onOpenSettings) { setup, voice -> viewModel.start(setup, voice) }
+    // Talking a reading through stays a plain page; praying happens in the clearing when the phone can draw it.
+    val world = com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable() && startMode != PrayMode.TALK_IT_THROUGH
+    if (!ui.started && world) PrayWorldSetup(ui, startMode, onNavigateBack, onOpenSettings) { setup, voice -> viewModel.start(setup, voice) }
+    else if (!ui.started) PraySetupContent(ui, startMode, onNavigateBack, onOpenSettings) { setup, voice -> viewModel.start(setup, voice) }
     else PraySessionContent(viewModel, ui, onClose = { viewModel.end(); onNavigateBack() }, onOpenNote = onOpenNote)
 }
 
@@ -201,7 +204,7 @@ fun PraySetupContent(ui: PrayUi, startMode: PrayMode?, onNavigateBack: () -> Uni
 }
 
 @Composable
-private fun ModeRow(mode: PrayMode, selected: Boolean, onClick: () -> Unit) {
+internal fun ModeRow(mode: PrayMode, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick, shape = RoundedCornerShape(18.dp), color = if (selected) Gold.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f),
         border = BorderStroke(1.dp, if (selected) Gold else Color.White.copy(alpha = 0.1f)), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
@@ -217,13 +220,13 @@ private fun ModeRow(mode: PrayMode, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DarkChip(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun DarkChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(onClick = onClick, shape = RoundedCornerShape(50), color = if (selected) Gold else Color.White.copy(alpha = 0.08f)) {
         Text(label, fontSize = 13.sp, color = if (selected) Night else Color.White, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp))
     }
 }
 
 @Composable
-private fun Label(text: String) {
+internal fun Label(text: String) {
     Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Gold.copy(alpha = 0.9f), modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
 }

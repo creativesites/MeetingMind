@@ -48,6 +48,28 @@ private fun journal(view: JournalView) = JournalData(
 )
 
 /** Made-up data, only for looking at the scenes. */
+private val faith = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithWorldData(
+    verse = "Philippians 4:6-7", reading = "John 3:16", devotional = "Rest in the middle of the work",
+    week = listOf(true, false, true, true, false, true, false),
+    requests = listOf("Wisdom about the new job", "Mum’s surgery on Friday", "Rest and sleep", "My brother’s interview"),
+    answered = 3, plan = "Gospel of John", planPercent = 40
+)
+
+private fun faithShots(): List<Shot> = run {
+    val lanterns = faith.requests.mapIndexed { i, t -> com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayLantern("$i", t, i < 2) }
+    val f = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayData(lanterns = lanterns, devotional = true)
+    val places = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithPlace.entries.map {
+        Shot("faith_${it.name.lowercase()}", com.craftflowtechnologies.meetingmind.feature.world.scene.faith.faithScene(it, faith))
+    }
+    val pray = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayPlace.entries.map {
+        Shot("faith_pray_${it.name.lowercase()}", com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayScene(f.copy(place = it)), cardShare = .42f)
+    }
+    val levels = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayLevels().apply { companion = .8f }
+    places + pray + Shot("faith_map", com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithMapScene(com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithPlace.PRAYER), cardShare = .2f) +
+        Shot("faith_pray_speaking", com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayScene(f.copy(light = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayLight.SPEAKING), levels), cardShare = .45f) +
+        Shot("faith_pray_ended", com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayScene(f.copy(light = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayLight.ENDED)), cardShare = .4f, frames = 200)
+}
+
 fun shots(): List<Shot> = listOf(
     Shot("garden", GardenScene(GardenData(plants, lights = 3, ideas = 2))),
     Shot("garden-empty-night", GardenScene(GardenData()), minute = 22 * 60),
@@ -81,4 +103,4 @@ fun shots(): List<Shot> = listOf(
     Shot("days", DaysScene(journal(JournalView.DAYS)), frames = 120),
     Shot("photos", PhotosScene(journal(JournalView.PHOTOS)), frames = 120),
     Shot("shelf", ShelfScene(journal(JournalView.SHELF)), frames = 120)
-)
+) + faithShots()

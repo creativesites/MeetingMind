@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Still Waters · your faith world</title>
+<meta name="claude:search" content="A playable 3D prototype of the faith space as a quiet valley: morning hill, the Word by an olive tree, a table for the devotional, a prayer garden of lanterns, a mountain path of reading plans, stones of remembrance for testimonies, a chapel for sermons and a fire for circles. Uses sample data.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=Fraunces:wght@500;600&family=Caveat:wght@500;700&display=swap">
+<link rel="stylesheet" href="town.css">
+<link rel="stylesheet" href="screens.css">
+<link rel="stylesheet" href="faith.css">
+</head>
+<body>
+<div id="stage">
+<canvas id="gl" aria-label="Your faith world. Tap people, lanterns, stones and things. Drag to look around."></canvas>
+<canvas id="lines" aria-hidden="true"></canvas>
+<div id="wipe"></div>
+<div id="ui">
+  <div id="title"><span id="badge"></span><div><h1 id="head"></h1><small id="when"></small></div></div>
+  <button class="round" id="mapb" aria-label="Valley map"></button>
+  <button class="round" id="timeb" aria-label="Change the time of day"></button>
+  <button class="round" id="sound" aria-label="Sound off"></button>
+  <div id="tags"></div><div id="bubble" aria-live="polite"></div>
+  <div id="sheet"><button id="ask"></button><div id="panel" class="off"></div><nav id="dock" aria-label="Places"></nav></div>
+</div>
+<div id="screens"></div>
+<div id="toast" aria-live="polite"></div>
+<div id="fail">This valley needs WebGL, which is turned off in this browser.</div>
+</div>
+<script src="core.js"></script>
+<script src="kit.js"></script>
+<script src="scenery.js"></script>
+<script src="post.js"></script>
+<script src="data.js"></script>
+<script src="ui.js"></script>
+<script src="places.js"></script>
+<script src="screens.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1119,9 +1119,37 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                     onOpenPrayerList = { navController.navigate(Routes.PRAYER_LIST) },
                     onOpenTasks = { navController.navigate(Routes.TASKS) },
                     onOpenFellowship = { navController.navigate(Routes.FELLOWSHIP) },
-                    onOpenTestimonies = { navController.navigate(Routes.TESTIMONIES) }
+                    onOpenTestimonies = { navController.navigate(Routes.TESTIMONIES) },
+                    onOpenWorld = { navController.navigate(Routes.FAITH_WORLD) { launchSingleTop = true } }
                 )
             }
+            }
+        }
+        // Faith as a valley: each place opens a screen above, unchanged. Behind the Faith lock, as they are.
+        composable(Routes.FAITH_WORLD) {
+            val vm: com.craftflowtechnologies.meetingmind.feature.faith.FaithViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
+            com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.world.ui.FaithWorldRoute(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() },
+                    onOpen = { door ->
+                        when (door) {
+                            com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.HOME -> navController.popBackStack()
+                            else -> navController.navigate(
+                                when (door) {
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.BIBLE -> Routes.BIBLE_HOME
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.DEVOTIONAL -> Routes.devotionalRoute()
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.PRAY -> Routes.prayRoute()
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.PRAYER_LIST -> Routes.PRAYER_LIST
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.PLANS -> Routes.PLANS
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.REMEMBRANCE -> Routes.TESTIMONIES
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.SERMON -> Routes.recordTypeRoute(RecordingType.SERMON)
+                                    else -> Routes.FELLOWSHIP
+                                }
+                            )
+                        }
+                    }
+                )
             }
         }
         composable(Routes.TESTIMONIES) {

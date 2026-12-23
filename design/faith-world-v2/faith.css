@@ -1,0 +1,52 @@
+/* What the faith space adds to the shared styles. */
+#badge{background:linear-gradient(#8d86d6,#4f4796)}
+:root{--leaf:#5b549f;--leafd:#3f3977;--chip:#f1ecf7;--chipink:#3b3563;--ink:#2a2440;--soft:#655e7e;--line:rgba(70,55,120,.14)}
+#ui button.tag svg{color:var(--leafd)}
+#ui #ask{color:var(--soft)}
+.meter i,.week i.on{background:#e8a92f}
+#panel .row .btn.go{min-width:150px}
+.scr{--acc:#4f4796;--green:#4f4796}
+#stage.dark .scr{--acc:#f2c46b;--onacc:#2a1f0e;--green:#f2c46b}
+#stage.dark .scr button.b.green,#stage.dark .scr button.tick[aria-checked=true] i{color:#2a1f0e}
+.scr .hero2{background:linear-gradient(140deg,#3f3977,#8d6fb0 60%,#e8a15a)}
+.scr .hero2 button.b{color:#3b3563}
+.scr .hero2 .meter{background:rgba(255,255,255,.3)}
+
+/* scripture */
+.scripture{font:500 var(--fs,19px)/1.75 var(--serif);margin:0}
+.scr button.verse{display:inline;font:inherit;text-align:left;line-height:inherit;border-radius:6px;padding:1px 2px;min-height:0;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.verse sup{font:600 .55em Inter,sans-serif;color:var(--soft);margin-right:3px}
+.verse.hl{background:rgba(242,188,85,.45)}
+.verse.sel{box-shadow:0 0 0 2px var(--acc)}
+.verse.said{background:rgba(141,134,214,.3)}
+.versebar{display:flex;gap:6px;overflow-x:auto;padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:var(--paper);box-shadow:0 -6px 18px rgba(30,20,60,.12)}
+.versebar button.b{flex:none}
+.big{font:500 26px/1.45 var(--serif);text-align:center;margin:14px 0}
+.blank{display:inline-block;min-width:1.6em;border-bottom:2px solid var(--soft);color:transparent}
+
+/* quiet time and guided prayer */
+.scr[data-theme=vigil]{--bg:#171433;--bg2:#3a2a52;--ink:#f6f1ff;--soft:#c5bde0;--card:#2b264f;--chip:#352f60;--paper:#2d2850;--line:rgba(255,255,255,.14);--acc:#f2c46b;--onacc:#2a1f0e;--green:#f2c46b}
+.scr[data-theme=vigil] button.b.green{color:#2a1f0e}
+.candle{width:22px;height:74px;margin:44px auto 26px;border-radius:5px;background:linear-gradient(90deg,#f7ecd0,#fffaf0 40%,#d9c9a0);position:relative}
+.candle:before{content:"";position:absolute;left:3px;top:-34px;width:16px;height:30px;border-radius:50% 50% 50% 50%/68% 68% 32% 32%;background:radial-gradient(circle at 50% 75%,#fff6c8,#ffb43c 55%,#ff6a3c);box-shadow:0 0 34px 12px rgba(255,180,80,.4);animation:flicker 1.4s ease-in-out infinite alternate}
+@keyframes flicker{to{transform:scale(1.1,.92) rotate(3deg)}}
+.breathe{width:120px;height:120px;border-radius:50%;margin:20px auto;background:radial-gradient(circle,#f2c46b55,#8d86d622);border:2px solid var(--acc);animation:breathe 8s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.45)}}
+.steps{display:flex;gap:5px;justify-content:center;margin:4px 0 14px}.steps i{width:26px;height:5px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--acc)}
+
+/* lamps of the week */
+.lamps{display:flex;justify-content:space-between;gap:4px;margin:6px 0 10px}
+.lamps span{flex:1;text-align:center;font:600 10.5px Inter,sans-serif;color:var(--soft)}
+.lamps i{display:block;width:14px;height:18px;margin:0 auto 3px;border-radius:50% 50% 45% 45%;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
+.lamps span.on i{background:radial-gradient(circle at 50% 70%,#fff3c0,#f2ac3c);box-shadow:0 0 10px 2px rgba(242,172,60,.55)}
+.lamps span.now{color:var(--ink)}
+
+.rec{width:86px;height:86px;border-radius:43px;margin:8px auto;display:grid;place-items:center;background:#c94b45;color:#fff;box-shadow:0 0 0 10px rgba(201,75,69,.18);animation:pulse 1.6s infinite}
+.rec svg{width:34px!important;height:34px!important}
+.clock{font:600 40px Outfit,sans-serif;text-align:center;font-variant-numeric:tabular-nums}
+.quote{border-left:3px solid #f2bc55;padding-left:12px;font:500 16px/1.55 var(--serif);margin:0 0 12px}
+.stonechip{width:40px;height:30px;border-radius:50% 48% 46% 52%;background:linear-gradient(#cfc6b8,#948a7c);flex:none}
+@media (prefers-reduced-motion:reduce){.candle:before,.breathe,.rec{animation:none!important}}
+
+/* short phones: give the valley and the first button more room */
+@media (max-height:640px){#panel{max-height:36vh}#panel q{font-size:13px;margin-bottom:4px}#panel .lamps{display:none}}

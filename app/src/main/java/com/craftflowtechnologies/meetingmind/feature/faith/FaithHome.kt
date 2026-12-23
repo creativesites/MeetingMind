@@ -172,7 +172,9 @@ data class FaithHomeActions(
     val onOpenNote: (String) -> Unit = {},
     val onDeleteNote: (Note) -> Unit = {},
     val onOpenPlans: () -> Unit = {},
-    val onMarkPlanRead: () -> Unit = {}
+    val onMarkPlanRead: () -> Unit = {},
+    /** The way into the Faith world; null where the world can't be shown. */
+    val onOpenWorld: (() -> Unit)? = null
 )
 
 /** The six writing tiles, in display order, with the note each one starts. Labels come from [EntryPoints]. */
@@ -258,6 +260,8 @@ fun FaithHomeContent(
                     CirclesTile(actions.onCircles, Modifier.weight(1f))
                 }
             }
+
+            actions.onOpenWorld?.let { open -> item(key = "world") { WorldEntry(open) } }
 
             // ---- Quieter, below.
             if (state.prayerPeople.isNotEmpty() || state.requests.isNotEmpty() || state.answered > 0) {
@@ -535,6 +539,19 @@ private fun DevotionalTile(devotional: FaithDevotionalLine?, onClick: () -> Unit
             }
             drawCircle(tile.art, size.minDimension * 0.22f, centre)
         }
+    }
+}
+
+/** The way into the Faith world: one quiet row, so nothing above it moves. */
+@Composable
+private fun WorldEntry(onClick: () -> Unit) {
+    val c = MM.colors
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp).testTag("faith_world")
+    ) {
+        Text("Walk your Faith world", color = c.ink, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+        Text("A little valley with your places in it", color = c.inkSecondary, fontFamily = InterFamily, fontSize = 13.sp)
     }
 }
 
