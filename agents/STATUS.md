@@ -6,6 +6,9 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
+## Learning world (2026-12-23, branch `claude/brave-wozniak-im9ggp`)
+- Playable design for the Learning space in `design/learning-world/` (artifact https://claude.ai/artifact/M4t9CGRDb9upddmmy7bnii). **Waiting for the founder's approval; no app code until then.**
+
 ## Fixes after v64 (2026-12-10, for v65)
 - **Weekly letter showed raw JSON:** `GeminiLanguageModel.generate` always asks for JSON, so plain requests came back wrapped. `AiMarkdown.plainReply` unwraps them for Zuri's weekly letter, Ask your journal and Zuri's read; a letter already kept as JSON is cleaned when shown. Test: `AiMarkdownTest`.
 - **Sky themes picked dates:** day and month names (and short forms) are stop words in `ReflectionThemes`. Test: `ReflectionThemesTest`.

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Your study world</title>
+<meta name="claude:search" content="A playable 3D prototype of the MeetingMind Learning space as a study island: today's plan, library, lecture hall, practice bridge, teach Zuri, a sky of ideas and an exam summit.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=Fraunces:wght@500;600&family=Caveat:wght@500;700&display=swap">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="study.css">
+</head>
+<body>
+<div id="stage">
+<canvas id="gl" aria-label="3D scene. Tap things to use them. Drag to look around."></canvas>
+<canvas id="lines" aria-hidden="true"></canvas>
+<div id="wipe"></div>
+<div id="ui">
+  <div id="title"><span id="badge"></span><div><h1 id="head"></h1><small id="when"></small></div></div>
+  <div id="tools">
+    <button class="round" id="findb" aria-label="Find anything"></button>
+    <button class="round" id="askb" aria-label="Ask your lectures"></button>
+    <button class="round" id="mapb" aria-label="Island map"></button>
+    <button class="round" id="setb" aria-label="Comfort settings"></button>
+  </div>
+  <div id="tags"></div><div id="bubble" aria-live="polite"></div>
+  <div id="sheet"><div id="panel"></div><nav id="dock" aria-label="Places"></nav></div>
+</div>
+<main id="list" hidden></main>
+<div id="screens"></div>
+<div id="toast" aria-live="polite"></div>
+<div id="fail">3D is turned off in this browser, so here is the list view.</div>
+</div>
+<script src="core.js"></script>
+<script src="kit.js"></script>
+<script src="scenery.js"></script>
+<script src="post.js"></script>
+<script src="data.js"></script>
+<script src="world.js"></script>
+<script src="ui.js"></script>
+<script src="app.js"></script>
+<script src="screens.js"></script>
+</body>
+</html>
