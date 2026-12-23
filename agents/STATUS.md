@@ -6,6 +6,11 @@ Updated: 2026-12-23. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
+## Dev build v65: all recent space work together (2026-12-23, branch `claude/serene-goodall-pco2g2`, not merged to `main`)
+- Merged here: Work town, Personal, Faith, Circles and Learning worlds, video notes (PR #12). Left out: the iPhone trial (`claude/project-thread-nzq517`).
+- `assembleDebug` passes. 6,134 unit tests, 15 fail: the 11 that fail on `main`, plus 3 `OnboardingTest` and 1 `HomeStartTest` that pass when those classes run alone.
+- The APK was built with no Gemini, DeepSeek or proxy values: cloud AI needs a key typed into Settings. **Not tried on a phone.**
+
 ## Work town: built in the app (approved 2026-12-23, branch `claude/serene-goodall-pco2g2`, not merged)
 - Work now opens as the town (3D scenery from `design/work-world-v2/`, offline, fed real projects). The old Work page is its List view; Work settings can open that by default.
 - Each project has a page built from its notes and items; the cloud model reads notes (never private notes or locked projects). Schema 37 (`note_knowledge`). Long pastes are read in parts.
