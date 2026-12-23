@@ -57,8 +57,8 @@ class JournalLogicTest {
 
     @Test fun `the reply is read even with words around the JSON`() {
         val reply = """Here you go: {"page":"I walked.\n\nIt helped.","title":"A walk that helped","mood":"light",
-            "grateful":["the sun","the sun"],"on_mind":[],"people":["Ama"],"todos":["call the bank"],"wonder":"What else helped?"} Hope that helps."""
-        val p = JournalWriterPrompt.parse(reply, all)!!
+            "grateful":["the sun","the sun"],"on_mind":[],"people":["Ama"],"todos":["call the bank"],"wonder_quote":"it helped","wonder":"What else helped?"} Hope that helps."""
+        val p = JournalWriterPrompt.parse(reply, all, said = "I walked and it helped")!!
         assertEquals("I walked.\n\nIt helped.", p.page)
         assertEquals("A walk that helped", p.title)
         assertEquals(JournalMood.LIGHT, p.mood)
@@ -66,6 +66,7 @@ class JournalLogicTest {
         assertEquals(listOf("Ama"), p.day!!.people)
         assertEquals(listOf("call the bank"), p.day!!.todos)
         assertEquals("What else helped?", p.wonder)
+        assertEquals("it helped", p.wonderQuote)
         assertTrue(p.byZuri)
     }
 
@@ -74,6 +75,12 @@ class JournalLogicTest {
         val p = JournalWriterPrompt.parse(reply, JournalHelpers(tidy = false, title = false, mood = false, day = false, margin = false))!!
         assertEquals("", p.page)
         assertNull(p.title); assertNull(p.mood); assertNull(p.day); assertNull(p.wonder)
+    }
+
+    @Test fun `a question after a spoken page must quote what was said`() {
+        val reply = """{"page":"x","wonder_quote":"my mother in law","wonder":"What did she say?"}"""
+        assertNull(JournalWriterPrompt.parse(reply, all, said = "I walked and it helped")!!.wonder)
+        assertNull(JournalWriterPrompt.parse("""{"page":"x","wonder":"How was your day?"}""", all, said = "I walked")!!.wonder)
     }
 
     @Test fun `page-only replies leave the page to the tidy`() {
@@ -92,7 +99,7 @@ class JournalLogicTest {
 
     @Test fun `the prompt asks only for what the helpers allow`() {
         val off = JournalWriterPrompt.prompt("hello", JournalHelpers(tidy = true, title = false, mood = false, day = false, margin = false))
-        assertTrue("\"title\"" !in off && "\"mood\"" !in off && "\"todos\"" !in off && "\"wonder\"" !in off)
+        assertTrue("\"title\"" !in off && "\"mood\"" !in off && "\"todos\"" !in off && "\"wonder\"" !in off && "\"wonder_quote\"" !in off)
         val on = JournalWriterPrompt.prompt("hello", all)
         assertTrue("\"title\"" in on && "\"mood\"" in on && "\"todos\"" in on && "\"wonder\"" in on)
         assertTrue(on.trimEnd().endsWith("hello"))

@@ -85,7 +85,7 @@ object JournalPageStep {
         val prompt = JournalWriterPrompt.prompt(text, h, pageOnly = !fitsWhole)
         val reply = model.languageModel.generate(prompt, maxOutputTokens = if (fitsWhole) REPLY_TOKENS else EXTRAS_REPLY_TOKENS)
         return when (reply) {
-            is AiResult.Success -> JournalWriterPrompt.parse(reply.value, h, pageOnly = !fitsWhole)
+            is AiResult.Success -> JournalWriterPrompt.parse(reply.value, h, pageOnly = !fitsWhole, said = text)
             else -> null
         }
     }

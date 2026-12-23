@@ -185,7 +185,7 @@ fun JournalHelpersScreen(
                 Switch("Give each page a title", "From your own words.", h.title, c, "journal_helper_title") { onChange(h.copy(title = it)) }
                 Switch("Notice the mood", "Zuri suggests one; you circle the real one.", h.mood, c, "journal_helper_mood") { onChange(h.copy(mood = it)) }
                 Switch("Draw out the day", "Grateful, on your mind, people, and to-dos you can send to Tasks.", h.day, c, "journal_helper_day") { onChange(h.copy(day = it)) }
-                Switch("A question in the margin", "One gentle follow-up, if you want to keep going.", h.margin, c, "journal_helper_margin") { onChange(h.copy(margin = it)) }
+                Switch("Questions about your own words", "Ask me while you write, and one after a spoken page. A question must quote you, or you never see it.", h.margin, c, "journal_helper_margin") { onChange(h.copy(margin = it)) }
                 Switch("A letter each week", "What your week's pages share, in a few lines.", h.letter, c, "journal_helper_letter") { onChange(h.copy(letter = it)) }
                 Switch("Ask your journal", "Answers only from your pages, with the dates.", h.ask, c, "journal_helper_ask", last = true) { onChange(h.copy(ask = it)) }
             }

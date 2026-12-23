@@ -109,7 +109,7 @@ class JournalViewModel @JvmOverloads constructor(
                 excerpt = excerpt.ifBlank { note.title },
                 mood = JournalEntries.moodOf(note.metadata),
                 bloom = note.metadata[JournalKeys.BLOOM]?.takeIf { it.isNotBlank() },
-                marginQuestion = note.metadata[JournalKeys.MARGIN],
+                marginQuestion = note.metadata[JournalKeys.MARGIN]?.lineSequence()?.firstOrNull { it.isNotBlank() },
                 fromVoice = audio[note.id] != null || note.metadata[SpokenKeys.VOICE] == "1",
                 voiceLength = audio[note.id]?.durationMs?.takeIf { it > 0 }?.let(::clock)
             )
@@ -207,8 +207,17 @@ class JournalViewModel @JvmOverloads constructor(
             NoteBlock(id = "block_wonder_a_$stamp", noteId = noteId, position = 0, type = NoteBlockType.PARAGRAPH, content = RichText.plain(answer.trim()))
         )
         notes.saveBlocks(noteId, (text + added).mapIndexed { i, b -> b.copy(position = i) } + placeKept(rest))
-        notes.setMetadata(noteId, JournalKeys.MARGIN, question)
+        val asked = notes.getNote(noteId)?.metadata?.get(JournalKeys.MARGIN).orEmpty().split('\n').filter { it.isNotBlank() }
+        notes.setMetadata(noteId, JournalKeys.MARGIN, (asked + question).distinct().joinToString("\n"))
     }
+
+    /** Holds on to one line of a page (null lets it go): it comes back on this day. */
+    fun keepLine(noteId: String, line: String?) = write { notes.setMetadata(noteId, JournalKeys.LINE, line?.trim()?.take(200).orEmpty()) }
+
+    /** Asks Zuri whether there is a question worth asking about the page being written. */
+    suspend fun question(request: WritingAsk, today: LocalDate = LocalDate.now(zone)): WritingOutcome =
+        runCatching { JournalQuestions.ask(request, state.value.entries, today, models) }
+            .getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else WritingOutcome.Unavailable("Zuri couldn’t read just now. Keep writing.") }
 
     /** Sends a to-do from a page to Tasks, linked back to the page. Returns at once; saved in the background. */
     fun sendToTasks(noteId: String, todo: String) = write {

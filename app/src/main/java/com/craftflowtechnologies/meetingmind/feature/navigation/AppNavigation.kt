@@ -48,8 +48,12 @@ object Routes {
     const val PERSONAL_SEED = "personal/seed/{noteId}"
     fun seedRoute(noteId: String) = "personal/seed/" + android.net.Uri.encode(noteId)
     /** The lantern: answering the day's question out loud. No question means today's. */
-    const val PERSONAL_JOURNAL = "personal/journal?q={q}"
-    fun journalRoute(question: String? = null) = "personal/journal" + (question?.let { "?q=" + android.net.Uri.encode(it) } ?: "")
+    const val PERSONAL_JOURNAL = "personal/journal?q={q}&write={write}"
+    /** [write] goes straight to a blank page; without it, or a question, the book opens first. */
+    fun journalRoute(question: String? = null, write: Boolean = false): String {
+        val args = listOfNotNull(question?.let { "q=" + android.net.Uri.encode(it) }, "write=true".takeIf { write })
+        return "personal/journal" + if (args.isEmpty()) "" else "?" + args.joinToString("&")
+    }
     const val PERSONAL_JOURNAL_PAGES = "personal/journal_pages"
     // The journal: home, speak a page, one page, the whole book, ask it, and its helpers.
     const val PERSONAL_JOURNAL_HOME = "personal/journal_home"

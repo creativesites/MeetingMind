@@ -67,6 +67,8 @@ fun shots(): List<Shot> = listOf(
     Shot("vignette-write", WriteVignette(motifsIn("It rained, so we had tea and I read my book by the window."), null), cardShare = 0f, height = 340),
     Shot("vignette-practice", PracticeVignette(PlantItem("walk", "Morning walk", .9f, false), "7 of 10 days kept"), cardShare = 0f, height = 360),
     Shot("vignette-capsule", CapsuleVignette("c"), cardShare = 0f, height = 360),
+    Shot("read-day", ReadScene(ReadScene.motifsOf("We walked to the river under the big tree, then tea."), com.craftflowtechnologies.meetingmind.feature.world.kit.DayTime.DAY, ledge = .7f), cardShare = 0f, frames = 150),
+    Shot("read-night", ReadScene(ReadScene.motifsOf("Tonight it rained while I read my book."), com.craftflowtechnologies.meetingmind.feature.world.kit.DayTime.NIGHT, ledge = .7f), cardShare = 0f, frames = 150),
     Shot("journal-glade", JournalGladeScene(), frames = 150),
     Shot("book", BookScene(journal(JournalView.BOOK)), frames = 150),
     Shot("book-sealed", BookScene(journal(JournalView.BOOK).copy(index = 3)), frames = 150),

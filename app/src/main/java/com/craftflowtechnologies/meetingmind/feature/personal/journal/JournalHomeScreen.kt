@@ -421,10 +421,11 @@ private fun ContentsPage(entries: List<JournalEntry>, todays: List<JournalEntry>
                 Text("Contents", color = c.paperInk, fontFamily = FrauncesFamily, fontWeight = FontWeight.Medium, fontSize = 28.sp)
             }
         }
-        if (todays.isEmpty()) item(key = "prompt") {
+        val starter = if (todays.isEmpty()) JournalQuestions.starters(entries, today).firstOrNull() else null
+        if (starter != null) item(key = "prompt") {
             Column(Modifier.padding(bottom = 8.dp)) {
-                Text("TODAY", color = c.accent, fontFamily = InterFamily, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold)
-                Text(JournalPrompts.forDay(today), color = if (c.isDark) c.paperInkSoft else JournalColors.Pencil, fontFamily = CaveatFamily, fontSize = 22.sp, lineHeight = 24.sp)
+                Text(starter.whenLine(today).uppercase() + " YOU WROTE", color = c.accent, fontFamily = InterFamily, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold)
+                Text(starter.prompt, color = if (c.isDark) c.paperInkSoft else JournalColors.Pencil, fontFamily = CaveatFamily, fontSize = 22.sp, lineHeight = 24.sp)
             }
         }
         if (entries.isEmpty()) item(key = "empty") {

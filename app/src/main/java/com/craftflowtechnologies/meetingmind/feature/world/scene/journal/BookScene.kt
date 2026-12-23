@@ -156,7 +156,7 @@ class BookScene(data: JournalData) : PageScene(data) {
         val titleLines = wrap(title, 54f, Face.SERIF, w - 60f, 2)
         titleLines.forEachIndexed { i, line -> text(line, w / 2, 102f + i * 56, 54f, ink, Face.SERIF) }
         val words = when {
-            p == null -> "Write or speak, and watch it stand up off the paper."
+            p == null -> "Say it or write it. It stands up off the page."
             p.sealed -> "It will wait for you."
             else -> p.text.replace('\n', ' ')
         }

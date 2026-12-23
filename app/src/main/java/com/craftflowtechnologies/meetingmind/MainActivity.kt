@@ -499,6 +499,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             onBack = { navController.popBackStack() },
             onSpeak = { q -> navController.navigate(Routes.journalSpeakRoute(q)) },
             onWrite = { q -> navController.navigate(Routes.journalRoute(q)) },
+            onWritePage = { navController.navigate(Routes.journalRoute(write = true)) },
             onOpenPage = { id -> navController.navigate(Routes.journalPageRoute(id)) },
             onBook = { navController.navigate(Routes.PERSONAL_JOURNAL_BOOK) { launchSingleTop = true } },
             onAsk = { navController.navigate(Routes.PERSONAL_JOURNAL_ASK) { launchSingleTop = true } },
@@ -928,12 +929,16 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         }
         composable(
             route = Routes.PERSONAL_JOURNAL,
-            arguments = listOf(navArgument("q") { type = NavType.StringType; nullable = true; defaultValue = null })
+            arguments = listOf(
+                navArgument("q") { type = NavType.StringType; nullable = true; defaultValue = null },
+                navArgument("write") { type = NavType.BoolType; defaultValue = false }
+            )
         ) { entry ->
             val question = entry.arguments?.getString("q")?.takeIf { it.isNotBlank() }
             com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLockGate(onBack = { navController.popBackStack() }) {
                 com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalHost(
                     prompt = question,
+                    startWriting = entry.arguments?.getBoolean("write") == true,
                     onClose = { navController.popBackStack() },
                     onTalk = { q ->
                         navController.navigate(Routes.lanternRoute(q)) { popUpTo(Routes.PERSONAL_JOURNAL) { inclusive = true } }

@@ -96,7 +96,7 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 /** The page's line height: every face sits on the same ruled lines. */
-private val LineHeight = 30.sp
+internal val LineHeight = 30.sp
 
 /** How long fresh ink takes to dry, milliseconds. */
 private const val DryMs = 900L
@@ -118,36 +118,32 @@ fun JournalWriteScreen(
     onTalk: () -> Unit,
     onDone: () -> Unit,
     onClose: () -> Unit,
-    onPages: () -> Unit
+    onPages: () -> Unit,
+    /** Asks Zuri about the page; null when the person turned questions off. */
+    zuri: (suspend (WritingAsk) -> WritingOutcome)? = null,
+    starters: List<WritingStarter> = emptyList()
 ) {
     val desk = JournalColors.desk(MM.colors.isDark)
-    var suggestion by remember { mutableStateOf<String?>(null) }
-    var dismissed by remember { mutableStateOf(false) }
-    // Zuri leans in once the pen has rested a while, and only once a page.
-    LaunchedEffect(draft.text, dismissed, draft.marginQuestion) {
-        if (dismissed || draft.marginQuestion != null) { suggestion = null; return@LaunchedEffect }
-        suggestion = null
-        delay(JournalMargin.PAUSE_MS)
-        if (JournalMargin.ready(draft.text, JournalMargin.PAUSE_MS)) suggestion = JournalMargin.question(draft.text)
-    }
+    val questions = rememberWritingQuestions(draft, onDraft, zuri)
+    var how by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().drawBehind { drawDesk(desk, time.value) }.testTag("journal_write")) {
         Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
             JournalTopBar(desk, onClose, onPages)
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp)) {
-                Paper(date, page, draft, onDraft, animate, time, suggestion, onAnswer = {
-                    onDraft(draft.copy(marginQuestion = suggestion)); suggestion = null
-                }, onNotNow = { dismissed = true; suggestion = null })
+                Paper(date, page, draft, onDraft, animate, time, questions, starters)
                 // Zuri peeks in from the right edge while it wonders.
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = suggestion != null,
+                    visible = questions.current != null,
                     enter = slideInHorizontally(tween(if (animate) 500 else 0)) { it / 2 } + fadeIn(),
                     exit = slideOutHorizontally(tween(if (animate) 300 else 0)) { it / 2 } + fadeOut(),
                     modifier = Modifier.align(Alignment.BottomEnd).offset(x = 18.dp, y = (-12).dp)
                 ) { ZuriSlot(page = CompanionPage.HOME, size = 60.dp, state = CompanionState.CURIOUS) }
             }
+            if (zuri != null) ZuriRow(questions, desk) { how = true }
             Toolbar(draft, onDraft, blooms, onTalk, onDone)
         }
     }
+    if (how) HowZuriDecides { how = false }
 }
 
 @Composable
@@ -158,9 +154,8 @@ private fun Paper(
     onDraft: (JournalPageDraft) -> Unit,
     animate: Boolean,
     time: State<Float>,
-    suggestion: String?,
-    onAnswer: () -> Unit,
-    onNotNow: () -> Unit
+    questions: WritingQuestions,
+    starters: List<WritingStarter>
 ) {
     val scroll = rememberScrollState()
     Box(
@@ -183,21 +178,21 @@ private fun Paper(
             InkField(
                 value = draft.text, onValue = { onDraft(draft.copy(text = it)) }, hand = draft.hand, animate = animate,
                 placeholder = stringResource(R.string.journal_placeholder), tag = "journal_text",
-                modifier = Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(min = 240.dp)
+                // The words a question is about are underlined in the ink.
+                mark = questions.mark(draft),
+                // A blank page is tall; once something follows the words, they sit close to it.
+                modifier = Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(
+                    min = if (questions.current != null || questions.care || draft.marginQuestion != null || draft.answered.isNotEmpty() || (draft.text.isBlank() && starters.isNotEmpty())) 90.dp else 240.dp
+                )
             )
-            AnimatedVisibility(visible = suggestion != null, enter = fadeIn(tween(if (animate) 700 else 0)), exit = fadeOut(tween(200))) {
-                MarginNote(suggestion.orEmpty(), onAnswer, onNotNow)
-            }
-            draft.marginQuestion?.let { q ->
-                Column(Modifier.padding(top = 14.dp).testTag("journal_margin_answer")) {
-                    Text(q, color = JournalColors.Indigo, fontFamily = CaveatFamily, fontSize = 22.sp, lineHeight = 26.sp)
-                    InkField(
-                        value = draft.marginAnswer, onValue = { onDraft(draft.copy(marginAnswer = it)) }, hand = draft.hand, animate = animate,
-                        placeholder = stringResource(R.string.journal_margin_placeholder), tag = "journal_margin_text",
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp)
-                    )
+            draft.answered.forEach { qa ->
+                Column(Modifier.padding(top = 14.dp).testTag("journal_answered")) {
+                    Text(qa.question, color = JournalColors.Indigo, fontFamily = CaveatFamily, fontSize = 22.sp, lineHeight = 26.sp)
+                    Text(qa.answer, color = JournalColors.Ink, fontFamily = if (draft.hand) CaveatFamily else FrauncesFamily, fontSize = if (draft.hand) 23.sp else 17.sp, lineHeight = LineHeight)
                 }
             }
+            QuestionCard(draft, onDraft, questions, animate)
+            if (draft.text.isBlank() && draft.prompt == null) Starters(date, starters) { onDraft(draft.copy(prompt = it.prompt)) }
         }
         Ribbon(time, animate, Modifier.align(Alignment.TopEnd).padding(end = 26.dp))
         PageCurl(time, animate, Modifier.align(Alignment.BottomEnd))
@@ -249,7 +244,7 @@ private fun Moods(mood: JournalMood?, animate: Boolean, onPick: (JournalMood) ->
  * ink and dry to the page's ink within a second.
  */
 @Composable
-private fun InkField(value: String, onValue: (String) -> Unit, hand: Boolean, animate: Boolean, placeholder: String, tag: String, modifier: Modifier) {
+internal fun InkField(value: String, onValue: (String) -> Unit, hand: Boolean, animate: Boolean, placeholder: String, tag: String, modifier: Modifier, mark: IntRange? = null) {
     var wetFrom by remember { mutableStateOf(Int.MAX_VALUE) }
     var drying by remember { mutableStateOf(1f) }
     var serial by remember { mutableStateOf(0) }
@@ -264,7 +259,8 @@ private fun InkField(value: String, onValue: (String) -> Unit, hand: Boolean, an
     }
     val style = if (hand) TextStyle(fontFamily = CaveatFamily, fontSize = 23.sp, lineHeight = LineHeight, color = JournalColors.Ink)
     else TextStyle(fontFamily = FrauncesFamily, fontSize = 17.sp, lineHeight = LineHeight, color = JournalColors.Ink)
-    val ink = remember(wetFrom, drying) { WetInk(wetFrom, lerp(JournalColors.InkWet, JournalColors.Ink, drying)) }
+    val wet = if (animate) wetFrom else Int.MAX_VALUE
+    val ink = remember(wet, drying, mark) { PageInk(wet, lerp(JournalColors.InkWet, JournalColors.Ink, drying), mark) }
     BasicTextField(
         value = value,
         onValueChange = { next ->
@@ -278,7 +274,7 @@ private fun InkField(value: String, onValue: (String) -> Unit, hand: Boolean, an
         },
         textStyle = style,
         cursorBrush = SolidColor(JournalColors.Ink),
-        visualTransformation = if (animate) ink else VisualTransformation.None,
+        visualTransformation = if (animate || mark != null) ink else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = modifier.testTag(tag).drawBehind {
             val lh = LineHeight.toPx()
@@ -297,51 +293,21 @@ private fun InkField(value: String, onValue: (String) -> Unit, hand: Boolean, an
     )
 }
 
-/** Colours the characters from [from] on in [colour]: the ink still drying. */
-private class WetInk(private val from: Int, private val colour: Color) : VisualTransformation {
+/** Colours the characters from [from] on in [colour], the ink still drying, and marks the words Zuri is asking about. */
+private class PageInk(private val from: Int, private val colour: Color, private val mark: IntRange?) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
-        if (from >= text.length) return TransformedText(text, OffsetMapping.Identity)
+        val marked = mark?.takeIf { it.first >= 0 && it.last < text.length }
+        if (from >= text.length && marked == null) return TransformedText(text, OffsetMapping.Identity)
         val out = buildAnnotatedString {
             append(text)
-            addStyle(SpanStyle(color = colour), from.coerceAtLeast(0), text.length)
+            if (from < text.length) addStyle(SpanStyle(color = colour), from.coerceAtLeast(0), text.length)
+            if (marked != null) addStyle(SpanStyle(background = JournalColors.Indigo.copy(alpha = 0.16f)), marked.first, marked.last + 1)
         }
         return TransformedText(out, OffsetMapping.Identity)
     }
 
-    override fun equals(other: Any?): Boolean = other is WetInk && other.from == from && other.colour == colour
-    override fun hashCode(): Int = from * 31 + colour.hashCode()
-}
-
-/** Zuri's question, in indigo ink in the margin, with an arrow towards the words. */
-@Composable
-private fun MarginNote(question: String, onAnswer: () -> Unit, onNotNow: () -> Unit) {
-    Column(
-        Modifier.padding(top = 16.dp).fillMaxWidth().semantics(mergeDescendants = false) { liveRegion = LiveRegionMode.Polite }.testTag("journal_margin_note"),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Canvas(Modifier.size(26.dp, 18.dp)) {
-                val p = Path().apply { moveTo(size.width, size.height * 0.8f); quadraticTo(size.width * 0.4f, size.height, size.width * 0.1f, size.height * 0.25f) }
-                drawPath(p, JournalColors.Indigo, style = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round))
-                drawLine(JournalColors.Indigo, Offset(size.width * 0.1f, size.height * 0.25f), Offset(size.width * 0.32f, size.height * 0.2f), strokeWidth = 1.4.dp.toPx(), cap = StrokeCap.Round)
-                drawLine(JournalColors.Indigo, Offset(size.width * 0.1f, size.height * 0.25f), Offset(size.width * 0.18f, size.height * 0.48f), strokeWidth = 1.4.dp.toPx(), cap = StrokeCap.Round)
-            }
-            Text(stringResource(R.string.journal_margin_label).uppercase(), color = JournalColors.Indigo.copy(alpha = 0.8f), fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, letterSpacing = 1.2.sp)
-        }
-        Text(question, color = JournalColors.Indigo, fontFamily = CaveatFamily, fontSize = 23.sp, lineHeight = 27.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).background(JournalColors.Indigo)
-                    .clickable(role = Role.Button, onClick = onAnswer).padding(horizontal = 16.dp).testTag("journal_margin_yes"),
-                contentAlignment = Alignment.Center
-            ) { Text(stringResource(R.string.journal_margin_answer), color = JournalColors.Paper, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
-            Box(
-                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).border(1.dp, JournalColors.Indigo.copy(alpha = 0.4f), RoundedCornerShape(22.dp))
-                    .clickable(role = Role.Button, onClick = onNotNow).padding(horizontal = 16.dp).testTag("journal_margin_no"),
-                contentAlignment = Alignment.Center
-            ) { Text(stringResource(R.string.journal_margin_not_now), color = JournalColors.Indigo, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
-        }
-    }
+    override fun equals(other: Any?): Boolean = other is PageInk && other.from == from && other.colour == colour && other.mark == mark
+    override fun hashCode(): Int = 31 * (31 * from + colour.hashCode()) + (mark?.hashCode() ?: 0)
 }
 
 /** A bloom pressed flat and taped in with two strips of washi tape, with its name pencilled under it. */

@@ -11,7 +11,12 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 - **Checked:** drawn on desktop OpenGL (`tools/worldpreview`) and unit tested. **Not yet run on a phone or emulator.**
 - **To check on the S20+:** it draws at all; frame rate and battery; scroll and drag on pages with small scenes; writing with the keyboard up; background and return; reduced motion; the journal lock.
 - **Not in the app:** the prototype's sounds, its wipe between places, and the scene on a person's page.
-- **Awaiting founder approval, not built:** `design/playable-world/journal-next/` (read a whole entry on a board in the world; writing questions that must quote the page; new wording). Artifact: https://claude.ai/artifact/2CjAYQxVU2pNYezcNsZbjR
+- **Journal-next built (founder approved 2026-12-23):** design and words in `design/playable-world/journal-next/`.
+  - **Reading board** (`ReadingBoard` over `ReadScene`): a whole page, a thread across pages, a seed's story, a ready letter, a constellation or the kept lines; scrolls, autoplays, reads aloud (phone voice).
+  - **Writing:** no daily question. "Zuri reads along" (off by default) and "Ask me"; a question is dropped unless it quotes the page (`JournalQuestions`). The question after a spoken page follows the same rule.
+  - **One line to hold on to:** chosen after keeping or on the page; shown on the page, in Keepsakes, and offered on the same date in later years.
+  - **Open:** reading along makes one AI call per pause after 40+ new characters, also when Zuri stays quiet, so a long page can make many calls against the monthly allowance. Founder to say whether to cap it.
+  - **To check on the S20+:** board scrolling and autoplay, Listen following the paragraph, question timing with a real model, the board with the journal lock on.
 - **Found while linting, app-wide and older than this work:** `minSdk` is 24 but `java.time` (API 26) is used widely without core library desugaring (about 1,700 `NewApi` lint errors), so Android 7 phones are likely to crash. Needs desugaring turned on, or `minSdk` 26.
 - **Rituals and Journeys removed** (founder, 2026-12-23; `PRODUCT.md`): seven places now. Affected tests: 671 passed.
 - The world is off unless `LocalWorldEnabled` is provided (`MainActivity` does), so existing screen tests are unchanged.

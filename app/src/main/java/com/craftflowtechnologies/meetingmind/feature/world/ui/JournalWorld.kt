@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalEntry
 import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalShelf
+import com.craftflowtechnologies.meetingmind.feature.personal.journal.ReadingDocs
 import com.craftflowtechnologies.meetingmind.feature.world.scene.JournalData
 import com.craftflowtechnologies.meetingmind.feature.world.scene.JournalView
 import com.craftflowtechnologies.meetingmind.feature.world.scene.PlaceId
@@ -82,6 +83,8 @@ fun JournalWorld(
     var index by rememberSaveable { mutableIntStateOf(0) }
     var month by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
     val place = rememberWorldPlaceState("journal")
+    // What is up on the reading board: "page:<id>" or "thread:<name>:<id of the page it came from>".
+    var reading by rememberSaveable { mutableStateOf<String?>(null) }
 
     val main = remember(entries) { pagesOf(entries, null) }
     val open = remember(entries, spine) { pagesOf(entries, spine) }
@@ -110,22 +113,72 @@ fun JournalWorld(
         view = JournalView.BOOK
     }
 
+    fun read(id: String) {
+        val entry = entries.firstOrNull { it.id == id } ?: return
+        spine = entry.book?.let { "book:$it" }
+        index = pagesOf(entries, spine).indexOfFirst { it.id == id }.coerceAtLeast(0)
+        reading = "page:$id"
+    }
+
+    val board = reading
+    if (board != null && !place.showingClassic && worldAvailable()) {
+        if (board.startsWith("thread:")) {
+            val (name, from) = board.removePrefix("thread:").split(':', limit = 2)
+            val doc = remember(name, entries, today) { ReadingDocs.thread(name, entries, today) }
+            ReadingBoard(doc, onClose = { reading = "page:$from" })
+            return
+        }
+        val id = board.removePrefix("page:")
+        val list = remember(entries, spine) { pagesOf(entries, spine) }
+        val i = list.indexOfFirst { it.id == id }
+        val entry = list.getOrNull(i)
+        if (entry != null) {
+            val doc = remember(entry, today) { ReadingDocs.page(entry, today) }
+            val thread = remember(entry, entries, today) { ReadingDocs.threadFor(entry, entries, today) }
+            fun turn(to: Int) { index = to; reading = "page:" + list[to].id }
+            ReadingBoard(
+                doc,
+                onClose = { reading = null },
+                place = "page ${list.size - i} of ${list.size}",
+                onNewer = if (i > 0) ({ turn(i - 1) }) else null,
+                onOlder = if (i < list.size - 1) ({ turn(i + 1) }) else null,
+                tools = listOfNotNull(
+                    ReadingTool(if (doc.sealed) "See the envelope" else "Open full page", "reading_open", primary = true) { onOpenPage(entry.id) },
+                    thread?.let { name -> ReadingTool("Follow “$name”", "reading_follow") { reading = "thread:$name:${entry.id}" } }
+                )
+            )
+            return
+        }
+        // The page has gone (moved or deleted): put the board away once the pages are here.
+        if (loaded) reading = null
+    }
+
     if (view != null && !place.showingClassic) BackHandler { view = if (view == JournalView.BOOK) null else JournalView.BOOK }
+
+    val latest = remember(main, today) { main.firstOrNull { !it.isSealed(today) } }
+    val kept = remember(entries, today) { ReadingDocs.onThisDay(entries, today) }
 
     val tabs: @Composable () -> Unit = { JournalTabs(view) { view = it } }
     val card = when (view) {
         null -> WorldCard(
             title = "Your journal",
-            line = when { !loaded -> ""; main.isEmpty() -> "Your first page is waiting."; else -> "${main.size} ${if (main.size == 1) "page" else "pages"} under the big tree." },
-            actions = listOf(
+            line = when {
+                !loaded -> ""
+                main.isEmpty() -> "Your first page is waiting."
+                kept != null -> "A line you kept on this day in ${kept.date.year} is waiting."
+                else -> "${main.size} ${if (main.size == 1) "page" else "pages"} under the big tree."
+            },
+            actions = listOfNotNull(
                 WorldAction("Open the book", "world_book", Icons.Rounded.AutoStories, primary = true) { view = JournalView.BOOK },
+                kept?.let { e -> WorldAction("On this day", "world_on_this_day") { read(e.id) } },
+                latest?.let { e -> WorldAction("Read my last page here", "world_read_last") { read(e.id) } },
                 WorldAction("Speak", "world_speak", Icons.Rounded.Mic, onClick = onSpeak),
                 WorldAction("Write", "world_write", Icons.Rounded.EditNote, onClick = onWrite)
             )
         )
         JournalView.BOOK -> WorldCard(
             title = when { page == null -> "Your first page is waiting"; page.sealed -> "Sealed"; else -> page.title.ifBlank { page.dateLabel } },
-            line = if (page == null) "Write or speak, and watch it stand up off the paper."
+            line = if (page == null) "Say it or write it. It stands up off the page."
             else "${page.dateLabel} · page ${pages.size - at} of ${pages.size}",
             extra = tabs,
             actions = buildList {
@@ -133,8 +186,9 @@ fun JournalWorld(
                     if (at > 0) add(WorldAction("Newer", "world_newer", Icons.AutoMirrored.Rounded.ArrowBack) { index = at - 1 })
                     if (page.sealed) add(WorldAction("See the envelope", "world_read", primary = true) { onOpenPage(page.id) })
                     else {
-                        add(WorldAction("Step inside", "world_inside", primary = true) { view = JournalView.INSIDE })
-                        add(WorldAction("Read", "world_read") { onOpenPage(page.id) })
+                        add(WorldAction("Read here", "world_read_here", primary = true) { reading = "page:" + page.id })
+                        add(WorldAction("Step inside", "world_inside") { view = JournalView.INSIDE })
+                        add(WorldAction("Open", "world_read") { onOpenPage(page.id) })
                     }
                     if (at < pages.size - 1) add(WorldAction("Older", "world_older", Icons.AutoMirrored.Rounded.ArrowForward) { index = at + 1 })
                 }
@@ -144,7 +198,7 @@ fun JournalWorld(
         )
         JournalView.INSIDE -> WorldCard(
             title = page?.title?.ifBlank { page.dateLabel } ?: "A quiet page",
-            line = "Tap what you see.",
+            line = "Tap anything to hear the line behind it.",
             actions = listOfNotNull(
                 WorldAction("Back to the book", "world_back_book", Icons.Rounded.AutoStories, primary = true) { view = JournalView.BOOK },
                 page?.let { p -> WorldAction("Read", "world_read") { onOpenPage(p.id) } }

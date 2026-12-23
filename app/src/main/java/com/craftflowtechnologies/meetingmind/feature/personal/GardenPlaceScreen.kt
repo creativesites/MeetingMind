@@ -241,7 +241,7 @@ private fun GardenPlaceContent(
                     lockError = "No screen lock enrolled on this device."
                 }
                 is AuthResult.LockedOut -> lockError = "Too many attempts — try again in a moment."
-                is AuthResult.Error -> lockError = res.message.ifBlank { "Authentication failed." }
+                is AuthResult.Error -> lockError = res.message.ifBlank { "That didn’t unlock it. Try again." }
             }
         }
     }
@@ -869,7 +869,7 @@ private fun IdeaStudioTabContent(
                 Spacer(Modifier.height(MM.space.xs))
                 Text("Turn a YouTube talk into a personal playbook", style = MM.type.heading, color = c.ink)
                 Text(
-                    "Paste any public YouTube video link to extract retention bytes, quotes, and an actionable checklist.",
+                    "Paste a YouTube link. You get the key ideas, quotes and a checklist.",
                     style = MM.type.secondary,
                     color = c.inkSecondary
                 )
@@ -1151,7 +1151,7 @@ private fun SealCapsuleDialog(
                         cursorBrush = SolidColor(c.accent),
                         modifier = Modifier.fillMaxWidth().heightIn(min = MMSize.minTouch * 2),
                         decorationBox = { inner ->
-                            Box { if (body.isEmpty()) Text("Write what you want your future self to hear…", style = MM.type.body, color = c.inkMuted); inner() }
+                            Box { if (body.isEmpty()) Text("Dear later me…", style = MM.type.body, color = c.inkMuted); inner() }
                         }
                     )
                 }

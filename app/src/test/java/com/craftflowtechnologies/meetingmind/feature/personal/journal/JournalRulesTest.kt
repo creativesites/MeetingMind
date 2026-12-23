@@ -10,20 +10,6 @@ import java.time.LocalDate
 import java.util.Locale
 
 class JournalRulesTest {
-    @Test fun `Zuri's margin question follows what was written, and is the same every time`() {
-        assertEquals("And what would you say no to tomorrow?", JournalMargin.question("Back to back meetings and a deadline, I said yes to everything"))
-        assertEquals("What would rest look like tomorrow, even a small one?", JournalMargin.question("So TIRED tonight"))
-        assertEquals("What do you want to remember about today?", JournalMargin.question("We walked by the river."))
-        assertEquals(JournalMargin.question("grateful for tea"), JournalMargin.question("grateful for tea"))
-    }
-
-    @Test fun `Zuri waits for a few lines and a resting pen`() {
-        val long = "a".repeat(JournalMargin.MIN_CHARS)
-        assertFalse(JournalMargin.ready("short", 10_000))
-        assertFalse(JournalMargin.ready(long, 1_000))
-        assertTrue(JournalMargin.ready(long, JournalMargin.PAUSE_MS))
-    }
-
     @Test fun `a page becomes the question, its paragraphs and the margin exchange`() {
         val draft = JournalPageDraft(
             text = "First thought.\n\nSecond thought.", mood = JournalMood.LIGHT, hand = true, prompt = "What mattered?",
@@ -47,6 +33,15 @@ class JournalRulesTest {
         assertEquals(1, JournalNote.blocks(draft).size)
         assertTrue(JournalPageDraft(text = "  ", prompt = "Q").isEmpty)
         assertFalse(JournalPageDraft(marginAnswer = "yes").isEmpty)
+    }
+
+    @Test fun `every answered question joins the page, the open one too`() {
+        val draft = JournalPageDraft(
+            text = "Words.", answered = listOf(JournalQa("First?", "Yes.")), marginQuestion = "Second?", marginAnswer = "No. "
+        )
+        assertEquals(listOf("Words.", "First?", "Yes.", "Second?", "No."), JournalNote.blocks(draft).map { it.content.text })
+        assertEquals("First?\nSecond?", JournalNote.metadata(draft, 1)[JournalKeys.MARGIN])
+        assertFalse(JournalPageDraft(answered = listOf(JournalQa("Q?", "A"))).isEmpty)
     }
 
     @Test fun `the page is dated in words and numbered`() {

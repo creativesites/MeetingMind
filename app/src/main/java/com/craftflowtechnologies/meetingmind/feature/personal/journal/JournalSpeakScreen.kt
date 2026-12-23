@@ -142,13 +142,15 @@ fun JournalSpeakHost(
     var hasMic by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
     }
-    val question = prompt ?: remember { JournalPrompts.forDay(LocalDate.now()) }
+    // No question is put to them unless they came with one: the page is theirs to start.
+    val question = prompt ?: "Say what’s on your mind."
+    val title = prompt ?: remember { JournalDates.title(LocalDate.now()) }
 
     fun start() {
         started = true
         recorder.startRecording(
-            question,
-            RecordingContext(recordingType = RecordingType.JOURNAL, speakerCountPreference = 1, title = question, language = prefs.selectedLanguage)
+            title,
+            RecordingContext(recordingType = RecordingType.JOURNAL, speakerCountPreference = 1, title = title, language = prefs.selectedLanguage)
         )
     }
     var micRefused by rememberSaveable { mutableStateOf(false) }
