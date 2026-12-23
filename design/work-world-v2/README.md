@@ -46,11 +46,17 @@ added, updated or dropped. "Use a sample later update" in Add shows all of it.
   app this is Zuri's job in the cloud. Free-flowing prose gives thin results in the preview.
 - Meetings, recording, sending and the free paste allowance are pretend. Data stays in the browser.
 
-## What the app would need
+## In the app (built 2026-12-23)
 
-- `DropSplitter` sorts only the first 30,000 characters. Long pastes need reading in chunks
-  (`MarkdownChunks` already splits Markdown).
-- Page citations point at items and people. They would need to point at a passage in a note.
-- `ComponentType` has no part for changes, key facts, disagreements, steps, phases, answers, tools,
-  ideas, gaps, tables taken from a note, or code. `TABLE` is bound to app data only.
-- `PageRules` caps a page at 12 parts, and drops prose without citations. These pages can have more.
+- **Town:** `app/src/main/assets/town/` holds copies of `core.js`, `kit.js`, `scenery.js`, `post.js`,
+  `places.js` and the styles, with its own `data.js` and `app.js` that read the person's projects.
+  The page is offline and can only ask the app to open a screen (`feature/work/town/TownScreen.kt`).
+  A change to a copied file here has to be copied there too.
+- **Project page:** native, `ProjectPictureScreen.kt`. The cloud model reads each note once
+  (`ai/work/KnowledgeReader.kt`), every entry keeping a quote that must be in the note; the app
+  composes the parts (`core/work/picture/`).
+- **Long pastes:** read in parts of 30,000 characters, up to 8 parts.
+- **List view:** the previous Work page, unchanged.
+- **Not built:** approving page changes before they happen (filing is still approved in Drop it in),
+  search and ask across notes from the town, briefing another AI, passage highlight when a source is
+  opened (it opens the note), upcoming meetings and wrap-up in the Meetings place, tables and code parts.
