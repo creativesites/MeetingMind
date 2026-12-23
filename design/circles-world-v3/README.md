@@ -11,5 +11,11 @@ It starts from v2 (`../circles-world`) and answers the phone test of the first n
 - The sea shows one island at a time. Swipe to sail.
 - Zuri: tap for a menu; reacts, seats you, waves people in.
 
+## It comes alive (`live.js`)
+
+- Chat: the sender stands, a letter flies to the big screen, and you can step or replay the talk.
+- Posts fly to the tree, prayers send a flame, newcomers walk up from the jetty, people walk to events.
+- All of it follows changes in the circle's data. The sample arrivals are for this preview only.
+
 Nothing here is a new Circles feature. `v3.js` and `v3.css` hold the new shell.
 Serve the folder over http and open `index.html`.

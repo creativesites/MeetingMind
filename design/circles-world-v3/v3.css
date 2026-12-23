@@ -103,3 +103,6 @@
 .tile2 .you{min-height:40px;line-height:40px;font-size:12px;color:var(--soft)}
 .sh h3,.hero b{text-wrap:balance}
 .scr h2:focus{outline:none!important}
+.ct h2 em{font:600 12px Inter,sans-serif;color:var(--soft);font-style:normal;margin-left:4px}
+.emo2{display:flex;gap:7px;width:100%;margin-bottom:8px}#ui .emo2 button{flex:1;height:40px;border-radius:20px;background:var(--chip);font-size:19px;transition:transform .12s}#ui .emo2 button:active{transform:scale(1.25)}#ui .emo2 button[aria-pressed=true]{background:var(--gold)}
+#panel .emo2+.pills,#panel .pills+.pills{margin-bottom:10px}
