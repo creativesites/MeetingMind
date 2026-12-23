@@ -7,11 +7,12 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
 ## Personal's playable world (2026-12-23, branch `claude/admiring-heisenberg-daf60a`, not merged)
-- **Built:** Personal's places are 3D worlds (OpenGL ES 2 in Kotlin, no game engine), each with a card over it and "Everything here" to the unchanged classic screen. A map (`personal/world`), a journal world (glade, pop-up book, days, photos, shelf) and small scenes on journal, writing, seed, practice, journey and capsule pages. Code in `feature/world/`; how to do the next space: `design/playable-world/SPEC.md`; approved web prototype beside it.
+- **Built:** Personal's places are 3D worlds (OpenGL ES 2 in Kotlin, no game engine), each with a card over it and "Everything here" to the unchanged classic screen. A map (`personal/world`), a journal world (glade, pop-up book, days, photos, shelf) and small scenes on journal, writing, seed, practice and capsule pages. Code in `feature/world/`; how to do the next space: `design/playable-world/SPEC.md`; approved web prototype beside it.
 - **Checked:** drawn on desktop OpenGL (`tools/worldpreview`) and unit tested. **Not yet run on a phone or emulator.**
 - **To check on the S20+:** it draws at all; frame rate and battery; scroll and drag on pages with small scenes; writing with the keyboard up; background and return; reduced motion; the journal lock.
 - **Not in the app:** the prototype's sounds, its wipe between places, and the scene on a person's page.
 - **Found while linting, app-wide and older than this work:** `minSdk` is 24 but `java.time` (API 26) is used widely without core library desugaring (about 1,700 `NewApi` lint errors), so Android 7 phones are likely to crash. Needs desugaring turned on, or `minSdk` 26.
+- **Rituals and Journeys removed** (founder, 2026-12-23; `PRODUCT.md`): seven places now. Affected tests: 671 passed.
 - The world is off unless `LocalWorldEnabled` is provided (`MainActivity` does), so existing screen tests are unchanged.
 
 ## Fixes after v64 (2026-12-10, for v65)

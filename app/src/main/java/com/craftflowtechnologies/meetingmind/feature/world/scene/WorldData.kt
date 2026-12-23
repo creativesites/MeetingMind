@@ -5,14 +5,12 @@ package com.craftflowtechnologies.meetingmind.feature.world.scene
  * else. feature/world/ui builds them from the app's view models.
  */
 
-/** The nine places of Personal, in the map's order. */
+/** The seven places of Personal, in the map's order. */
 enum class PlaceId(val title: String, val line: String) {
     GARDEN("Garden", "grow a little every day"),
     JOURNAL("Journal", "a page under the big tree"),
     SEEDS("Seeds", "ideas, left to grow"),
     PRACTICES("Practices", "little by little"),
-    RITUALS("Rituals", "slow down here"),
-    JOURNEYS("Journeys", "one day at a time"),
     SKY("Sky", "stand still and look up"),
     KEEPSAKES("Keepsakes", "sealed until their day"),
     PRIVACY("Privacy", "yours alone")
@@ -29,15 +27,6 @@ data class SeedItem(val id: String, val title: String, val waters: Int = 0)
 
 data class SeedsData(val seeds: List<SeedItem> = emptyList(), val selectedId: String? = null)
 
-data class RitualItem(val id: String, val title: String, val doneToday: Boolean)
-
-data class RitualsData(val routines: List<RitualItem> = emptyList())
-
-data class JourneyData(val id: String?, val title: String, val step: Int, val total: Int) {
-    companion object { val NONE = JourneyData(null, "No journey yet", 0, 7) }
-}
-
-/** A theme that keeps coming back: one constellation. */
 data class ThemeStars(val name: String, val count: Int)
 
 data class SkyData(val themes: List<ThemeStars> = emptyList(), val answeredToday: Boolean = false, val selected: Int = -1)
@@ -87,7 +76,7 @@ data class WorldTap(val kind: Kind, val id: String = "") {
     enum class Kind {
         /** Go to the place named by [id] (a [PlaceId] name). */
         PLACE,
-        PLANT, NEW_PLANT, PRACTICE, SEED, NEW_SEED, ROUTINE, JOURNEY_STEP, STAR, CAPSULE, GATE,
+        PLANT, NEW_PLANT, PRACTICE, SEED, NEW_SEED, STAR, CAPSULE, GATE,
         QUESTION, BOOK, PAGE, DAY, SPINE, NEWER, OLDER, MOTIF
     }
 }

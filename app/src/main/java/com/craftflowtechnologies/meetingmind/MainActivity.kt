@@ -50,7 +50,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.craftflowtechnologies.meetingmind.core.datastore.AppPreferencesState
 import com.craftflowtechnologies.meetingmind.core.datastore.UserPreferencesManager
 import com.craftflowtechnologies.meetingmind.feature.importing.ImportScreen
 import com.craftflowtechnologies.meetingmind.feature.importing.ImportViewModel
@@ -1428,7 +1427,11 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             arguments = listOf(navArgument("place") { type = NavType.StringType })
         ) { entry ->
             val place = com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenPlace.fromRouteName(entry.arguments?.getString("place"))
-                ?: com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenPlace.RITUALS
+            if (place == null) {
+                // A link to a page that no longer exists (an old Rituals or Journeys shortcut) opens nothing.
+                androidx.compose.runtime.LaunchedEffect(Unit) { navController.popBackStack() }
+                return@composable
+            }
             val pvm: com.craftflowtechnologies.meetingmind.feature.personal.SanctuaryViewModel = viewModel()
             val sanctuary by pvm.uiState.collectAsState()
             // A new day since last time: today's ticks start again, in the world as on the page.
@@ -1439,14 +1442,12 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             com.craftflowtechnologies.meetingmind.feature.world.ui.SanctuaryWorld(
                 place = place,
                 ui = sanctuary,
-                onStartRoutine = { rId, min -> navController.navigate(Routes.personalRoutinePlayerRoute(rId, min)) },
                 onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
                 onBack = { navController.popBackStack() },
                 menu = { com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.PERSONAL) }
             ) { com.craftflowtechnologies.meetingmind.feature.personal.GardenPlaceScreen(
                 place = place,
                 viewModel = pvm,
-                onStartRoutine = { rId, min -> navController.navigate(Routes.personalRoutinePlayerRoute(rId, min)) },
                 onRecordJournal = { navController.navigate(Routes.recordTypeRoute(RecordingType.JOURNAL)) },
                 onRecordIdea = { navController.navigate(Routes.recordTypeRoute(RecordingType.IDEA)) },
                 onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
@@ -1471,28 +1472,6 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onBack = { navController.popBackStack() }
             )
         }
-        composable(
-            route = Routes.PERSONAL_ROUTINE_PLAYER,
-            arguments = listOf(
-                navArgument("routineId") { type = NavType.StringType },
-                navArgument("minEffort") { type = NavType.BoolType; defaultValue = false }
-            )
-        ) { entry ->
-            val routineId = entry.arguments?.getString("routineId").orEmpty()
-            val minEffort = entry.arguments?.getBoolean("minEffort") ?: false
-            val rvm: com.craftflowtechnologies.meetingmind.feature.personal.RoutinePlayerViewModel = viewModel()
-            com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenTheme {
-                com.craftflowtechnologies.meetingmind.feature.personal.RoutinePlayerScreen(
-                    routineId = routineId,
-                    initialMinEffort = minEffort,
-                    viewModel = rvm,
-                    onClose = { navController.popBackStack() },
-                    onOpenVoiceRecorderForJournal = { navController.navigate(Routes.recordTypeRoute(RecordingType.JOURNAL)) },
-                    onOpenNote = { navController.navigate(Routes.noteRoute(it)) }
-                )
-            }
-        }
-
         // WORK (docs/PLAN_PROFESSIONAL.md §6–7)
         composable(Routes.WORK) {
             val vm = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController)

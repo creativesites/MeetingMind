@@ -17,7 +17,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.craftflowtechnologies.meetingmind.core.personal.GrowthEnrollment
 import com.craftflowtechnologies.meetingmind.feature.personal.GardenPlantUi
 import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalEntry
 import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalMood
@@ -25,8 +24,6 @@ import com.craftflowtechnologies.meetingmind.feature.personal.seeds.SeedUi
 import com.craftflowtechnologies.meetingmind.feature.world.kit.FoundMotif
 import com.craftflowtechnologies.meetingmind.feature.world.kit.motifsIn
 import com.craftflowtechnologies.meetingmind.feature.world.scene.CapsuleVignette
-import com.craftflowtechnologies.meetingmind.feature.world.scene.JourneyData
-import com.craftflowtechnologies.meetingmind.feature.world.scene.JourneyVignette
 import com.craftflowtechnologies.meetingmind.feature.world.scene.PageItem
 import com.craftflowtechnologies.meetingmind.feature.world.scene.PracticeVignette
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WriteVignette
@@ -97,16 +94,6 @@ fun PracticeWorld(plant: GardenPlantUi) {
     val item = remember(plant) { plant.toItem() }
     val scene = remember(item, plant.windowLine) { PracticeVignette(item, plant.windowLine) }
     InPage(scene, 180.dp, "practice_world")
-}
-
-/** A journey's river on its detail sheet. */
-@Composable
-fun JourneyWorld(enrollment: GrowthEnrollment) {
-    if (!worldAvailable()) return
-    val scene = remember(enrollment.id, enrollment.currentStepOrDay, enrollment.targetStepsOrDays) {
-        JourneyVignette(JourneyData(enrollment.id, enrollment.title, enrollment.currentStepOrDay, enrollment.targetStepsOrDays))
-    }
-    InPage(scene, 170.dp, "journey_world")
 }
 
 /** An opened capsule, on the page that shows what was inside. */

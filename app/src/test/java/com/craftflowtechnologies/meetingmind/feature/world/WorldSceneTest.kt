@@ -4,14 +4,12 @@ import com.craftflowtechnologies.meetingmind.feature.world.kit.DayTime
 import com.craftflowtechnologies.meetingmind.feature.world.kit.motifsIn
 import com.craftflowtechnologies.meetingmind.feature.world.scene.BookItem
 import com.craftflowtechnologies.meetingmind.feature.world.scene.CapsuleVignette
-import com.craftflowtechnologies.meetingmind.feature.world.scene.JourneyVignette
 import com.craftflowtechnologies.meetingmind.feature.world.scene.PracticeVignette
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WriteVignette
 import com.craftflowtechnologies.meetingmind.feature.world.scene.CapsuleItem
 import com.craftflowtechnologies.meetingmind.feature.world.scene.GardenData
 import com.craftflowtechnologies.meetingmind.feature.world.scene.JournalData
 import com.craftflowtechnologies.meetingmind.feature.world.scene.JournalView
-import com.craftflowtechnologies.meetingmind.feature.world.scene.JourneyData
 import com.craftflowtechnologies.meetingmind.feature.world.scene.KeepsakesData
 import com.craftflowtechnologies.meetingmind.feature.world.scene.MapData
 import com.craftflowtechnologies.meetingmind.feature.world.scene.MapScene
@@ -22,8 +20,6 @@ import com.craftflowtechnologies.meetingmind.feature.world.scene.PlaceId
 import com.craftflowtechnologies.meetingmind.feature.world.scene.PlantItem
 import com.craftflowtechnologies.meetingmind.feature.world.scene.PracticesData
 import com.craftflowtechnologies.meetingmind.feature.world.scene.PrivacyData
-import com.craftflowtechnologies.meetingmind.feature.world.scene.RitualItem
-import com.craftflowtechnologies.meetingmind.feature.world.scene.RitualsData
 import com.craftflowtechnologies.meetingmind.feature.world.scene.SeedItem
 import com.craftflowtechnologies.meetingmind.feature.world.scene.SeedVignette
 import com.craftflowtechnologies.meetingmind.feature.world.scene.SeedsData
@@ -40,11 +36,9 @@ import com.craftflowtechnologies.meetingmind.feature.world.scene.journal.PhotosS
 import com.craftflowtechnologies.meetingmind.feature.world.scene.journal.ShelfScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.GardenScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.JournalGladeScene
-import com.craftflowtechnologies.meetingmind.feature.world.scene.places.JourneysScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.KeepsakesScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.PracticesScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.PrivacyScene
-import com.craftflowtechnologies.meetingmind.feature.world.scene.places.RitualsScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.SeedsScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.SkyScene
 import org.junit.Assert.assertEquals
@@ -106,16 +100,13 @@ class WorldSceneTest {
         assertTrue(found.none { it.kind == WorldTap.Kind.PLANT })
     }
 
-    @Test fun `practices, seeds and rituals hand back their own ids`() {
+    @Test fun `practices and seeds hand back their own ids`() {
         assertEquals(setOf("run", "read"), taps(PracticesScene(PracticesData(plants, null))).ids(WorldTap.Kind.PRACTICE))
         val seeds = taps(SeedsScene(SeedsData(listOf(SeedItem("s1", "Bakery", 2), SeedItem("s2", "Podcast", 0)), null)))
         assertEquals(setOf("s1", "s2"), seeds.ids(WorldTap.Kind.SEED))
-        val rituals = taps(RitualsScene(RitualsData(listOf(RitualItem("m", "Morning", false), RitualItem("e", "Evening", true)))))
-        assertEquals(setOf("m", "e"), rituals.ids(WorldTap.Kind.ROUTINE))
     }
 
-    @Test fun `a journey, a capsule and the gate can be tapped`() {
-        assertTrue("7" in taps(JourneysScene(JourneyData("7", "Seven calm days", 3, 7))).ids(WorldTap.Kind.JOURNEY_STEP))
+    @Test fun `a capsule and the gate can be tapped`() {
         val capsules = taps(KeepsakesScene(KeepsakesData(listOf(CapsuleItem("c1", "Sealed", false), CapsuleItem("c2", "To me", true)))))
         assertTrue(capsules.ids(WorldTap.Kind.CAPSULE).containsAll(setOf("c1", "c2")))
         assertTrue(taps(PrivacyScene(PrivacyData(lockOn = true, shieldOn = false))).any { it.kind == WorldTap.Kind.GATE })
@@ -156,8 +147,8 @@ class WorldSceneTest {
     @Test fun `every scene draws with nothing at all, and small scenes draw too`() {
         val empty = listOf(
             GardenScene(GardenData(emptyList(), 0, 0)), SeedsScene(SeedsData(emptyList(), null)),
-            PracticesScene(PracticesData(emptyList(), null)), RitualsScene(RitualsData(emptyList())),
-            JourneysScene(JourneyData.NONE), SkyScene(SkyData(emptyList(), false)), SkyScene(SkyData(emptyList(), false), true),
+            PracticesScene(PracticesData(emptyList(), null)),
+            SkyScene(SkyData(emptyList(), false)), SkyScene(SkyData(emptyList(), false), true),
             KeepsakesScene(KeepsakesData(emptyList())), PrivacyScene(PrivacyData(false, false)), JournalGladeScene(),
             BookScene(journal(JournalView.BOOK, emptyList())), InsideScene(journal(JournalView.INSIDE, emptyList())),
             DaysScene(journal(JournalView.DAYS, emptyList())), PhotosScene(journal(JournalView.PHOTOS, emptyList())),
@@ -166,7 +157,7 @@ class WorldSceneTest {
         val small = listOf(
             PageVignette(page), PageVignette(sealed), SeedVignette("s1", "Bakery", 1),
             WriteVignette(emptyList(), null), WriteVignette(motifsIn("Tea in the rain."), DayTime.DUSK),
-            PracticeVignette(plants[0], "3 of 10 days kept"), JourneyVignette(JourneyData("7", "Seven calm days", 3, 7)), CapsuleVignette("c2"),
+            PracticeVignette(plants[0], "3 of 10 days kept"), CapsuleVignette("c2"),
             ParagraphVignette(ParagraphVignette.choose(listOf("We had tea in the rain.", "Then work.")).getValue(0), "p1-0", PageScene.skyOf(page))
         )
         (empty + small).forEach { assertTrue(it.key, world(it).frame().cmds.isNotEmpty()) }

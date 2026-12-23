@@ -20,11 +20,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Verifies the Personal Vertical Phase 1 engine:
- * - Starter routine seeding & custom routine creation
- * - Minimum-effort ("low-energy day") scaling and resumable completion state
- * - Guided Journey enrollment with Day 1 "Why" Anchor Note and step completion
- * - Day-Page Journal Stitching (morning intention + evening routine reflection in one daily document)
+ * Verifies the Personal engine:
+ * - Day-Page Journal Stitching (morning intention + an evening reflection in one daily document)
+ * - Idea collisions, life chapters, people, replies to past memories, Obsidian and Day One
  * - Private "Reflect in Personal Journal" bi-directional bridge from a Work note
  */
 @RunWith(RobolectricTestRunner::class)
@@ -51,31 +49,6 @@ class PersonalRepositoryTest {
     }
 
     @Test
-    fun catalogHasAllCuratedStarterContent() {
-        assertEquals(12, PersonalGrowthCatalog.routineTemplates.size)
-        assertEquals(14, PersonalGrowthCatalog.journeys.size)
-        assertEquals(8, PersonalGrowthCatalog.challenges.size)
-        assertTrue(PersonalGrowthCatalog.guidedActivities.size >= 12)
-    }
-
-    @Test
-    fun starterRoutinesSeedOnceAndSupportMinEffortScaling() = runBlocking {
-        repo.ensureStarterRoutinesSeeded()
-        val seeded = repo.observeActiveRoutines().first()
-        assertEquals(2, seeded.size)
-        val morning = seeded.first { it.id == "routine_morning_reset" }
-        assertTrue(morning.totalMinutes(minEffort = true) <= morning.totalMinutes(minEffort = false))
-
-        // Resumable completion persists step progress
-        val started = repo.startOrResumeRoutine(morning.id, minEffortMode = true, epochDay = 20410L)
-        repo.saveRoutineProgress(started.copy(currentStepIndex = 2, completedStepIds = listOf("s1", "s2")))
-        val resumed = repo.startOrResumeRoutine(morning.id, minEffortMode = false, epochDay = 20410L)
-        assertEquals(started.id, resumed.id)
-        assertEquals(2, resumed.currentStepIndex)
-        assertTrue(resumed.usedMinEffortMode)
-    }
-
-    @Test
     fun dayPageStitchingCombinesMorningIntentionAndEveningReflectionIntoOneNote() = runBlocking {
         val day = 20410L
         val plan = repo.setTodayIntention("Stay unhurried and finish the design", epochDay = day)
@@ -95,24 +68,6 @@ class PersonalRepositoryTest {
     }
 
     @Test
-    fun journeyEnrollmentCreatesWhyAnchorNoteAndAdvancesSteps() = runBlocking {
-        val journey = PersonalGrowthCatalog.journeys.first()
-        val enrollment = repo.startJourney(journey, userWhyText = "I want to remember my daughter growing up.", epochDay = 20410L)
-        assertNotNull(enrollment.anchorWhyNoteId)
-        val whyNote = noteRepo.getNote(enrollment.anchorWhyNoteId!!)
-        assertTrue(whyNote!!.isPrivate)
-        assertTrue(whyNote.plainText.contains("daughter"))
-
-        val afterStep = repo.completeNextEnrollmentStep(
-            enrollmentId = enrollment.id,
-            usedMinEffort = false,
-            reflectionText = "Spoke one honest sentence before coffee.",
-            epochDay = 20410L
-        )
-        assertEquals(1, afterStep?.currentStepOrDay)
-    }
-
-    @Test
     fun privateReflectionBridgeLinksBackToWorkNoteAndStaysPrivate() = runBlocking {
         val workNote = noteRepo.createNote(
             workflow = RecordingType.MEETING,
@@ -129,63 +84,15 @@ class PersonalRepositoryTest {
     }
 
     @Test
-    fun completingJourneyGeneratesGroundedFinaleAnthologyWithUsersOwnWords() = runBlocking {
-        val custom = repo.startCustomChallenge(
-            title = "3-Day Breathing Sprint",
-            durationDays = 3,
-            config = CustomChallengeConfig(
-                dailyAction = "Take 3 deep breaths",
-                minEffortAction = "1 calm breath",
-                reflectionPrompt = "How did your chest feel?"
-            ),
-            epochDay = 20410L
-        )
-        repo.completeNextEnrollmentStep(custom.id, false, "Felt shoulders drop immediately", 20410L)
-        repo.completeNextEnrollmentStep(custom.id, true, "Used gentle breath before meeting", 20411L)
-        val finished = repo.completeNextEnrollmentStep(custom.id, false, "Much steadier by day three", 20412L)
-
-        assertNotNull(finished)
-        assertEquals(GrowthEnrollmentStatus.COMPLETED, finished!!.status)
-        assertNotNull(finished.finaleNoteId)
-
-        val finale = noteRepo.getNote(finished.finaleNoteId!!)
-        assertNotNull(finale)
-        assertTrue(finale!!.isPrivate)
-        assertTrue(finale.plainText.contains("Felt shoulders drop immediately"))
-        assertTrue(finale.plainText.contains("Much steadier by day three"))
-    }
-
-    @Test
-    fun playbookToChallengeIdeaCollisionsAndLifeChaptersWorkOffline() = runBlocking {
-        // 1. Playbook -> 7-day Challenge
-        val playbook = noteRepo.createNote(
-            workflow = RecordingType.LIFE_SKILLS,
-            title = "Deep Work Without Burnout",
-            initialBlocks = listOf(
-                com.craftflowtechnologies.meetingmind.core.model.NoteBlock(
-                    id = NoteRepository.newId("b"),
-                    noteId = "",
-                    position = 0,
-                    type = com.craftflowtechnologies.meetingmind.core.model.NoteBlockType.BULLET,
-                    content = com.craftflowtechnologies.meetingmind.core.notes.RichText.plain("Silence notifications for the first 45 minutes each morning")
-                )
-            ),
-            useTemplate = false
-        )
-        val challenge = repo.startChallengeFromPlaybook(playbook, durationDays = 7, epochDay = 20410L)
-        assertEquals(7, challenge.targetStepsOrDays)
-        val cfg = CustomChallengeConfig.fromJson(challenge.customConfigJson)
-        assertNotNull(cfg)
-        assertTrue(cfg!!.dailyAction.contains("Silence notifications"))
-
-        // 2. Idea Collision Engine
+    fun ideaCollisionsAndLifeChaptersWorkOffline() = runBlocking {
+        // 1. Idea Collision Engine
         val ideaA = repo.captureQuickSpark("Builder Dinner Series", "Host monthly dinner conversations with founders and designers")
         val ideaB = repo.captureQuickSpark("Monthly Founders Salon", "Small dinner table for founders to share creative prototypes")
         val collision = PersonalGrowthIntelligence.findBestIdeaCollision(listOf(ideaA, ideaB))
         assertNotNull(collision)
         assertTrue(collision!!.sharedThemes.any { it.equals("Dinner", ignoreCase = true) || it.equals("Founders", ignoreCase = true) })
 
-        // 3. Graduate Idea -> Life Chapter
+        // 2. Graduate Idea -> Life Chapter
         val chapter = repo.graduateIdeaToLifeChapter(ideaA.id)
         assertNotNull(chapter)
         assertEquals("Builder Dinner Series", chapter!!.title)
@@ -193,53 +100,7 @@ class PersonalRepositoryTest {
     }
 
     @Test
-    fun editAndArchiveRoutineUpdatesFieldsAndHidesFromActiveList() = runBlocking {
-        val created = repo.saveCustomRoutine(
-            title = "Afternoon Reset",
-            whyDescription = "Protect late-day focus",
-            timeWindow = RoutineTimeWindow.AFTERNOON,
-            anchorCue = "After lunch",
-            soundscape = PersonalSoundscape.FOREST,
-            steps = listOf(
-                RoutineStep(id = "", routineId = "", position = 0, kind = RoutineStepKind.BREATHING, title = "Breathe")
-            ),
-            daysOfWeekMask = 31, // Mon-Fri
-            reminderEnabled = true,
-            scheduledMinuteOfDay = 14 * 60
-        )
-        val edited = repo.saveCustomRoutine(
-            title = "Deep Afternoon Reset",
-            whyDescription = "Protect late-day focus",
-            timeWindow = RoutineTimeWindow.AFTERNOON,
-            anchorCue = "After lunch walk",
-            soundscape = PersonalSoundscape.RAIN,
-            steps = listOf(
-                RoutineStep(id = "", routineId = "", position = 0, kind = RoutineStepKind.BREATHING, title = "Breathe"),
-                RoutineStep(id = "", routineId = "", position = 1, kind = RoutineStepKind.QUIET_WRITE, title = "Write 1 line")
-            ),
-            existingId = created.id,
-            daysOfWeekMask = 31,
-            reminderEnabled = true,
-            scheduledMinuteOfDay = 14 * 60 + 30
-        )
-        assertEquals(created.id, edited.id)
-        assertEquals(PersonalSoundscape.RAIN, edited.soundscape)
-        assertEquals(2, edited.steps.size)
-        assertEquals(14 * 60 + 30, edited.scheduledMinuteOfDay)
-
-        repo.archiveRoutine(edited.id)
-        assertTrue(repo.observeActiveRoutines().first().none { it.id == edited.id })
-    }
-
-    @Test
-    fun enrollmentSupportsPauseResumeAndChapterNotesManagement() = runBlocking {
-        val journey = PersonalGrowthCatalog.journeys.first()
-        val enrolled = repo.startJourney(journey, userWhyText = "Clarity", epochDay = 20410L)
-        val paused = repo.updateEnrollmentStatus(enrolled.id, GrowthEnrollmentStatus.PAUSED)
-        assertEquals(GrowthEnrollmentStatus.PAUSED, paused?.status)
-        val resumed = repo.updateEnrollmentStatus(enrolled.id, GrowthEnrollmentStatus.ACTIVE)
-        assertEquals(GrowthEnrollmentStatus.ACTIVE, resumed?.status)
-
+    fun lifeChaptersHoldNotesAndCanBeArchived() = runBlocking {
         val chapter = repo.createLifeChapter("Moving to Lisbon", "A fresh season")
         val spark = repo.captureQuickSpark("Neighborhood cafes", "List of quiet morning cafes")
         repo.assignNoteToChapter(spark.id, chapter.id)
@@ -295,13 +156,6 @@ class PersonalRepositoryTest {
         val mentions = repo.findMentionsForPerson("Sarah", journals)
         assertEquals(1, mentions.size)
         assertTrue(mentions.first().second.contains("ceramic pour-over"))
-    }
-
-    @Test
-    fun computeLiveSpaceGlanceReflectsActiveRoutinesAndPlan() = runBlocking {
-        repo.ensureStarterRoutinesSeeded()
-        val glance = repo.computeLiveSpaceGlance()
-        assertTrue(glance.isNotBlank())
     }
 
     @Test

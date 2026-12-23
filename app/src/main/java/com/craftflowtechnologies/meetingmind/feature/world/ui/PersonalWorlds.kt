@@ -9,7 +9,6 @@ import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.LocalFlorist
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NightsStay
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,11 +31,9 @@ import com.craftflowtechnologies.meetingmind.feature.world.scene.PlaceId
 import com.craftflowtechnologies.meetingmind.feature.world.scene.PrivacyData
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldTap
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.GardenScene
-import com.craftflowtechnologies.meetingmind.feature.world.scene.places.JourneysScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.KeepsakesScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.PracticesScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.PrivacyScene
-import com.craftflowtechnologies.meetingmind.feature.world.scene.places.RitualsScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.SeedsScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.SkyScene
 import java.time.LocalDate
@@ -216,12 +213,11 @@ fun SkyWorld(
     )
 }
 
-/** Rituals, Journeys, Keepsakes and Privacy. The other garden pages keep their classic screens. */
+/** Keepsakes and Privacy. The other garden pages keep their classic screens. */
 @Composable
 fun SanctuaryWorld(
     place: GardenPlace,
     ui: SanctuaryUiState,
-    onStartRoutine: (String, Boolean) -> Unit,
     onOpenNote: (String) -> Unit,
     onBack: () -> Unit,
     menu: @Composable () -> Unit,
@@ -232,7 +228,7 @@ fun SanctuaryWorld(
     // A locked sanctuary shows nothing until the classic screen's own gate has been passed.
     val locked = PersonalSanctuaryLock.isLockEnabled(context) && !unlocked
     val state = rememberWorldPlaceState(place.name)
-    val world = place == GardenPlace.RITUALS || place == GardenPlace.JOURNEYS || place == GardenPlace.KEEPSAKES || place == GardenPlace.PRIVACY
+    val world = place == GardenPlace.KEEPSAKES || place == GardenPlace.PRIVACY
     if (!world || locked || !worldAvailable()) {
         classic()
         return
@@ -248,41 +244,6 @@ fun SanctuaryWorld(
         onDispose { if (on) activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     }
     when (place) {
-        GardenPlace.RITUALS -> {
-            Here(PlaceId.RITUALS)
-            val data = remember(ui.routines, ui.todayCompletions) { ritualsData(ui.routines, ui.todayCompletions) }
-            val scene = remember(data) { RitualsScene(data) }
-            val next = data.routines.firstOrNull { !it.doneToday }
-            val done = data.routines.count { it.doneToday }
-            WorldPlace(
-                name = place.name, scene = scene, aboveBar = false, onBack = onBack, menu = menu, state = state,
-                card = WorldCard(
-                    title = next?.title ?: "Rituals",
-                    line = if (data.routines.isEmpty()) "No rituals yet." else "$done of ${count(data.routines.size, "ritual")} done today.",
-                    actions = if (next != null) listOf(
-                        WorldAction("Begin", "world_begin", Icons.Rounded.PlayArrow, primary = true) { onStartRoutine(next.id, false) },
-                        WorldAction("Short version", "world_short") { onStartRoutine(next.id, true) }
-                    ) else listOf(WorldAction("Make a ritual", "world_new", Icons.Rounded.Add, primary = data.routines.isEmpty(), onClick = state::openClassic))
-                ),
-                onTap = { if (it.kind == WorldTap.Kind.ROUTINE) onStartRoutine(it.id, false) },
-                classic = classic
-            )
-        }
-        GardenPlace.JOURNEYS -> {
-            Here(PlaceId.JOURNEYS)
-            val data = remember(ui.activeJourneys, ui.activeChallenges) { journeyData(ui.activeJourneys, ui.activeChallenges) }
-            val scene = remember(data) { JourneysScene(data) }
-            WorldPlace(
-                name = place.name, scene = scene, aboveBar = false, onBack = onBack, menu = menu, state = state,
-                card = WorldCard(
-                    title = data.title,
-                    line = if (data.id == null) "Choose one when you like. One day at a time." else "Day ${data.step} of ${data.total}. No hurry.",
-                    actions = listOf(WorldAction(if (data.id == null) "Choose a journey" else "Open journey", "world_journey", primary = true, onClick = state::openClassic))
-                ),
-                onTap = { if (it.kind == WorldTap.Kind.JOURNEY_STEP) state.openClassic() },
-                classic = classic
-            )
-        }
         GardenPlace.KEEPSAKES -> {
             Here(PlaceId.KEEPSAKES)
             val capsules = ui.timeCapsules

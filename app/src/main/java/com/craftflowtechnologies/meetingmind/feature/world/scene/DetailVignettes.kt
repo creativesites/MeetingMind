@@ -10,13 +10,12 @@ import com.craftflowtechnologies.meetingmind.feature.world.kit.DayTime
 import com.craftflowtechnologies.meetingmind.feature.world.kit.FoundMotif
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Mood
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Prop
-import com.craftflowtechnologies.meetingmind.feature.world.kit.canoe
 import com.craftflowtechnologies.meetingmind.feature.world.kit.crop
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.KeepsakesScene
 import kotlin.math.cos
 
 /*
- * The small scenes on the pages of single things: the page being written, a practice, a journey
+ * The small scenes on the pages of single things: the page being written, a practice
  * and an opened capsule.
  */
 
@@ -74,42 +73,6 @@ class PracticeVignette(private val plant: PlantItem, private val line: String) :
     }
 
     override fun hits(s: Stage) = listOf(Hit(v(-.2f, .5f, 0f), id = "bed", says = listOf(line.ifBlank { "Gaps don’t undo it." })))
-}
-
-/** The river of a journey: a lamp for each stretch, lit behind the canoe. */
-class JourneyVignette(private val data: JourneyData) : Vignette(wide = 2.6f, tall = 1f, lift = .4f, tiltDown = .5f) {
-    override val key = "vignette-journey-${data.id}"
-    private val posts = minOf(7, maxOf(1, data.total))
-    private val lit = (0 until posts).count { data.step >= kotlin.math.ceil((it + 1) * data.total.toFloat() / posts).toInt() }
-    override val fixedTime: DayTime? get() = if (data.total > 0 && data.step >= data.total) DayTime.DUSK else null
-    override val companionScale = .42f
-    override val description = "A river: day ${data.step} of ${data.total}"
-
-    private fun postAt(i: Int) = v(-1.3f + i * .52f, .45f, -.72f + sin(i * 1.1f) * .22f)
-    private fun boatX() = -1.55f + if (lit > 0) (lit - 1) * .52f + .25f else 0f
-    override fun companionAt() = Triple(boatX() - .1f, .1f, .35f)
-
-    override fun draw(s: Stage) = with(s) {
-        D(Shapes.disc, M(null, 0f, -.02f, 0f, sx = 2.6f, sy = 1f, sz = 1.55f), 0x4fb3da, em = .2f, gloss = 1f, noCast = true)
-        for (i in 0 until 3) {
-            val k = (tm * .25f + i / 3f) % 1f
-            D(Shapes.ring, M(null, -1.4f + i * 1.3f, 0f, .6f - i * .5f, PI / 2, 0f, 0f, .1f + k * .4f, .1f + k * .4f, .1f), 0xdff6ff, em = .8f, noCast = true)
-        }
-        for (i in 0 until posts) {
-            val p = postAt(i)
-            val on = i < lit
-            D(Shapes.cylinder, M(null, p.x, -.1f, p.z, sx = .04f, sy = .45f, sz = .04f), 0x70492c)
-            ball(null, p.x, .45f + poked("post-$i"), p.z, .1f, .1f, .1f, if (on) 0xffd15c else 0xd5d8cc, em = if (on) .9f else 0f)
-        }
-        val x = -1.55f + (boatX() + 1.55f) * grow("boat")
-        val y = sin(tm * 1.6f) * .03f
-        canoe(x, y - .02f, .35f, 0f, 0xa0522d)
-        companion.place(x - .1f, y + .1f, .35f)
-    }
-
-    override fun hits(s: Stage) = List(posts) {
-        Hit(postAt(it), radius = 30f, id = "post-$it", says = listOf(if (it < lit) "Behind you." else "Still ahead, whenever you’re ready."))
-    }
 }
 
 /** A capsule on the day it opens: the lid off, the letter lifting out. */

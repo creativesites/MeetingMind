@@ -135,9 +135,6 @@ object Routes {
     /** One Personal page per capability (feature/personal/garden/GardenPlace.kt), opened from the garden and the menu. */
     const val GARDEN_PLACE = "garden/{place}"
     fun gardenPlaceRoute(place: String) = "garden/$place"
-    const val PERSONAL_ROUTINE_PLAYER = "personal/routine/{routineId}?minEffort={minEffort}"
-    fun personalRoutinePlayerRoute(routineId: String, minEffort: Boolean = false) =
-        "personal/routine/$routineId?minEffort=$minEffort"
     const val WORK_ALL = "work_all?tab={tab}"
     const val WORK_PERSON = "work_person/{personId}"
     const val PROJECT = "project/{projectId}"

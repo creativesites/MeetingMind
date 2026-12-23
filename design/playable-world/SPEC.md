@@ -65,11 +65,12 @@ From `agents/PRODUCT.md`, in the world too:
 | Vignette | A small 3D scene inside a scrolling page | The page's words standing up |
 
 Personal's small in-page scenes: the top of a journal page and between its paragraphs, the page
-being written, a seed, a practice, a journey and an opened capsule. A small scene only decorates:
+being written, a seed, a practice and an opened capsule. A small scene only decorates:
 everything on the page is there without it.
 
 Personal's places: Garden, Journal (glade, pop-up book, inside a page, days, photo line, shelf),
-Seeds, Practices, Sky, Rituals, Journeys, Keepsakes, Privacy. The living journal garden page keeps
+Seeds, Practices, Sky, Keepsakes, Privacy (Rituals and Journeys were removed from the app on 2026-12-23;
+the prototype beside this file still shows them). The living journal garden page keeps
 its classic screen.
 
 ## 5. How the code is split

@@ -24,10 +24,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,8 +54,7 @@ data class SpaceGlance(
     val todayCount: Int = 0,
     val devotionalTitle: String? = null,
     val learnDue: Int = 0,
-    val tasksDue: Int = 0,
-    val personalLine: String? = null
+    val tasksDue: Int = 0
 )
 
 /** The live line under a space's name. Pure, so the wording is unit-tested on the JVM. */
@@ -93,24 +90,6 @@ fun rememberSpaceCounts(): Pair<Int, Int> {
     return tasks to learn
 }
 
-/** Live one-line Personal space glance computed from active routines, journeys, and today's plan. */
-@Composable
-fun rememberPersonalGlanceLine(): String? {
-    val context = LocalContext.current
-    var line by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(context) {
-        line = runCatching {
-            com.craftflowtechnologies.meetingmind.core.personal.PersonalRepository(context).computeLiveSpaceGlance()
-        }.getOrNull()
-    }
-    return line
-}
-
-/**
- * "Your spaces": one card per vertical the person uses, right under the hero, so Work, Learning
- * and Faith are visible in the first seconds on Home rather than behind Customize home. Tasks is
- * always there. "All features" opens the app menu. A space that is turned off has no card.
- */
 @Composable
 fun SpacesRow(
     glance: SpaceGlance,
