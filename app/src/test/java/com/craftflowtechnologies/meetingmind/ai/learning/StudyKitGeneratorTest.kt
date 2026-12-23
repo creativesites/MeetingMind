@@ -134,6 +134,52 @@ class StudyKitGeneratorTest {
         assertEquals("Writing your quick checks", StudyKitGenerator.CAPTION_CHECKS)
     }
 
+    // ------------------------------------------------------------- long lectures
+
+    /** Two hours, one line every ten seconds, about 80,000 characters: far more than two readings can cover. */
+    private val longLecture = (0 until 720).map { i ->
+        seg("l$i", i * 10_000L, i * 10_000L + 10_000, "Line $i explains a separate idea about enzymes in enough words to take up real room here.")
+    }
+
+    @Test
+    fun `a long lecture is read from start to end in at most six readings`() {
+        val model = FakeModel()
+        val content = (run(model, longLecture, contextTokens = 32_000) as StudyKitResult.Ready).content
+
+        assertTrue(model.count("reading") in 3..6)
+        val read = model.prompts.filter { it.contains("part of a lecture transcript") }.joinToString("\n")
+        longLecture.indices.forEach { i -> assertTrue("line $i was not read", read.contains("Line $i explains")) }
+        assertEquals(null, content.kit.coveredUntilMs)
+    }
+
+    @Test
+    fun `a long lecture reports which part is being read`() {
+        val steps = mutableListOf<String>()
+        runBlocking {
+            generator(FakeModel(), 32_000).generate(StudyLectureInput("sess", "m1", longLecture)) { steps += it }
+        }
+        assertTrue(steps.toString(), steps.any { it.startsWith("Reading your lecture, part 2 of ") })
+    }
+
+    @Test
+    fun `a lecture that stops part way says how far the lesson got`() {
+        var readings = 0
+        val model = object : LanguageModel {
+            val inner = FakeModel()
+            override suspend fun generate(prompt: String, maxOutputTokens: Int): AiResult<String> {
+                if (prompt.contains("part of a lecture transcript") && ++readings > 2) {
+                    return AiResult.ModelUnavailable("cloud", "Gone.")
+                }
+                return inner.generate(prompt, maxOutputTokens)
+            }
+        }
+        val result = run(model, longLecture, contextTokens = 32_000)
+        val kit = (result as? StudyKitResult.Ready)?.content?.kit ?: error("expected a part lesson, got $result")
+
+        val covered = kit.coveredUntilMs ?: error("a part lesson must say how far it got")
+        assertTrue(covered in 10_000 until 7_200_000)
+    }
+
     // ------------------------------------------------------------- validation rules
 
     @Test

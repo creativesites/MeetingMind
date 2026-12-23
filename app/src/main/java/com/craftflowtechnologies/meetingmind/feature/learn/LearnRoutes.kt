@@ -23,7 +23,7 @@ import com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination
 import com.craftflowtechnologies.meetingmind.feature.learn.home.CourseHost
 import com.craftflowtechnologies.meetingmind.feature.learn.home.LearningHomeActions
 import com.craftflowtechnologies.meetingmind.feature.learn.explain.ExplainAloudHost
-import com.craftflowtechnologies.meetingmind.feature.learn.home.LearningHomeHost
+import com.craftflowtechnologies.meetingmind.feature.learn.world.LearningWorldHost
 import com.craftflowtechnologies.meetingmind.feature.learn.lesson.LessonActions
 import com.craftflowtechnologies.meetingmind.feature.learn.lesson.LessonHost
 import com.craftflowtechnologies.meetingmind.feature.learn.lesson.ListenHost
@@ -50,7 +50,7 @@ fun NavGraphBuilder.learnGraph(
     onNavigateBottomNav: (BottomNavDestination) -> Unit
 ) {
     composable(Routes.LEARN) {
-        LearningHomeHost(
+        LearningWorldHost(
             onNavigateBottomNav = onNavigateBottomNav,
             actions = learningHomeActions(navController),
             asHome = false
@@ -176,7 +176,9 @@ fun learningHomeActions(navController: NavController) = LearningHomeActions(
     onOpenPlans = { trigger -> navController.navigate(Routes.paywallRoute(trigger.name)) },
     onListen = { noteId -> navController.navigate(Routes.learnListenRoute(noteId)) },
     onPractise = { style, courseId -> navController.navigate(Routes.learnPracticeRoute(courseId = courseId, style = style.param)) },
-    onChooseNotes = { navController.navigate(Routes.NOTES) }
+    onChooseNotes = { navController.navigate(Routes.NOTES) },
+    onExplainAloud = { sessionId, conceptId -> navController.navigate(Routes.learnExplainRoute(sessionId, conceptId)) },
+    onSearch = { navController.navigate(Routes.SEARCH) }
 )
 
 /** Where the exam plan goes: practice (a course, or one idea), a lesson, a note, and the Circle form. */

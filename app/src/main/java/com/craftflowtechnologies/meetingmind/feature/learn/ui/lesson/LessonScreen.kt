@@ -32,7 +32,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.stateDescription
+import com.craftflowtechnologies.meetingmind.core.ui.mm.TextAction
+import com.craftflowtechnologies.meetingmind.feature.learn.lesson.LessonReading
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -165,7 +170,10 @@ fun LessonScreen(
     onAskGeneral: (String) -> Unit = {},
     onAskScope: (LessonAskScope) -> Unit = {},
     onAskQuiz: () -> Unit = {},
-    onCloseAsk: () -> Unit = {}
+    onCloseAsk: () -> Unit = {},
+    /** The person's place in a long lecture. When given, the lesson reads one chapter at a time. */
+    reading: LessonReading? = null,
+    onReading: (LessonReading) -> Unit = {}
 ) {
     StudyTheme {
         val c = MM.colors
@@ -178,10 +186,32 @@ fun LessonScreen(
         val sectionRoots = remember { mutableMapOf<Int, Float>() }
         val parts = kit?.let { partStates(it.sections, state.concepts, state.playheadMs) }.orEmpty()
         val stressedSplit = kit?.let { stressedBySection(it.sections, it.stressed) }
+        // Reading a chapter at a time, once there is a lesson to read.
+        val chapters = if (reading != null && state.status == LessonKitStatus.Ready) kit?.sections.orEmpty() else emptyList()
+        var view by rememberSaveable { mutableStateOf(ReaderView.CHAPTER) }
+        var chapter by rememberSaveable(chapters.size) { mutableStateOf((reading?.nextChapter ?: 0).coerceIn(0, maxOf(chapters.size - 1, 0))) }
+        var contents by rememberSaveable { mutableStateOf(false) }
+        var picked by rememberSaveable { mutableStateOf<String?>(null) }
+        var noting by rememberSaveable { mutableStateOf<String?>(null) }
+        fun open(index: Int) {
+            chapter = index.coerceIn(0, chapters.size - 1)
+            picked = null
+            view = ReaderView.CHAPTER
+            contents = false
+            reading?.let { onReading(it.copy(chapter = chapter, chapterCount = chapters.size)) }
+            scope.launch { scrollState.scrollTo(0) }
+        }
+        if (chapters.isNotEmpty() && reading != null) {
+            LaunchedEffect(state.noteId, chapters.size) {
+                // A lesson made again has new chapters: which ones were read no longer holds.
+                val read = if (reading.chapterCount in listOf(0, chapters.size)) reading.read else emptySet()
+                onReading(reading.copy(chapter = chapter, chapterCount = chapters.size, read = read, openedAt = System.currentTimeMillis()))
+            }
+        }
         Box(
             modifier.fillMaxSize().background(c.background).onGloballyPositioned { viewportTop.value = it.positionInRoot().y }
         ) {
-            Column(Modifier.fillMaxSize().verticalScroll(scrollState).statusBarsPadding().navigationBarsPadding().padding(bottom = 120.dp)) {
+            val top: @Composable () -> Unit = {
                 LessonTopBar(
                     courseName = state.courseName,
                     reviewsPaused = reviewsPaused,
@@ -208,6 +238,68 @@ fun LessonScreen(
                     practiceCount = state.practiceCount,
                     modifier = Modifier.padding(start = MM.space.l, end = MM.space.l, top = MM.space.l)
                 )
+                if (chapters.isNotEmpty()) ReaderViewPicker(view) { view = it }
+            }
+            if (chapters.isNotEmpty() && view == ReaderView.TRANSCRIPT) {
+                TranscriptReader(
+                    lines = state.transcript,
+                    onPlayFrom = onPlayFrom,
+                    modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+                    header = { Column { top() } }
+                )
+            } else Column(Modifier.fillMaxSize().verticalScroll(scrollState).statusBarsPadding().navigationBarsPadding().padding(bottom = 120.dp)) {
+                top()
+                coveredLine(kit?.coveredUntilMs)?.let { line ->
+                    StatusLine(
+                        kind = StatusKind.Info,
+                        text = line,
+                        modifier = Modifier.padding(start = MM.space.l, end = MM.space.l, top = MM.space.m),
+                        actionLabel = "Make it again",
+                        onAction = onGenerate
+                    )
+                }
+                if (chapters.isNotEmpty() && reading != null && kit != null) {
+                    if (view == ReaderView.MINE) {
+                        MyMarks(chapters, reading, ::open)
+                    } else {
+                        Spacer(Modifier.height(MM.space.m))
+                        ChapterBar(chapters, chapter, reading.read, ::open) { contents = true }
+                        ChapterBody(
+                            kit = kit,
+                            index = chapter.coerceIn(0, chapters.size - 1),
+                            state = state,
+                            part = parts.getOrElse(chapter) { PartState.NEW },
+                            stressed = stressedSplit?.bySection?.getOrNull(chapter).orEmpty(),
+                            unplaced = stressedSplit?.unplaced.orEmpty(),
+                            reading = reading,
+                            picked = picked,
+                            onPick = { picked = if (picked == it) null else it },
+                            onHighlight = { key, passage ->
+                                onReading(reading.copy(
+                                    marks = if (key in reading.marks) reading.marks - key else reading.marks + key,
+                                    passages = reading.passages + (key to passage)
+                                ))
+                            },
+                            onNote = { noting = it },
+                            onAsk = onAsk,
+                            onDone = {
+                                val done = reading.read + chapter
+                                val next = if (chapter + 1 < chapters.size) chapter + 1 else chapter
+                                onReading(reading.copy(chapter = next, chapterCount = chapters.size, read = done, finishedAt = System.currentTimeMillis()))
+                                chapter = next
+                                picked = null
+                                scope.launch { scrollState.scrollTo(0) }
+                            },
+                            onPrevious = { open(chapter - 1) },
+                            checkMarks = checkMarks,
+                            onMarkAnswer = onMarkAnswer,
+                            onHearSummary = onHearSummary,
+                            onPlayFrom = onPlayFrom,
+                            onOpenConcept = onOpenConcept,
+                            onFixAudio = onFixAudio
+                        )
+                    }
+                } else {
                 if (kit != null && kit.sections.isNotEmpty() && state.status == LessonKitStatus.Ready) {
                     PartMap(
                         sections = kit.sections,
@@ -242,6 +334,27 @@ fun LessonScreen(
                 } else {
                     LessonStatusPanel(status = state.status, onGenerate = onGenerate, onOpenNote = onOpenNote, onSeePlans = onSeePlans)
                 }
+                }
+            }
+            if (contents && reading != null) ContentsSheet(chapters, chapter, reading.read, ::open) { contents = false }
+            noting?.let { key ->
+                val passage = chapters.getOrNull(chapter)?.let { section ->
+                    paragraphs(section.body).firstOrNull { LessonReading.key(chapter, it) == key }
+                }.orEmpty()
+                NoteSheet(
+                    passage = passage,
+                    initial = reading?.notes?.get(key).orEmpty(),
+                    onSave = { note ->
+                        reading?.let {
+                            onReading(it.copy(
+                                notes = if (note.isEmpty()) it.notes - key else it.notes + (key to note),
+                                passages = it.passages + (key to passage)
+                            ))
+                        }
+                        noting = null
+                    },
+                    onDismiss = { noting = null }
+                )
             }
             LessonBottomBar(
                 practiceCount = state.practiceCount,
@@ -535,6 +648,132 @@ private fun LessonBody(
                 actionLabel = "Listen and fix",
                 onAction = onFixAudio
             )
+        }
+    }
+}
+
+/** One chapter of a long lecture: its place and length, the text to read and mark, its moments and checks, then on. */
+@Composable
+private fun ChapterBody(
+    kit: StudyKit,
+    index: Int,
+    state: LessonState,
+    part: PartState,
+    stressed: List<StressedMoment>,
+    unplaced: List<StressedMoment>,
+    reading: LessonReading,
+    picked: String?,
+    onPick: (String) -> Unit,
+    onHighlight: (key: String, passage: String) -> Unit,
+    onNote: (String) -> Unit,
+    onAsk: () -> Unit,
+    onDone: () -> Unit,
+    onPrevious: () -> Unit,
+    checkMarks: Map<String, CheckMarkState>,
+    onMarkAnswer: (StudyCheck, String) -> Unit,
+    onHearSummary: () -> Unit,
+    onPlayFrom: (Long) -> Unit,
+    onOpenConcept: (String) -> Unit,
+    onFixAudio: () -> Unit
+) {
+    val c = MM.colors
+    val section = kit.sections[index]
+    val last = index == kit.sections.size - 1
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(MM.space.l)) {
+        Column(Modifier.padding(horizontal = MM.space.l), verticalArrangement = Arrangement.spacedBy(MM.space.xs)) {
+            Text(chapterLine(index, kit.sections), style = MM.type.caption, color = c.inkSecondary)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
+                Text(
+                    section.title,
+                    style = MM.type.title.copy(fontFamily = LearningReadingFamily),
+                    color = c.ink,
+                    modifier = Modifier.weight(1f).semantics { heading() }
+                )
+                PartChip(part)
+            }
+            section.startMs?.takeIf { it > 0 && state.durationMs > 0 }?.let { from ->
+                TextAction("Hear this chapter", onClick = { onPlayFrom(from) })
+            }
+        }
+        if (index == 0 && kit.summary.isNotBlank()) {
+            HeroCard(Modifier.padding(horizontal = MM.space.l), contentPadding = MM.space.l) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("The whole lecture, briefly", style = MM.type.bodyStrong, color = c.accent, modifier = Modifier.weight(1f))
+                    if (kit.modelId != LegacyLesson.MODEL_ID) {
+                        ReportAiAction(source = { AiReportSource(AiFeature.LECTURE_NOTES, kit.summary, noteId = state.noteId) })
+                    }
+                    PrimaryButton("Hear it", onClick = onHearSummary, leadingIcon = Icons.Rounded.PlayArrow)
+                }
+                Spacer(Modifier.height(MM.space.s))
+                Text(linkTerms(kit.summary, kit.sections.flatMap { it.terms }, c.accent, onOpenConcept), style = MM.type.body, color = c.ink)
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = MM.space.s)) {
+            paragraphs(section.body).forEachIndexed { p, text ->
+                val key = LessonReading.key(index, text)
+                val marked = key in reading.marks
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(MM.radius.small)
+                        .background(if (marked) c.goldWash else Color.Transparent, MM.radius.small)
+                        .clickable(onClickLabel = "Highlight or add a note") { onPick(key) }
+                        .semantics { if (marked) stateDescription = "Highlighted" }
+                        .padding(horizontal = MM.space.s, vertical = MM.space.s)
+                        .testTag("lesson_paragraph_$p")
+                ) {
+                    Text(linkTerms(text, section.terms, c.accent, onOpenConcept), style = MM.type.body, color = c.ink)
+                    reading.notes[key]?.let { Text("Your note: $it", style = MM.type.secondary, color = c.goldInk) }
+                    if (picked == key) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(MM.space.m)) {
+                            TextAction(if (marked) "Remove highlight" else "Highlight", onClick = { onHighlight(key, text) })
+                            TextAction("Note", onClick = { onNote(key) })
+                            TextAction("Ask", onClick = onAsk)
+                        }
+                    }
+                }
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = MM.space.l), verticalArrangement = Arrangement.spacedBy(MM.space.m)) {
+            section.blocks.forEach { StudyBlockView(it, onPlayFrom) }
+            stressed.forEach { StressedQuote(it, onPlayFrom) }
+            if (section.checks.isNotEmpty()) {
+                section.checks.forEach { check ->
+                    StudyCheckCard(
+                        check = check,
+                        mark = checkMarks[check.id] ?: CheckMarkState(),
+                        onMark = { answer -> onMarkAnswer(check, answer) },
+                        onPlayFrom = onPlayFrom
+                    )
+                }
+            } else {
+                section.quickCheck?.let { QuickCheckCard(it) }
+            }
+        }
+        if (last && unplaced.isNotEmpty()) StressedFallback(unplaced, onPlayFrom)
+        if (last) {
+            hardToHearLine(kit.hardToHear)?.let { line ->
+                StatusLine(
+                    kind = StatusKind.Info,
+                    text = line,
+                    modifier = Modifier.padding(horizontal = MM.space.l),
+                    actionLabel = "Listen and fix",
+                    onAction = onFixAudio
+                )
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = MM.space.l), verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
+            val done = index in reading.read
+            PrimaryButton(
+                text = when {
+                    !last -> "Done. Next: ${kit.sections[index + 1].title}"
+                    done -> "Lecture read"
+                    else -> "Finish the lecture"
+                },
+                onClick = onDone,
+                modifier = Modifier.fillMaxWidth().testTag("lesson_chapter_done")
+            )
+            if (index > 0) SecondaryButton("Previous chapter", onClick = onPrevious)
         }
     }
 }
