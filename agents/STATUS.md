@@ -16,6 +16,7 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
   - **Writing:** no daily question. "Zuri reads along" (off by default) and "Ask me"; a question is dropped unless it quotes the page (`JournalQuestions`). The question after a spoken page follows the same rule.
   - **One line to hold on to:** chosen after keeping or on the page; shown on the page, in Keepsakes, and offered on the same date in later years.
   - **Open:** reading along makes one AI call per pause after 40+ new characters, also when Zuri stays quiet, so a long page can make many calls against the monthly allowance. Founder to say whether to cap it.
+  - **Checked (2026-12-23):** personal, world and guard tests pass; `assembleDebug` builds. Full suite: 6,006 tests. 21 failures also happen at `5123704`, before this work (Circles, integrations, import, processing and others), and `ImportViewModelTest` "no audio track" is flaky. Not run on a device; lint not re-run.
   - **To check on the S20+:** board scrolling and autoplay, Listen following the paragraph, question timing with a real model, the board with the journal lock on.
 - **Found while linting, app-wide and older than this work:** `minSdk` is 24 but `java.time` (API 26) is used widely without core library desugaring (about 1,700 `NewApi` lint errors), so Android 7 phones are likely to crash. Needs desugaring turned on, or `minSdk` 26.
 - **Rituals and Journeys removed** (founder, 2026-12-23; `PRODUCT.md`): seven places now. Affected tests: 671 passed.
