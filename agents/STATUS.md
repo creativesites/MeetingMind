@@ -11,6 +11,7 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 - **Checked:** drawn on desktop OpenGL (`tools/worldpreview`) and unit tested. **Not yet run on a phone or emulator.**
 - **To check on the S20+:** it draws at all; frame rate and battery; scroll and drag on pages with small scenes; writing with the keyboard up; background and return; reduced motion; the journal lock.
 - **Not in the app:** the prototype's sounds, its wipe between places, and the scene on a person's page.
+- **Awaiting founder approval, not built:** `design/playable-world/journal-next/` (read a whole entry on a board in the world; writing questions that must quote the page; new wording). Artifact: https://claude.ai/artifact/2CjAYQxVU2pNYezcNsZbjR
 - **Found while linting, app-wide and older than this work:** `minSdk` is 24 but `java.time` (API 26) is used widely without core library desugaring (about 1,700 `NewApi` lint errors), so Android 7 phones are likely to crash. Needs desugaring turned on, or `minSdk` 26.
 - **Rituals and Journeys removed** (founder, 2026-12-23; `PRODUCT.md`): seven places now. Affected tests: 671 passed.
 - The world is off unless `LocalWorldEnabled` is provided (`MainActivity` does), so existing screen tests are unchanged.
