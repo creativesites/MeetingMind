@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.personal.seeds
 
+import com.craftflowtechnologies.meetingmind.feature.world.ui.SeedWorld
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -276,6 +277,7 @@ fun SeedCardScreen(
     Column(modifier.fillMaxSize().background(c.desk).statusBarsPadding().navigationBarsPadding().testTag("seed_card")) {
         JournalTopBar("Seed jar", c, onBack) { JournalIconAction(Icons.Outlined.EditNote, "Open in notes", c, "seed_open_note", onOpenNote) }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            SeedWorld(seed)
             Packet(seed, c)
             if (seed.details.isNotBlank()) Text(seed.details, color = c.ink, fontFamily = FrauncesFamily, fontSize = 17.sp, lineHeight = 26.sp, modifier = Modifier.testTag("seed_details_text"))
             seed.d.link?.let { l ->

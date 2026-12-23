@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.personal.sky
 
+import com.craftflowtechnologies.meetingmind.feature.world.ui.SkyWorld
 import android.text.format.DateUtils
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -105,19 +106,21 @@ fun SkyHost(
     // Your sky is made of reflections: journal content, behind the journal lock.
     if (com.craftflowtechnologies.meetingmind.feature.personal.journal.journalItemLocked("sky", { "REFLECTION" }, onBack)) return
     val state by vm.state.collectAsStateWithLifecycle()
-    SkyScreen(
-        state = state,
-        animate = rememberSystemAnimationScale() > 0f,
-        onBack = onBack,
-        onPreviousMonth = vm::previousMonth,
-        onNextMonth = vm::nextMonth,
-        onSelect = vm::select,
-        onOpenNote = onOpenNote,
-        onRequestZuri = { vm.requestZuri() },
-        onUpgrade = onUpgrade,
-        onOpenSetup = onOpenSetup,
-        onKeepRead = vm::keepRead
-    )
+    SkyWorld(state = state, onSelect = vm::select, onBack = onBack) {
+        SkyScreen(
+            state = state,
+            animate = rememberSystemAnimationScale() > 0f,
+            onBack = onBack,
+            onPreviousMonth = vm::previousMonth,
+            onNextMonth = vm::nextMonth,
+            onSelect = vm::select,
+            onOpenNote = onOpenNote,
+            onRequestZuri = { vm.requestZuri() },
+            onUpgrade = onUpgrade,
+            onOpenSetup = onOpenSetup,
+            onKeepRead = vm::keepRead
+        )
+    }
 }
 
 /**

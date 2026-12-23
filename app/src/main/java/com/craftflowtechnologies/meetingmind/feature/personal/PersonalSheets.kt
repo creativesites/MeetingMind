@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.personal
 
+import com.craftflowtechnologies.meetingmind.feature.world.ui.PracticeWorld
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -132,6 +133,7 @@ fun PracticeSheet(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 24.dp).navigationBarsPadding().testTag("personal_practice_sheet"),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            PracticeWorld(plant)
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Plant(plant.look, animate = false, modifier = Modifier.width(64.dp).height(96.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

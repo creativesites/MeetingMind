@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.personal
 
+import com.craftflowtechnologies.meetingmind.feature.world.ui.CapsuleWorld
+import com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -217,7 +219,8 @@ internal fun MemoryUnsealCeremonySheet(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(MM.space.m)
         ) {
-            ZuriSlot(
+            // The capsule itself, opening; the companion is in it, so Zuri isn't drawn twice.
+            if (worldAvailable()) CapsuleWorld(memoryNote.id) else ZuriSlot(
                 page = CompanionPage.HOME,
                 state = CompanionState.NOSTALGIC,
                 size = 96.dp
