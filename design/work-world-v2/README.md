@@ -18,6 +18,12 @@ Open `index.html`, or publish the folder as an artifact. Prototype only: no Andr
 
 Three sample people use the same design: a developer, an accountant, a bakery owner.
 
+## The street shows what changed
+
+On Projects, each house carries its own news: lanterns for new things, green pennants for things
+settled, a two-way signpost while notes disagree, a red pin for late. Opening the project puts the
+lanterns out. Filing a note takes you to the street so you see it land.
+
 ## Page parts
 
 Zuri never writes the screen. It picks parts from a library and fills their data, and the app draws

@@ -6,14 +6,17 @@ const when=s=>{if(!s)return 'No date';const d=diff(s);return d===0?'Today':d===1
 const DIALS={watch:['Watch','Every change to the page waits for your tap.'],propose:['Propose','Zuri prepares changes. You approve them.'],safe:['Safe things','New things go on the page at once, with Undo.']};
 const fill=t=>t.replace(/\{([+-]\d+)\}/g,(m,n)=>new Date(Date.now()+ +n*DAY).toLocaleDateString('en-GB',{day:'numeric',month:'long'}));
 /* Only what a person did is stored. The page itself is rebuilt from the notes every time. */
-const DB={key:'work-town-v2b',d:null,cur:null,
+const DB={key:'work-town-v2c',d:null,cur:null,
   load(){try{this.d=JSON.parse(localStorage.getItem(this.key));}catch(e){}if(!this.d?.by)this.d={who:'dev',by:{},size:17,chosen:false};this.use(this.d.who);},
   fresh(who){const w=WHO[who];return {projects:w.projects.map(p=>({...p,due:plus(p.due)})),people:w.people,meetings:w.meetings.map(m=>({...m,talk:fill(m.talk)})),notes:w.sources.map(n=>({...n,text:fill(n.text)})),
     over:{},added:[],hidden:{},picks:{},prefs:{},agenda:{},feed:[],pasteUsed:12,wrapped:false,streak:6,seq:100,read:{}};},
-  use(who){this.d.who=who;this.cur=this.d.by[who]??=this.fresh(who);rebuild();this.save();},
+  use(who){this.d.who=who;this.cur=this.d.by[who]??=this.fresh(who);rebuild();if(!this.cur.seeded)seedNews();this.save();},
   save(){try{const by={};for(const k in this.d.by){const{items,org,...keep}=this.d.by[k];by[k]=keep;}localStorage.setItem(this.key,JSON.stringify({...this.d,by}));}catch(e){this.full=true;}},
   reset(){this.d.by={};this.use(this.d.who);}};
 const W=()=>DB.cur;
+/* the newest note of the first project counts as not looked at yet, so the street has something to show */
+function seedNews(){const d=DB.cur;d.seeded=true;const p=d.projects[0],n=d.notes.filter(x=>x.project===p.id).sort((a,b)=>a.ago-b.ago)[0];
+  const got=d.items.filter(i=>i.project===p.id&&i.ref?.s===n.id);if(got.length)(d.changed??={})[p.id]={note:n.id,title:n.title,seen:false,added:got.length,settled:0,lines:got.slice(0,4).map(i=>i.title)};}
 function rebuild(){const d=DB.cur;d.org={};const items=[];
   for(const p of d.projects){const o=d.org[p.id]=organise(d.notes.filter(n=>n.project===p.id).map(n=>n.frozen!=null?{...n,text:n.frozen}:n),d.people);
     for(const it of o.items){if(d.hidden[it.id])continue;items.push({project:p.id,pr:0,due:null,owner:'me',to:null,doneAt:it.done?plus(-3):null,src:'From '+o.read.find(r=>r.src.id===it.ref.s).src.title+', “'+it.ref.at+'”',...it,...d.over[it.id]});}
@@ -31,12 +34,16 @@ const stats=id=>{const t=tasks(i=>i.project===id),done=t.filter(i=>i.done).lengt
 const HEALTH={good:['#3f9a52','On track'],watch:['#e8a33a','Watch'],risk:['#d9453b','At risk']};
 const nextMeet=()=>W().meetings.find(m=>m.state==='next')||W().meetings.find(m=>m.state==='later');
 /* ---------- changes, always undoable ---------- */
+/** What a project has to show from the street: unseen news, plus anything its notes still disagree on. */
+const newsOf=pid=>{const c=W().changed?.[pid],fresh=c&&!c.seen;return {added:fresh?c.added||0:0,settled:fresh?c.settled||0:0,fresh:!!fresh,
+  clash:W().org[pid].facts.filter(f=>f.values.length>1&&W().picks[pid+f.key]==null).length};};
+const newsLine=n=>[n.added&&`${n.added} new`,n.settled&&`${n.settled} settled`,n.clash&&`${n.clash} to decide`].filter(Boolean).join(' · ')||(n.fresh?'A note changed it':'');
 const nid=()=>'x'+(++W().seq);
 function apply(changes,text,project){const d=W(),ops=[];
   for(const c of changes){if(c.add){const it={id:nid(),project,due:null,owner:'me',to:null,done:false,pr:0,src:'Added by you',doneAt:null,...c.add};d.added.push(it);ops.push({add:it.id});}
     else if(c.set){ops.push({set:c.set,prev:d.over[c.set]||null});d.over[c.set]={...d.over[c.set],...c.to};}}
   const f={id:nid(),project,text,at:'Just now',ops,undone:false};if(text)d.feed.unshift(f);rebuild();DB.save();return f;}
-function undo(id){const d=W(),f=d.feed.find(x=>x.id===id);if(!f||f.undone)return;for(const o of[...f.ops].reverse()){if(o.add)d.added=d.added.filter(i=>i.id!==o.add);else if(o.hide)for(const k of o.hide)d.hidden[k]=1;else if(o.set){if(o.prev)d.over[o.set]=o.prev;else delete d.over[o.set];}}f.undone=true;rebuild();DB.save();}
+function undo(id){const d=W(),f=d.feed.find(x=>x.id===id);if(!f||f.undone)return;for(const o of[...f.ops].reverse()){if(o.add)d.added=d.added.filter(i=>i.id!==o.add);else if(o.hide)for(const k of o.hide)d.hidden[k]=1;else if(o.set){if(o.prev)d.over[o.set]=o.prev;else delete d.over[o.set];}}f.undone=true;delete d.changed?.[f.project];rebuild();DB.save();}
 /* ---------- reading plain words: quick add and paste ---------- */
 function parseWhen(s){const t=s.toLowerCase();let due=null,hit=null,m;
   if(m=t.match(/\b(today|tonight)\b/)){due=TODAY;hit=m[0];}else if(m=t.match(/\btomorrow\b/)){due=plus(1);hit=m[0];}else if(m=t.match(/\bnext week\b/)){due=plus(7);hit=m[0];}

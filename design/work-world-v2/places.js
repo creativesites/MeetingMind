@@ -56,7 +56,7 @@ today:{name:'Today',line:'what matters now',hello:'Morning. Here’s what needs 
     person(null,-1.85,.2,{ry:.6,dress:'#2f6f9f',band:'#f4ead8',hat:'#d9b46a'});butterfly(-1.6,1.6,-1.4,1,'#ffb13c');butterfly(2,1.2,1.6,2,'#8fb4ff');},
   taps(){return [[[0,.9,-.7],52,()=>openBrief()],[[2.05,1.15,-.9],46,()=>UI.go('plan')],[[0,2.05,-2.65],40,()=>travel('meetings')],[[-1.85,1,.2],34,()=>openCommand()]];}},
 
-projects:{name:'Projects',line:'houses going up',hello:'Taller means more done. Flags show health.',start:[0,2],ground:{h:G.h,c:earth('#7cae49','#b9c664',paved(0,-.5,2.6,2.3,'#cdae80'))},grass:['#669a3a','#d0d56c'],hills:HILLS,
+projects:{name:'Projects',line:'houses going up',hello:'Lanterns are news. A signpost means your notes disagree.',start:[0,2],ground:{h:G.h,c:earth('#7cae49','#b9c664',paved(0,-.5,2.6,2.3,'#cdae80'))},grass:['#669a3a','#d0d56c'],hills:HILLS,
   avoid:(x,z)=>SLOTS.some(([a,b])=>hyp(x-a,z-b)<1),
   build(){path([[.3,5.4],[0,3],[0,.6],[0,-2.4]]);around(false);border(-2.8,2.8,.9,1,30,['daisy','tulip','blue']);border(2.8,2.8,.9,1,30,['gold','lavender','daisy']);
     for(const[x,z,y]of SLOTS){D(BOX,M(null,x,y+.05,z,0,0,0,.82,.06,.68),'#a89c8e',{rim:.1});}
@@ -72,7 +72,18 @@ projects:{name:'Projects',line:'houses going up',hello:'Taller means more done. 
       D(BEAK,M(null,x,top,z,0,PI/4,0,.72,.42,.56),'#8b4a3a',o);rod(null,[x,top+.3,z],[x,top+.95,z],.018,'#70492c');
       D(BOX,M(null,x+.2,top+.82,z,0,REDUCED?0:sin(T*3+i)*.25,0,.2,.12,.008),HEALTH[s.health][0],{em:.35});
       if(s.over.length)marker(x-.45,top+.45,z);if(p.locked)tag(x,top+1.15,z,.6,'LOCKED');
-      tag(x,base+.16,z+.82,.9,p.short,{size:120,h:.26});});
+      tag(x,base+.16,z+.82,.9,p.short,{size:120,h:.26});
+      const n=newsOf(p.id);
+      // lanterns on a line for what is new, green pennants for what got settled
+      const lit=min(n.added,5),flags=min(n.settled,5),lz=z+.62;
+      if(lit){rod(null,[x-.66,base+.86,lz],[x+.66,base+.86,lz],.012,'#70492c');for(const e of[-.66,.66])rod(null,[x+e,base,lz],[x+e,base+.9,lz],.018,'#70492c');
+        for(let k=0;k<lit;k++){const lx=x-(lit-1)*.13+k*.26,ly=base+.71+(REDUCED?0:sin(T*2+k+i)*.02);
+          D(BOX,M(null,lx,ly,lz,0,0,0,.105,.14,.105),'#ffd15c',{em:1});D(BOX,M(null,lx,ly+.15,lz,0,0,0,.13,.022,.13),'#7a4a20');}}
+      for(let k=0;k<flags;k++)D(BEAK,M(null,x-(flags-1)*.12+k*.24,base+.42,z+.66,PI,0,0,.12,.22,.03),'#3f9a52',{em:.6});
+      // a two-way signpost while the notes give different answers
+      if(n.clash){const sx=x+(x<0?-.86:.86);rod(null,[sx,base,z+.6],[sx,base+1.4,z+.6],.045,'#70492c');for(const s of[-1,1]){const sy=base+1.3-(s>0?0:.3);
+        D(BOX,M(null,sx+s*.16,sy,z+.6,0,0,0,.19,.1,.03),'#f2a51f',{em:.7});D(BEAK,M(null,sx+s*.44,sy,z+.6,0,0,-s*PI/2,.14,.17,.03),'#f2a51f',{em:.7});}}
+      if(n.fresh)tag(x,top+1.3,z,.95,n.added?n.added+' NEW':'CHANGED',{size:130,h:.36,bg:'#ffd15c'});});
     person(null,-2.75,1.3,{ry:.8,dress:'#f2a33a',hat:'#ffd12e',y:0,wave:S.wave>T});},
   taps(){return W().projects.slice(0,4).map((p,i)=>{const[x,z,y]=SLOTS[i];return [[x,y+.8,z],50,()=>openProject(p.id)];});}},
 

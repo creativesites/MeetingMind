@@ -84,7 +84,7 @@ function reshape(pid,text){const t=text.toLowerCase(),P=prefsOf(pid),keys=Object
 DO.shape=()=>{const a=UI.top.args;if(!(a.want||'').trim())return UI.toast('Say what you want to see');if(!reshape(a.id,a.want))return UI.toast('Try “money first”, “only the plan” or “hide code”');a.want='';UI.paint();UI.top.node.querySelector('.body').scrollTop=0;};
 DO.reshow=()=>{W().prefs[UI.top.args.id]=null;delete W().prefs[UI.top.args.id];DB.save();UI.paint();};
 
-SCREENS.project={theme:'paper',view(a){const p=proj(a.id),o=W().org[p.id],s=stats(p.id),notes=W().notes.filter(n=>n.project===p.id).sort((x,y)=>x.ago-y.ago),P=prefsOf(p.id),tabs={page:'Page',notes:'Notes · '+notes.length,tasks:'Tasks · '+s.open,zuri:'Zuri'};a.tab??='page';let body='';
+SCREENS.project={theme:'paper',view(a){const c=W().changed?.[a.id];if(c&&!c.seen){c.seen=true;DB.save();}const p=proj(a.id),o=W().org[p.id],s=stats(p.id),notes=W().notes.filter(n=>n.project===p.id).sort((x,y)=>x.ago-y.ago),P=prefsOf(p.id),tabs={page:'Page',notes:'Notes · '+notes.length,tasks:'Tasks · '+s.open,zuri:'Zuri'};a.tab??='page';let body='';
   if(a.tab==='page'){const parts=compose(p.id).filter(x=>!P.hidden.includes(x.part)).map(x=>drawPart(x,a)).join('');
     body=`<div class="status"><span class="pill" style="background:${HEALTH[s.health][0]}">${HEALTH[s.health][1]}</span><span class="soft">${s.done}/${s.total} done · due ${when(p.due)}</span></div><p class="soft made">Built from ${notes.length} note${notes.length===1?'':'s'}, ${o.words.toLocaleString()} words. Tap any ↗ to read the passage.</p>${parts||'<div class="card2"><p>Add a note and this page builds itself from it.</p></div>'}
     <div class="row2 between">${B('arrange',a.arrange?'Done arranging':'Arrange',{k:'link'})}${P.hidden.length?B('reshow',`Show everything (${P.hidden.length} hidden)`,{k:'link'}):''}</div>
@@ -127,11 +127,11 @@ const snapshot=pid=>{const o=W().org[pid];return {items:o.items.map(i=>i.id),fac
 /** The note is kept first, whole. Then you see what it would change on the page. */
 function keepNote(a){const d=W(),pid=a.pid||guessProject(a.text)||d.projects[0].id;
   const n={id:'n'+(++d.seq),project:pid,title:a.name||titleOf(a.text),from:a.kind==='speak'||a.spoken?'You, spoken':a.kind==='write'?'You, typed':AI_FROM(a.text),ago:0,text:a.text.trim()};if(proj(pid).locked)n.frozen='';
-  delete d.changed?.[pid];const before=snapshot(pid);d.notes.unshift(n);rebuild();DB.save();return {n,before};}
+  const prev=d.changed?.[pid];delete d.changed?.[pid];const before=snapshot(pid);d.notes.unshift(n);rebuild();DB.save();return {n,before,prev};}
 const AI_FROM=t=>/ChatGPT said/i.test(t)?'ChatGPT':/Claude said/i.test(t)?'Claude':/Gemini said/i.test(t)?'Gemini':/DeepSeek said/i.test(t)?'DeepSeek':'Pasted';
-const openChanges=(n,before)=>({note:n.id,before,off:[]});
+const openChanges=(n,before,prev)=>({note:n.id,before,prev,off:[]});
 DO.asave=()=>{const a=UI.top.args;if(!(a.text||'').trim())return UI.toast('Add something first');if(live){DICT.stop();live=null;}
-  const {n,before}=keepNote(a);if(a.kind==='paste')W().pasteUsed=Math.min(50,W().pasteUsed+1);if(DB.full)UI.toast('Too big to remember after a reload, in this preview');UI.replace('changes',openChanges(n,before));};
+  const {n,before,prev}=keepNote(a);if(a.kind==='paste')W().pasteUsed=Math.min(50,W().pasteUsed+1);if(DB.full)UI.toast('Too big to remember after a reload, in this preview');UI.replace('changes',openChanges(n,before,prev));};
 const changesOf=a=>{const n=note(a.note),o=W().org[n.project],b=a.before,had=new Set(b.items),facts=new Map(b.facts),was=new Set(b.open),parts=new Map(b.parts);
   const items=o.items.filter(i=>!had.has(i.id)),now=W().items.filter(i=>i.project===n.project),after=compose(n.project).filter(x=>x.part!=='changed');
   return {n,p:proj(n.project),items,done:now.filter(i=>was.has(i.id)&&i.done),
@@ -163,11 +163,13 @@ function finishChanges(a,closed){if(a.done)return;a.done=true;const c=changesOf(
   for(const i of c.done)if(!skip&&!a.off.includes(i.id))lines.push((i.type==='question'?'Answered: ':'Done: ')+i.title);
   for(const fct of c.clash)lines.push(`${fct.label} now has ${fct.values.length} answers`);
   for(const fct of c.newFacts)lines.push(`${fct.label}: ${fct.values[0].value}`);
-  if(!skip&&lines.length){(W().changed??={})[c.p.id]={note:c.n.id,title:c.n.title,lines:lines.slice(0,6)};if(added.length)ops.push({hide:added.map(i=>i.id)});
+  if(!skip&&lines.length){const was=a.prev&&!a.prev.seen?a.prev:{},settled=c.done.filter(i=>!a.off.includes(i.id)).length;
+    (W().changed??={})[c.p.id]={note:c.n.id,title:c.n.title,seen:false,added:added.length+(was.added||0),settled:settled+(was.settled||0),lines:[...lines,...was.lines||[]].slice(0,6)};if(added.length)ops.push({hide:added.map(i=>i.id)});
     W().feed.unshift({id:'f'+(++W().seq),project:c.p.id,text:`Updated the page from “${c.n.title}”`,at:'Just now',ops,undone:false});}
+  else if(a.prev)(W().changed??={})[c.p.id]=a.prev;
   rebuild();DB.save();repaintTown();}
-DO.cdone=()=>{const a=UI.top.args,pid=note(a.note).project;finishChanges(a);pendingFly=Array.from({length:4},()=>W().projects.findIndex(p=>p.id===pid));chime();UI.replace('project',{id:pid,tab:'page'});};
-DO.wrap=()=>{const m=lastDone();if(!m||W().wrapped)return UI.toast('No meeting waiting');W().wrapped=true;const {n,before}=keepNote({pid:m.project,text:m.talk,kind:'write',name:m.title+': transcript'});n.from='Meeting';DB.save();UI.go('changes',openChanges(n,before));};
+DO.cdone=()=>{const a=UI.top.args,p=proj(note(a.note).project);finishChanges(a);chime();UI.closeAll(()=>{travel('projects');UI.toast('Look for '+p.short+'. Tap the house to read what changed.');});};
+DO.wrap=()=>{const m=lastDone();if(!m||W().wrapped)return UI.toast('No meeting waiting');W().wrapped=true;const {n,before,prev}=keepNote({pid:m.project,text:m.talk,kind:'write',name:m.title+': transcript'});n.from='Meeting';DB.save();UI.go('changes',openChanges(n,before,prev));};
 
 /* ---------- reading a long note ---------- */
 function md(text){const L=text.split('\n');let h='',i=0;const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`(.+?)`/g,'<code>$1</code>');
