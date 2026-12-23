@@ -19,6 +19,7 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 - **Built on Personal's engine**, so this branch includes `claude/admiring-heisenberg-daf60a`; it ships with Personal's world or after it.
 - **Valley:** "Walk your Faith world" on Faith home opens `faith/world` (behind the Faith lock): eight places and a map, each opening an existing screen. **Pray With Me:** setup and session happen in a clearing, with the same view model, choices and controls; hold to begin; lanterns, the devotional, ACTS stones and the light answer to touch. Talk it through, and phones that can't draw the world, keep the plain screens.
 - **Code:** `feature/world/scene/faith/`, `feature/world/ui/FaithWorlds.kt`, `feature/prayer/PrayWorld.kt`. Tests: `FaithWorldTest`. Preview: `tools/worldpreview/run.sh out faith`.
+- **Full suite (2026-12-23):** 6,066 tests, 13 failures. One was this work (hardcoded colours), fixed. Ten also fail on `origin/main`; `ImportViewModelTest` video-with-no-audio and `AssistantVoiceRecoveryTest` failed only in the full run and passed alone. `assembleDebug` builds.
 - **Not yet run on a phone or emulator.** On the S20+: it draws, frame rate and battery, one live prayer in the clearing (light follows both voices, lantern taps), the keyboard in the session, TalkBack on Hold to begin.
 - **Not in the app:** the prototype's sounds and the take-turns "sample prayer" button.
 
