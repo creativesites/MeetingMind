@@ -12,6 +12,8 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 - **Not yet checked against live Gemini** (no key in the build container): the clip offsets, a video over 30 minutes, and whether the watching screen fills as it streams. Test these on a device first. If Google refuses the clip, the video is read whole.
 - **Cost:** the proxy counts one AI action per slice, so an hour-long video is 4 or 5 actions of Free's 30. Founder to decide whether a video should count as one.
 
+**Added 2026-12-23 (founder ask, same branch):** the shared YouTube card shows a floating preview whenever a video link is on the clipboard, on every home including Learning and Personal (the old banner is gone); a watched video offers "Open my notes". The video note has a walkable world (`VideoWorldScreen`): a bud per moment, what was said there, "Test me". The preview asks YouTube for title and thumbnail as soon as a link is seen, without a tap: check `docs/DATA_SAFETY.md`. Android's clipboard behaviour needs a device check.
+
 ## Fixes after v64 (2026-12-10, for v65)
 - **Weekly letter showed raw JSON:** `GeminiLanguageModel.generate` always asks for JSON, so plain requests came back wrapped. `AiMarkdown.plainReply` unwraps them for Zuri's weekly letter, Ask your journal and Zuri's read; a letter already kept as JSON is cleaned when shown. Test: `AiMarkdownTest`.
 - **Sky themes picked dates:** day and month names (and short forms) are stop words in `ReflectionThemes`. Test: `ReflectionThemesTest`.

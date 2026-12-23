@@ -1,6 +1,8 @@
 package com.craftflowtechnologies.meetingmind.feature.youtube
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -144,6 +146,47 @@ class YouTubeFlowUiTest {
         compose.onNodeWithTag("video_review_card").performClick()
         compose.onNodeWithText("Saying it back fixes it in memory.").assertExists()
         shot("note_use")
+    }
+
+    @Test fun `the world opens a moment, hides it when testing, and walks on`() {
+        val state = note.copy(
+            moments = listOf(
+                YouTubeMoment("Recall", "Say it back.", 48_000),
+                YouTubeMoment("Sleep", "Memory settles overnight.", 90_000)
+            ),
+            spoken = listOf(48_000L to "Recall beats rereading every time.")
+        )
+        var live by androidx.compose.runtime.mutableStateOf(state)
+        show { VideoWorldScreen(live, {}, {}, { live = live.copy(found = live.found + it) }, { _, _ -> }) }
+        shot("world")
+        compose.onNodeWithTag("world_station_1").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Say it back.").assertExists()
+        compose.onNodeWithText("0:48  Recall beats rereading every time.").assertExists()
+        compose.onNodeWithText("1 of 2 found").assertExists()
+        shot("world_open")
+        compose.onNodeWithTag("world_test_me").performClick()
+        compose.onNodeWithTag("world_next").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Memory settles overnight.").assertDoesNotExist()
+        compose.onNodeWithTag("world_show").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("2 of 2 found").assertExists()
+        shot("world_done")
+    }
+
+    @Test fun `a copied video stands on the home card`() {
+        var opened = false
+        show {
+            com.craftflowtechnologies.meetingmind.core.ui.CopiedVideoCard(
+                com.craftflowtechnologies.meetingmind.core.ui.CopiedVideo("dQw4w9WgXcQ", YouTubePreview("dQw4w9WgXcQ", "How memory works", "Dr Ada"), null, {}, {}),
+                onClick = { opened = true }
+            )
+        }
+        compose.onNodeWithText("How memory works").assertExists()
+        shot("home_copied")
+        compose.onNodeWithTag("youtube_copied_go").performClick()
+        assertEquals(true, opened)
     }
 
     @Test fun `a shorter version keeps your lines word for word`() {

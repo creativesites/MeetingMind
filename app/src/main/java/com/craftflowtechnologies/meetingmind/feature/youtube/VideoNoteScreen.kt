@@ -100,7 +100,8 @@ fun VideoNoteScreen(
         onStyle = viewModel::choose,
         onAsk = viewModel::ask,
         onPlant = viewModel::plant,
-        onRemind = viewModel::remindToReview
+        onRemind = viewModel::remindToReview,
+        onFind = viewModel::find
     )
 }
 
@@ -113,9 +114,16 @@ internal fun VideoNoteContent(
     onStyle: (VideoNoteStyle) -> Unit,
     onAsk: (String) -> Unit,
     onPlant: (String, Rhythm) -> Unit,
-    onRemind: () -> Unit
+    onRemind: () -> Unit,
+    onFind: (Long) -> Unit = {}
 ) {
     val c = MM.colors
+    var walking by rememberSaveable { mutableStateOf(false) }
+    if (walking && state.moments.isNotEmpty()) {
+        androidx.activity.compose.BackHandler { walking = false }
+        VideoWorldScreen(state, { walking = false }, onPlay, onFind, onPlant)
+        return
+    }
     Column(Modifier.fillMaxSize().background(c.background).imePadding().testTag("video_note")) {
         SkyHeader(state, onBack, onEdit)
         when {
@@ -124,7 +132,7 @@ internal fun VideoNoteContent(
             else -> {
                 StyleRow(state.style, onStyle)
                 Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
-                    NoteBody(state, onPlay, onStyle, onPlant, onRemind)
+                    NoteBody(state, onPlay, onStyle, onPlant, onRemind, onWalk = { walking = true })
                     // A beam of light crosses the page as its wording changes.
                     Sweep(state.style to state.rewrites[state.style])
                 }
@@ -186,7 +194,8 @@ private fun NoteBody(
     onPlay: (Long) -> Unit,
     onStyle: (VideoNoteStyle) -> Unit,
     onPlant: (String, Rhythm) -> Unit,
-    onRemind: () -> Unit
+    onRemind: () -> Unit,
+    onWalk: () -> Unit
 ) {
     val c = MM.colors
     val rewrite = state.rewrites[state.style]
@@ -208,6 +217,9 @@ private fun NoteBody(
     ) {
         if (state.partial) item {
             Text("This video is very long: the note covers the first part of it.", style = MM.type.caption, color = c.warning)
+        }
+        if (state.style == VideoNoteStyle.FULL && state.moments.isNotEmpty()) item(key = "world") {
+            WorldPortal(state.moments.count { it.startMs in state.found }, state.moments.size, onWalk)
         }
         if (theirs.isNotEmpty()) {
             item { Text("YOUR LINES", style = MM.type.overline, color = c.inkMuted) }
@@ -296,7 +308,7 @@ private fun BlockLine(block: NoteBlock, theirs: Boolean, onPlay: (Long) -> Unit)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SeedPacket(title: String, planted: Boolean, onPlant: (String, Rhythm) -> Unit) {
+internal fun SeedPacket(title: String, planted: Boolean, onPlant: (String, Rhythm) -> Unit) {
     val c = MM.colors
     var rhythm by rememberSaveable(title) { mutableStateOf(Rhythm.THREE_A_WEEK) }
     val grown by animateFloatAsState(if (planted) 1f else 0f, tween(if (MM.motion.reduced) 0 else 1200), label = "grow")

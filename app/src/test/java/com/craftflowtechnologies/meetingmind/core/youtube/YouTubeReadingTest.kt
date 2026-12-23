@@ -126,6 +126,15 @@ class YouTubeReadingTest {
         assertEquals(emptyList<YouTubeMoment>(), YouTubeMoments.decode("not json"))
     }
 
+    @Test fun `the world knows what was said and where to walk next`() {
+        val moments = listOf(YouTubeMoment("A", "", 10_000), YouTubeMoment("B", "", 90_000))
+        assertEquals(listOf(12_000L), VideoWorld.saidAround(listOf(1_000L to "x", 12_000L to "y", 80_000L to "z"), 10_000).map { it.first })
+        assertEquals(1, VideoWorld.nextUnfound(moments, setOf(10_000L), 0))
+        assertNull(VideoWorld.nextUnfound(moments, setOf(10_000L, 90_000L), 0))
+        assertTrue(VideoWorld.allFound(moments, setOf(10_000L, 90_000L)))
+        assertFalse(VideoWorld.allFound(emptyList(), emptySet()))
+    }
+
     @Test fun `a preview needs a title`() {
         assertEquals("Talk", YouTubePreviews.parse("abc", """{"title":"Talk","author_name":"Ada"}""")?.title)
         assertNull(YouTubePreviews.parse("abc", "{}"))

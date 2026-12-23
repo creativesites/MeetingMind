@@ -173,6 +173,7 @@ private fun LazyListScope.everydaySections(state: LearningHomeUiState, cb: Learn
         item(key = "hero") { ContinueHero(lesson, cb) }
     }
     item(key = "shelf") { ShelfSection(state.courses, cb) }
+    item(key = "youtube") { com.craftflowtechnologies.meetingmind.core.ui.YouTubeNotesCard(onClick = cb.onVideo, modifier = Modifier.testTag("learn_youtube"), title = "Lecture from a YouTube video", benefit = "Paste a link: study notes you can walk through") }
     state.slipping?.let { slipping ->
         item(key = "slipping") { SlippingCard(slipping, cb.onBringBack) }
     }
