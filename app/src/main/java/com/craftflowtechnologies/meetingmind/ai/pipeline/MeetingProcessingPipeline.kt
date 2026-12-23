@@ -328,12 +328,8 @@ class MeetingProcessingPipeline(
                 if (!cloudReady) {
                     cloudDegradedReason = "YouTube video transcription requires Internet mode with Google's AI enabled in Settings."
                 } else {
-                    updateJob("Transcribing YouTube video & extracting key bytes with Google's AI...", 35, ProcessingStage.TRANSCRIBING)
-                    val initialType = runCatching {
-                        com.craftflowtechnologies.meetingmind.core.model.RecordingType.valueOf(existingMeeting.recordingType)
-                    }.getOrDefault(com.craftflowtechnologies.meetingmind.core.model.RecordingType.GENERAL)
-                    val ytEngine = com.craftflowtechnologies.meetingmind.ai.cloud.GeminiYouTubeEngine(geminiTransport)
-                    when (val ytRes = ytEngine.extractVideo(youtubeParsed.canonicalWatchUrl, initialType, existingMeeting.customContext)) {
+                    updateJob("Watching the video with Google's AI...", 35, ProcessingStage.TRANSCRIBING)
+                    when (val ytRes = readYouTube(meetingId, youtubeParsed.canonicalWatchUrl, existingMeeting.recordingType, existingMeeting.customContext)) {
                         is AiResult.Success -> {
                             youtubeExtraction = ytRes.value
                             cloudWords = ytRes.value.words
@@ -1067,7 +1063,16 @@ class MeetingProcessingPipeline(
                                 yt.META_IMPORTED_AT to (existingNote.metadata[yt.META_IMPORTED_AT] ?: existingMeeting.createdAt.toString())
                             ) + listOfNotNull(
                                 youtubeExtraction.channelOrSpeaker?.takeIf { it.isNotBlank() }?.let { yt.META_CHANNEL to it },
-                                youtubeExtraction.videoTitle.takeIf { it.isNotBlank() }?.let { yt.META_TITLE to it }
+                                youtubeExtraction.videoTitle.takeIf { it.isNotBlank() }?.let { yt.META_TITLE to it },
+                                youtubeExtraction.retentionBytes.takeIf { it.isNotEmpty() }?.let { bytes ->
+                                    yt.META_MOMENTS to com.craftflowtechnologies.meetingmind.core.youtube.YouTubeMoments.encode(
+                                        bytes.map { com.craftflowtechnologies.meetingmind.core.youtube.YouTubeMoment(it.title, it.detail, it.startMs) }
+                                    )
+                                },
+                                youtubeExtraction.thingsToTry.takeIf { it.isNotEmpty() }?.let {
+                                    yt.META_TRY to com.craftflowtechnologies.meetingmind.core.youtube.YouTubeMoments.encodeLines(it)
+                                },
+                                if (youtubeExtraction.partial) yt.META_PARTIAL to "true" else null
                             ).toMap()
                         } else emptyMap()
                         if (existingNote.workflow != recordingType || extraMeta.isNotEmpty()) {
@@ -1504,14 +1509,21 @@ class MeetingProcessingPipeline(
             recordingType == com.craftflowtechnologies.meetingmind.core.model.RecordingType.RESEARCH
 
         suspend fun runPolishPass(targetSegments: List<TranscriptSegment>): List<com.craftflowtechnologies.meetingmind.core.model.NoteBlock> {
-            if (notePolishMode != com.craftflowtechnologies.meetingmind.core.model.NotePolishMode.DEEP) return emptyList()
+            // A video note is always polished: it is the whole point of the import.
+            val video = com.craftflowtechnologies.meetingmind.core.youtube.YouTubeUrlParser.isYouTubeUrl(meeting.audioFilePath.orEmpty())
+            if (notePolishMode != com.craftflowtechnologies.meetingmind.core.model.NotePolishMode.DEEP && !video) return emptyList()
             val model = languageModelFactory.resolveWithFallback(processingProfile, ModelCapability.SYNTHESIS) ?: return emptyList()
             progress(if (model.isCloud) "Polishing note formatting with Google's AI..." else "Polishing note formatting...", 97)
             return try {
                 val existingUserBlocks = database.noteDao().getBlocks(noteId).map { it.toDomain() }
                     .filter { it.source == BlockSource.USER && it.content.text.isNotBlank() }
                 val marks = runCatching { com.craftflowtechnologies.meetingmind.core.work.Marks.forMeeting(database, meetingId) }.getOrDefault(emptyList())
-                val res = com.craftflowtechnologies.meetingmind.ai.notes.NotePolishEngine(model.languageModel, model.contextLengthTokens)
+                val res = com.craftflowtechnologies.meetingmind.ai.notes.NotePolishEngine(
+                    model.languageModel,
+                    // Long videos need the whole transcript in view, not the everyday budget.
+                    if (video && model.isCloud) 200_000 else model.contextLengthTokens,
+                    maxOutputTokens = if (video && model.isCloud) 8_192 else com.craftflowtechnologies.meetingmind.ai.notes.NotePolishEngine.MAX_OUTPUT_TOKENS
+                )
                     .polish(noteId, meetingId, recordingType, targetSegments, summary, userNotes = existingUserBlocks, marks = marks)
                 (res as? AiResult.Success)?.value.orEmpty()
             } catch (e: CancellationException) {
@@ -1666,6 +1678,21 @@ class MeetingProcessingPipeline(
                 noteRepo.applyGeneratedSections(noteId, generated.blocks, generated.refs, generated.keys, generated.endKeys)
             }
         }
+    }
+
+    /** The video's words and moments, shown on the watching screen as they arrive. */
+    private suspend fun readYouTube(
+        meetingId: String,
+        url: String,
+        recordingType: String,
+        customContext: String?
+    ): AiResult<com.craftflowtechnologies.meetingmind.ai.cloud.YouTubeExtractionResult> {
+        val type = runCatching { com.craftflowtechnologies.meetingmind.core.model.RecordingType.valueOf(recordingType) }
+            .getOrDefault(com.craftflowtechnologies.meetingmind.core.model.RecordingType.GENERAL)
+        val feed = com.craftflowtechnologies.meetingmind.core.youtube.YouTubeLiveFeed
+        feed.clear(meetingId)
+        return com.craftflowtechnologies.meetingmind.ai.cloud.GeminiYouTubeEngine(geminiTransport)
+            .extractVideo(url, type, customContext) { feed.publish(meetingId, it) }
     }
 
     private suspend fun resolveSpeakerMerges(

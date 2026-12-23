@@ -554,6 +554,12 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         com.craftflowtechnologies.meetingmind.feature.aitime.LocalAiTimeSheet provides aiTimeSheet,
         com.craftflowtechnologies.meetingmind.core.navigation.LocalAppMenu provides appMenu.controller,
         com.craftflowtechnologies.meetingmind.feature.importing.LocalYouTubeSheet provides youTubeSheet.controller,
+        com.craftflowtechnologies.meetingmind.feature.youtube.LocalStudyVideo provides { meetingId ->
+            recoveryScope.launch {
+                MeetMindDatabase.getInstance(context).meetingDao().getMeetingById(meetingId)?.noteId
+                    ?.let { navController.navigate(Routes.videoNoteRoute(it)) }
+            }
+        },
         com.craftflowtechnologies.meetingmind.feature.personal.LocalPersonalNav provides personalNav,
         com.craftflowtechnologies.meetingmind.feature.world.ui.LocalWorldEnabled provides true,
         com.craftflowtechnologies.meetingmind.feature.world.ui.LocalOpenWorldMap provides { navController.navigate(Routes.PERSONAL_WORLD) { launchSingleTop = true } },
@@ -1659,10 +1665,19 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             LaunchedEffect(path) {
                 if (com.craftflowtechnologies.meetingmind.core.youtube.YouTubeUrlParser.isYouTubeUrl(path)) {
                     vm.handleYouTubeUrl(path)
-                    // Loading the link resets the kind, so the sheet's choice is applied once it has loaded.
+                    // Loading the link resets the kind, so the choice is applied once it has loaded. A kind
+                    // chosen in the video flow means "go": the watching screen follows straight on.
                     if (presetType != null) {
-                        vm.importState.first { it.youtubeUrl != null || it.error != null }
+                        val loaded = vm.importState.first { it.youtubeUrl != null || it.error != null }
                         vm.selectRecordingType(presetType)
+                        val meetingId = loaded.meetingId
+                        val url = loaded.youtubeUrl
+                        if (meetingId != null && url != null) {
+                            vm.applyYouTubeChoice(presetType)
+                            navController.navigate(Routes.processingRoute(meetingId, url, loaded.durationMs)) {
+                                popUpTo(Routes.IMPORT_FILE) { inclusive = true }
+                            }
+                        }
                     }
                 } else {
                     vm.handleSelectedUri(android.net.Uri.fromFile(java.io.File(path)))
@@ -1895,6 +1910,17 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             )
         }
 
+        composable(Routes.VIDEO_NOTE, arguments = listOf(navArgument("noteId") { type = NavType.StringType })) { entry ->
+            val noteId = entry.arguments?.getString("noteId").orEmpty()
+            val vm: com.craftflowtechnologies.meetingmind.feature.youtube.VideoNoteViewModel = viewModel()
+            com.craftflowtechnologies.meetingmind.feature.youtube.VideoNoteScreen(
+                viewModel = vm,
+                noteId = noteId,
+                onBack = { navController.popBackStack() },
+                onEdit = { navController.navigate(Routes.noteRoute(noteId)) }
+            )
+        }
+
         // PROCESSING
         composable(
             route = Routes.PROCESSING,
@@ -1924,7 +1950,12 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                     recoveryScope.launch {
                         val db = MeetMindDatabase.getInstance(context)
                         val wrapUp = com.craftflowtechnologies.meetingmind.core.work.WorkRepository(db).wantsWrapUp(finishedMeetingId)
-                        val targetRoute = if (wrapUp) {
+                        val videoNote = db.meetingDao().getMeetingById(finishedMeetingId)
+                            ?.takeIf { com.craftflowtechnologies.meetingmind.core.youtube.YouTubeUrlParser.isYouTubeUrl(it.audioFilePath) }
+                            ?.noteId
+                        val targetRoute = if (videoNote != null) {
+                            Routes.videoNoteRoute(videoNote)
+                        } else if (wrapUp) {
                             Routes.wrapUpRoute(finishedMeetingId)
                         } else {
                             val meeting = db.meetingDao().getMeetingById(finishedMeetingId)

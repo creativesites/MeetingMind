@@ -43,6 +43,11 @@ Updated: 2026-12-23. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 - Reader: one chapter at a time, contents, transcript search, highlights and notes (kept on the phone only, not backed up or synced by us).
 - Learning, StudyKit and UI guard tests pass (636) and the debug APK builds. **Not tried on a phone:** 3D speed, battery, back button, the "Island view" button's place on the list.
 - The Learning home's phone AI guide card shows in list view only.
+## Video notes redesign (approved 2026-12-22, branch `claude/quirky-euler-9cf9kq`)
+- **Founder approved the mockup** (artifact `DvhK7Q3xEf5PUk1Mba8GZd`). New screens in `feature/youtube/`: link and lens (replace the bottom sheet), watching, moments deck, video note (styles, Ask, seeds, review card), failure.
+- **Engine:** read in 15-minute slices (`video_metadata` offsets) and streamed; a long video is no longer cut at one reply's length. Video notes are always polished.
+- **Not yet checked against live Gemini** (no key in the build container): the clip offsets, a video over 30 minutes, and whether the watching screen fills as it streams. Test these on a device first. If Google refuses the clip, the video is read whole.
+- **Cost:** the proxy counts one AI action per slice, so an hour-long video is 4 or 5 actions of Free's 30. Founder to decide whether a video should count as one.
 
 ## Fixes after v64 (2026-12-10, for v65)
 - **Weekly letter showed raw JSON:** `GeminiLanguageModel.generate` always asks for JSON, so plain requests came back wrapped. `AiMarkdown.plainReply` unwraps them for Zuri's weekly letter, Ask your journal and Zuri's read; a letter already kept as JSON is cleaned when shown. Test: `AiMarkdownTest`.

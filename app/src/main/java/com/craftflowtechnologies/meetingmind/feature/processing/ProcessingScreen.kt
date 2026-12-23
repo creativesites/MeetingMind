@@ -350,6 +350,18 @@ class ProcessingViewModel(application: Application) : AndroidViewModel(applicati
 
     /** Stops the background work — WorkManager propagates this as coroutine cancellation inside
      * the worker, which the pipeline's NonCancellable cleanup honours. */
+    /** Writes the kept moments into the video's note and lets the live view go. */
+    suspend fun keepVideoMoments(meetingId: String, kept: List<com.craftflowtechnologies.meetingmind.core.youtube.YouTubeMoment>) {
+        val app = getApplication<android.app.Application>()
+        val db = com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase.getInstance(app)
+        db.meetingDao().getMeetingById(meetingId)?.noteId?.let { noteId ->
+            com.craftflowtechnologies.meetingmind.feature.youtube.keepMoments(
+                com.craftflowtechnologies.meetingmind.core.repository.NoteRepository(app, db), noteId, kept
+            )
+        }
+        com.craftflowtechnologies.meetingmind.core.youtube.YouTubeLiveFeed.clear(meetingId)
+    }
+
     fun cancelPipeline() {
         lastMeetingId?.let { com.craftflowtechnologies.meetingmind.ai.pipeline.ProcessingScheduler.cancel(getApplication(), it) }
         workId?.let { workManager.cancelWorkById(it) }
@@ -422,6 +434,13 @@ fun ProcessingScreen(
     var phase by remember(meetingId) { mutableStateOf(ProcessingScreenPhase.Checking) }
     var preflight by remember(meetingId) { mutableStateOf<com.craftflowtechnologies.meetingmind.core.usage.PreflightFacts?>(null) }
     val scope = rememberCoroutineScope()
+    // A video gets its own watching screen, and its moments to choose from before the note opens.
+    val video = remember(audioPath) { com.craftflowtechnologies.meetingmind.core.youtube.YouTubeUrlParser.parse(audioPath) }
+    var deck by remember(meetingId) { mutableStateOf<List<com.craftflowtechnologies.meetingmind.core.youtube.YouTubeMoment>?>(null) }
+    fun finish(id: String) {
+        val found = com.craftflowtechnologies.meetingmind.core.youtube.YouTubeLiveFeed.all.value[id]?.moments.orEmpty()
+        if (video != null && found.isNotEmpty()) deck = found else onProcessingComplete(id)
+    }
     var selectedSpeakerCount by remember { mutableStateOf<Int?>(null) } // null = Auto/"Not sure"
     var recordingType by remember { mutableStateOf(com.craftflowtechnologies.meetingmind.core.model.RecordingType.GENERAL) }
 
@@ -433,7 +452,7 @@ fun ProcessingScreen(
             selectedSpeakerCount = context.speakerCountPreference
             phase = ProcessingScreenPhase.Running
             viewModel.startPipeline(meetingId, audioPath, durationMs, context.speakerCountPreference) { finishedId ->
-                onProcessingComplete(finishedId)
+                finish(finishedId)
             }
         } else {
             selectedSpeakerCount = context.recordingType.suggestedSpeakerCount()
@@ -449,7 +468,7 @@ fun ProcessingScreen(
         }
         // 1. Work already queued or running (including after the app was closed): follow it.
         val alreadyRunning = viewModel.attachIfAlreadyRunning(meetingId) { finishedId ->
-            onProcessingComplete(finishedId)
+            finish(finishedId)
         }
         if (alreadyRunning) {
             phase = ProcessingScreenPhase.Running
@@ -464,7 +483,7 @@ fun ProcessingScreen(
             ProcessingViewModel.Existing.INTERRUPTED -> {
                 // Stopped by the system with no work left behind: carry on where it stopped.
                 phase = ProcessingScreenPhase.Running
-                viewModel.startPipeline(meetingId, audioPath, durationMs, null) { finishedId -> onProcessingComplete(finishedId) }
+                viewModel.startPipeline(meetingId, audioPath, durationMs, null) { finishedId -> finish(finishedId) }
                 return@LaunchedEffect
             }
             ProcessingViewModel.Existing.NOT_STARTED -> Unit
@@ -523,7 +542,7 @@ fun ProcessingScreen(
                     viewModel.persistSpeakerCountPreference(meetingId, selectedSpeakerCount)
                     phase = ProcessingScreenPhase.Running
                     viewModel.startPipeline(meetingId, audioPath, durationMs, selectedSpeakerCount) { finishedId ->
-                        onProcessingComplete(finishedId)
+                        finish(finishedId)
                     }
                 },
                 onCancel = onNavigateBack
@@ -531,6 +550,30 @@ fun ProcessingScreen(
             return
         }
         ProcessingScreenPhase.Running -> Unit
+    }
+
+    if (video != null) {
+        com.craftflowtechnologies.meetingmind.feature.youtube.YouTubeProcessing(
+            meetingId = meetingId,
+            video = video,
+            title = state.recordingTitle,
+            progressPercent = state.progressPercent,
+            stepTitle = state.stepTitle,
+            error = state.error ?: state.modelRequiredMessage.takeIf { state.modelRequired },
+            needsSetup = state.modelRequired,
+            moments = deck,
+            onMinimise = onNavigateBack,
+            onStop = { viewModel.cancelPipeline(); onNavigateBack() },
+            onRetry = { viewModel.retry(audioPath, durationMs, 1) { finishedId -> finish(finishedId) } },
+            onSetUp = onNavigateToModels,
+            onKept = { kept ->
+                scope.launch {
+                    viewModel.keepVideoMoments(meetingId, kept)
+                    onProcessingComplete(meetingId)
+                }
+            }
+        )
+        return
     }
 
     val profile by viewModel.processingProfile.collectAsState()
@@ -547,7 +590,7 @@ fun ProcessingScreen(
         audioDurationMs = durationMs,
         onMinimise = onNavigateBack,
         onStop = { viewModel.cancelPipeline(); onNavigateBack() },
-        onRetry = { viewModel.retry(audioPath, durationMs, selectedSpeakerCount) { finishedId -> onProcessingComplete(finishedId) } },
+        onRetry = { viewModel.retry(audioPath, durationMs, selectedSpeakerCount) { finishedId -> finish(finishedId) } },
         onViewRecording = { onProcessingComplete(meetingId) },
         onGetModel = onNavigateToModels
     )

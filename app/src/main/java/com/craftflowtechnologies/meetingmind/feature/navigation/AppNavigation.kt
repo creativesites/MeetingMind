@@ -15,6 +15,9 @@ object Routes {
     const val DATA_BACKUP = "data_backup"
     const val NOTE = "note/{noteId}?media={media}&view={view}"
     const val IMPORT = "import"
+    /** A video's note, read in different ways and asked about. */
+    const val VIDEO_NOTE = "video_note/{noteId}"
+    fun videoNoteRoute(noteId: String) = "video_note/$noteId"
     const val PROCESSING = "processing/{meetingId}/{audioPath}/{durationMs}"
     const val MEETING_DETAIL = "meeting_detail/{meetingId}?startAtMs={startAtMs}"
     const val SEARCH = "search"
