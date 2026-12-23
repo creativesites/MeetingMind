@@ -1,5 +1,8 @@
 package com.craftflowtechnologies.meetingmind.feature.personal.journal
 
+import com.craftflowtechnologies.meetingmind.feature.world.ui.PageWorld
+import com.craftflowtechnologies.meetingmind.feature.world.ui.ParagraphWorld
+import com.craftflowtechnologies.meetingmind.feature.world.ui.rememberParagraphScenes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -155,6 +158,8 @@ fun JournalPageScreen(
             JournalIconAction(Icons.Outlined.EditNote, "Edit in notes", c, "journal_page_edit", onEditInNotes)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            // What the page speaks of, standing up off it. The page below holds all of it, as ever.
+            PageWorld(entry)
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.paper).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Text(entry.title.ifBlank { entry.date.format(DayLong) }, color = c.paperInk, fontFamily = FrauncesFamily, fontWeight = FontWeight.Medium, fontSize = 26.sp, lineHeight = 32.sp, modifier = Modifier.weight(1f).testTag("journal_page_title"))
@@ -165,6 +170,7 @@ fun JournalPageScreen(
                 if (entry.fromVoice && transcript.isNotEmpty()) Tabs(exact, c) { exact = it }
                 if (entry.writing) Text("Zuri is writing this page…", color = c.accent, fontFamily = InterFamily, fontSize = 15.sp)
                 val paras = if (exact) listOf(transcript.joinToString(" ")) else entry.paragraphs
+                val scenes = rememberParagraphScenes(if (exact) emptyList() else paras)
                 paras.forEachIndexed { i, p ->
                     // Keepsakes are taped in after the first paragraph, as you would in a paper journal.
                     if (i == 1 && !exact) PageKeepsakes(entry, c, voice, onPlayVoice, onOpenMedia)
@@ -173,6 +179,7 @@ fun JournalPageScreen(
                         fontSize = if (entry.hand && !exact) 22.sp else 17.sp, lineHeight = if (entry.hand && !exact) 26.sp else 27.sp,
                         fontStyle = if (exact) FontStyle.Italic else FontStyle.Normal
                     )
+                    scenes[i]?.let { ParagraphWorld(entry, i, it) }
                 }
                 if (paras.size < 2 && !exact) PageKeepsakes(entry, c, voice, onPlayVoice, onOpenMedia)
                 entry.bloom?.let { PressedBloom(it, Modifier.padding(top = 4.dp)) }

@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.personal.journal
 
+import com.craftflowtechnologies.meetingmind.feature.world.ui.WritingWorld
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -171,6 +172,7 @@ private fun Paper(
             }
     ) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 52.dp, end = 22.dp, top = 22.dp, bottom = 90.dp)) {
+            WritingWorld(draft.text, draft.mood)
             Text(JournalDates.weekday(date), color = JournalColors.Ink, fontFamily = FrauncesFamily, fontWeight = FontWeight.SemiBold, fontSize = 28.sp)
             Text(JournalDates.line(date, page), color = JournalColors.InkSoft, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, letterSpacing = 1.4.sp, modifier = Modifier.padding(top = 2.dp))
             Moods(draft.mood, animate) { onDraft(draft.copy(mood = if (draft.mood == it) null else it)) }

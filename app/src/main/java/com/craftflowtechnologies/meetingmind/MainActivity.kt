@@ -555,6 +555,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         com.craftflowtechnologies.meetingmind.core.navigation.LocalAppMenu provides appMenu.controller,
         com.craftflowtechnologies.meetingmind.feature.importing.LocalYouTubeSheet provides youTubeSheet.controller,
         com.craftflowtechnologies.meetingmind.feature.personal.LocalPersonalNav provides personalNav,
+        com.craftflowtechnologies.meetingmind.feature.world.ui.LocalWorldEnabled provides true,
+        com.craftflowtechnologies.meetingmind.feature.world.ui.LocalOpenWorldMap provides { navController.navigate(Routes.PERSONAL_WORLD) { launchSingleTop = true } },
         com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionOpenSettings provides { navController.navigate(com.craftflowtechnologies.meetingmind.feature.settings.companion.CompanionSettingsRoute) },
         com.craftflowtechnologies.meetingmind.core.ui.mm.LocalAiOpenSettings provides { navController.navigate(Routes.SETTINGS) }
     ) {
@@ -1428,7 +1430,20 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             val place = com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenPlace.fromRouteName(entry.arguments?.getString("place"))
                 ?: com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenPlace.RITUALS
             val pvm: com.craftflowtechnologies.meetingmind.feature.personal.SanctuaryViewModel = viewModel()
-            com.craftflowtechnologies.meetingmind.feature.personal.GardenPlaceScreen(
+            val sanctuary by pvm.uiState.collectAsState()
+            // A new day since last time: today's ticks start again, in the world as on the page.
+            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                pvm.refreshTodayIfNeeded()
+                onPauseOrDispose {}
+            }
+            com.craftflowtechnologies.meetingmind.feature.world.ui.SanctuaryWorld(
+                place = place,
+                ui = sanctuary,
+                onStartRoutine = { rId, min -> navController.navigate(Routes.personalRoutinePlayerRoute(rId, min)) },
+                onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                onBack = { navController.popBackStack() },
+                menu = { com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.PERSONAL) }
+            ) { com.craftflowtechnologies.meetingmind.feature.personal.GardenPlaceScreen(
                 place = place,
                 viewModel = pvm,
                 onStartRoutine = { rId, min -> navController.navigate(Routes.personalRoutinePlayerRoute(rId, min)) },
@@ -1440,6 +1455,20 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onBack = { navController.popBackStack() },
                 onHome = { navigateToPrimary(com.craftflowtechnologies.meetingmind.core.ui.BottomNavDestination.HOME) },
                 onOpenPaywall = { trigger, feature -> navController.navigate(Routes.paywallRoute(trigger.name, feature?.name)) }
+            ) }
+        }
+        // The whole of Personal from above: tap a place to go there.
+        composable(Routes.PERSONAL_WORLD) {
+            com.craftflowtechnologies.meetingmind.feature.world.ui.WorldMapScreen(
+                onPlace = { place ->
+                    val route = com.craftflowtechnologies.meetingmind.feature.world.ui.worldRoute(place)
+                    navController.popBackStack()
+                    navController.navigate(route) {
+                        popUpTo(Routes.PERSONAL) { inclusive = route == Routes.PERSONAL }
+                        launchSingleTop = true
+                    }
+                },
+                onBack = { navController.popBackStack() }
             )
         }
         composable(

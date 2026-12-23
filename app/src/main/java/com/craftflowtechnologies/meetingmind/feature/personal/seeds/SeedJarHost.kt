@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.personal.seeds
 
+import com.craftflowtechnologies.meetingmind.feature.world.ui.SeedJarWorld
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -36,25 +37,34 @@ fun SeedJarHost(
     var tab by rememberSaveable { mutableStateOf(SeedTab.IDEAS) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val animate = rememberSystemAnimationScale() > 0f
-    val tilt = rememberJarTilt(enabled = animate && tab == SeedTab.IDEAS)
 
-    SeedJarScreen(
-        state = state.copy(tab = tab, selectedIdeaId = selectedId),
-        onBack = onBack,
-        onOpenNote = onOpenNote,
-        onCaptureIdea = onCaptureIdea,
-        onSayIdea = onSayIdea,
-        onTab = { tab = it },
-        // Tapping the lifted seed again puts it back.
-        onSelectIdea = { selectedId = if (selectedId == it) null else it },
-        onMove = { noteId, space -> viewModel.moveTo(noteId, space) },
-        onKeep = { viewModel.keepHere(it) },
-        onMakeTask = { viewModel.makeTask(it) },
-        tilt = tilt.value,
-        canTilt = tilt.available,
-        animate = animate,
-        modifier = modifier
-    )
+    SeedJarWorld(
+        ideas = state.ideas,
+        toSort = state.toSort.size,
+        onOpen = onOpenNote,
+        onPlant = onCaptureIdea,
+        onSay = onSayIdea,
+        onBack = onBack
+    ) {
+        val tilt = rememberJarTilt(enabled = animate && tab == SeedTab.IDEAS)
+        SeedJarScreen(
+            state = state.copy(tab = tab, selectedIdeaId = selectedId),
+            onBack = onBack,
+            onOpenNote = onOpenNote,
+            onCaptureIdea = onCaptureIdea,
+            onSayIdea = onSayIdea,
+            onTab = { tab = it },
+            // Tapping the lifted seed again puts it back.
+            onSelectIdea = { selectedId = if (selectedId == it) null else it },
+            onMove = { noteId, space -> viewModel.moveTo(noteId, space) },
+            onKeep = { viewModel.keepHere(it) },
+            onMakeTask = { viewModel.makeTask(it) },
+            tilt = tilt.value,
+            canTilt = tilt.available,
+            animate = animate,
+            modifier = modifier
+        )
+    }
 }
 
 /** The phone's side to side tilt, smoothed, from -1 to 1. Listens only while [enabled]. */
