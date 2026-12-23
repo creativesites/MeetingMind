@@ -83,12 +83,13 @@ import com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayTurns
 import com.craftflowtechnologies.meetingmind.feature.world.ui.WorldView
 import com.craftflowtechnologies.meetingmind.ui.theme.FixedWhite
+import com.craftflowtechnologies.meetingmind.ui.theme.PrayRoomColors
 import kotlinx.coroutines.launch
 
 /* Pray with me as a place (design/faith-world-v2): the same choices and controls, over the prayer clearing. */
 
-private val Night = Color(0xFF0E0B1A)
-private val Gold = Color(0xFFF6D365)
+private val Night = PrayRoomColors.Dusk
+private val Gold = PrayRoomColors.Gold
 
 internal fun prayPlace(style: PrayerStyle) = when (style) {
     PrayerStyle.CONVERSATIONAL -> PrayPlace.FIRE
@@ -180,7 +181,7 @@ fun PrayWorldSetup(ui: PrayUi, startMode: PrayMode?, onNavigateBack: () -> Unit,
         }
         Column(Modifier.align(Alignment.BottomCenter).onSizeChanged { sheet = it.height }.navigationBarsPadding().padding(horizontal = 10.dp, vertical = 8.dp)) {
             if (ui.available == false) {
-                Surface(shape = RoundedCornerShape(20.dp), color = Color(0xF2181330), modifier = Modifier.padding(bottom = 8.dp)) {
+                Surface(shape = RoundedCornerShape(20.dp), color = PrayRoomColors.Sheet, modifier = Modifier.padding(bottom = 8.dp)) {
                     Column(Modifier.padding(16.dp)) {
                         Text("Live prayer isn't set up on this build", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = FixedWhite)
                         Text("This build has no connection to MeetingMind's AI service. You can add your own Gemini key in Settings.", fontSize = 13.sp, lineHeight = 18.sp, color = FixedWhite.copy(alpha = 0.7f))
@@ -188,7 +189,7 @@ fun PrayWorldSetup(ui: PrayUi, startMode: PrayMode?, onNavigateBack: () -> Unit,
                     }
                 }
             }
-            Surface(shape = RoundedCornerShape(24.dp), color = Color(0xEB181330)) {
+            Surface(shape = RoundedCornerShape(24.dp), color = PrayRoomColors.Sheet) {
                 Column {
                     Row(Modifier.fillMaxWidth().padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         PrayTab.entries.forEach { t ->
@@ -266,8 +267,8 @@ private fun HoldToBegin(enabled: Boolean, onBegin: () -> Unit) {
     val scope = rememberCoroutineScope()
     val begin by rememberUpdatedState(onBegin)
     Box(
-        Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(50)).background(if (enabled) Gold else Color(0xFF3A3550))
-            .drawBehind { drawRect(Color(0xFFFF9F4A), size = Size(size.width * progress.value, size.height)) }
+        Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(50)).background(if (enabled) Gold else PrayRoomColors.Unlit)
+            .drawBehind { drawRect(PrayRoomColors.Kindle, size = Size(size.width * progress.value, size.height)) }
             .pointerInput(enabled) {
                 if (enabled) detectTapGestures(onPress = {
                     val hold = scope.launch { progress.animateTo(1f, tween(900, easing = LinearEasing)); begin() }
