@@ -877,6 +877,17 @@ fun PostCard(
         modifier = modifier.fillMaxWidth()
     ) {
         Column(Modifier.fillMaxWidth().animateContentSize(MM.motion.standard())) {
+            // On an island page each post wears the colour of what it is.
+            if (com.craftflowtechnologies.meetingmind.feature.world.ui.LocalIslandPage.current) Box(
+                Modifier.fillMaxWidth().height(6.dp).background(
+                    when (postKindLine(post)?.second) {
+                        KindTone.Gold -> c.goldInk
+                        KindTone.Success -> c.success
+                        KindTone.Danger -> c.danger
+                        KindTone.Accent, KindTone.Muted, null -> c.accent
+                    }
+                )
+            )
             if (pinned) {
                 Row(
                     Modifier.padding(start = gutter, end = gutter, top = MM.space.m),

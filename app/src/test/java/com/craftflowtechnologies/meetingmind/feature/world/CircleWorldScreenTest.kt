@@ -24,6 +24,7 @@ import com.craftflowtechnologies.meetingmind.feature.circles2.FeedActions
 import com.craftflowtechnologies.meetingmind.feature.circles2.MemberActions
 import com.craftflowtechnologies.meetingmind.feature.personal.StillFrame
 import com.craftflowtechnologies.meetingmind.feature.world.ui.LocalWorldEnabled
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,26 +53,39 @@ class CircleWorldScreenTest {
         }
     }
 
-    private fun handle(word: String) = rule.onNodeWithTag("world_sheet_handle")
-        .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, word))
-
-    @Test fun `the page sits over the island and the handle moves it`() {
+    @Test fun `a small card sits under the island, and opens the page full screen`() {
         show()
         rule.onNodeWithTag("world_circle").assertIsDisplayed()
+        rule.onNodeWithTag("world_card").assertIsDisplayed()
+        rule.onNodeWithTag("world_page").assertDoesNotExist()
+        rule.onNodeWithTag("world_open").performClick()
+        rule.onNodeWithTag("world_page").assertIsDisplayed()
         rule.onNodeWithText("This is Tuesday Night's living room.", substring = true).assertExists()
-        handle("Half and half").performClick()
-        handle("Mostly the page").performClick()
-        handle("Mostly the island").performClick()
-        handle("Half and half")
+        rule.onNodeWithTag("world_close").performClick()
+        rule.onNodeWithTag("world_page").assertDoesNotExist()
+        rule.onNodeWithTag("world_card").assertIsDisplayed()
     }
 
-    @Test fun `every place keeps the island behind it`() {
+    @Test fun `every place has its card, and its page one tap further`() {
         show()
-        for (place in CircleTab.entries) {
+        for (place in listOf(CircleTab.Updates, CircleTab.Chat, CircleTab.People)) {
+            rule.onNodeWithTag("world_card").assertIsDisplayed()
             tab = place
             rule.waitForIdle()
+            // Chosen from somewhere else than the island, the page opens by itself.
+            rule.onNodeWithTag("world_page").assertIsDisplayed()
+            rule.onNodeWithTag("world_close").performClick()
             rule.onNodeWithTag("world_circle").assertIsDisplayed()
         }
+    }
+
+    @Test fun `Home's shortcuts lead to the other pages`() {
+        show()
+        rule.onNodeWithTag("world_open").performClick()
+        rule.onNodeWithTag("world_tile_people").performClick()
+        rule.waitForIdle()
+        assertEquals(CircleTab.People, tab)
+        rule.onNodeWithTag("world_page").assertIsDisplayed()
     }
 
     @Test fun `classic view is in the menu, and leads back`() {

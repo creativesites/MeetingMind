@@ -7,7 +7,6 @@ import com.craftflowtechnologies.meetingmind.core.circles2.Circle
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material.icons.rounded.Public
 import com.craftflowtechnologies.meetingmind.feature.world.ui.CircleWorld
-import com.craftflowtechnologies.meetingmind.feature.world.ui.SheetStop
 import com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.graphicsLayer
@@ -593,7 +592,11 @@ fun CircleHomeContent(
     val worldPossible = worldAvailable() && circle != null && !state.gone
     var classicView by rememberSaveable(circle?.id) { mutableStateOf(false) }
     val world = worldPossible && !classicView
-    var sheetStop by rememberSaveable(circle?.id) { mutableStateOf(SheetStop.HALF) }
+    var pageOpen by rememberSaveable(circle?.id) { mutableStateOf(false) }
+    // Asked for from somewhere else while standing on the island: a message, a filter, a reply.
+    LaunchedEffect(targetChatMessageId, updatesFilter, chat.replyTo?.id) {
+        if (targetChatMessageId != null || updatesFilter != null || chat.replyTo != null) pageOpen = true
+    }
     val menu: @Composable (tint: Color) -> Unit = { tint ->
         if (circle != null) {
             Box {
@@ -615,7 +618,19 @@ fun CircleHomeContent(
         }
     }
     // The page for the tab, with the dock: the same in the classic layout and over the island.
-    val page: @Composable ColumnScope.(Circle) -> Unit = { circle ->
+    val dock: @Composable (Circle, (CircleTab) -> Unit) -> Unit = { circle, pick ->
+        // On the island with no page open nothing has been read yet, so both badges stay.
+        val reading = !world || pageOpen
+        CircleDock(
+            tab = tab,
+            isWork = circle.isWork,
+            chatUnread = if (reading && tab == CircleTab.Chat) 0 else chat.unread,
+            updatesUnread = if (reading && tab == CircleTab.Updates) 0 else state.unreadFeedCount,
+            onTab = pick,
+            onCompose = onCompose
+        )
+    }
+    val page: @Composable ColumnScope.(Circle, (CircleTab) -> Unit) -> Unit = { circle, pick ->
         if (!notificationsEnabled && !notifyDismissed && state.me != null && !state.me.muted) {
             Box(Modifier.padding(horizontal = MM.space.l, vertical = MM.space.xs)) {
                 StatusLine(
@@ -659,25 +674,18 @@ fun CircleHomeContent(
             ) }
             CircleTab.People -> MembersTab(state, members, Modifier.weight(1f).then(pageInsets))
         }
-        if (showDock) CircleDock(
-            tab = tab,
-            isWork = circle.isWork,
-            chatUnread = if (tab == CircleTab.Chat) 0 else chat.unread,
-            updatesUnread = if (tab == CircleTab.Updates) 0 else state.unreadFeedCount,
-            // Picking a place brings its page up if the island had the screen.
-            onTab = { if (sheetStop == SheetStop.PEEK) sheetStop = SheetStop.HALF; onTab(it) },
-            onCompose = onCompose
-        )
+        if (showDock) dock(circle, pick)
     }
     Box(Modifier.fillMaxSize().background(MM.colors.background)) {
         if (world && circle != null) {
             CircleWorld(
                 state = state, chat = chat, tab = tab, onTab = onTab, now = now, feed = feed, chatActions = chatActions, members = members,
-                stop = sheetStop, onStop = { sheetStop = it },
+                homeNav = homeNav, open = pageOpen, onOpen = { pageOpen = it },
                 // By its height, not just "visible": the page only needs the whole screen while a keyboard takes some of it.
                 keyboardUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0,
                 onBack = onBack, onSearch = onSearch, onInvite = if (canInvite) onInvite else null, menu = menu,
-                page = { page(circle) }
+                dock = { pick -> dock(circle, pick) },
+                page = { pick -> page(circle, pick) }
             )
         }
         // Edge to edge: the top and the sides clear the status bar and cutouts here; the bottom is cleared by the dock
@@ -727,7 +735,7 @@ fun CircleHomeContent(
                     if (state.failure != null) StatusLine(StatusKind.Warning, state.failure.message, actionLabel = "Back", onAction = onBack)
                     else StatusLine(StatusKind.Info, "Opening your circle...")
                 }
-                else -> page(circle)
+                else -> page(circle, onTab)
             }
         }
         // Above the 64 dp dock and the navigation bar, so a message never covers the dock or the composer.

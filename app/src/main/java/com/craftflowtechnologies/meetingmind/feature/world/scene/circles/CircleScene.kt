@@ -26,6 +26,7 @@ import com.craftflowtechnologies.meetingmind.feature.world.kit.postSign
 import com.craftflowtechnologies.meetingmind.feature.world.kit.rock
 import com.craftflowtechnologies.meetingmind.feature.world.kit.tree
 import com.craftflowtechnologies.meetingmind.feature.world.scene.Flame
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Flight
 import com.craftflowtechnologies.meetingmind.feature.world.scene.Ground
 import com.craftflowtechnologies.meetingmind.feature.world.scene.Hit
 import com.craftflowtechnologies.meetingmind.feature.world.scene.Pose
@@ -42,13 +43,27 @@ import kotlin.math.hypot
  * the board for Updates, the table (or fire) for Chat, the stones for People, and the house where
  * the next gathering is. Opening a place in the app flies the camera there.
  */
-class CircleScene(private val data: CircleSceneData) : WorldScene() {
+class CircleScene(private val data: CircleSceneData, private val look: CircleLook = CircleLook()) : WorldScene() {
     override val key = "circle-${data.id}-${data.kind.name}"
     private val kind = data.kind
     private val shownFaces = data.faces.take(MAX_FACES)
     private val hanging = data.hanging.take(if (kind == CircleKind.WORK) 9 else MAX_HANGING)
 
-    override val pose: Pose get() = poseOf(data.spot)
+    override val pose: Pose get() = when {
+        look.atScreen -> SCREEN_POSE
+        look.window && data.spot == CircleSpot.CHAT -> Pose(tz = CHAT_AT.second, ty = 1.1f, dist = 9.4f, pitch = .52f)
+        else -> poseOf(data.spot)
+    }
+    /** With a page open the island is a window at the top, so the picture moves right up. */
+    override val shift: Float? get() = if (look.window) .72f else null
+    /** The big screen is for Home and Chat; elsewhere it would sit behind the tree's board or the people. */
+    private val screenShown get() = look.screen != null && (data.spot == CircleSpot.HOME || data.spot == CircleSpot.CHAT)
+    private val seated: List<FaceItem> get() {
+        val others = data.faces.filter { it.id != data.me }
+        val speaker = others.firstOrNull { it.id == look.speaker }
+        val first = others.take(SEATS)
+        return if (speaker == null || speaker in first) first else first.dropLast(1) + speaker
+    }
     override val turn = .6f
     override val start: Pair<Float, Float> get() = standing(data.spot)
     override val companionScale = .82f
@@ -116,7 +131,7 @@ class CircleScene(private val data: CircleSceneData) : WorldScene() {
             }
         }
         bush(-3.4f, -.4f, .4f); bush(3.3f, -3.1f, .45f)
-        buildUpdates(); buildChat(); buildHouse()
+        buildUpdates(); buildChat(); buildHouse(); buildScreen()
         // stones for the people
         for (i in 0 until 20) {
             val a = i / 19f * PI
@@ -127,8 +142,8 @@ class CircleScene(private val data: CircleSceneData) : WorldScene() {
     private fun Stage.buildUpdates() {
         val (x, z) = UPDATES_AT
         when (kind) {
-            CircleKind.FAITH -> tree(Tree.ACACIA, x, z - .35f, 1.05f)
-            CircleKind.LEARNING -> tree(Tree.OAK, x, z - .35f, 1.2f)
+            CircleKind.FAITH -> tree(Tree.ACACIA, x - .15f, z - .35f, .92f)
+            CircleKind.LEARNING -> tree(Tree.OAK, x - .2f, z - .35f, 1f)
             CircleKind.WORK -> {
                 for (side in floatArrayOf(-1f, 1f)) D(Shapes.cylinder, M(null, x + side * .95f, 0f, z, sx = .07f, sy = 2.2f, sz = .07f), 0x70492c)
                 D(Shapes.box, M(null, x, 1.35f, z - .05f, sx = 1.05f, sy = .75f, sz = .05f), 0x8a5a36)
@@ -171,9 +186,9 @@ class CircleScene(private val data: CircleSceneData) : WorldScene() {
         if (kind == CircleKind.LEARNING) for ((i, c) in intArrayOf(0xc0604a, 0x5a86b0, 0x6da34a).withIndex())
             D(Shapes.box, M(null, x - .4f + i * .4f, .66f, z + (i - 1) * .12f, 0f, i * .7f, 0f, .15f, .035f, .11f), c)
         if (kind == CircleKind.WORK) {
-            // a shade over the deck
-            for (a in floatArrayOf(-1.25f, 1.25f)) D(Shapes.cylinder, M(null, x + a, 0f, z - .8f, sx = .05f, sy = 1.55f, sz = .05f), 0x5a4632)
-            D(Shapes.box, M(null, x, 1.6f, z - .55f, -.22f, 0f, 0f, 1.45f, .04f, .5f), 0x2f5573)
+            // a laptop on the deck
+            D(Shapes.box, M(null, x, .64f, z, sx = .22f, sy = .012f, sz = .16f), 0x35455a, gloss = .6f)
+            D(Shapes.box, M(null, x, .78f, z - .16f, -.2f, 0f, 0f, .22f, .14f, .012f), 0x9fd6ff, em = .6f)
         }
     }
 
@@ -257,6 +272,12 @@ class CircleScene(private val data: CircleSceneData) : WorldScene() {
         shownFaces.forEachIndexed { i, f ->
             val at = faceAt(i)
             val greeted = bounce("face-${f.id}")
+            if (look.person == f.id && data.spot == CircleSpot.PEOPLE) {
+                D(Shapes.ring, M(null, at.x, .06f, at.z, PI / 2, 0f, 0f, .46f, .46f, .6f), 0xffd15c, em = 1f, noCast = true)
+                D(Shapes.cone, M(null, at.x, 1.85f + if (reduced) 0f else abs(sin(t * 3f)) * .12f, at.z, PI, 0f, 0f, .14f, .26f, .14f), 0xffd15c, em = .8f, noCast = true)
+            }
+            // Walking over from the jetty, so not yet standing here.
+            if (flights.any { it.kind == "walk" && it.then == f.id }) return@forEachIndexed
             person(null, at.x, at.z, ry = (x - at.x) * .2f, s = .72f, dress = f.colour, band = if (f.leader) 0xffd15c else 0xfff4e0, wrap = WRAPS[i % WRAPS.size], wave = greeted > 0f, hop = jump("face-${f.id}"))
             if (data.spot == CircleSpot.PEOPLE) board(null, at.x, 1.16f + (i % 2) * .26f, at.z, .62f, .22f, listOf(Line(f.name.take(9), 92f)))
         }
@@ -277,10 +298,23 @@ class CircleScene(private val data: CircleSceneData) : WorldScene() {
     private fun Stage.drawChat() {
         val (x, z) = CHAT_AT
         // the others sit round the table, facing in
-        data.faces.drop(1).take(4).forEachIndexed { i, f ->
-            val a = PI * .2f + i * PI * .2f + PI * (if (i > 1) .35f else .65f)
-            val px = x + cos(a) * 1.3f; val pz = z - abs(sin(a)) * .95f
-            person(null, px, pz, ry = (x - px) * .7f, s = .66f, dress = f.colour, wrap = WRAPS[i % WRAPS.size])
+        seated.forEachIndexed { i, f ->
+            val at = seatAt(i)
+            // Whoever just spoke stands up with their phone.
+            val since = since("actor-${f.id}")
+            val up = if (since == null || reduced || since > 3f) 0f else minOf(1f, since * 4f) * minOf(1f, (3f - since) * 2f)
+            val bob = if (up > 0f) abs(sin(since!! * 9f)) * .1f * up else 0f
+            person(null, at.x, at.z, y = up * .3f + bob, ry = (x - at.x) * .7f * (1f - up * .8f), s = .68f + up * .12f, dress = f.colour, wrap = WRAPS[i % WRAPS.size], wave = up > 0f)
+            if (up > 0f) {
+                val y = up * .3f + bob + .6f
+                D(Shapes.box, M(null, at.x - .22f, y, at.z + .3f, -.3f, 0f, 0f, .085f, .13f, .015f), 0x2a2a3a)
+                D(Shapes.box, M(null, at.x - .22f, y, at.z + .318f, -.3f, 0f, 0f, .068f, .11f, .004f), 0xbfe6ff, em = 1f, noCast = true)
+            }
+            if (data.spot == CircleSpot.CHAT) {
+                val speaking = look.speaker == f.id
+                if (speaking) D(Shapes.ring, M(null, at.x, .05f, at.z, PI / 2, 0f, 0f, .42f, .42f, .6f), 0xffd15c, em = 1f, noCast = true)
+                board(null, at.x, 1.15f + up * .5f + (i % 2) * .22f, at.z + .1f, .6f, .22f, listOf(Line(f.name.take(9), 120f)), bg = if (speaking) 0xffd15c else 0xfffdf6)
+            }
         }
         if (kind == CircleKind.FAITH) fire(x, z)
         data.chainHours?.let { taken ->
@@ -295,13 +329,14 @@ class CircleScene(private val data: CircleSceneData) : WorldScene() {
             }
         }
         if (data.spot == CircleSpot.CHAT) {
-            val said = data.said
-            if (said != null) postSign(null, x + .35f, z - 1.35f, 2.2f, .62f, listOf(Line(said.who, 58f, 0x8a5a36), Line(said.line, 62f)), lift = if (kind == CircleKind.WORK) 1.65f else 1.35f)
             if (data.typing) for (i in 0 until 3) ball(null, x - .22f + i * .22f, 1.35f + abs(sin(tm * 5f + i * .7f)) * .14f, z, .06f, .06f, .06f, 0xfffdf6, em = .8f)
         }
     }
 
     override fun draw(s: Stage) = with(s) {
+        drawScreen()
+        drawBoard()
+        drawFlights()
         drawHanging()
         drawChat()
         drawPeople()
@@ -327,9 +362,14 @@ class CircleScene(private val data: CircleSceneData) : WorldScene() {
     override fun companionAt(): Triple<Float, Float, Float> = Triple(start.first, 0f, start.second)
 
     override fun shown(s: Stage, previous: WorldScene?) {
-        val before = (previous as? CircleScene)?.data ?: return
-        if (before.spot == data.spot) return
-        s.camera.aim(poseOf(data.spot))
+        val old = previous as? CircleScene ?: return
+        val before = old.data
+        for (h in happenings(before, data)) perform(s, h)
+        if (before.spot == data.spot) {
+            if (old.look.atScreen != look.atScreen || old.look.window != look.window) s.camera.aim(pose)
+            return
+        }
+        s.camera.aim(pose)
         val (x, z) = standing(data.spot)
         s.companion.prop = prop
         s.companion.hopTo(x, 0f, z, s.reduced)
@@ -338,6 +378,8 @@ class CircleScene(private val data: CircleSceneData) : WorldScene() {
 
     /** What the pages call for when the person does something: a prayer, a reaction, a welcome. */
     override fun act(s: Stage, action: String) {
+        if (action.startsWith("wave:")) return waveAt(s, action.removePrefix("wave:"))
+        if (action.startsWith("speak:")) return s.hit("actor-" + action.removePrefix("speak:"))
         val (cx, cz) = CHAT_AT
         val (ux, uz) = UPDATES_AT
         val c = s.companion
@@ -366,10 +408,132 @@ class CircleScene(private val data: CircleSceneData) : WorldScene() {
         if (data.waiting > 0) add(Hit(v(PEOPLE_AT.first + 2.25f, .6f, PEOPLE_AT.second + .55f), WorldTap(WorldTap.Kind.SPOT, CircleSpot.PEOPLE.name), 34f))
         add(Hit(v(UPDATES_AT.first, 1.3f, UPDATES_AT.second), WorldTap(WorldTap.Kind.SPOT, CircleSpot.UPDATES.name), 52f))
         add(Hit(v(CHAT_AT.first, .6f, CHAT_AT.second), WorldTap(WorldTap.Kind.SPOT, CircleSpot.CHAT.name), 52f))
+        if (screenShown && look.screen != null) for (dx in floatArrayOf(-1.2f, 0f, 1.2f))
+            add(Hit(v(dx, SCREEN_AT.y, SCREEN_AT.z), WorldTap(WorldTap.Kind.SCREEN, look.screen.id), 40f))
+    }
+
+    /* ---------- the big screen, the board and the things that travel (CircleStage.kt) ---------- */
+
+    private fun seatAt(i: Int): V3 {
+        val (x, z) = CHAT_AT
+        val (dx, dz) = SEAT_AT[i % SEAT_AT.size]
+        return v(x + dx, 0f, z + dz)
+    }
+
+    private fun Stage.drawScreen() {
+        val card = look.screen?.takeIf { screenShown } ?: return
+        val pop = 1f + (bounce("screen").takeIf { it > 0f }?.let { sin((1f - it) * 14f) * .09f * it } ?: 0f)
+        picture(M(null, SCREEN_AT.x, SCREEN_AT.y, SCREEN_AT.z), "screen|$card", 4.2f * pop, 2.35f * pop, em = .95f, pxWidth = 1024, pxHeight = 573) { screenFace(card) }
+        for (k in 0 until 11) {
+            val on = pop > 1.01f || ((tm * 3f).toInt() + k) % 3 == 0
+            D(Shapes.dot, M(null, -2f + k * .4f, SCREEN_AT.y + 1.43f, SCREEN_AT.z + .02f, sx = if (on) .08f else .05f), if (on) 0xfff2b0 else 0xc7792e, em = if (on) 1f else .4f, noCast = true)
+        }
+    }
+
+    private fun Stage.drawBoard() {
+        val card = look.board ?: return
+        if (data.spot != CircleSpot.UPDATES) return
+        val (x, z) = UPDATES_AT
+        picture(M(null, x + .15f, 3.55f, z + .9f, 0f, .25f, 0f), "post|$card", 2.5f, 1.5f, em = .9f, pxWidth = 900, pxHeight = 540) { boardFace(card) }
+        val i = hanging.indexOfFirst { it.id == look.post }
+        if (i >= 0) {
+            val at = hangAt(i)
+            D(Shapes.ring, M(null, at.x, at.y, at.z, 0f, 0f, 0f, .3f, .3f, .5f), 0xfff2b0, em = 1f, noCast = true)
+        }
+    }
+
+    private fun perform(s: Stage, h: Happening) {
+        val chatSeat: (String?) -> V3 = { uid ->
+            val i = seated.indexOfFirst { it.id == uid }
+            if (uid == data.me || uid == null) s.companion.let { v(it.x, 1.1f, it.z) } else seatAt(if (i < 0) 2 else i) + v(0f, 1.2f, 0f)
+        }
+        val treeAt = v(UPDATES_AT.first, 2.4f, UPDATES_AT.second + .4f)
+        fun fly(kind: String, from: V3, to: V3, wait: Float, time: Float, lift: Float, colour: Int = 0xffffff, then: String = "") {
+            if (!s.reduced) s.flights.add(Flight(kind, from, to, s.t + wait, time, lift, colour, then))
+        }
+        when (h) {
+            is Happening.Spoke -> {
+                s.hit("actor-${h.by}")
+                if (h.by == data.me) s.companion.wave = 1.4f
+                fly("letter", chatSeat(h.by), SCREEN_AT, .45f, 1.05f, 1.2f)
+            }
+            is Happening.Posted -> {
+                h.by?.let { s.hit("actor-$it") }
+                fly("lantern", h.by?.let(chatSeat) ?: v(0f, 1f, .5f), treeAt, .3f, 1.5f, 2.2f)
+            }
+            is Happening.Joined -> {
+                val i = shownFaces.indexOfFirst { it.id == h.who }
+                if (i >= 0) {
+                    fly("walk", v(0f, 0f, 4.8f), faceAt(i), 0f, 2.6f, 0f, shownFaces[i].colour, h.who)
+                    s.say("Welcome, ${shownFaces[i].name}!", v(PEOPLE_AT.first, 1.8f, PEOPLE_AT.second), 3f)
+                }
+            }
+            is Happening.Prayed -> fly("flame", s.companion.let { v(it.x, 1.3f, it.z) }, treeAt, 0f, 1f, 1.4f)
+        }
+    }
+
+    private fun Stage.drawFlights() {
+        for (f in flights) {
+            val k = ((t - f.since) / f.time).coerceIn(0f, 1f)
+            if (t < f.since) continue
+            val x = lerp(f.from.x, f.to.x, k); val z = lerp(f.from.z, f.to.z, k)
+            val y = lerp(f.from.y, f.to.y, k) + sin(k * PI) * f.lift
+            val m = M(null, x, y, z, 0f, 0f, sin(k * 9f) * .25f)
+            when (f.kind) {
+                "letter" -> {
+                    D(Shapes.box, M(m, sx = .26f, sy = .17f, sz = .02f), 0xfffdf6, em = .85f, noCast = true)
+                    for (side in floatArrayOf(-1f, 1f)) D(Shapes.box, M(m, side * .11f, .04f, .025f, 0f, 0f, side * .55f, .15f, .012f, .005f), 0xe0655f, em = .6f, noCast = true)
+                }
+                "lantern" -> {
+                    D(Shapes.puff, M(m, sx = .2f, sy = .24f, sz = .2f), 0xffd15c, em = 1f, noCast = true)
+                    glow(v(x, y, z), 0xffd27a, .6f, .6f, 2)
+                }
+                "flame" -> {
+                    D(Shapes.cone, M(null, x, y, z, sx = .09f, sy = .24f, sz = .09f), 0xffb347, em = 1f, noCast = true)
+                    glow(v(x, y + .1f, z), 0xffb347, .7f, .5f)
+                }
+                "walk" -> person(null, x, z, s = .72f, dress = f.colour, wave = k > .85f, hop = abs(sin(k * PI * 7f)) * .12f)
+            }
+            if (f.kind != "walk") glow(v(x, y - .08f, z), 0xffe69a, .5f, .2f, 2)
+        }
+    }
+
+    override fun update(s: Stage, dt: Float) {
+        val i = s.flights.iterator()
+        val landed = ArrayList<Flight>()
+        while (i.hasNext()) {
+            val f = i.next()
+            if (s.t >= f.since + f.time) { landed.add(f); i.remove() }
+        }
+        for (f in landed) {
+            if (f.kind == "letter") { s.hit("screen"); s.burst(f.to) }
+            else s.burst(f.to + v(0f, if (f.kind == "walk") 1.2f else 0f, 0f), if (f.kind == "walk") 0x8fd0ff else 0xffd27a)
+        }
+    }
+
+    private fun waveAt(s: Stage, uid: String) {
+        val i = shownFaces.indexOfFirst { it.id == uid }
+        s.companion.wave = 2f
+        s.companion.squash.v += 4f
+        if (i < 0) return
+        s.hit("face-$uid")
+        s.say("${shownFaces[i].name} waves back!", faceAt(i) + v(0f, 1.7f, 0f), 2.2f)
+        s.burst(faceAt(i) + v(0f, 1.2f, 0f), 0xff9ecb)
+    }
+
+    private fun Stage.buildScreen() {
+        for (side in floatArrayOf(-1f, 1f)) D(Shapes.cylinder, M(null, side * 1.9f, 0f, SCREEN_AT.z - .1f, sx = .09f, sy = SCREEN_AT.y + 1.3f, sz = .09f), 0x70492c)
+        D(Shapes.box, M(null, 0f, SCREEN_AT.y, SCREEN_AT.z - .08f, sx = 2.22f, sy = 1.3f, sz = .06f), 0x8a5a36)
+        D(Shapes.box, M(null, 0f, SCREEN_AT.y + 1.36f, SCREEN_AT.z - .04f, sx = 2.34f, sy = .07f, sz = .1f), 0xc7792e)
     }
 
     companion object {
         const val MAX_FACES = 7
+        const val SEATS = 5
+        /** The middle of the big screen. */
+        val SCREEN_AT = V3(0f, 3.4f, -4.9f)
+        val SCREEN_POSE = Pose(tz = -4.8f, ty = 3f, dist = 10.5f, pitch = .2f)
+        private val SEAT_AT = listOf(-1.45f to .05f, -.8f to -.95f, 0f to -1.15f, .8f to -.95f, 1.45f to .05f)
         const val MAX_HANGING = 7
 
         val UPDATES_AT = -2f to -1.7f
@@ -383,8 +547,8 @@ class CircleScene(private val data: CircleSceneData) : WorldScene() {
 
         fun poseOf(spot: CircleSpot): Pose = when (spot) {
             CircleSpot.HOME -> Pose(tz = .15f, ty = .8f, dist = 16.4f, pitch = .66f)
-            CircleSpot.UPDATES -> Pose(tx = UPDATES_AT.first * .92f, tz = UPDATES_AT.second, ty = 1.35f, dist = 8.6f, pitch = .24f, yaw = .22f)
-            CircleSpot.CHAT -> Pose(tz = CHAT_AT.second, ty = 1.25f, dist = 9.6f, pitch = .42f, yaw = .24f)
+            CircleSpot.UPDATES -> Pose(tx = UPDATES_AT.first * .92f, tz = UPDATES_AT.second, ty = 2.2f, dist = 10.4f, pitch = .26f, yaw = .2f)
+            CircleSpot.CHAT -> Pose(tz = CHAT_AT.second - .3f, ty = 2.05f, dist = 12.8f, pitch = .24f)
             CircleSpot.PEOPLE -> Pose(tz = PEOPLE_AT.second - .2f, ty = .7f, dist = 10.2f, pitch = .44f)
         }
 

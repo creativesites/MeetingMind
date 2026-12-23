@@ -197,3 +197,12 @@ Rules:
    it working while the world is showing.
 9. Add vignettes to long pages only where the words or data give them something to show.
 10. Test the lock, reduced motion, an empty account and a full one.
+
+## Circles (v3)
+
+Circles differs from the places above in one way: a world may show words, on its big screen and on the
+board above the tree, because the card under it shows the same ones. They reach the scene as a
+`ScreenCard` (`scene/circles/CircleData.kt`), built only in `ui/CircleCards.kt`, which names anything
+anonymous "Someone" with no face. `CircleSceneData` itself still carries no words. What people do is
+animated from the difference between one set of data and the next (`happenings`), never invented.
+Design: `design/circles-world-v3`.

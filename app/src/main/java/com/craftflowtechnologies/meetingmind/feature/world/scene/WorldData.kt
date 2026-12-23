@@ -90,7 +90,7 @@ data class WorldTap(val kind: Kind, val id: String = "") {
         PLANT, NEW_PLANT, PRACTICE, SEED, NEW_SEED, ROUTINE, JOURNEY_STEP, STAR, CAPSULE, GATE,
         QUESTION, BOOK, PAGE, DAY, SPINE, NEWER, OLDER, MOTIF,
         /** Circles: an island on the sea, a post, a member, an event, or one of a circle's places. */
-        CIRCLE, POST, FACE, EVENT, SPOT
+        CIRCLE, POST, FACE, EVENT, SPOT, SCREEN
     }
 }
 

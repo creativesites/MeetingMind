@@ -25,6 +25,46 @@ data class EventSign(val id: String, val title: String, val whenLabel: String)
 /** The newest chat message, for the sign over the table. Only drawn while Chat is open. */
 data class ChatSign(val who: String, val line: String)
 
+/** A chat message or post by its id and author's uid. No words; the uid is null when the post is anonymous. */
+data class Said(val id: String, val by: String?)
+
+/**
+ * What the big screen, or the board above the tree, is showing. This is the one place a world carries
+ * words: the card under it is showing the same ones. [by] is "Someone" for anything anonymous.
+ */
+data class ScreenCard(
+    val id: String,
+    val kicker: String,
+    val body: String,
+    val by: String = "",
+    /** The colour of the speaker's clothes, for the face beside their name; null draws no face. */
+    val colour: Int? = null,
+    val meta: String = "",
+    val index: Int = 0,
+    val count: Int = 1,
+    /** A poll's options and their votes. */
+    val poll: List<Pair<String, Int>> = emptyList(),
+    /** A prayer chain's hours, taken or not. */
+    val hours: List<Boolean> = emptyList(),
+    val mine: Boolean = false
+)
+
+/** What the person has chosen to look at. */
+data class CircleLook(
+    val screen: ScreenCard? = null,
+    val board: ScreenCard? = null,
+    /** The member whose message is on the screen: they are kept at the table. */
+    val speaker: String? = null,
+    /** The member picked out on the stones. */
+    val person: String? = null,
+    /** The post shown on the board. */
+    val post: String? = null,
+    /** Fly right up to the big screen. */
+    val atScreen: Boolean = false,
+    /** A page is open, so only a window at the top shows the island. */
+    val window: Boolean = false
+)
+
 data class CircleSceneData(
     val id: String,
     val name: String,
@@ -47,10 +87,15 @@ data class CircleSceneData(
     val prayed: Int = 0,
     val reacted: Int = 0,
     val celebration: String? = null,
-    val sent: String? = null
+    val sent: String? = null,
+    /** Me, the companion's part. */
+    val me: String? = null,
+    /** The newest message and post, so the island can show who just did something. */
+    val lastSaid: Said? = null,
+    val lastPost: Said? = null
 )
 
 /** A circle as an island on the sea above the list. */
 data class IsleItem(val id: String, val name: String, val kind: CircleKind, val unread: Int = 0)
 
-data class SeaData(val circles: List<IsleItem> = emptyList())
+data class SeaData(val circles: List<IsleItem> = emptyList(), val selected: Int = -1, val window: Boolean = false)

@@ -8,13 +8,14 @@ Updated: 2026-12-23. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 
 ## Circles as a playable world (2026-12-23, branch `claude/zealous-carson-cykjeq`, not merged)
 - **Approved by the founder 2026-12-23** from the design in `design/circles-world/` (what is and isn't ported is listed there).
-- **Built:** each circle is an island (faith, study, work, community) behind the same pages and dock, in a sheet that pulls up and down; the circles list is a sea of islands. "Classic view" switches back. Code: `feature/world/scene/circles`, `ui/CircleWorlds.kt`, `ui/CircleMapping.kt`. No backend or rules change.
+- **Built:** each circle is an island (faith, study, work, community) behind the same pages and dock, with its pages; the circles list is a sea of islands. "Classic view" switches back. Code: `feature/world/scene/circles`, `ui/CircleWorlds.kt`, `ui/CircleMapping.kt`. No backend or rules change.
 - **This branch includes the Personal world** (`claude/admiring-heisenberg-daf60a`), so merging it brings both.
 - **Fixed on the way:** on a circle's Home (classic header) the app menu button sat on top of the circle's ⋯ menu, so circle settings could not be opened from Home. It predates this work and is probably in v64.
 - **Checked:** drawn on desktop OpenGL and unit tested. **Not yet run on a phone or emulator.**
-- **To check on a phone:** frame rate and battery with the page over the island; typing in Chat (the sheet opens fully with the keyboard); dragging the handle; TalkBack; a long member list.
+- **To check on a phone:** frame rate and battery with the page over the island; typing in Chat (the window folds away with the keyboard); the letter and walk-in moments; TalkBack; a long member list.
 
-- After the first phone test, a v3 design (`design/circles-world-v3`: small card, big screen, full pages) awaits approval. Not built in the app yet.
+- **v3 approved and built (2026-12-23)** after the first phone test, from `design/circles-world-v3`: the island fills the screen with a small card under it, a big screen (pinned post, gathering, prayers; in Chat, one message at a time with its sender), full-screen pages under a window on the island, and people acting out what happens (a letter from the sender, a lantern for a post, a newcomer walking in). The pulled-up sheet is gone. Words on the big screen come from `ui/CircleCards.kt`; anonymous is "Someone".
+- **v3 parts not ported from the web design:** the shelf and prayer corner, walking to a gathering, floating emoji, sounds, and the full page redesigns (only post cards, People tiles and Home shortcuts changed; Chat and Home content are as before). **Not yet run on a phone.**
 
 ## Personal's playable world (2026-12-23, branch `claude/admiring-heisenberg-daf60a`, not merged)
 - **Built:** Personal's places are 3D worlds (OpenGL ES 2 in Kotlin, no game engine), each with a card over it and "Everything here" to the unchanged classic screen. A map (`personal/world`), a journal world (glade, pop-up book, days, photos, shelf) and small scenes on journal, writing, seed, practice, journey and capsule pages. Code in `feature/world/`; how to do the next space: `design/playable-world/SPEC.md`; approved web prototype beside it.

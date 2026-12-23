@@ -23,7 +23,10 @@ import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldTap
 /** Your circles from above: an island each. A tap goes there. The list below holds them all. */
 class SeaScene(private val data: SeaData) : WorldScene() {
     override val key = "circles-sea"
-    override val pose = Pose(tz = .2f, dist = 17.5f, pitch = 1.02f)
+    override val pose: Pose get() = spots().getOrNull(data.selected)
+        ?.let { (x, z) -> Pose(tx = x * .7f, ty = .5f, tz = z * .7f, dist = 12.5f, pitch = .85f) }
+        ?: Pose(tz = .2f, dist = 17.5f, pitch = 1.02f)
+    override val shift: Float? get() = if (data.window) .72f else null
     override val turn = .5f
     override val fog = 70f to 110f
     override val tilt = .5f
@@ -40,7 +43,14 @@ class SeaScene(private val data: SeaData) : WorldScene() {
         for (i in 0 until 90) D(Shapes.disc, M(null, rnd(-7f, 7f), -.04f + i * .0001f, rnd(-9f, 9f), sx = rnd(.12f, .5f), sy = 1f, sz = .025f), 0xbfeaf6, em = .4f, noCast = true)
     }
 
+    override fun shown(s: Stage, previous: WorldScene?) {
+        if (previous != null) s.camera.aim(pose)
+    }
+
     override fun draw(s: Stage) = with(s) {
+        spots().getOrNull(data.selected)?.let { (x, z) ->
+            D(Shapes.ring, M(null, x, .02f, z, PI / 2, 0f, 0f, 1.45f, 1.45f, .5f), 0xffd15c, em = 1f, noCast = true)
+        }
         spots().forEachIndexed { i, (x, z) -> isle(x, z, isles[i].kind, spring("isle-${isles[i].id}", 1f, from = .2f), s.jump("isle-${isles[i].id}")) }
         if (isles.isEmpty()) isle(0f, 0f, CircleKind.GENERAL, 1f, 0f)
         clouds()

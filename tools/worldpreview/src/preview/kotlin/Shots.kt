@@ -54,7 +54,16 @@ private fun circle(kind: CircleKind, spot: CircleSpot) = CircleSceneData(
     hanging = listOf(HangItem("a", HangKind.PRAYER, lit = true), HangItem("b", HangKind.PRAISE, fresh = true), HangItem("c", HangKind.QUESTION), HangItem("d", HangKind.NOTE),
         HangItem("e", HangKind.TASK, done = true), HangItem("f", HangKind.BLOCKER, fresh = true), HangItem("g", HangKind.DECISION)),
     event = EventSign("e", "Cell group gathering", "In 4 days"), said = ChatSign("Ruth", "See you all at seven."), typing = true,
-    waiting = 1, chainHours = if (kind == CircleKind.FAITH) 9 else null, done = 2, total = 5, unread = 3
+    waiting = 1, chainHours = if (kind == CircleKind.FAITH) 9 else null, done = 2, total = 5, unread = 3, me = "u4",
+    lastSaid = Said("m1", "u2"), lastPost = Said("a", "u0")
+)
+
+private val message = ScreenCard("m1", "Chat", "Bring a chair if you can, we’re full tonight!", "Grace", 0x6a58a8, "5m", 3, 4)
+private val post = ScreenCard("a", "Prayer request", "Mum’s operation is on Friday. Please pray for steady hands and a calm night before.", "Ruth", 0xe0655f, "2h", 0, 7)
+private val slide = ScreenCard("p", "Pinned", "Psalm 27 this week. Read it slowly before Tuesday.", "Grace", 0x6a58a8, "1d", 0, 4)
+
+private fun look(spot: CircleSpot) = CircleLook(
+    screen = if (spot == CircleSpot.CHAT) message else slide, board = post, speaker = "u0", person = "u1", post = "a"
 )
 
 private fun isles(n: Int) = SeaData(
@@ -64,10 +73,22 @@ private fun isles(n: Int) = SeaData(
 )
 
 private fun circleShots(): List<Shot> = CircleKind.entries.flatMap { kind ->
-    CircleSpot.entries.map { spot -> Shot("circle-${kind.name.lowercase()}-${spot.name.lowercase()}", CircleScene(circle(kind, spot)), cardShare = .52f, frames = 150) }
+    CircleSpot.entries.map { spot -> Shot("circle-${kind.name.lowercase()}-${spot.name.lowercase()}", CircleScene(circle(kind, spot), look(spot)), cardShare = .36f, frames = 150) }
 } + listOf(
     Shot("circle-faith-night", CircleScene(circle(CircleKind.FAITH, CircleSpot.HOME)), minute = 22 * 60, cardShare = .52f, frames = 150),
-    Shot("circles-sea", SeaScene(isles(4)), cardShare = .52f), Shot("circles-sea-full", SeaScene(isles(7)), cardShare = .52f)
+    Shot("circle-screen", CircleScene(circle(CircleKind.FAITH, CircleSpot.HOME), look(CircleSpot.HOME).copy(atScreen = true)), cardShare = .36f, frames = 150),
+    Shot("circle-window-chat", CircleScene(circle(CircleKind.GENERAL, CircleSpot.CHAT), look(CircleSpot.CHAT).copy(window = true)), cardShare = 0f, frames = 150),
+    Shot("circle-letter", CircleScene(circle(CircleKind.GENERAL, CircleSpot.CHAT), look(CircleSpot.CHAT)), cardShare = .36f, frames = 150, then = { w ->
+        w.show(CircleScene(circle(CircleKind.GENERAL, CircleSpot.CHAT).copy(lastSaid = Said("m2", "u0")), look(CircleSpot.CHAT)))
+        repeat(30) { w.advance(1f / 30); w.frame() }
+    }),
+    Shot("circle-walk-in", CircleScene(circle(CircleKind.FAITH, CircleSpot.PEOPLE), look(CircleSpot.PEOPLE)), cardShare = .36f, frames = 150, then = { w ->
+        val d = circle(CircleKind.FAITH, CircleSpot.PEOPLE)
+        w.show(CircleScene(d.copy(faces = d.faces + FaceItem("new", "Kay", 0x3f8fa8)), look(CircleSpot.PEOPLE)))
+        repeat(40) { w.advance(1f / 30); w.frame() }
+    }),
+    Shot("circles-sea-chosen", SeaScene(isles(4).copy(selected = 1)), cardShare = .3f),
+    Shot("circles-sea", SeaScene(isles(4)), cardShare = .3f), Shot("circles-sea-full", SeaScene(isles(7)), cardShare = .52f)
 )
 
 /** Made-up data, only for looking at the scenes. */
