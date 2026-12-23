@@ -243,6 +243,7 @@ fun FaithHomeContent(
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Box(Modifier.padding(top = 10.dp).align(Alignment.CenterHorizontally).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(c.line))
+                        actions.onOpenWorld?.let { WorldEntry(it) }
                         if (night) BeforeYouSleep(actions)
                         BibleCard(state, actions, today)
                     }
@@ -260,8 +261,6 @@ fun FaithHomeContent(
                     CirclesTile(actions.onCircles, Modifier.weight(1f))
                 }
             }
-
-            actions.onOpenWorld?.let { open -> item(key = "world") { WorldEntry(open) } }
 
             // ---- Quieter, below.
             if (state.prayerPeople.isNotEmpty() || state.requests.isNotEmpty() || state.answered > 0) {

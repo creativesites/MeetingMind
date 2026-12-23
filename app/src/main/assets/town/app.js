@@ -165,7 +165,9 @@ function render(){resize();updateCam(0);const t=cur();
   const b=$('bubble'),bp=project(bubbleAt);if(bp){const half=b.offsetWidth/2+8;b.style.left=clamp(bp[0],half,Wd-half)+'px';b.style.top=clamp(bp[1],150,H*.62)+'px';}}
 let last=null,manual=false;
 function loop(now){const dt=last===null?.016:min(.05,(now-last)/1000);last=now;if(!manual){update(dt);if(!(UI.stack.length&&now-UI.at>900))render();}requestAnimationFrame(loop);}
-function start(){show('today');requestAnimationFrame(loop);}
+function start(){show('today');requestAnimationFrame(loop);
+  /* tell the app the town has a size and has drawn; if this never comes, it shows the list */
+  const told=()=>{if(stage.clientHeight>0&&!$('fail').offsetParent)HOST.open('drawn','');else setTimeout(told,500);};requestAnimationFrame(()=>requestAnimationFrame(told));}
 /* the app calls this when something changed while the town was open or behind another screen */
 function townRefresh(){load();paint();}
 start();

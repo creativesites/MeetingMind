@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
@@ -82,12 +83,24 @@ private class TownHost(private val open: (TownTarget) -> Unit) {
     private val main = Handler(Looper.getMainLooper())
 
     @JavascriptInterface fun data(): String = json
+    /** Set once the page has drawn something with a size. */
+    @Volatile var drawn = false
+
     @JavascriptInterface fun open(route: String, arg: String) {
+        if (route == "drawn") { drawn = true; return }
         main.post { open(TownTarget.of(route, arg)) }
     }
 }
 
 private const val PAGE = "file:///android_asset/town/index.html"
+private const val GIVE_UP_MS = 8_000L
+
+/** The town's WebView as it must be made. */
+internal fun townWebView(context: Context): WebView = WebView(context).apply {
+    // Without a size of its own a WebView is told its page is zero pixels tall, and draws nothing.
+    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+    settings.javaScriptEnabled = true
+}
 
 /**
  * The Work town: the approved 3D scenery, bundled with the app, drawn from the person's own projects.
@@ -119,8 +132,7 @@ fun TownScreen(onOpen: (TownTarget) -> Unit) {
         else AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                WebView(ctx).apply {
-                    settings.javaScriptEnabled = true
+                townWebView(ctx).apply {
                     settings.blockNetworkLoads = true
                     settings.allowContentAccess = false
                     webViewClient = object : WebViewClient() {
@@ -133,6 +145,8 @@ fun TownScreen(onOpen: (TownTarget) -> Unit) {
                     addJavascriptInterface(host, "TownHost")
                     loadUrl(PAGE)
                     web = this
+                    // A phone that cannot draw the town may never say so: give up and show the list.
+                    postDelayed({ if (!host.drawn && web === this) latest(TownTarget.ListView) }, GIVE_UP_MS)
                 }
             },
             onRelease = {

@@ -32,6 +32,8 @@ internal class LearningWorldView(
     private val giveUp = Runnable { if (!ready) onAction("failed", "not ready") }
 
     init {
+        // Without a size of its own a WebView is told its page is zero pixels tall, and draws nothing.
+        layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
         setBackgroundColor(Color.rgb(0x14, 0x20, 0x2a))
         settings.javaScriptEnabled = true
         settings.allowFileAccess = false
