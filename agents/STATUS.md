@@ -6,6 +6,12 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
+## Work town: playable-world redesign of Work, for review (2026-12-23, branch `claude/serene-goodall-pco2g2`)
+- Prototype only, **no Android code changed**: `design/work-world/` (open `index.html`; private artifact `1abb5a06-941a-4474-bdf5-6c8cca4e5f85`). It matches the Personal world (`7b8c55c8…`) and reuses its engine.
+- Eight places (Today, Projects, Post room, Promises, Meetings, Notes, People, Week) and one "Ask or add" box on all of them. Zuri, recording, calendar and sending are simulated with sample data.
+- **For the founder to decide:** approve the design before any Android work; whether it replaces the current Work bar (Today, Projects, Zuri, Promises, Notes).
+- Checked in headless Chromium at phone, small-phone and desktop sizes. Not tried on a phone.
+
 ## Fixes after v64 (2026-12-10, for v65)
 - **Weekly letter showed raw JSON:** `GeminiLanguageModel.generate` always asks for JSON, so plain requests came back wrapped. `AiMarkdown.plainReply` unwraps them for Zuri's weekly letter, Ask your journal and Zuri's read; a letter already kept as JSON is cleaned when shown. Test: `AiMarkdownTest`.
 - **Sky themes picked dates:** day and month names (and short forms) are stop words in `ReflectionThemes`. Test: `ReflectionThemesTest`.
