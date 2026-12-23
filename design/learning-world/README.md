@@ -1,7 +1,7 @@
-# Learning world (proposed, awaiting founder approval)
+# Learning world (v2 approved and built)
 
 Playable prototype of the Learning space as a 3D study island, in the style of the personal "little world".
-Artifact: https://claude.ai/artifact/M4t9CGRDb9upddmmy7bnii. No app code has changed.
+Artifact: https://claude.ai/artifact/M4t9CGRDb9upddmmy7bnii. The app's copy is in `app/src/main/assets/learning_world/`.
 
 Seven places: Today, Library, Lecture hall (record), Practice bridge, Teach Zuri, Sky (progress), Exam summit.
 One lecture is one book; lectures are long (1 to 2 hours) and are read by chapter, with transcript, notes and audio.

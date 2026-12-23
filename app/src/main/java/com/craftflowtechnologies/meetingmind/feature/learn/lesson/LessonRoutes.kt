@@ -84,7 +84,10 @@ fun LessonHost(noteId: String, actions: LessonActions) {
     val askTurns by vm.askTurns.collectAsState()
     val askScope by vm.askScope.collectAsState()
     val checkMarks by vm.checkMarks.collectAsState()
-    var openConcept by rememberSaveable { mutableStateOf<String?>(null) }
+    // An idea tapped outside the lesson (a star in the island's sky) opens straight away.
+    var openConcept by rememberSaveable { mutableStateOf<String?>(PendingConcept.take(noteId)) }
+    val readingStore = remember { LessonReadingStore(app) }
+    var reading by remember { mutableStateOf(readingStore.load(noteId)) }
     var renameOpen by rememberSaveable { mutableStateOf(false) }
     var askOpen by rememberSaveable { mutableStateOf(false) }
     var readAloud by remember { mutableStateOf(false) }
@@ -151,7 +154,9 @@ fun LessonHost(noteId: String, actions: LessonActions) {
             askOpen = false
             if (state.sessionId.isNotBlank()) actions.onPractise(state.sessionId)
         },
-        onCloseAsk = { askOpen = false }
+        onCloseAsk = { askOpen = false },
+        reading = reading,
+        onReading = { reading = it; readingStore.save(noteId, it) }
     )
     sharePack?.let { markdown ->
         StudyPackShareSheet(

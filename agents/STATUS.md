@@ -7,8 +7,12 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
 ## Learning world (2026-12-23, branch `claude/brave-wozniak-im9ggp`)
-- Playable design for the Learning space in `design/learning-world/` (artifact https://claude.ai/artifact/M4t9CGRDb9upddmmy7bnii). **Waiting for the founder's approval; no app code until then.**
-- v2 (long lectures, one lecture one book, chapter reader) is up for approval: https://claude.ai/artifact/R3cTuZRAhitMJK6FnAX3Yg
+- v2 design approved (https://claude.ai/artifact/R3cTuZRAhitMJK6FnAX3Yg) and built. The approval includes Teach Zuri and Exam summit, which `AGENTS.md` had placed later.
+- Island: `app/src/main/assets/learning_world/` (WebView, no network) fed by `feature/learn/world/`. It is the Learning tab and the Learning home style; the old pages are its list view, used for TalkBack, or when 3D cannot run.
+- Long lectures: with a large context (cloud) the lesson reads the whole recording in up to 6 parts (was 2 samples), and says how far it got if it stopped. Up to 11 AI calls per long lecture (was 6), so more allowance per lecture.
+- Reader: one chapter at a time, contents, transcript search, highlights and notes (kept on the phone only, not backed up or synced by us).
+- Learning, StudyKit and UI guard tests pass (636) and the debug APK builds. **Not tried on a phone:** 3D speed, battery, back button, the "Island view" button's place on the list.
+- The Learning home's phone AI guide card shows in list view only.
 
 ## Fixes after v64 (2026-12-10, for v65)
 - **Weekly letter showed raw JSON:** `GeminiLanguageModel.generate` always asks for JSON, so plain requests came back wrapped. `AiMarkdown.plainReply` unwraps them for Zuri's weekly letter, Ask your journal and Zuri's read; a letter already kept as JSON is cleaned when shown. Test: `AiMarkdownTest`.

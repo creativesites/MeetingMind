@@ -1,0 +1,8 @@
+/* The app's additions to the approved design: the phone's dark theme, and a stage that fills the view. */
+#stage{width:100vw;max-width:640px}
+#stage.appdark{--card:#1e2430;--ink:#f1f3f8;--soft:#b6bdcc;--chip:#2b3342;--chipink:#f1f3f8;--line:rgba(255,255,255,.12);--leafd:#7fd08f}
+#stage.appdark .line em{color:#7fd08f}
+/* the app's own menu button sits above these, drawn natively */
+#ui #findb{right:10px;top:67px}#ui #askb{right:10px;top:119px}#ui #mapb{right:10px;top:171px}#ui #listb{right:10px;top:223px}
+#toast{z-index:9}
+@media (max-height:700px){.line small{display:block}#ui button.line{min-height:48px}#panel{max-height:50vh}}

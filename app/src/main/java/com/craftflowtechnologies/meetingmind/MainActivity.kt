@@ -2194,9 +2194,17 @@ private fun LearnHomeHost(
     phoneAiGuide: @Composable () -> Unit = {}
 ) {
     // The Learning home style: the Learn home (morning, study night, first day), with Home current.
-    com.craftflowtechnologies.meetingmind.feature.learn.mainhome.LearnMainHomeHost(
+    // The study island comes first; the Learn home is its list view.
+    val actions = com.craftflowtechnologies.meetingmind.feature.learn.learningHomeActions(navController)
+    com.craftflowtechnologies.meetingmind.feature.learn.world.LearningWorldHost(
         onNavigateBottomNav = onNavigateBottomNav,
-        actions = com.craftflowtechnologies.meetingmind.feature.learn.learningHomeActions(navController),
-        phoneAiGuide = phoneAiGuide
+        actions = actions,
+        listView = {
+            com.craftflowtechnologies.meetingmind.feature.learn.mainhome.LearnMainHomeHost(
+                onNavigateBottomNav = onNavigateBottomNav,
+                actions = actions,
+                phoneAiGuide = phoneAiGuide
+            )
+        }
     )
 }
