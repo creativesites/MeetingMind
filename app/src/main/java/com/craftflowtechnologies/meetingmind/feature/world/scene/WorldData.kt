@@ -88,7 +88,9 @@ data class WorldTap(val kind: Kind, val id: String = "") {
         /** Go to the place named by [id] (a [PlaceId] name). */
         PLACE,
         PLANT, NEW_PLANT, PRACTICE, SEED, NEW_SEED, ROUTINE, JOURNEY_STEP, STAR, CAPSULE, GATE,
-        QUESTION, BOOK, PAGE, DAY, SPINE, NEWER, OLDER, MOTIF
+        QUESTION, BOOK, PAGE, DAY, SPINE, NEWER, OLDER, MOTIF,
+        /** Circles: an island on the sea, a post, a member, an event, or one of a circle's places. */
+        CIRCLE, POST, FACE, EVENT, SPOT
     }
 }
 

@@ -1,6 +1,23 @@
 # Circles as a playable world
 
-A design prototype, not app code. Sample data only; nothing reaches a server.
+A design prototype (approved 2026-12-23), now also built in the app. The prototype here uses sample data only.
+
+## In the app
+
+Code: `feature/world/scene/circles/` (the island and the sea, plain Kotlin), `feature/world/ui/CircleMapping.kt`
+(what the world is told) and `CircleWorlds.kt` (the sheet over the island). The pages in the sheet are the app's
+own Circles screens, unchanged. **Classic view** is in a circle's ⋯ menu and at the top of the list.
+
+What the island is told: a post is a shape and a colour, never words or an author; the newest chat line is shown
+only while Chat is open; join requests only to admins.
+
+Not in the app yet, from this prototype: the shared shelf and care corner on the island (both are still on the
+pages), the camera walk in Catch up, emoji floating from your finger (the island bursts instead), quiz and
+answered-prayer reactions, and more than six islands on the sea.
+
+Checked on desktop OpenGL (`tools/worldpreview`) and by unit tests. **Not yet run on a phone.**
+
+## The prototype
 
 Open `index.html` through any local web server (`python3 -m http.server` in this folder).
 
