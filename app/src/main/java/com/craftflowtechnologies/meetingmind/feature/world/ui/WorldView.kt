@@ -37,7 +37,7 @@ import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldTap
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.rememberSystemAnimationScale
 import kotlinx.coroutines.delay
-import java.time.LocalTime
+import java.util.Calendar
 
 /** The app turns the world on (MainActivity). Off elsewhere, so tests and previews see the classic screens. */
 val LocalWorldEnabled = compositionLocalOf { false }
@@ -78,13 +78,16 @@ private fun rememberPowerSaver(): Boolean {
     return saver
 }
 
+/** Calendar, not java.time: every world asks this, and the app still installs on Android 7. */
+private fun minuteNow(): Int = Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }
+
 /** The world's clock follows the phone's. */
 @Composable
 private fun rememberMinuteOfDay(): Int {
-    val minute by produceState(LocalTime.now().let { it.hour * 60 + it.minute }) {
+    val minute by produceState(minuteNow()) {
         while (true) {
             delay(30_000)
-            value = LocalTime.now().let { it.hour * 60 + it.minute }
+            value = minuteNow()
         }
     }
     return minute

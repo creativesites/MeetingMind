@@ -69,8 +69,9 @@ fun skyData(state: SkyUiState, today: LocalDate, zone: ZoneId) = SkyData(
     selected = state.constellations.indexOfFirst { it.name == state.selected?.name }
 )
 
-private val PAGE_DATE = DateTimeFormatter.ofPattern("EEE d MMM")
-private val OLD_PAGE_DATE = DateTimeFormatter.ofPattern("d MMM yyyy")
+// Lazy: the garden's mapping lives in this file too, and must not need java.time to load.
+private val PAGE_DATE by lazy { DateTimeFormatter.ofPattern("EEE d MMM") }
+private val OLD_PAGE_DATE by lazy { DateTimeFormatter.ofPattern("d MMM yyyy") }
 
 /** A page as the world shows it. A sealed page carries no title, words or pictures. */
 fun pageItem(e: JournalEntry, today: LocalDate): PageItem {
