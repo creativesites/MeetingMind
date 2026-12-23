@@ -1,0 +1,18 @@
+/* ---------- what the circles world adds ---------- */
+#title{max-width:calc(100% - 80px)}
+#badge{font-size:21px}
+#title h1{overflow:hidden;text-overflow:ellipsis;font-size:17px}
+#ui button.tag i{font-style:normal}
+#ui button.tag{min-height:36px;z-index:1}
+.row+.row{margin-top:7px}
+#panel p b{color:var(--ink)}
+#panel .btn:disabled{opacity:.6;cursor:default}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+#ui .slots .btn{padding:4px 2px;flex-direction:column;border-radius:16px;min-height:50px}
+.slots b,.slots small{display:block;line-height:1.25}.slots small{font-size:11px;font-weight:500}
+#ui .slots .btn.on{background:#ffd15c;color:#2a1f0e}
+.row2{display:flex;gap:8px;flex-wrap:wrap}
+.scr .foot.askf{padding-top:8px}
+.code{letter-spacing:.12em;font-size:34px!important;-webkit-user-select:all;user-select:all}
+.grow{flex:1;min-width:0}
+@media (max-height:700px){#ui .slots .btn{min-height:44px}}
