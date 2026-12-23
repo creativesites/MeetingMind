@@ -14,11 +14,13 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 - **Found while linting, app-wide and older than this work:** `minSdk` is 24 but `java.time` (API 26) is used widely without core library desugaring (about 1,700 `NewApi` lint errors), so Android 7 phones are likely to crash. Needs desugaring turned on, or `minSdk` 26.
 - The world is off unless `LocalWorldEnabled` is provided (`MainActivity` does), so existing screen tests are unchanged.
 
-## Still Waters v2: Faith world around the current screens, for review (2026-12-23, branch `claude/jolly-wright-q0iuzx`)
-- **Founder direction (2026-12-23):** build around the Faith screens and behaviour we already have; do not redesign every screen or add features. Improve chosen features, starting with Pray With Me as an interactive playable world.
-- Prototype only, **no Android code changed**: `design/faith-world-v2/` (private artifact `9aa98c72-505a-4764-aa89-c757d143f281`). Places open the current screens as pictures rendered from the code; Pray With Me is rebuilt as a world with the same choices and controls. v1 (`design/faith-world/`) is superseded.
-- **For the founder to decide:** approve before any Android work; how the valley is reached (from Faith home, or in place of it).
-- Checked in headless Chromium at phone, small-phone and desktop sizes. Not tried on a phone; the companion is scripted.
+## Faith's playable world (2026-12-23, branch `claude/jolly-wright-q0iuzx`, not merged)
+- **Approved by the founder 2026-12-23** from `design/faith-world-v2/` (artifact `9aa98c72-505a-4764-aa89-c757d143f281`): build around the Faith screens and behaviour we have; improve Pray With Me as an interactive world. v1 (`design/faith-world/`) is superseded.
+- **Built on Personal's engine**, so this branch includes `claude/admiring-heisenberg-daf60a`; it ships with Personal's world or after it.
+- **Valley:** "Walk your Faith world" on Faith home opens `faith/world` (behind the Faith lock): eight places and a map, each opening an existing screen. **Pray With Me:** setup and session happen in a clearing, with the same view model, choices and controls; hold to begin; lanterns, the devotional, ACTS stones and the light answer to touch. Talk it through, and phones that can't draw the world, keep the plain screens.
+- **Code:** `feature/world/scene/faith/`, `feature/world/ui/FaithWorlds.kt`, `feature/prayer/PrayWorld.kt`. Tests: `FaithWorldTest`. Preview: `tools/worldpreview/run.sh out faith`.
+- **Not yet run on a phone or emulator.** On the S20+: it draws, frame rate and battery, one live prayer in the clearing (light follows both voices, lantern taps), the keyboard in the session, TalkBack on Hold to begin.
+- **Not in the app:** the prototype's sounds and the take-turns "sample prayer" button.
 
 ## Fixes after v64 (2026-12-10, for v65)
 - **Weekly letter showed raw JSON:** `GeminiLanguageModel.generate` always asks for JSON, so plain requests came back wrapped. `AiMarkdown.plainReply` unwraps them for Zuri's weekly letter, Ask your journal and Zuri's read; a letter already kept as JSON is cleaned when shown. Test: `AiMarkdownTest`.

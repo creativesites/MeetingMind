@@ -95,6 +95,8 @@ object Routes {
         "learn_exam" + listOfNotNull(goalId?.let { "goalId=$it" }, courseId?.let { "courseId=$it" }).joinToString("&", prefix = "?").takeIf { goalId != null || courseId != null }.orEmpty()
     const val FAITH = "faith"
     const val TESTIMONIES = "faith_testimonies"
+    /** Faith as a little valley (feature/world). */
+    const val FAITH_WORLD = "faith/world"
     const val FELLOWSHIP = "fellowship"
     const val CIRCLE_DETAIL = "fellowship_circle/{circleId}"
     const val CIRCLE_CREATE = "circle_create?space={space}"

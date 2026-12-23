@@ -70,7 +70,9 @@ data class PrayUi(
     val song: String? = null,
     /** Whether the person's voice cuts the companion off: on with a headset, "Calm" on the loudspeaker, unless chosen. */
     val voiceInterrupt: Boolean = false,
-    val headset: Boolean = false
+    val headset: Boolean = false,
+    /** What the person chose to begin with; the clearing shows it. */
+    val setup: PraySetup? = null
 )
 
 /** "Interrupt by voice": saved once the person chooses; until then it follows the audio route. */
@@ -141,7 +143,7 @@ class PrayWithMeViewModel(app: Application) : AndroidViewModel(app) {
             session = live
             live.setVoiceInterrupt(InterruptPref.load(getApplication()))
             _ui.value = _ui.value.copy(started = true, lines = emptyList(), error = null, savedNoteId = null, startedAt = System.currentTimeMillis(),
-                mode = full.mode, song = full.worship, singing = full.worship != null)
+                mode = full.mode, song = full.worship, singing = full.worship != null, setup = full)
             jobs += launch { live.level.collect { _level.value = it } }
             jobs += launch { live.userLevel.collect { _userLevel.value = it } }
             jobs += launch { live.state.collect { s -> _ui.value = _ui.value.copy(state = s) } }
