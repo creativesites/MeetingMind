@@ -23,10 +23,15 @@ object ChangeSetJson {
      * Parses a reply. Tolerates prose or code fences around the object. Returns a set with no
      * changes when nothing usable is found. [createdAt] and [newId] are used where the reply has none.
      */
-    fun parse(raw: String, createdAt: Long, newId: () -> String = ::newChangeId): ChangeSet {
+    fun parse(raw: String, createdAt: Long, newId: () -> String = ::newChangeId): ChangeSet = parsePart(raw, createdAt, "", newId)
+
+    /** [parse] for one part of a long paste: [idPrefix] keeps the parts' change ids apart. */
+    fun parsePart(raw: String, createdAt: Long, idPrefix: String, newId: () -> String = ::newChangeId): ChangeSet {
         val root = objectIn(raw) ?: return ChangeSet(newId(), "", emptyList(), createdAt)
         val changes = root.optJSONArray("changes")
-        val parsed = objects(changes).mapNotNull { parseChange(it, newId) }
+        // A long paste is read in parts, and each reply numbers its changes from the start.
+        val replies = objects(changes).onEach { o -> if (idPrefix.isNotEmpty()) o.text("id")?.let { o.put("id", idPrefix + it) } }
+        val parsed = replies.mapNotNull { parseChange(it, newId) }
         return ChangeSet(
             id = root.text("id") ?: newId(),
             title = root.text("title") ?: "",

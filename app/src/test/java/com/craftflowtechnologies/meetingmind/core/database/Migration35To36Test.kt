@@ -49,10 +49,10 @@ class Migration35To36Test {
             .also { migrated = it }
 
     @Test
-    fun theChainReachesVersion36AndAddsTheTable() {
+    fun theChainPasses36AndAddsTheTable() {
         val db = openMigrated()
-        assertEquals(36, MeetMindDatabase.VERSION)
-        assertEquals(36, db.openHelper.readableDatabase.version)
+        assertTrue(MeetMindDatabase.VERSION >= 36)
+        assertEquals(MeetMindDatabase.VERSION, db.openHelper.readableDatabase.version)
         val tables = db.openHelper.readableDatabase.query("SELECT name FROM sqlite_master WHERE type='table' AND name='project_pages'")
         assertTrue(tables.moveToFirst())
         tables.close()

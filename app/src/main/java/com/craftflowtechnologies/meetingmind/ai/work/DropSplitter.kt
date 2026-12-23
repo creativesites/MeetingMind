@@ -92,17 +92,35 @@ class DropSplitter(
         val now = clock()
         val clean = text.trim()
         if (clean.isEmpty()) return DropResult(ChangeSet(newId(), "", emptyList(), now), emptyList(), false, "Paste something to split.")
-        val bounded = clean.take(MAX_CHARS)
-        val notice = if (bounded.length < clean.length) "Only the first ${MAX_CHARS} characters were sorted." else null
+        // A long paste is read in parts, so nothing past the first part is left unsorted.
+        val parts = LongText.parts(clean, MAX_CHARS)
+        val bounded = parts.take(MAX_PARTS).joinToString("\n\n")
+        var notice = if (parts.size > MAX_PARTS) "This is very long: the first $MAX_PARTS parts were sorted. Add the rest as a second paste." else null
         val safeProjects = projects.filter { it.id !in confidentialIds }
         val inHand = context?.takeIf { it.projectId !in confidentialIds }
         if (model == null) return fallback(bounded, notice ?: noModelNotice ?: NO_MODEL_NOTICE)
-        val raw = (model.generate(DropPrompt.build(bounded, safeProjects, now, zone, inHand), MAX_OUTPUT_TOKENS) as? AiResult.Success)?.value
-            ?: return fallback(bounded, "Zuri did not answer, so this is split by headings and bullets into notes. Nothing was lost; try again for a proper read.")
-        val parsed = ChangeSetJson.parse(raw, now, newId)
-        if (parsed.changes.isEmpty()) {
+        val changes = mutableListOf<Change>()
+        var summary: String? = null
+        var question: String? = null
+        var unread = 0
+        var answered = false
+        for ((index, part) in parts.take(MAX_PARTS).withIndex()) {
+            val raw = (model.generate(DropPrompt.build(part, safeProjects, now, zone, inHand), MAX_OUTPUT_TOKENS) as? AiResult.Success)?.value
+            if (raw == null) { unread++; continue }
+            answered = true
+            val found = ChangeSetJson.parsePart(raw, now, if (index == 0) "" else "p${index + 1}_", newId).changes
+            // Two parts often repeat the same thing: the same words from the same line are one piece.
+            val had = changes.map { it.label.lowercase() to it.source.label.lowercase() }.toSet()
+            changes += if (index == 0) found else found.filter { (it.label.lowercase() to it.source.label.lowercase()) !in had }
+            summary = summary ?: topLevel(raw, "summary")
+            question = question ?: topLevel(raw, "question")
+        }
+        if (!answered) return fallback(bounded, "Zuri did not answer, so this is split by headings and bullets into notes. Nothing was lost; try again for a proper read.")
+        if (changes.isEmpty()) {
             return fallback(bounded, "The reply had nothing usable, so this is split by headings and bullets into notes.")
         }
+        if (unread > 0) notice = "Zuri could not read $unread of ${parts.size} parts. The note is whole; try those again."
+        val parsed = ChangeSet(newId(), "Dropped text", changes, now)
         val shapeDropped = parsed.changes.mapNotNull { c -> shapeReason(c, bounded, confidentialIds, inHand)?.let { DroppedChange(c, it) } }
         val kept = parsed.changes.filter { c -> shapeReason(c, bounded, confidentialIds, inHand) == null }
         val validated: ValidatedChangeSet = validator.validate(parsed.copy(changes = kept))
@@ -111,8 +129,8 @@ class DropSplitter(
             dropped = shapeDropped + validated.dropped,
             usedModel = true,
             notice = notice,
-            summary = topLevel(raw, "summary"),
-            question = topLevel(raw, "question")
+            summary = summary,
+            question = question
         )
     }
 
@@ -222,7 +240,9 @@ class DropSplitter(
     private fun normal(s: String): String = s.lowercase().replace(Regex("\\s+"), " ").trim()
 
     companion object {
+        /** The most the model reads in one go. */
         const val MAX_CHARS = 30_000
+        const val MAX_PARTS = 8
         const val MAX_OUTPUT_TOKENS = 8192
         const val TITLE_MAX = 80
         const val SAY_MAX = 280
