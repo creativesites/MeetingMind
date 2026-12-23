@@ -7,25 +7,6 @@ UI.onClose=()=>{const S=PLACES.bridge.S;if(S.planks!==ST.planks){S.planks=ST.pla
 const play=(lesson,at,label)=>`<button class="hear" data-do="listen" data-x="${lesson}:${at}" aria-label="Hear your lecturer at ${mmss(at)}">${icon('play')}<span>${label||mmss(at)}</span></button>`;
 const quote=(i,l)=>`<blockquote><p>“${esc(i.quote)}”</p>${play(l,i.at,'Your lecturer, '+mmss(i.at))}</blockquote>`;
 
-/* ---------- the lesson: the lecture is the page ---------- */
-function openLesson(id){if(!lessonById(id))return;go('lesson',{id});}
-const linked=(body,l)=>body.replace(/\{(\w+)\}/g,(_,k)=>{const i=ideaById(k);return`<button class="term" data-do="idea" data-x="${k}">${esc(i.name)}</button>`;});
-const curve=()=>{let d='M8 92';for(let s=0;s<=20;s+=.5)d+=`L${8+s*12} ${(92-78*s/(2+s)).toFixed(1)}`;return`<svg class="chart" viewBox="0 0 260 108" role="img" aria-label="Reaction rate rises steeply then levels off towards Vmax. Km is the substrate level at half of Vmax."><path class="axis" d="M8 6v86h246"/><path class="dash" d="M8 14h246M8 53h24M32 53v39"/><path class="curve" d="${d}"/><text x="214" y="11">Vmax</text><text x="36" y="50">half</text><text x="24" y="104">Km</text><text x="176" y="104">substrate →</text></svg>`;};
-SCREENS.lesson={theme:'paper',view(a){const l=lessonById(a.id),c=courseById(l.course);
-  return bar(`${c.code} · ${l.when}`,B('lessonMenu','',{k:'ib',i:'more',a:'Lesson options'}))+`<div class="body read"><h2 class="title">${l.title}</h2><p class="soft">${l.len} · ${l.ideas.length} ideas</p>
-  <div class="card2"><span class="label">In 30 seconds</span><p>${l.summary}</p></div>
-  <span class="label">What your lecturer stressed</span>${l.stressed.map(([at,q,why])=>`<blockquote><p>“${q}”</p><div class="row2">${play(l.id,at)}<span class="soft">${why}</span></div></blockquote>`).join('')}
-  ${l.sections.map((s,n)=>`<section><h3>${n+1}. ${s.t}</h3><p class="serif">${linked(s.body,l)}</p>${s.formula?`<div class="formula">${s.formula}</div>`:''}${s.chart?curve():''}${s.table?`<table>${s.table.map((r,i)=>`<tr>${r.map(v=>i?`<td>${v}</td>`:`<th>${v}</th>`).join('')}</tr>`).join('')}</table>`:''}
-    <div class="check"><span class="label">Quick check</span><p>${s.check[0]}</p>${a['open'+n]?`<p class="ans">${s.check[1]}</p>`:B('reveal','Show the answer',{k:'chip',x:n})}</div></section>`).join('')}
-  <p class="soft center">Underlined words open the idea. Every quote plays the moment it came from.</p></div>
-  <div class="foot">${B('listen','Listen',{i:'play',x:l.id+':0'})}${B('practise','Practise',{k:'gold',x:l.id})}${B('ask','Ask',{i:'chat',x:l.id})}</div>`;},
-  bind(n,a,s){const body=n.querySelector('.body');body.onscroll=()=>{if(body.scrollTop+body.clientHeight>body.scrollHeight-60&&a.id==='enz'&&!ST.done.plan.read){tick('read');UI.toast('Lesson read. Plan ticked.');}};}};
-DO.reveal=(n,_,s)=>{s.args['open'+n]=1;UI.paint(s);};
-DO.practise=id=>{const ids=lessonById(id).ideas.map(i=>i.id);startRound(ids,null,true);};
-DO.lessonMenu=()=>UI.sheet(`<h2>This lesson</h2>${[['Text size','settings'],['Share with a study circle','soon:Sharing opens your study circles'],['Open the full transcript','listen2'],['Something looks wrong','soon:Thanks. Tell us which line, and it is re-checked against the audio.']].map(([t,a])=>`<button class="item" data-do="${a.split(':')[0]}" data-x="${a.split(':')[1]||''}"><b>${t}</b></button>`).join('')}`);
-DO.listen2=()=>{const id=UI.top.args.id;DO.shutSheet();DO.listen(id+':0');};
-DO.soon=t=>{DO.shutSheet();UI.toast(t||'Coming in the app');};
-
 /* ---------- one idea, as a sheet over wherever you are ---------- */
 function ideaHTML(i,mode){return`<div class="head"><h2>${esc(i.name)}</h2>${chipS(i.state)}</div><p class="serif">${i.def}</p>${quote(i,i.lesson.id)}
   <div class="row2">${[['simpler','Simpler'],['analogy','An analogy'],['example','An example']].map(([k,t])=>B('explain',t,{k:'chip',x:k,p:mode===k})).join('')}</div>${mode?`<p class="ans">${i[mode]}</p><p class="soft">Written from your lecture at ${mmss(i.at)}.</p>`:''}
@@ -88,7 +69,7 @@ function answerFor(q,scope){const words=q.toLowerCase().match(/[a-z]{2,}/g)?.fil
   return pool.map(i=>[score(i),i]).filter(x=>x[0]>1).sort((a,b)=>b[0]-a[0]).slice(0,2).map(x=>x[1]);}
 const scopeName=s=>!s?'all your lectures':lessonById(s)?.title||courseById(s)?.name;
 function openAsk(scope){go('ask',{scope,log:[],q:''});}
-SCREENS.ask={theme:'paper',view(a){const sugg=['What is Km?','What does a counter-offer do?','Explain a confidence interval'];
+SCREENS.ask={theme:'paper',view(a){const sugg=['What is Km?','What does a counter-offer do?','Who should own a risk?'];
   return bar('Ask','',{close:true})+`<div class="body chat"><div class="row2"><span class="soft">Looking in ${esc(scopeName(a.scope))}</span>${a.scope?B('widen','Search everything',{k:'link'}):''}</div>
   ${a.log.length?a.log.map(m=>`<p class="me">${esc(m.q)}</p><div class="them">${m.ids.length?m.ids.map(id=>{const i=ideaById(id);return`<p class="serif"><b>${esc(i.name)}.</b> ${i.def}</p>${quote(i,i.lesson.id)}`;}).join('')+B('askQuiz','Quiz me on this',{k:'chip',x:m.ids.join(',')}):'<p>I can’t find that in these lectures, so I won’t guess. Try another word, or search everything.</p>'}</div>`).join(''):`<p>Ask about anything you were taught. Answers come with the moment your lecturer said it.</p>${sugg.map(q=>B('suggest',q,{k:'chip',x:q})).join(' ')}`}</div>
   <form class="foot askf"><input type="text" data-f="q" value="${esc(a.q)}" aria-label="Your question" placeholder="Ask your lectures" autocomplete="off"><button class="b gold" type="submit" aria-label="Send">${icon('send')}</button></form>`;},
@@ -104,14 +85,14 @@ function hits(q){q=q.trim().toLowerCase();const has=s=>s.toLowerCase().includes(
   const acts=[['Start a practice round','doRound'],['Record a lecture','doHall'],['Explain an idea to Zuri','doTeach'],['See your sky','doSky'],['Settings','settings']];
   acts.filter(([t])=>!q||has(t)).forEach(([t,d])=>out.push(['Actions',t,'',d,'']));
   if(q){ideasAll().filter(i=>has(i.name)||has(i.def)).forEach(i=>out.push(['Ideas',i.name,WORDS[i.state],'idea',i.id]));
-    allLessons().forEach(l=>{if(has(l.title)||has(l.summary))out.push(['Lessons',l.title,courseById(l.course).code,'lessonGo',l.id]);l.stressed.forEach(([at,t])=>has(t)&&out.push(['Said in class',`“${t}”`,`${l.title} · ${mmss(at)}`,'listen',l.id+':'+at]));l.ideas.forEach(i=>has(i.quote)&&out.push(['Said in class',`“${i.quote}”`,`${l.title} · ${mmss(i.at)}`,'listen',l.id+':'+i.at]));});}
+    allLessons().forEach(l=>{if(has(l.title)||has(l.summary))out.push(['Lectures',l.title,courseById(l.course).code,'lessonGo',l.id+':0']);l.chapters.forEach((c,n)=>{if(has(c.t)||c.p.some(has))out.push(['Chapters',c.t,`${l.title} · chapter ${n+1}`,'lessonGo',l.id+':'+n]);});transcriptOf(l).forEach(([at,t])=>has(t)&&out.push(['Said in class',`“${t}”`,`${l.title} · ${mmss(at)}`,'listen',l.id+':'+at]));});}
   return out;}
 const hitsHTML=q=>{const h=hits(q);if(!h.length)return`<p class="soft">Nothing in your lectures matches “${esc(q)}”.</p>${B('askThis','Ask Zuri instead',{k:'gold',x:q})}`;let g='';return h.map(([group,t,s,d,x])=>`${group!==g?`<span class="label">${g=group}</span>`:''}<button class="item" data-do="${d}" data-x="${esc(x)}"><span class="grow"><b>${esc(t)}</b>${s?`<small>${s}</small>`:''}</span></button>`).join('');};
 function openSearch(){go('search',{q:''});}
 SCREENS.search={theme:'paper',view:a=>bar('Find anything','',{close:true})+`<div class="body"><input type="text" id="sq" data-f="q" value="${esc(a.q)}" aria-label="Search" placeholder="Km, counter-offer, record…" autocomplete="off"><div id="hits">${hitsHTML(a.q)}</div></div>`,
   bind(n){n.querySelector('#sq').oninput=e=>{n.querySelector('#hits').innerHTML=hitsHTML(e.target.value);};}};
 const leaveTo=fn=>{UI.closeAll(fn);};
-DO.lessonGo=id=>{UI.replace('lesson',{id});};
+DO.lessonGo=x=>{const[id,n]=x.split(':');UI.drop();UI.stack.length||UI.el().classList.remove('on');openLesson(id,n==null?undefined:+n);};
 DO.doRound=()=>leaveTo(()=>startRound(roundIds(),'round'));
 DO.doHall=()=>leaveTo(()=>travel('hall'));
 DO.doTeach=()=>leaveTo(()=>travel('circle'));
@@ -119,9 +100,9 @@ DO.doSky=()=>leaveTo(()=>travel('observatory'));
 DO.askThis=q=>{UI.replace('ask',{scope:null,log:[],q:''});ask(UI.top,q);};
 
 /* ---------- listen: read along from the moment ---------- */
-DO.listen=x=>{const[id,at]=x.split(':');DO.shutSheet();const l=lessonById(id),lines=TRANSCRIPT[id]&&Math.abs(+at-860)<60?TRANSCRIPT[id]:[...l.stressed.map(([t,q])=>[t,q]),...l.ideas.map(i=>[i.at,i.quote])].sort((a,b)=>a[0]-b[0]).filter((v,i,a)=>!i||v[1]!==a[i-1][1]);
+DO.listen=x=>{const[id,at]=x.split(':');DO.shutSheet();const l=lessonById(id),lines=transcriptOf(l).map(v=>[v[0],v[1]]);if(!lines.length)lines.push([0,l.summary]);
   let k=0;lines.forEach((v,i)=>{if(v[0]<=+at)k=i;});go('listen',{id,lines,k,on:true,speed:1});};
-SCREENS.listen={theme:'night',view(a){const l=lessonById(a.id);return bar('Listen',B('speed',a.speed+'×',{k:'chip',a:'Playback speed'}))+`<div class="body"><h2>${l.title}</h2><p class="soft">${mmss(a.lines[a.k][0])} of ${l.len}</p>${a.lines.map(([t,s],i)=>`<button class="say ${i===a.k?'now':''}" data-do="seek" data-x="${i}"><em>${mmss(t)}</em><span>${s}</span></button>`).join('')}<p class="soft">This preview shows the words without the audio.</p></div><div class="foot">${B('seek','',{i:'left',x:Math.max(0,a.k-1),a:'Previous line'})}${B('toggle',a.on?'Pause':'Play',{k:'gold',i:a.on?'pause':'play'})}${B('seek','',{i:'right',x:Math.min(a.lines.length-1,a.k+1),a:'Next line'})}</div>`;},
+SCREENS.listen={theme:'night',view(a){const l=lessonById(a.id);return bar('Listen',B('speed',a.speed+'×',{k:'chip',a:'Playback speed'}))+`<div class="body"><h2>${l.title}</h2><p class="soft">${mmss(a.lines[a.k][0])} of ${hm(l.dur)}</p>${a.lines.map(([t,s],i)=>`<button class="say ${i===a.k?'now':''}" data-do="seek" data-x="${i}"><em>${mmss(t)}</em><span>${s}</span></button>`).join('')}<p class="soft">This preview shows the words without the audio.</p></div><div class="foot">${B('seek','',{i:'left',x:Math.max(0,a.k-1),a:'Previous line'})}${B('toggle',a.on?'Pause':'Play',{k:'gold',i:a.on?'pause':'play'})}${B('seek','',{i:'right',x:Math.min(a.lines.length-1,a.k+1),a:'Next line'})}</div>`;},
   bind(n,a,s){s.timers.forEach(clearTimeout);s.timers=[];n.querySelector('.say.now')?.scrollIntoView({block:'nearest'});if(a.on&&a.k<a.lines.length-1)s.timers.push(setTimeout(()=>{a.k++;UI.paint(s);},3200/a.speed));}};
 DO.seek=(k,_,s)=>{s.args.k=+k;UI.paint(s);};
 DO.toggle=(_,__,s)=>{s.args.on=!s.args.on;UI.paint(s);};
@@ -152,11 +133,5 @@ function paintList(){const l=$('list');if(l.hidden)return;const next=plan().find
   l.innerHTML=`<h2>Study</h2><button data-l="next" class="go">${next?'Next: '+next.t:'Practise anyway'}</button>${[['round','Practise',`${due().length} ideas waiting`],['lessons','Lessons',`${allLessons().length} on the shelf`],['record','Record a lecture',''],['teach','Explain an idea',''],['ask','Ask your lectures',''],['progress','Progress',`${ideasAll().filter(i=>i.state==='solid').length} of ${ideasAll().length} solid`],['world','Back to the world','']].map(([k,t,s])=>`<button data-l="${k}"><b>${t}</b><small>${s}</small></button>`).join('')}`;
   l.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>({next:()=>next?ACT.step(next.k):startRound(roundIds()),round:()=>startRound(roundIds(),'round'),lessons:openSearchLessons,record:()=>{l.hidden=true;show('hall');},teach:openTopics,ask:()=>openAsk(null),progress:openTopics,world:()=>{l.hidden=true;show(here);}})[b.dataset.l]());}
 function openSearchLessons(){go('lessons',{});}
-SCREENS.lessons={theme:'paper',view:()=>bar('Lessons','',{close:true})+`<div class="body">${allLessons().map(l=>`<button class="item" data-do="lessonGo" data-x="${l.id}"><span class="grow"><b>${l.title}</b><small>${courseById(l.course).code} · ${l.when}</small></span></button>`).join('')}</div>`};
+SCREENS.lessons={theme:'paper',view:()=>bar('Lessons','',{close:true})+`<div class="body">${allLessons().map(l=>`<button class="item" data-do="lessonGo" data-x="${l.id}"><span class="grow"><b>${l.title}</b><small>${courseById(l.course).code} · ${hm(l.dur)} · ${Math.round(progress(l)*100)}% read</small></span></button>`).join('')}</div>`};
 
-/* ---------- start ---------- */
-$('mapb').innerHTML=ic('map');$('findb').innerHTML=icon('search');$('askb').innerHTML=ic('ask');$('setb').innerHTML=icon('tune');
-$('mapb').onclick=()=>wipe(()=>{show('map');});$('findb').onclick=openSearch;$('askb').onclick=()=>openAsk(scene==='town'&&here==='library'?PLACES.library.S.pick:null);$('setb').onclick=openSettings;
-applyPrefs();paintTags();show(PLACES[location.hash.slice(1)]?location.hash.slice(1):location.hash==='#map'?'map':'quad');
-if(!gl){$('list').hidden=false;paintList();}else requestAnimationFrame(loop);
-window.__world={manual:false,step(s){manual=true;this.manual=true;for(let t=0;t<s;t+=1/30)update(1/30);render();},show,travel,act,tap,project,get scene(){return scene;},get here(){return here;}};

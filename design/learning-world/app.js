@@ -74,18 +74,20 @@ const btn=(a,l,go,x='',i)=>`<button class="btn${go?' go':''}" data-a="${a}" data
 const chip=s=>`<span class="st ${s}">${WORDS[s]}</span>`;
 function panel(){const S=PLACES[here].S;
   if(here==='quad'){const p=plan(),next=p.find(s=>!s.done),left=p.filter(s=>!s.done).reduce((a,s)=>a+s.m,0),r=ST.round;
-    return`<h2>${next?`About ${left} minutes today`:'Done for today'}</h2>
+    return`<h2>${next?`${left} minutes, planned`:'Done for today'}</h2><div class="budget" role="group" aria-label="Time you have"><span>I have</span>${[10,25,45].map(m=>`<button data-a="budget" data-x="${m}" aria-pressed="${ST.budget===m}">${m} min</button>`).join('')}</div>
     <ol class="plan">${p.map((s,i)=>`<li class="${s.done?'done':''}${s===next?' next':''}"><button data-a="step" data-x="${s.k}"><i>${s.done?'✓':i+1}</i><span><b>${s.t}</b><small>${s.done?'Done':s.s+' · '+s.m+' min'}</small></span></button></li>`).join('')}</ol>
-    <div class="row">${r?btn('resume',`Resume · ${r.i} of ${r.ids.length} done`,1):next?btn('step',next.k==='round'?'Start practising':next.k==='read'?'Open the lesson':'Start explaining',1,next.k):btn('round','Practise anyway',1)}</div>`;}
-  if(here==='library'){const c=S.pick&&courseById(S.pick);
-    if(c){const ls=allLessons().filter(l=>l.course===c.id),n=due(i=>i.lesson.course===c.id).length;
-      return`<div class="head"><h2>${c.code} ${c.name}</h2><button class="x" data-a="shelf" data-x="" aria-label="Back to all shelves">✕</button></div><p>${c.exam?`Exam in ${c.exam} days · `:''}${n?n+' ideas need you':'All caught up'}</p>
-      ${ls.map(l=>`<button class="line" data-a="lesson" data-x="${l.id}"><span><b>${l.title}</b><small>${l.when} · ${l.len} · ${l.ideas.length} ideas</small></span><em>Read</em></button>`).join('')}<div class="row">${btn('course','Practise this course',1,c.id)}${btn('ask','Ask',0,c.id,'ask')}</div>`;}
-    return`<h2>Your shelves</h2>${COURSES.map(c=>{const ls=allLessons().filter(l=>l.course===c.id),n=due(i=>i.lesson.course===c.id).length;return`<button class="line" data-a="shelf" data-x="${c.id}"><span class="dot" style="background:${c.c}"></span><span><b>${c.code} ${c.name}</b><small>${ls.length} lesson${ls.length>1?'s':''} · ${n?n+' to practise':'all caught up'}</small></span><em>Open</em></button>`;}).join('')}<div class="row">${btn('search','Find anything',1,'','ask')}${btn('add','Add a lecture')}</div>`;}
+    <div class="row">${r?btn('resume',`Resume · ${r.i} of ${r.ids.length} done`,1):next?btn('step',next.k==='round'?'Start practising':next.k==='read'?'Continue reading':'Start explaining',1,next.k):btn('round','Practise anyway',1)}</div>`;}
+  if(here==='library'){const c=S.pick&&courseById(S.pick),all=allLessons();
+    if(c){const ls=all.filter(l=>l.course===c.id),n=due(i=>i.lesson.course===c.id).length;
+      return`<div class="head"><h2>${c.name}</h2><button class="x" data-a="shelf" data-x="" aria-label="Back to all shelves">✕</button></div><p>${ls.length} book${ls.length>1?'s':''} · ${hm(ls.reduce((a,l)=>a+l.dur,0))} of lectures${c.exam?` · exam in ${c.exam} days`:''}</p>
+      ${ls.map(l=>`<button class="line" data-a="lesson" data-x="${l.id}"><span><b>${l.title}</b><small>${l.src} · ${hm(l.dur)} · ${l.chapters.length} chapters</small><span class="pbar"><u style="width:${progress(l)*100}%"></u></span></span><em>${doneCount(l)?progress(l)===1?'Reread':'Continue':'Open'}</em></button>`).join('')}<div class="row">${n?btn('course','Practise this course',1,c.id):btn('add','Add a lecture',1)}${btn('ask','Ask',0,c.id,'ask')}</div>`;}
+    const l=current();
+    return`<h2>Your shelves</h2><button class="line" data-a="lesson" data-x="${l.id}"><span><b>Continue: ${l.title}</b><small>Chapter ${nextChapter(l)+1} of ${l.chapters.length} · ${l.chapters[nextChapter(l)].t}</small><span class="pbar"><u style="width:${progress(l)*100}%"></u></span></span><em>Read</em></button>
+    ${COURSES.map(c=>{const ls=all.filter(l=>l.course===c.id);return`<button class="line" data-a="shelf" data-x="${c.id}"><span class="dot" style="background:${c.c}"></span><span><b>${c.name}</b><small>${ls.length} book${ls.length===1?'':'s'} · ${hm(ls.reduce((a,l)=>a+l.dur,0))}</small></span><em>Open</em></button>`;}).join('')}<div class="row">${btn('search','Find anything',1,'','ask')}${btn('add','Add a lecture')}</div>`;}
   if(here==='hall'){const r=S.rec;
     if(r&&r.build!=null)return`<h2>Making your lesson</h2><ul class="steps">${['Writing out the words','Finding what your lecturer stressed','Writing questions from it'].map((s,i)=>`<li class="${i<r.build?'ok':i===r.build?'now':''}">${s}</li>`).join('')}</ul><p>You can leave. It carries on and waits on the shelf.</p>`;
     if(r)return`<div class="head"><h2 id="clock">${mmss(r.sec)}</h2><span class="rec">● Recording</span></div><div class="wave">${Array.from({length:23},(_,i)=>`<i style="animation-delay:-${i*137%700}ms"></i>`).join('')}</div><p>${r.marks?`${r.marks} moment${r.marks>1?'s':''} marked. They go to the top of your lesson.`:'Tap the star when your lecturer stresses something.'}</p><div class="row">${btn('mark','★ Mark this')}${btn('stop','Stop and make the lesson',1)}</div><p class="fine">This preview doesn’t use your microphone.</p>`;
-    if(S.ready)return`<h2>Your lesson is ready</h2><p>Cellular respiration · 2 ideas · on the BIO 201 shelf.</p><div class="row">${btn('lesson','Open the lesson',1,'resp')}${btn('again','Record another')}</div>`;
+    if(S.ready)return`<h2>Your lesson is ready</h2><p>Cellular respiration · 3 chapters · a new book on the Biochemistry shelf.</p><div class="row">${btn('lesson','Open the lesson',1,'resp')}${btn('again','Record another')}</div>`;
     return`<h2>In class now?</h2><p>Record the lecture. You get a readable lesson, the moments your lecturer stressed, and questions from their words.</p><div class="row">${btn('record','Record the lecture',1,'','mic')}${btn('add','Import')}</div><p class="fine">Ask your lecturer before recording.</p>`;}
   if(here==='bridge'){const d=due(),r=ST.round,n=Math.min(6,d.length||6);
     return`<div class="head"><h2>${r?'Pick up where you stopped':d.length?`${d.length} ideas to practise`:'All caught up'}</h2></div><p>${r?`${r.i} of ${r.ids.length} done. Your answers are saved.`:`A round is ${n} questions, about ${minutes(n)} minutes. Each right answer lays a plank.`}</p>
@@ -112,10 +114,10 @@ const DOCK=ORDER.map(id=>{const b=document.createElement('button');b.innerHTML=i
 const ACT={
   mini(){mini=!mini;},
   next(){const s=plan().find(s=>!s.done);travel('quad');setTimeout(()=>s?ACT.step(s.k):startRound(roundIds()),calm?50:420);},
-  step(k){if(k==='round')return startRound(roundIds(),'round');if(k==='read')return openLesson('enz');const w=due()[0]||ideasAll()[0];openTeach(w.id);},
+  step(k){if(k==='round')return startRound(roundIds(),'round');if(k==='read')return openLesson(current().id);const w=due()[0]||ideasAll()[0];openTeach(w.id);},
   resume(){openPractice();},round(){startRound(roundIds(),'round');},mix(){openMix();},
   course(id){startRound(roundIds(i=>i.lesson.course===id),'round');},
-  shelf(id){const S=PLACES.library.S;S.pick=id||null;cam.tx.t=id?(COURSES.findIndex(c=>c.id===id)-1)*1.2:0;cam.dist.t=id?10.5:13.2;},
+  shelf(id){const S=PLACES.library.S;S.pick=id||null;cam.tx.t=id?shelfAt(COURSES.findIndex(c=>c.id===id))[0]*.8:0;cam.dist.t=id?9.2:13.2;cam.pitch.t=id?.26:.42;},budget(m){ST.budget=+m;save();paintTags();},
   lesson(id){openLesson(id);},ask(x){openAsk(x||null);},search(){openSearch();},add(){openAdd();},
   record(){$('bubble').classList.remove('on');const S=PLACES.hall.S;S.rec={sec:0,marks:0,build:null,t:0};S.ready=false;zuri.mood='up';beep(660,.2);},
   again(){PLACES.hall.S.ready=false;},
@@ -159,8 +161,8 @@ function tap(x,y){
   const t=PLACES[here],S=t.S;
   if(S.sky){const s=stars().find(s=>near(s.p,26));if(s)openIdea(s.id);return;}
   if(near([zuri.x,zuri.y+.55,zuri.z],38)){zuri.sq.v+=7;zuri.sprout.v+=6;zuri.wave=1.6;puff(zTop(),12,{spread:.9,up:1.6,g:-1,life:.9,c:'#ff9ecb',s:.18,k:2});say(['That tickles!','You’ve got this.','Where next?'][Math.floor(rnd(0,3))],zTop(),2);beep(700,.2);return;}
-  if(here==='library'){for(let i=0;i<3;i++)if(near([(i-1)*1.9,1.1,-1.85+abs(i-1)*.35],50)){act('shelf',COURSES[i].id);return;}if(near([0,.7,.3],36))return act('lesson','enz');}
-  if(here==='quad'){const p=plan();for(let i=0;i<3;i++)if(near([(i-1)*1.35,.8,-1.55],36))return act('step',p[i].k);}
+  if(here==='library'){for(const b of BOOKS)if(near(b.p,S.pick?34:16))return act('lesson',b.id);for(let i=0;i<COURSES.length;i++){const[x,z]=shelfAt(i);if(near([x,1.1,z],50))return act('shelf',COURSES[i].id);}if(near([0,.7,.3],36))return act('lesson',current().id);}
+  if(here==='quad'){const p=plan();for(let i=0;i<p.length;i++)if(near([(i-1)*1.35,.8,-1.55],36))return act('step',p[i].k);}
   if(here==='hall'&&near([.62,1.1,-1.18],40))return S.rec?act('mark'):act('record');
   if(here==='circle'&&near([0,1.35,-2.05],60))return act('topics');
   if(here==='observatory'&&near([1,1.9,-1],60))return act('up');

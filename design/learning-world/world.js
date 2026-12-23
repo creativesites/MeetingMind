@@ -32,12 +32,18 @@ function cat(x,y,z,ry){const m=M(null,x,y,z,0,ry,0),c='#e8a35a';BALL(m,0,.16,0,.
 
 /* ---------- things a campus has ---------- */
 const BOOKC=['#2f8f6b','#3d6fd0','#b5562f','#7b3a50','#c99a2f','#4f6fa0','#6a5aa8'];
-/** A standing bookcase with rows of books; `n` books of the course colour glow at the front. */
-function bookcase(x,z,ry,col,n,glow){const m=M(null,x,0,z,0,ry,0);
-  D(BOX,M(m,0,.95,-.16,0,0,0,.72,.95,.04),'#5d3d27');for(const s of[-1,1])D(BOX,M(m,s*.72,.95,0,0,0,0,.05,.97,.2),'#7a5230',{gloss:.2});
-  D(BOX,M(m,0,1.95,0,0,0,0,.82,.06,.25),'#8a5a36',{gloss:.2});
-  for(let r=0;r<3;r++){const y=.16+r*.58;D(BOX,M(m,0,y,0,0,0,0,.7,.03,.2),'#8a5a36');let bx=-.62,i=0;
-    while(bx<.6){const w=.04+((i*7+r*3)%4)*.012,h=.17+((i*5+r)%5)*.022,mine=r===1&&i<n;D(BOX,M(m,bx+w,y+.03+h,.02,0,0,(i%9===8)?.18:0,w,h,.13),mine?col:BOOKC[(i*3+r*2)%BOOKC.length],{gloss:.35,em:mine?(glow?.45:.18):0});bx+=w*2+.012;i++;}}}
+const shelfAt=i=>{const n=COURSES.length,o=i-(n-1)/2;return[o*1.9,-1.85+Math.abs(o)*.35,-o*.3];};
+let BOOKS=[];
+/** An open bookcase holding exactly one book per lecture, cover out, thicker the longer the lecture ran. */
+function bookcase(c,i,glow){const[x,z,ry]=shelfAt(i),m=M(null,x,0,z,0,ry,0),ls=allLessons().filter(l=>l.course===c.id);
+  D(BOX,M(m,0,1,-.17,0,0,0,.82,1,.035),'#5d3d27');for(const s of[-1,1])D(BOX,M(m,s*.82,1,0,0,0,0,.05,1.02,.22),'#7a5230',{gloss:.2});D(BOX,M(m,0,2.03,0,0,0,0,.92,.06,.27),'#8a5a36',{gloss:.2});
+  for(const y of[.14,1.06])D(BOX,M(m,0,y,0,0,0,0,.8,.035,.23),'#8a5a36');
+  ls.slice(0,6).forEach((l,k)=>{const col=k%3,row=Math.floor(k/3),bx=-.5+col*.5,by=(row?.18:1.1)+.34,d=.035+l.dur/7200*.1,w=.21,h=.32;
+    D(BOX,M(m,bx,by,.02,-.06,0,0,w,h,d),c.c,{gloss:.3,em:glow?.3:.1});D(BOX,M(m,bx+.015,by+h+.001,.02,-.06,0,0,w-.02,.012,d-.012),'#fbf6ec',{em:.2});
+    const face=M(M(m,bx,by,.02,-.06,0,0),0,0,d+.006);const pct=progress(l);
+    picture(face,'book'+l.id+Math.round(pct*20),w*1.9,h*1.9,(g,W,H)=>{g.fillStyle=c.c;g.fillRect(0,0,W,H);g.strokeStyle='#ffe9a8';g.lineWidth=8;g.strokeRect(14,14,W-28,H-28);g.fillStyle='#fff';g.textAlign='center';g.font='600 46px Outfit,sans-serif';const ws=l.title.split(' '),rows=[''];for(const t of ws){const q=(rows.at(-1)+' '+t).trim();if(g.measureText(q).width>W-52&&rows.at(-1))rows.push(t);else rows[rows.length-1]=q;}rows.slice(0,4).forEach((r,n)=>g.fillText(r,W/2,92+n*52,W-44));g.font='500 30px Inter,sans-serif';g.fillStyle='#ffe9a8';g.fillText(hm(l.dur),W/2,H-78);g.fillStyle='rgba(255,255,255,.3)';g.fillRect(36,H-52,W-72,12);g.fillStyle='#ffe08a';g.fillRect(36,H-52,(W-72)*pct,12);},{px:[300,Math.round(300*h/w)],em:.25});
+    const wp=M(m,bx,by,.1);BOOKS.push({id:l.id,p:[wp[12],wp[13],wp[14]]});});
+  board(null,x,2.4,z+.12,1.35,.34,[[c.name,84,'#fff']],{bg:c.c,ink:'#fff',ry});}
 function lamp(x,z){rod(null,[x,0,z],[x,1.45,z],.045,'#3a3f55');D(PUFF,M(null,x,1.55,z,0,0,0,.14,.17,.14),'#ffe6a3',{em:.35+env.night*.65});D(BEAK,M(null,x,1.68,z,0,0,0,.2,.14,.2),'#3a3f55');}
 function bench(x,z,ry){const m=M(null,x,0,z,0,ry,0);for(const s of[-1,1])D(BOX,M(m,s*.55,.18,0,0,0,0,.05,.18,.18),'#3a3f55');for(let i=0;i<3;i++)D(BOX,M(m,0,.38,-.13+i*.13,0,0,0,.7,.028,.055),'#c08a58',{gloss:.2});for(const y of[.6,.76])D(BOX,M(m,0,y,-.22,-.1,0,0,.7,.055,.025),'#c08a58');}
 function owl(x,y,z,ry,col='#8a6a4e'){const m=M(null,x,y+sw(x)*.4,z,0,ry,0),blink=(T+x)%4<.15?.15:1;BALL(m,0,.19,0,.17,.2,.15,col,{rim:.5});BALL(m,0,.14,.08,.12,.14,.09,'#e8d5b5');
@@ -69,7 +75,7 @@ quad:{name:'Today',line:'your plan, one step at a time',hello:'Good to see you. 
     butterfly(-2.2,1.1,2,0,'#ffb13c');butterfly(1.9,1.3,-1.2,1,'#8fb4ff');littleBird(-2.55,.46,.6,1.4,'#4f9fe0');},
   hits:[[[0,3.3,-3],['Time flies. Three small steps will do.','Tick tock. No rush.']]]},
 
-library:{name:'Library',line:'every lecture, on its shelf',hello:'Your lectures are all here. Pick a shelf.',time:'day',hat:null,prop:'book',start:[1.25,2.1],
+library:{name:'Library',line:'every lecture, on its shelf',hello:'One lecture, one book. Take one down.',time:'day',hat:null,prop:'book',start:[1.25,2.1],
   ground:{h:rolling(.7,9),c:earth('#7cad46','#b3c65c',(x,z)=>1.6-hyp(x*.6,z-.2)*.6)},grass:['#669a3a','#d0d56c'],hills:['#93bd74','#8eb197','#a6bac2'],avoid:(x,z)=>abs(x)<3&&z<2.4&&z>-3,
   build(){D(BOX,M(null,0,.015,-.3,0,0,0,3.05,.02,2.15),'#c9a06a',{noCast:true});for(let i=-7;i<=7;i++)D(BOX,M(null,i*.4,.04,-.3,0,0,0,.008,.006,2.15),'#a9794c',{noCast:true});
     D(BOX,M(null,0,.05,.4,0,0,0,1.2,.012,.9),'#8a3f5a',{noCast:true});D(BOX,M(null,0,.065,.4,0,0,0,1.02,.008,.74),'#c2485a',{noCast:true});
@@ -78,11 +84,11 @@ library:{name:'Library',line:'every lecture, on its shelf',hello:'Your lectures 
     D(CYL,M(null,0,0,.3,0,0,0,.09,.55,.09),'#6e4a33');D(CYL,M(null,0,.55,.3,0,0,0,.62,.07,.62),'#a9794c',{gloss:.2});
     bench(-1.45,.55,PI/2);bench(1.45,.55,-PI/2);
     tree('oak',-4.6,-3.2,1.2);tree('blossom',4.6,-3,1.15);tree('fruit',-5.5,-6,1.1);tree('violet',2.5,-7,1.3);tree('acacia',-2.5,-8,1.3);border(-3.8,2.6,.7,.9,26,['daisy','blue','lavender']);border(3.8,2.6,.7,.9,26,['tulip','daisy','gold']);},
-  draw(S){const ls=allLessons();COURSES.forEach((c,i)=>{const x=(i-1)*1.9,n=ls.filter(l=>l.course===c.id).length;bookcase(x,-1.85+abs(i-1)*.35,(1-i)*.3,c.c,n*4,S.pick===c.id);board(null,x,2.3,-1.7+abs(i-1)*.35,1.15,.38,[[c.code,100,'#fff'],[c.name,54,'#ffefc4']],{bg:c.c,ink:'#fff',ry:(1-i)*.3});});
-    for(let i=0;i<5;i++){const x=-2+i;rod(null,[x,2.5,1.7],[x+sw(i)*3,2.15,1.7],.008,'#3a2a1a');D(PUFF,M(null,x+sw(i)*3,2.02,1.7,0,0,0,.11,.14,.11),'#ffd98a',{em:.85});}
+  draw(S){BOOKS=[];COURSES.forEach((c,i)=>bookcase(c,i,S.pick===c.id));
+    for(const s of[-1,1])for(let i=0;i<2;i++){const x=s*(2.75+i*.45);rod(null,[x,2.5,1.7],[x+sw(i)*3,2.15,1.7],.008,'#3a2a1a');D(PUFF,M(null,x+sw(i)*3,2.02,1.7,0,0,0,.11,.14,.11),'#ffd98a',{em:.85});}
     // the open book on the table
     for(const s of[-1,1])D(BOX,M(null,s*.17,.66+sw(2)*.2,.3,0,0,s*.12,.17,.018,.23),'#fbf6ec',{em:.15});owl(-.42,.62,.12,.5);cat(1.9,0,1.35,-.6);},
-  hits:[[[-.42,.9,.12],['Hoo. The exam is nine days off.','Shelf one. The green ones.']],[[1.9,.4,1.35],['Purr. A quiet place to read.']]]},
+  hits:[[[-.42,.9,.12],['Hoo. The thick one ran two hours.','Take your time. It keeps your place.']],[[1.9,.4,1.35],['Purr. A quiet place to read.']]]},
 
 hall:{name:'Lecture hall',line:'record it, and it becomes a lesson',hello:'Press record. I’ll take it from there.',time:'day',hat:null,start:[1.6,1.7],
   ground:{h:rolling(.9,8),c:earth('#8aa858','#c2bd74',(x,z)=>1.5-hyp(x*.55,z)*.55)},grass:['#7f9a3c','#d9d06a'],hills:['#a8bd66','#97ac88','#aab8bd'],avoid:(x,z)=>hyp(x*.8,z)<3,
