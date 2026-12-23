@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.personal
 
+import com.craftflowtechnologies.meetingmind.feature.world.ui.JourneyWorld
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -554,6 +555,7 @@ internal fun EnrollmentDetailSheet(
             if (subtitle.isNotBlank()) {
                 Text(subtitle, style = MM.type.secondary, color = c.inkSecondary)
             }
+            JourneyWorld(enrollment)
 
             whyNote?.let { anchor ->
                 MMCard(onClick = { onOpenNote(anchor.id) }, contentPadding = MM.space.m) {

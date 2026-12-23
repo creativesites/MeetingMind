@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.personal.journal
 
+import com.craftflowtechnologies.meetingmind.feature.world.ui.JournalWorld
 import android.widget.Toast
 import kotlinx.coroutines.flow.map
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -50,34 +51,50 @@ fun JournalHomeHost(journal: JournalViewModel, nav: JournalNav) {
     var month by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
     var day by rememberSaveable { mutableStateOf<String?>(null) }
     var leaf by rememberSaveable { mutableStateOf(0) }
-    // Back turns to the contents, then closes the book, before leaving the journal.
-    androidx.activity.compose.BackHandler(enabled = open) { if (tab == JournalTab.CONTENTS && leaf > 0) leaf = 0 else open = false }
-    JournalHomeScreen(
-        entries = state.entries.filter { it.book == null },
+    // A new page from here goes into the main journal, on today's question.
+    val speak = { JournalShelfStore.writingInto = null; nav.onSpeak(JournalPrompts.forDay(today)) }
+    val write = { JournalShelfStore.writingInto = null; nav.onWrite(JournalPrompts.forDay(today)) }
+    JournalWorld(
+        entries = state.entries,
         shelf = state.shelf,
+        loaded = state.loaded,
         today = today,
-        open = open,
-        tab = tab,
-        month = YearMonth.parse(month),
-        selectedDay = day?.let(LocalDate::parse),
-        askOn = helpers?.ask != false,
-        dark = MM.colors.isDark,
-        animate = rememberSystemAnimationScale() > 0f,
-        onBack = nav.onBack,
-        onOpenBook = { open = it; if (!it) leaf = 0 },
-        onTab = { tab = it; leaf = 0 },
-        onSpeak = { JournalShelfStore.writingInto = null; nav.onSpeak(JournalPrompts.forDay(today)) },
-        onWrite = { JournalShelfStore.writingInto = null; nav.onWrite(JournalPrompts.forDay(today)) },
-        onOpen = nav.onOpenPage,
+        onSpeak = speak,
+        onWrite = write,
+        onOpenPage = nav.onOpenPage,
         onShelf = nav.onShelf,
-        onMemory = nav.onMemory,
-        onAsk = nav.onAsk,
-        onHelpers = nav.onHelpers,
-        onMonth = { month = it.toString(); day = null },
-        onSelectDay = { day = it?.toString() },
-        leaf = leaf,
-        onLeaf = { leaf = it }
-    )
+        onSearch = nav.onBook,
+        onBack = nav.onBack
+    ) {
+        // Back turns to the contents, then closes the book, before leaving the journal.
+        androidx.activity.compose.BackHandler(enabled = open) { if (tab == JournalTab.CONTENTS && leaf > 0) leaf = 0 else open = false }
+        JournalHomeScreen(
+            entries = state.entries.filter { it.book == null },
+            shelf = state.shelf,
+            today = today,
+            open = open,
+            tab = tab,
+            month = YearMonth.parse(month),
+            selectedDay = day?.let(LocalDate::parse),
+            askOn = helpers?.ask != false,
+            dark = MM.colors.isDark,
+            animate = rememberSystemAnimationScale() > 0f,
+            onBack = nav.onBack,
+            onOpenBook = { open = it; if (!it) leaf = 0 },
+            onTab = { tab = it; leaf = 0 },
+            onSpeak = speak,
+            onWrite = write,
+            onOpen = nav.onOpenPage,
+            onShelf = nav.onShelf,
+            onMemory = nav.onMemory,
+            onAsk = nav.onAsk,
+            onHelpers = nav.onHelpers,
+            onMonth = { month = it.toString(); day = null },
+            onSelectDay = { day = it?.toString() },
+            leaf = leaf,
+            onLeaf = { leaf = it }
+        )
+    }
 }
 
 /** Every page, searchable, and read one at a time like a book. */

@@ -9,6 +9,8 @@
 | `PLAY_STORE.md` | How to build and upload the Play bundle | Whoever changes the release |
 | `TESTING.md` | Test commands, known gotchas, device checks | Anyone who finds a new gotcha |
 
+Before redesigning a space as a playable 3D world, read `design/playable-world/SPEC.md`.
+
 Keep each file short. Replace out-of-date facts rather than adding a second version of them.
 
 ## Planning council

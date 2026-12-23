@@ -38,6 +38,8 @@ object Routes {
     const val LEARN = "learn"
     /** Personal: "Your garden". */
     const val PERSONAL = "personal"
+    /** Personal's island from above (feature/world). */
+    const val PERSONAL_WORLD = "personal/world"
     const val PERSONAL_PRACTICES = "personal/practices"
     const val PERSONAL_SKY = "personal/sky"
     const val PERSONAL_SEEDS = "personal/seeds"
