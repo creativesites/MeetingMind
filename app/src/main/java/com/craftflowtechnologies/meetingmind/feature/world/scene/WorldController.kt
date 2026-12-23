@@ -1,0 +1,364 @@
+package com.craftflowtechnologies.meetingmind.feature.world.scene
+
+import com.craftflowtechnologies.meetingmind.feature.world.engine.Baked
+import com.craftflowtechnologies.meetingmind.feature.world.engine.Face
+import com.craftflowtechnologies.meetingmind.feature.world.engine.Floats
+import com.craftflowtechnologies.meetingmind.feature.world.engine.Frame
+import com.craftflowtechnologies.meetingmind.feature.world.engine.Ints
+import com.craftflowtechnologies.meetingmind.feature.world.engine.M
+import com.craftflowtechnologies.meetingmind.feature.world.engine.Mesh
+import com.craftflowtechnologies.meetingmind.feature.world.engine.Pool
+import com.craftflowtechnologies.meetingmind.feature.world.engine.Rng
+import com.craftflowtechnologies.meetingmind.feature.world.engine.V3
+import com.craftflowtechnologies.meetingmind.feature.world.engine.argb
+import com.craftflowtechnologies.meetingmind.feature.world.engine.clamp
+import com.craftflowtechnologies.meetingmind.feature.world.engine.cos
+import com.craftflowtechnologies.meetingmind.feature.world.engine.identity
+import com.craftflowtechnologies.meetingmind.feature.world.engine.mix
+import com.craftflowtechnologies.meetingmind.feature.world.engine.rgb
+import com.craftflowtechnologies.meetingmind.feature.world.engine.sin
+import com.craftflowtechnologies.meetingmind.feature.world.engine.v
+import com.craftflowtechnologies.meetingmind.feature.world.engine.wrap
+import com.craftflowtechnologies.meetingmind.feature.world.kit.DayTime
+import com.craftflowtechnologies.meetingmind.feature.world.kit.Mood
+import com.craftflowtechnologies.meetingmind.feature.world.kit.Prop
+import com.craftflowtechnologies.meetingmind.feature.world.kit.clouds
+import com.craftflowtechnologies.meetingmind.feature.world.kit.birds
+import com.craftflowtechnologies.meetingmind.feature.world.kit.companion
+import com.craftflowtechnologies.meetingmind.feature.world.kit.hills
+import com.craftflowtechnologies.meetingmind.feature.world.kit.meadow
+import com.craftflowtechnologies.meetingmind.feature.world.kit.skyDirection
+import kotlin.math.hypot
+
+/**
+ * Runs one scene: time, camera, companion, sparks and touch, and turns it into a [Frame].
+ * Platform-free, so the phone and the desktop preview drive it the same way. Not thread-safe:
+ * call it on the thread that renders.
+ */
+class WorldController(reduced: Boolean = false) {
+    val stage = Stage().also { it.reduced = reduced; it.env = DayTime.DAY.env() }
+    var scene: WorldScene? = null
+        private set
+
+    var width = 1f
+        private set
+    var height = 1f
+        private set
+    private var density = 1f
+
+    /** The share of the view's height that a card covers at the bottom. */
+    var cardShare = 0f
+    var minuteOfDay = 12 * 60
+    var onTap: (WorldTap) -> Unit = {}
+    private var timeOverride: DayTime? = null
+    private var greetAt = 0f
+
+    private class Static(val land: Mesh?, val grass: Mesh?, val scenery: List<Baked>)
+    private val statics = LinkedHashMap<String, Static>(8, .75f, true)
+
+    private val time: DayTime get() = timeOverride ?: scene?.fixedTime ?: DayTime.at(minuteOfDay)
+
+    fun resize(w: Int, h: Int, density: Float) {
+        width = maxOf(1, w).toFloat(); height = maxOf(1, h).toFloat(); this.density = density
+        scene?.let { stage.camera.aim(it.poseFor(width / height)) }
+    }
+
+    fun show(next: WorldScene, arriving: Boolean = true) {
+        val previous = scene
+        scene = next
+        val c = stage.companion
+        c.outfit = next.outfit
+        if (previous?.key == next.key) { next.shown(stage, previous); return }
+        stage.leave()
+        timeOverride = null
+        stage.env = time.env()
+        stage.camera.snap(next.poseFor(width / height))
+        stage.camera.shift.snap(shiftTarget())
+        if (arriving && !stage.reduced) stage.camera.arrive()
+        val (x, y, z) = next.companionAt()
+        c.place(x, y, z)
+        c.mood = Mood.HAPPY
+        c.prop = next.prop
+        c.wave = if (stage.reduced) 0f else 2f
+        greetAt = if (next.greeting != null) stage.t + .9f else 0f
+        next.shown(stage, null)
+    }
+
+    private fun shiftTarget() = scene?.shift ?: clamp(cardShare * .78f, 0f, .32f)
+
+    fun advance(dt: Float) {
+        val s = scene ?: return
+        stage.t += dt
+        stage.env.blend(time.env(), if (stage.reduced) 1f else 1f - kotlin.math.exp(-dt * 2.4f))
+        stage.camera.shift.t = shiftTarget()
+        stage.camera.update(dt, stage.t, stage.reduced, width / height)
+        if (greetAt > 0f && stage.t > greetAt) {
+            greetAt = 0f
+            stage.companion.mood = Mood.OPEN
+            s.greeting?.let { stage.say(it, seconds = 3.2f) }
+        }
+        stage.step(dt)
+        s.update(stage, dt)
+        val landed = stage.companion.update(dt, stage.rnd())
+        if (landed != null) stage.puff(landed + v(0f, .05f, 0f), 8, 1f, .8f, life = .5f, colour = 0xe9c89a, size = .18f)
+        s.ground?.let { g ->
+            val w = g.water
+            if (w != null && !stage.reduced && stage.rnd() < dt * .7f) stage.ripple(stage.rnd(-5f, 5f), stage.rnd(-10f, 0f))
+            if (g.pools.isNotEmpty() && !stage.reduced && stage.rnd() < dt * .5f) {
+                val p = g.pools[0]
+                stage.ripple(p.x + stage.rnd(-.7f, .7f), p.z + stage.rnd(-.6f, .6f))
+            }
+        }
+    }
+
+    /** True while something is still moving, so a still (reduced motion) view knows when it can stop. */
+    val busy: Boolean get() = stage.particles.isNotEmpty() || stage.companion.hopping || stage.bubble != null || greetAt > 0f
+
+    fun frame(): Frame {
+        val f = Frame()
+        stage.frame = f
+        val s = scene
+        f.env = stage.env.copy()
+        if (s == null) return f
+        f.finishing = s.finishing
+        val camera = stage.camera
+        camera.update(0f, stage.t, stage.reduced, width / height)
+        f.viewProjection = camera.viewProjection
+        f.eye = camera.eye; f.forward = camera.forward; f.right = camera.right; f.up = camera.up
+        f.fov = camera.fov.x; f.shift = camera.shift.x; f.time = stage.t
+        val dusk = time == DayTime.DUSK
+        f.sunSky = skyDirection(if (dusk) -9f else 14f, if (dusk) 3f else 12f)
+        f.sunWater = skyDirection(if (dusk) -9f else 14f, if (dusk) 5f else 14f)
+        f.moon = if (camera.pitch.x < -.2f) skyDirection(15f, 72f) else skyDirection(8f, 5f)
+        val fog = s.fog ?: (camera.dist.x + 10f to camera.dist.x + 44f)
+        f.fogNear = fog.first; f.fogFar = fog.second
+        f.shadowCenter = v(camera.tx.x, 0f, camera.tz.x - if (s.ground != null) 1.5f else 0f)
+        f.shadowSize = s.shadowSize
+        f.tilt = if (camera.pitch.x < -.2f) 0f else s.tilt
+        f.focus = .54f + camera.shift.x * .5f
+
+        val night = stage.env.night
+        stage.frame = f
+        val g = s.ground
+        val built = statics.getOrPut(s.key) { buildStatic(s) }
+        while (statics.size > 3) statics.remove(statics.keys.first())
+        built.land?.let { stage.D(it, identity(), 0xffffff, rim = .03f, noCast = true) }
+        built.grass?.let { stage.D(it, identity(), 0xffffff, wind = .05f, rim = 0f, noCast = true) }
+        stage.stamp(built.scenery, identity())
+        if (g != null) {
+            stage.clouds(); stage.birds()
+            g.water?.let { f.pools.add(it.pool()) }
+            f.pools.addAll(g.pools)
+            stage.ripples.copyInto(f.ripples)
+        }
+        // Scenes may use randomness while drawing; a fixed seed keeps it from shimmering.
+        val seed = stage.rnd.seed
+        stage.rnd.seed = 83
+        s.draw(stage)
+        stage.rnd.seed = seed
+        if (s.hasCompanion) {
+            val c = stage.companion
+            val base = M(null, c.x, c.y, c.z, 0f, c.yaw + if (c.hopping) 0f else camera.yaw.x, 0f, s.companionScale)
+            stage.companion(c, base)
+        }
+        s.overlay(stage)
+        bubble(stage)
+
+        // glows
+        s.flame(stage)?.let { flame ->
+            val flicker = if (stage.reduced) 1f else 1 + .1f * sin(stage.t * 9) + .06f * sin(stage.t * 23)
+            f.lightAt = flame.at
+            val k = .25f + night
+            f.lightColor = v(3f * flicker * k, 1.7f * flicker * k, .6f * k)
+            stage.glow(flame.at, flame.glow, flame.glowAlpha + .35f * night, flame.size * flicker)
+        }
+        if (night > .05f && g != null) {
+            for (i in 0 until 46) {
+                val x = sin(i * 12.9f + stage.tm * .2f) * 5; val z = cos(i * 7.7f + stage.tm * .17f) * 4.5f - .5f
+                val y = .4f + ((i * .37f) % 2.4f) + sin(stage.tm + i) * .2f
+                stage.glow(v(x, y, z), 0xffd45e, night * (.3f + .3f * sin(stage.tm * 2 + i)), .28f)
+                stage.glow(v(x, y, z), 0xfff4c0, night * .9f, .05f, 1)
+            }
+        }
+        for (p in stage.particles) f.point(p.p, p.colour, minOf(1f, (1 - p.age / p.life) * 1.6f) * if (p.size > .35f) .22f else 1f, p.size, p.kind)
+        f.glowAdditive = night > .4f
+        return f
+    }
+
+    private fun buildStatic(s: WorldScene): Static {
+        val g = s.ground
+        val seed = stage.rnd.seed
+        stage.rnd.seed = 29
+        val scenery = stage.bake {
+            if (g != null) {
+                hills(g.hills, z0 = g.hillsAt)
+                meadow(g.height, g.colour, g.water?.level, 170, FLECKS) { x, z -> !g.avoid(x, z) }
+            }
+            s.build(stage)
+        }
+        stage.rnd.seed = seed
+        return if (g == null) Static(null, null, scenery) else Static(land(g), grass(g), scenery)
+    }
+
+    private fun land(g: Ground): Mesh {
+        val n = 150; val w = 56f; val depth = 60f
+        val p = Floats(70000); val nm = Floats(70000); val c = Floats(70000); val x = Ints(140000)
+        for (j in 0..n) for (i in 0..n) {
+            val px = (i.toFloat() / n - .5f) * w; val pz = j.toFloat() / n * depth - 44
+            val e = .2f
+            p.add(px, g.height(px, pz), pz)
+            val normal = v(g.height(px - e, pz) - g.height(px + e, pz), 2 * e, g.height(px, pz - e) - g.height(px, pz + e)).normalized()
+            nm.add(normal.x, normal.y, normal.z)
+            val col = g.colour(px, pz)
+            c.add(col.x, col.y, col.z)
+        }
+        for (j in 0 until n) for (i in 0 until n) {
+            val a = j * (n + 1) + i; val b = a + n + 1
+            x.add(a, b, a + 1); x.add(a + 1, b, b + 1)
+        }
+        return Mesh(p.array(), nm.array(), x.array(), c.array())
+    }
+
+    private fun grass(g: Ground): Mesh? {
+        val p = Floats(80000); val n = Floats(80000); val c = Floats(80000); val s = Floats(26000); val x = Ints(26000)
+        val c0 = rgb(g.grass[0]); val c1 = rgb(g.grass[1])
+        val rnd = Rng(11)
+        var k = 0; var tries = 0
+        val level = g.water?.level
+        while (k < 2100 && tries++ < 12000) {
+            val px = rnd(-8f, 8f); val pz = rnd(-8f, 7f); val y = g.height(px, pz); val col = g.colour(px, pz)
+            if ((level != null && y < level + .02f) || col.y < col.x * .96f || g.avoid(px, pz)) continue
+            k++
+            val tone = mix(c0, c1, rnd())
+            for (blade in 0 until 4) {
+                val q = p.size / 3
+                val a = rnd(0f, 6.2831855f); val h = rnd(.08f, .27f); val bx = px + rnd(-.09f, .09f); val bz = pz + rnd(-.09f, .09f)
+                val lx = cos(a) * .07f; val lz = sin(a) * .07f
+                p.add(bx - .024f, y, bz); p.add(bx + .024f, y, bz); p.add(bx + lx, y + h, bz + lz)
+                for (corner in 0 until 3) n.add(lx, 1f, lz)
+                c.add(col.x, col.y, col.z); c.add(col.x, col.y, col.z); c.add(tone.x * 1.16f, tone.y * 1.16f, tone.z * 1.16f)
+                s.add(0f); s.add(0f); s.add(1f)
+                x.add(q, q + 1, q + 2)
+            }
+        }
+        if (k == 0) return null
+        return Mesh(p.array(), n.array(), x.array(), c.array(), s.array())
+    }
+
+    /** The speech bubble, as a card that faces the camera. */
+    private fun bubble(s: Stage) {
+        val b = s.bubble ?: return
+        val camera = s.camera
+        val pop = if (s.reduced) 1f else minOf(1f, (s.t - b.since) * 6f)
+        val distance = (b.at - camera.eye).length
+        // Keep the words about the same size on screen wherever they are said.
+        val world = distance * kotlin.math.tan(camera.fov.x / 2) * 2
+        val share = minOf(.2f, 44f * density / height)
+        val h = minOf(world * share, world * width / height * .92f / 4.6f) * pop
+        val w = h * 4.6f
+        val at = b.at + camera.up * (h * .75f) - camera.forward * .4f
+        val facing = floatArrayOf(
+            camera.right.x, camera.right.y, camera.right.z, 0f,
+            camera.up.x, camera.up.y, camera.up.z, 0f,
+            -camera.forward.x, -camera.forward.y, -camera.forward.z, 0f,
+            at.x, at.y, at.z, 1f
+        )
+        s.picture(facing, "bubble|${b.text}", w, w / 4.6f, em = 1f, pxWidth = 736, pxHeight = 160) {
+            roundRect(2f, 2f, width - 4f, height - 18f, 44f, argb(0xfffdf6))
+            polygon(floatArrayOf(width / 2 - 14f, height - 20f, width / 2 + 14f, height - 20f, width / 2, height - 2f), argb(0xfffdf6))
+            var size = 46f
+            var lines = wrap(b.text, size, Face.SANS_BOLD, width - 52f, 2)
+            if (lines.joinToString(" ") != b.text) { size = 38f; lines = wrap(b.text, size, Face.SANS_BOLD, width - 52f, 2) }
+            val top = (height - 16f) / 2 - (lines.size - 1) * size * .6f + size * .34f
+            lines.forEachIndexed { i, l -> text(l, width / 2, top + i * size * 1.2f, size, argb(0x2a1f0e), Face.SANS_BOLD) }
+        }
+    }
+
+    /* ---------- touch ---------- */
+
+    private var dragFrom: Pair<Float, Float>? = null
+    private var dragged = 0f to 0f
+
+    fun drag(dx: Float, dy: Float) {
+        val s = scene ?: return
+        val camera = stage.camera
+        if (dragFrom == null) dragFrom = camera.yaw.t to camera.pitch.t
+        val (yaw, pitch) = dragFrom!!
+        dragged = dx to dy
+        if (s.swipes) return
+        camera.yaw.t = clamp(yaw - dx / density * .004f, -s.turn, s.turn)
+        if (s.lookingUp) camera.pitch.t = clamp(pitch - dy / density * .003f, -1.15f, -.4f)
+    }
+
+    fun release() {
+        val (dx, dy) = dragged
+        dragFrom = null
+        dragged = 0f to 0f
+        if (scene?.swipes == true && kotlin.math.abs(dx) > 50 * density && kotlin.math.abs(dx) > kotlin.math.abs(dy))
+            onTap(WorldTap(if (dx < 0) WorldTap.Kind.OLDER else WorldTap.Kind.NEWER))
+    }
+
+    fun tap(x: Float, y: Float) {
+        val s = scene ?: return
+        val camera = stage.camera
+        fun near(p: V3, radius: Float): Boolean {
+            val at = camera.project(p, width, height) ?: return false
+            return hypot(at.first - x, at.second - y) < radius * density
+        }
+        val c = stage.companion
+        if (s.hasCompanion && near(v(c.x, c.y + .55f * s.companionScale, c.z), 38f)) {
+            c.tickled()
+            stage.puff(c.above(), 12, .9f, 1.6f, -1f, .9f, 0xff9ecb, .18f, 2)
+            stage.say(stage.rnd.pick(listOf("That tickles!", "Hello you.", "Where to next?")), seconds = 2f)
+            return
+        }
+        // The nearest thing under the finger wins.
+        var best: Hit? = null
+        var bestDistance = Float.MAX_VALUE
+        for (h in s.hits(stage)) {
+            val at = camera.project(h.at, width, height) ?: continue
+            val d = hypot(at.first - x, at.second - y)
+            if (d < h.radius * density && d < bestDistance) { best = h; bestDistance = d }
+        }
+        best?.let { h ->
+            if (h.id.isNotEmpty()) stage.hit(h.id)
+            if (h.says.isNotEmpty()) {
+                val n = sayCount.merge(h.id, 1, Int::plus)!! - 1
+                stage.say(h.says[n % h.says.size], h.at + v(0f, 1f, 0f))
+                stage.puff(h.at + v(0f, .6f, 0f), 10, .8f, 1.2f, -1f, .8f, 0xfff3b0, .16f, 2)
+            }
+            h.tap?.let(onTap)
+            return
+        }
+        // Otherwise, where does the tap meet the ground or water?
+        val g = s.ground ?: return
+        val dir = camera.ray(x, y, width, height)
+        val level = g.water?.level ?: -99f
+        var d = 2f
+        while (d < 60f) {
+            val p = camera.eye + dir * d
+            val h = g.height(p.x, p.z)
+            if (p.y <= maxOf(h, level)) {
+                if (h < level) {
+                    stage.ripple(p.x, p.z)
+                    stage.puff(v(p.x, level + .1f, p.z), 14, .5f, 1.2f, -4f, .6f, 0xbfe8ff, .11f, 1)
+                    return
+                }
+                if (!s.hasCompanion || p.z < -2.2f || kotlin.math.abs(p.x) > 4f || p.z > 4.5f || g.avoid(p.x, p.z)) return
+                c.prop = if (s.prop == Prop.BOOK) Prop.BOOK else Prop.NONE
+                c.hopTo(p.x, h, p.z, stage.reduced)
+                stage.puff(v(p.x, h + .08f, p.z), 10, .6f, .5f, 0f, .6f, 0xffe1a8, .16f)
+                return
+            }
+            d += .08f
+        }
+    }
+
+    private val sayCount = HashMap<String, Int>()
+
+    fun act(action: String) { scene?.act(stage, action) }
+
+    private companion object {
+        val FLECKS = intArrayOf(0xffffff, 0xffe15c, 0xffb3d1, 0xc9b0ff)
+    }
+}

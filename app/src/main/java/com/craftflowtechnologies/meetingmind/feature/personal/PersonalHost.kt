@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.personal
 
+import com.craftflowtechnologies.meetingmind.feature.world.ui.GardenWorld
+import com.craftflowtechnologies.meetingmind.feature.world.ui.PracticesWorld
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -71,7 +73,14 @@ fun PersonalHost(nav: PersonalNav, vm: PersonalViewModel = viewModel()) {
         fromSeed?.let { sheets.plant(it.title, it); GardenRequests.plantFrom.value = null }
     }
     val youTube = LocalYouTubeSheet.current
-    PersonalHomeScreen(
+    GardenWorld(
+        state = state,
+        onAnswerAloud = { nav.onAnswerAloud(state.question) },
+        onWrite = { nav.onOpenJournal(state.question) },
+        onPlant = { sheets.plant("") },
+        onOpenPlant = { sheets.openId = it },
+        menu = { PersonalMenuButton(MM.colors.ink) }
+    ) { PersonalHomeScreen(
         state = state,
         animate = rememberSystemAnimationScale() > 0f,
         onAnswerAloud = { nav.onAnswerAloud(state.question) },
@@ -92,7 +101,8 @@ fun PersonalHost(nav: PersonalNav, vm: PersonalViewModel = viewModel()) {
         places = com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenPlace.entries
             .filter { it != com.craftflowtechnologies.meetingmind.feature.personal.garden.GardenPlace.SEED_JAR },
         onOpenPlace = { nav.onOpenRoute(it.route) }
-    )
+    ) }
+    // Outside the place, so a sheet opens over the world as it does over the garden.
     PersonalSheetsHost(sheets, state, vm, nav.onOpenNote)
 }
 
@@ -101,13 +111,21 @@ fun PersonalHost(nav: PersonalNav, vm: PersonalViewModel = viewModel()) {
 fun PracticesHost(nav: PersonalNav, vm: PersonalViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val sheets = rememberPersonalSheets()
-    PracticesScreen(
+    PracticesWorld(
         state = state,
-        onBack = nav.onBack,
         onOpenPlant = { sheets.openId = it },
-        onPlantNew = { sheets.plant("") },
-        onPlantAgain = { item -> sheets.plant(item.title, item.sourceNoteId?.let { PlantSource(it, item.sourceTitle ?: "") }) }
-    )
+        onPlant = { sheets.plant("") },
+        onTend = { vm.tend(it, true) },
+        onBack = nav.onBack
+    ) {
+        PracticesScreen(
+            state = state,
+            onBack = nav.onBack,
+            onOpenPlant = { sheets.openId = it },
+            onPlantNew = { sheets.plant("") },
+            onPlantAgain = { item -> sheets.plant(item.title, item.sourceNoteId?.let { PlantSource(it, item.sourceTitle ?: "") }) }
+        )
+    }
     PersonalSheetsHost(sheets, state, vm, nav.onOpenNote)
 }
 
