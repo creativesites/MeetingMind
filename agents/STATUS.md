@@ -6,11 +6,11 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
-## Still Waters: playable-world redesign of Faith, for review (2026-12-23, branch `claude/jolly-wright-q0iuzx`)
-- Prototype only, **no Android code changed**: `design/faith-world/` (open `index.html`; private artifact `225beb85-a128-4657-83fe-7662ee86985e`). It matches the Personal world and Work town and reuses their engine.
-- Eight places (Morning, Word, Table, Prayer, Path, Stones, Chapel, Circle) and one "Pray, write or find" box on all of them. Recording, YouTube import, dictation and the lock are simulated; data is sample.
-- **For the founder to decide:** approve the design before any Android work; whether it replaces the current Faith bar (Faith, Bible, Prayer, Plans).
-- Clicked through in headless Chromium at phone size, looked at on small-phone and desktop sizes. Not tried on a phone.
+## Still Waters v2: Faith world around the current screens, for review (2026-12-23, branch `claude/jolly-wright-q0iuzx`)
+- **Founder direction (2026-12-23):** build around the Faith screens and behaviour we already have; do not redesign every screen or add features. Improve chosen features, starting with Pray With Me as an interactive playable world.
+- Prototype only, **no Android code changed**: `design/faith-world-v2/` (private artifact `9aa98c72-505a-4764-aa89-c757d143f281`). Places open the current screens as pictures rendered from the code; Pray With Me is rebuilt as a world with the same choices and controls. v1 (`design/faith-world/`) is superseded.
+- **For the founder to decide:** approve before any Android work; how the valley is reached (from Faith home, or in place of it).
+- Checked in headless Chromium at phone, small-phone and desktop sizes. Not tried on a phone; the companion is scripted.
 
 ## Fixes after v64 (2026-12-10, for v65)
 - **Weekly letter showed raw JSON:** `GeminiLanguageModel.generate` always asks for JSON, so plain requests came back wrapped. `AiMarkdown.plainReply` unwraps them for Zuri's weekly letter, Ask your journal and Zuri's read; a letter already kept as JSON is cleaned when shown. Test: `AiMarkdownTest`.
