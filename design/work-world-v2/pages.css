@@ -26,3 +26,13 @@ mark{background:#ffe08a;color:#2a1f0e;border-radius:3px}
 .reader .hit{background:rgba(245,200,107,.45);border-radius:6px;box-shadow:0 0 0 6px rgba(245,200,107,.45);content-visibility:visible}
 .foot .grow{flex:1}
 .reader pre.hit{background:#1f2430;box-shadow:0 0 0 5px rgba(245,200,107,.8)}
+
+.part h4{color:var(--soft)}
+.flow{list-style:none;margin:0 0 4px;padding:0;counter-reset:s}.flow li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;padding:5px 0;position:relative}
+.flow li::before{content:counter(s);flex:none;width:24px;height:24px;border-radius:50%;background:var(--green);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
+.flow li:not(:last-child)::after{content:"";position:absolute;left:11px;top:29px;bottom:-5px;width:2px;background:var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.scr button.chip2{border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:13px;min-height:36px}
+.delta{margin:0;padding-left:18px}.delta li{margin:4px 0}
+.part[data-part=changed]{border:2px solid var(--green)}.part[data-part=gaps]{background:none;border:1.5px dashed var(--line);box-shadow:none}
+.pchg{display:flex;gap:10px;align-items:center;margin:6px 0}.pchg i{font-style:normal;font-size:11px;font-weight:700;border-radius:99px;padding:2px 9px;background:var(--chip);min-width:62px;text-align:center}.pchg i.A{background:#3f9a52;color:#fff}.pchg i.U{background:#e8a33a;color:#2a1f0e}
+.demo{max-height:230px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 75%,transparent);mask-image:linear-gradient(#000 75%,transparent)}

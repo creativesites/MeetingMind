@@ -6,7 +6,7 @@ const when=s=>{if(!s)return 'No date';const d=diff(s);return d===0?'Today':d===1
 const DIALS={watch:['Watch','Every change to the page waits for your tap.'],propose:['Propose','Zuri prepares changes. You approve them.'],safe:['Safe things','New things go on the page at once, with Undo.']};
 const fill=t=>t.replace(/\{([+-]\d+)\}/g,(m,n)=>new Date(Date.now()+ +n*DAY).toLocaleDateString('en-GB',{day:'numeric',month:'long'}));
 /* Only what a person did is stored. The page itself is rebuilt from the notes every time. */
-const DB={key:'work-town-v2',d:null,cur:null,
+const DB={key:'work-town-v2b',d:null,cur:null,
   load(){try{this.d=JSON.parse(localStorage.getItem(this.key));}catch(e){}if(!this.d?.by)this.d={who:'dev',by:{},size:17,chosen:false};this.use(this.d.who);},
   fresh(who){const w=WHO[who];return {projects:w.projects.map(p=>({...p,due:plus(p.due)})),people:w.people,meetings:w.meetings.map(m=>({...m,talk:fill(m.talk)})),notes:w.sources.map(n=>({...n,text:fill(n.text)})),
     over:{},added:[],hidden:{},picks:{},prefs:{},agenda:{},feed:[],pasteUsed:12,wrapped:false,streak:6,seq:100,read:{}};},

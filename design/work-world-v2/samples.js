@@ -46,6 +46,23 @@ A good first wording is: "Harbor Clinic: you have an appointment tomorrow at 10:
 - Wording is not signed off, and no one is named to sign it.
 - A provider may take several days to approve a sender name.
 
+## Patient journey
+1. Patient books on the web
+2. A reminder goes out by SMS
+3. Patient replies NO to cancel
+4. Reception sees the free slot
+5. The slot is offered again
+
+## Built with
+- Next.js, TypeScript, Postgres, Clerk
+
+## Later ideas
+- Offer a cancelled slot to the waiting list automatically
+- Reminders in the patient's own language
+
+## Ask Maya
+- Who can sign off the wording if you are away?
+
 ## Open questions
 - Who approves the reminder wording?
 - Should a cancelled slot be offered to the waiting list automatically?`;
@@ -156,6 +173,16 @@ Joseph has sent bank statements up to November. December's statement, the stock 
 ## What Joseph said
 He plans to count stock himself with two staff. Last year the count was done on paper and two pages went missing, so this year ask for photos of each sheet on the day it is filled in. He also mentioned that they bought a second delivery truck in August, paid partly by a loan and partly in cash from the till. The cash part is not in the bank statements and will need a signed note and the seller's receipt.
 
+## How the year end works
+1. Collect statements and the stock count
+2. Reconcile the bank
+3. Draft the accounts
+4. Joseph signs
+5. File the return
+
+## Ask Joseph
+- Who will sign if you are travelling in filing week?
+
 ## Documents
 - [x] Bank statements January to November
 - [ ] Joseph: send December bank statement (by {+4})
@@ -229,6 +256,15 @@ The first stall sells out by ten most mornings. A second stall near the bus stat
 ## Can the oven keep up
 At thirty loaves a load you need three loads for the first stall and two more for the second. That is a start about ninety minutes earlier, or a second hand in the kitchen. Before paying a deposit for the stall, run one week at the higher volume and see what breaks. It is much cheaper to find out in your own kitchen than after you have promised a landlord.
 
+## How a selling morning works
+1. Start the oven at four
+2. Three loads for the first stall
+3. Two more for the second
+4. Stalls open at six
+
+## Ideas for later
+- Sell rolls to the school canteen
+
 ## Week 1: test the kitchen
 - [ ] Bake five loads on three mornings (by {+4})
 - [ ] Write down what runs out first
@@ -299,18 +335,71 @@ const MTG=(id,title,project,day,time,who,state,talk)=>({id,title,project,day,tim
 const S_=(id,project,title,from,ago_,text)=>({id,project,title,from,ago:ago_,text});
 const PR=(id,name,short,color,goal,dial,due)=>({id,name,short,color,goal,dial,due,locked:false});
 const H=(id,name,role,dress,hat)=>({id,name,role,dress,hat});
+const DEV_LATER=`# After the clinic call
+Claude said:
+
+## Where things stand
+The wording is agreed and the provider is set up. What is left is testing on old phones, so the launch moves a few days to give that room.
+
+## Key facts
+- Launch date: {+16}
+
+## Done
+- [x] Send Maya the SMS wording
+- [x] Sam: set up the SMS provider
+
+## Answered
+- Who approves the reminder wording? — Maya approves it herself
+
+## What to do next
+- [ ] Test reply NO on two real phones (by {+4})
+
+## Later ideas
+- A weekly no-show report for the clinic`;
+const AC_LATER=`# Joseph dropped by
+## Where things stand
+The loan letter arrived and the truck is confirmed in the business name. Only the stock count is holding the accounts.
+
+## Key facts
+- Stock count date: {+8}
+
+## Done
+- [x] Joseph: send the loan letter for the delivery truck
+
+## Answered
+- Was the truck bought in the business name or in Joseph's name? — In the business name
+
+## What to do next
+- [ ] Check the signature on the loan letter (by {+2})`;
+const SH_LATER=`# After a test week
+## Where things stand
+The oven kept up with five loads once Chipo started earlier. The permit is the only thing that could still stop the stall.
+
+## Key facts
+- Loaf price: 30
+- Loaves per day: 140
+
+## Done
+- [x] Bake five loads on three mornings
+- [x] Ask the council about the permit
+
+## Answered
+- What happens to loaves that do not sell by noon? — Sell them to the school at half price
+
+## What to do next
+- [ ] Pay for the permit (by {+3})`;
 const WHO={
-  dev:{label:'A developer building a product',line:'Projects, AI planning chats, clinic visits',word:'Projects',
+  dev:{later:DEV_LATER,label:'A developer building a product',line:'Projects, AI planning chats, clinic visits',word:'Projects',
     projects:[PR('harbor','Harbor Clinic bookings','HARBOR','#e0655f','Patients book online and stop missing visits.','propose',12),PR('raise','Pre-seed raise','RAISE','#8a66cc','Close the round before the runway gets short.','watch',48),PR('app','Mobile app v2','APP V2','#3f9a52','Ship the new onboarding.','safe',21)],
     people:[H('maya','Maya Okafor','Clinic manager','#2f8f6b',null),H('sam','Sam Lee','Developer','#f2a33a','#e0655f'),H('priya','Priya Nair','Investor, Fern Capital','#8a66cc',null),H('tom','Tom Reyes','Designer','#4f8fd8','#d9b46a')],
     sources:[S_('s1','harbor','Harbor bookings: planning chat','ChatGPT',6,DEV_PLAN),S_('s2','harbor','Reminder service: how to build it','Claude',3,DEV_ARCH),S_('s3','harbor','Voice note after the clinic visit','You, spoken',1,DEV_VOICE),S_('s4','raise','Pre-seed: notes for the next call','Gemini',2,DEV_RAISE),S_('s5','app','Mobile app v2: onboarding','Claude',5,DEV_APP)],
     meetings:[MTG('m1','Harbor sync','harbor',0,'10:30',['maya','sam'],'next',`# Harbor sync\nTranscript of the meeting.\n\n## What was said\nMaya said reception would prefer reminders the day before. Sam said the provider approves a sender name in about three days. Maya asked what a message costs and whether patients can confirm by reply.\n\n## Key facts\n- Reminder timing: 24 hours before\n- Sender approval: 3 days\n\n## Decisions\n- We agreed patients can reply NO to cancel.\n\n## What to do next\n- [ ] Send the provider's price sheet to Maya (by {+1})\n- [ ] Sam: try two-way replies with the provider (by {+3})\n\n## Open questions\n- Do patients need to confirm by reply?`),MTG('m2','Fern Capital, second call','raise',1,'09:15',['priya'],'later','')]},
-  acct:{label:'An accountant with clients',line:'Clients, documents, deadlines',word:'Clients',
+  acct:{later:AC_LATER,label:'An accountant with clients',line:'Clients, documents, deadlines',word:'Clients',
     projects:[PR('mwale','Mwale Hardware year end','MWALE','#e0655f','File the year-end accounts on time.','propose',20),PR('salon','Grace’s salon','SALON','#8a66cc','Payroll right, receipts in order.','safe',30),PR('trust','Youth trust report','TRUST','#4f8fd8','Send the donor a report that reconciles.','watch',10)],
     people:[H('joseph','Joseph Mwale','Hardware shop owner','#2f8f6b','#d9b46a'),H('grace','Grace Phiri','Salon owner','#8a66cc',null),H('lena','Lena Zulu','Trust director','#e0655f',null)],
     sources:[S_('s1','mwale','Email thread: year end for Mwale Hardware','Email',5,AC_EMAIL),S_('s2','mwale','VAT and the delivery truck','Gemini',2,AC_AI),S_('s3','salon','Voice note: call with Grace','You, spoken',1,AC_VOICE),S_('s4','trust','Youth trust: quarterly report','Claude',3,AC_NGO)],
     meetings:[MTG('m1','Stock count check-in','mwale',0,'11:00',['joseph'],'next',`# Stock count check-in\nTranscript of the meeting.\n\n## What was said\nJoseph said the count moves to the weekend. The truck is in the business name.\n\n## Key facts\n- Stock count date: {+6}\n\n## Decisions\n- We agreed Joseph photographs every count sheet.\n\n## What to do next\n- [ ] Joseph: send photos of the count sheets (by {+7})\n- [ ] Send Joseph a blank count sheet (by {+2})`),MTG('m2','Trust board update','trust',1,'14:00',['lena'],'later','')]},
-  shop:{label:'A small business owner',line:'A bakery: stalls, suppliers, orders',word:'Jobs',
+  shop:{later:SH_LATER,label:'A small business owner',line:'A bakery: stalls, suppliers, orders',word:'Jobs',
     projects:[PR('stall','Second bread stall','STALL','#e0655f','Open by the bus station without breaking the kitchen.','propose',25),PR('cake','Tembo wedding cake','CAKE','#8a66cc','Three tiers, on time, no nuts.','safe',9),PR('kitchen','Kitchen repairs','KITCHEN','#3f9a52','Keep the oven hot.','safe',14)],
     people:[H('chipo','Chipo Banda','Helps at the stall','#2f8f6b',null),H('tembo','Mrs Tembo','Customer','#8a66cc',null),H('daniel','Daniel Mumba','Repairs','#4f8fd8','#e0655f')],
     sources:[S_('s1','stall','Opening a second bread stall','ChatGPT',7,SH_PLAN),S_('s2','stall','Flour supplier: what Mr Banda offered','You, typed',2,SH_SUPPLIER),S_('s3','cake','Wedding cake order','Messages',3,SH_ORDERS),S_('s4','kitchen','Kitchen repairs','You, typed',4,SH_HOME)],

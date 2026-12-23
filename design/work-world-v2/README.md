@@ -20,8 +20,19 @@ Three sample people use the same design: a developer, an accountant, a bakery ow
 
 ## Page parts
 
-Where it stands, notes disagree, key facts, the plan (phases), to do, waiting on others, figures,
-coming up, decided, still open, watch out, snippets.
+Zuri never writes the screen. It picks parts from a library and fills their data, and the app draws
+them (`PARTS` in `project.js`: a name, when to use it, the data it takes, how it draws). "Page
+parts" in the app shows every one with the person's own notes, and the data behind it.
+
+Since your last note, where it stands, notes disagree, key facts, how it works (steps), the plan
+(phases), to do, waiting on others, figures, coming up, questions to ask (grouped by person),
+answered, decided, watch out, built with, ideas not agreed, snippets, not in your notes.
+
+## A new note against what is already there
+
+Before the page changes, the person sees: values that disagree, tasks now done and questions now
+answered, what is new, what was already known (not added twice), and which parts of the page will be
+added, updated or dropped. "Use a sample later update" in Add shows all of it.
 
 ## Simulated here
 
@@ -34,5 +45,6 @@ coming up, decided, still open, watch out, snippets.
 - `DropSplitter` sorts only the first 30,000 characters. Long pastes need reading in chunks
   (`MarkdownChunks` already splits Markdown).
 - Page citations point at items and people. They would need to point at a passage in a note.
-- `ComponentType` has no part for key facts, disagreements, phases, tables taken from a note, or
-  code. `TABLE` is bound to app data only. A page is capped at 12 parts.
+- `ComponentType` has no part for changes, key facts, disagreements, steps, phases, answers, tools,
+  ideas, gaps, tables taken from a note, or code. `TABLE` is bound to app data only.
+- `PageRules` caps a page at 12 parts, and drops prose without citations. These pages can have more.
