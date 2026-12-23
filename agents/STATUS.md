@@ -6,12 +6,12 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
-## Work town: playable-world redesign of Work, for review (2026-12-23, branch `claude/serene-goodall-pco2g2`)
-- Prototype only, **no Android code changed**: `design/work-world/` (open `index.html`; private artifact `1abb5a06-941a-4474-bdf5-6c8cca4e5f85`). It matches the Personal world (`7b8c55c8…`) and reuses its engine.
-- Eight places (Today, Projects, Post room, Promises, Meetings, Notes, People, Week) and one "Ask or add" box on all of them. Zuri, recording, calendar and sending are simulated with sample data.
-- **V2, after founder feedback** (notes are long and kept whole; each project page is built from them and links back to the passage): `design/work-world-v2/`, private artifact `3397b2e5-7f3e-4183-8e63-4204859f3900`. Paste, speak, write or file; approve changes; disagreements between notes; search, ask, read; brief another AI. Developer, accountant and bakery samples. A page-part library Zuri picks from, and a review of what each new note changes. The preview reads notes with plain rules, not AI. Its README lists the app gaps (30,000-character paste cap, no passage citations, missing page parts).
-- **For the founder to decide:** approve V2 before any Android work; whether it replaces the current Work bar (Today, Projects, Zuri, Promises, Notes).
-- Checked in headless Chromium at phone, small-phone and desktop sizes. Not tried on a phone.
+## Work town: built in the app (approved 2026-12-23, branch `claude/serene-goodall-pco2g2`, not merged)
+- Work now opens as the town (3D scenery from `design/work-world-v2/`, offline, fed real projects). The old Work page is its List view; Work settings can open that by default.
+- Each project has a page built from its notes and items; the cloud model reads notes (never private notes or locked projects). Schema 37 (`note_knowledge`). Long pastes are read in parts.
+- Not built: approval of page changes before they happen, search/ask/brief from the town, passage highlight, meetings in the town, tables and code parts. See the design README.
+- Checked here: `assembleDebug` passes; 6,057 unit tests, 11 fail and the same 11 fail on `main` (4cfc97ba). Town page run in headless Chromium. **Not tried on a phone or with the real cloud model.**
+- Reading notes does not count against the free paste allowance; decide whether it should.
 
 ## Fixes after v64 (2026-12-10, for v65)
 - **Weekly letter showed raw JSON:** `GeminiLanguageModel.generate` always asks for JSON, so plain requests came back wrapped. `AiMarkdown.plainReply` unwraps them for Zuri's weekly letter, Ask your journal and Zuri's read; a letter already kept as JSON is cleaned when shown. Test: `AiMarkdownTest`.
