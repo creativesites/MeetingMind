@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -94,6 +96,13 @@ fun FaithWorld(data: FaithWorldData, onOpen: (FaithDoor) -> Unit, onBack: () -> 
         }
     }
     BackHandler(enabled = onMap) { onMap = false }
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    val menu: @Composable () -> Unit = {
+        androidx.compose.material3.IconButton(onClick = { menuOpen = true }, modifier = Modifier.testTag("faith_menu_button")) {
+            androidx.compose.material3.Icon(Icons.Rounded.Menu, contentDescription = "Everything in Faith", tint = MM.colors.ink)
+        }
+    }
+    if (menuOpen) FaithMenuSheet(onPick = { menuOpen = false; onOpen(it) }, onDismiss = { menuOpen = false })
     if (onMap) {
         val scene = remember(place) { FaithMapScene(place) }
         CompositionLocalProvider(LocalOpenWorldMap provides null) {
@@ -108,7 +117,7 @@ fun FaithWorld(data: FaithWorldData, onOpen: (FaithDoor) -> Unit, onBack: () -> 
         CompositionLocalProvider(LocalOpenWorldMap provides { onMap = true }) {
             WorldPlace(
                 name = "faith_${place.name.lowercase()}", scene = scene, aboveBar = false, onBack = onBack,
-                card = faithCard(place, data, onOpen) { PlaceChips(place, ::go) },
+                card = faithCard(place, data, onOpen) { PlaceChips(place, ::go) }, menu = menu,
                 onTap = ::tapped, classic = {}
             )
         }

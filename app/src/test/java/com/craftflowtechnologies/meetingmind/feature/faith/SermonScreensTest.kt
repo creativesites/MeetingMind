@@ -72,4 +72,17 @@ class SermonScreensTest {
         rule.onNodeWithTag("sermon_b").performClick()
         assertEquals("b", opened)
     }
+
+    @Test fun `be still shows a verse and three ways on`() {
+        var read = ""
+        rule.setContent {
+            CompositionLocalProvider(com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionReducedMotion provides true) {
+                MeetMindTheme { StillScreen(onRead = { read = it }, onPray = {}, onDone = {}, start = 0) }
+            }
+        }
+        rule.onNodeWithText("Be still, and know that I am God.").assertIsDisplayed()
+        rule.onRoot().captureRoboImage("build/outputs/roborazzi/still.png")
+        rule.onNodeWithText("Read it").performClick()
+        assertEquals("Psalm 46:10", read)
+    }
 }

@@ -65,6 +65,7 @@ object AppMenuModel {
                 go("faith.bible", "Bible", MenuIcon.BIBLE, Routes.BIBLE_HOME, "Read, study and guided sessions"),
                 go("faith.devotional", "Today's devotional", MenuIcon.DEVOTIONAL, Routes.devotionalRoute()),
                 go("faith.pray", "Pray with me", MenuIcon.PRAY, Routes.prayRoute()),
+                go("faith.still", "Be still", MenuIcon.LANTERN, Routes.STILL, "A breath and a verse"),
                 go("faith.prayer_list", "Prayer list", MenuIcon.PRAYER_LIST, Routes.PRAYER_LIST),
                 go("faith.plans", "Reading plans", MenuIcon.PLANS, Routes.PLANS),
                 go("faith.testimonies", "Testimonies", MenuIcon.TESTIMONIES, Routes.TESTIMONIES),

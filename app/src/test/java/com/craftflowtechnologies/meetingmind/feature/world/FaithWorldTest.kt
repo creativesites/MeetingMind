@@ -85,6 +85,12 @@ class FaithWorldTest {
         }
     }
 
+    @Test fun `the first place has its own ways into the rest of Faith`() {
+        val tapped = reached(faithScene(FaithPlace.FAITH, data))
+        for (door in listOf(FaithDoor.PRAY, FaithDoor.BIBLE, FaithDoor.PLANS, FaithDoor.SERMONS, FaithDoor.STILL))
+            assertTrue("$door", opens(door) in tapped)
+    }
+
     @Test fun `the map reaches every place`() {
         val places = reached(FaithMapScene(FaithPlace.FAITH)).filter { it.kind == WorldTap.Kind.FAITH_PLACE }.map { it.id }.toSet()
         assertEquals(FaithPlace.entries.map { it.name }.toSet(), places)

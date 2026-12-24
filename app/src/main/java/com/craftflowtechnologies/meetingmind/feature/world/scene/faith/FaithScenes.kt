@@ -88,15 +88,33 @@ class FaithGateScene(data: FaithWorldData) : FaithScene(FaithPlace.FAITH, data) 
             if (lit) glow(v(x, .68f, z), 0xffb347, .5f, .55f)
         }
         data.verse?.let { notice(0f, -1.35f, it) }
+        for (m in LANDMARKS) {
+            val hop = jump("mark_${m.title}")
+            rod(null, v(m.x, 0f, m.z), v(m.x, .42f + hop, m.z), .035f, 0x7a5230)
+            board(null, m.x, .56f + hop, m.z + .02f, .72f, .26f, listOf(Line(m.title, 84f)), bg = 0xfff4d8, rx = -.12f)
+            glow(v(m.x, .12f, m.z + .15f), 0xffe08a, .16f, .6f)
+        }
         sign()
     }
 
+    private class Landmark(val title: String, val door: FaithDoor, val x: Float, val z: Float)
+
     override fun hits(s: Stage) = listOf(open(0f, 1.1f, -1.35f, FaithDoor.HOME, "verse", 70f)) +
+        LANDMARKS.map { open(it.x, .56f, it.z, it.door, "mark_${it.title}", 34f) } +
         (0 until 7).map { i ->
             val side = if (i < 4) -1f else 1f; val step = if (i < 4) i else i - 4
             Hit(v(side * (1.95f - step * .12f), .7f, -.7f + step * .75f), id = "lamp$i", radius = 30f,
                 says = listOf(if (data.week.getOrNull(i) == true) "You kept something that day." else "A quiet day. That’s all right."))
         }
+
+    private companion object {
+        /** Ways in from the first place, for someone who never finds the place chips or the menu. */
+        val LANDMARKS = listOf(
+            Landmark("Pray", FaithDoor.PRAY, -1.3f, .15f), Landmark("Bible", FaithDoor.BIBLE, -.78f, .95f),
+            Landmark("Plan", FaithDoor.PLANS, 1.3f, .15f), Landmark("Sermons", FaithDoor.SERMONS, .78f, .95f),
+            Landmark("Be still", FaithDoor.STILL, 0f, .25f)
+        )
+    }
 }
 
 /** A great open book on a stone, beside still water. */
@@ -238,7 +256,7 @@ class FaithRemembranceScene(data: FaithWorldData) : FaithScene(FaithPlace.REMEMB
 class FaithSermonScene(data: FaithWorldData) : FaithScene(FaithPlace.SERMON, data) {
     override val start = -.9f to 1.9f
     override val greeting = "Shall we keep what you hear?"
-    override val description = "A small chapel with its door open"
+    override val description = "A small chapel with its door open, and a microphone to record"
 
     override fun draw(s: Stage) = with(s) {
         hut(-1.9f, -1.9f, .7f)
@@ -253,7 +271,8 @@ class FaithSermonScene(data: FaithWorldData) : FaithScene(FaithPlace.SERMON, dat
         crest(-.2f, -3.4f, place.title.uppercase(), place.line, 2.2f, 2.3f)
     }
 
-    override fun hits(s: Stage) = listOf(open(.2f, .7f, -1.2f, FaithDoor.SERMON, "door", 60f), open(1.6f, .95f, -.4f, FaithDoor.SERMON, "mic", 40f))
+    // The door goes inside, to every sermon kept; the microphone records.
+    override fun hits(s: Stage) = listOf(open(.2f, .7f, -1.2f, FaithDoor.SERMONS, "door", 60f), open(1.6f, .95f, -.4f, FaithDoor.SERMON, "mic", 40f))
 }
 
 /** Friends round a fire. */
