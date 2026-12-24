@@ -14,6 +14,9 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 - **Found while linting, app-wide and older than this work:** `minSdk` is 24 but `java.time` (API 26) is used widely without core library desugaring (about 1,700 `NewApi` lint errors), so Android 7 phones are likely to crash. Needs desugaring turned on, or `minSdk` 26.
 - The world is off unless `LocalWorldEnabled` is provided (`MainActivity` does), so existing screen tests are unchanged.
 
+## Faith world v3, design only (2026-12-24, same branch)
+`design/faith-world-v3/`: seven places with their own landscapes and gestures, no Circles. Waiting for the founder's approval; **no Android changes for v3**. The app still has the world described below.
+
 ## Faith's playable world (2026-12-23, branch `claude/jolly-wright-q0iuzx`, not merged)
 - **Approved by the founder 2026-12-23** from `design/faith-world-v2/` (artifact `9aa98c72-505a-4764-aa89-c757d143f281`): build around the Faith screens and behaviour we have; improve Pray With Me as an interactive world. v1 (`design/faith-world/`) is superseded.
 - **Built on Personal's engine**, so this branch includes `claude/admiring-heisenberg-daf60a`; it ships with Personal's world or after it.
