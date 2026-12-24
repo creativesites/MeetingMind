@@ -12,7 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Both web-drawn worlds were blank on a phone: a WebView with no size of its own reports a page zero
+ * A web-drawn world was blank on a phone: a WebView with no size of its own reports a page zero
  * pixels tall. Robolectric draws no pages, so this holds the one thing that caused it.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -24,8 +24,6 @@ class WorldWebViewSizeTest {
         assertEquals(MATCH_PARENT, view.layoutParams?.width)
         assertEquals(MATCH_PARENT, view.layoutParams?.height)
     }
-
-    @Test fun theTownFillsItsScreen() = fills(townWebView(app))
 
     @Test fun theStudyIslandFillsItsScreen() {
         val view = LearningWorldView(app, "map") { _, _ -> }

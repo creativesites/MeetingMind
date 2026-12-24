@@ -26,7 +26,7 @@ fun main(args: Array<String>) {
     val gl = DesktopGl(WIDTH, HEIGHT)
     val renderer = Renderer(gl, DesktopPlatform())
 
-    for (shot in shots()) {
+    for (shot in allShots()) {
         if (only != null && !shot.name.contains(only)) continue
         val world = WorldController()
         world.resize(WIDTH, shot.height, 2f)

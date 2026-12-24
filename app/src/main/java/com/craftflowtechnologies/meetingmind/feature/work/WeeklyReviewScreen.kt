@@ -104,7 +104,9 @@ fun WeeklyReviewScreen(
     onNavigateBack: () -> Unit,
     onOpenContext: (ContextType, String) -> Unit,
     onOpenBrief: (BriefTarget) -> Unit,
-    onOpenPro: () -> Unit = {}
+    onOpenPro: () -> Unit = {},
+    onOpenFriday: () -> Unit = {},
+    onOpenProject: (String) -> Unit = { onOpenContext(ContextType.PROJECT, it) }
 ) {
     val review by viewModel.review.collectAsState()
     LaunchedEffect(Unit) { viewModel.loadReview() }
@@ -131,6 +133,39 @@ fun WeeklyReviewScreen(
 
     fun decide(itemId: String, choice: PlanChoice, dueAt: Long? = null) {
         decisions[itemId] = PlanDecision(itemId, choice, dueAt, null)
+    }
+
+    if (com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable()) {
+        val settings by viewModel.settings.collectAsState()
+        val day = java.time.DayOfWeek.of(((settings.weeklyReviewDay + 5) % 7) + 1).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
+        val time = "%02d:%02d".format(settings.weeklyReviewMinute / 60, settings.weeklyReviewMinute % 60)
+        com.craftflowtechnologies.meetingmind.feature.work.room.WeekPage(
+            review = review,
+            choices = decisions.mapValues { it.value.choice },
+            saved = doneSummary,
+            prepareOn = settings.notifyWeekly,
+            prepareWhen = "Every $day at $time you get a nudge that the week is ready.",
+            now = System.currentTimeMillis(),
+            actions = com.craftflowtechnologies.meetingmind.feature.work.room.WeekActions(
+                back = onNavigateBack,
+                summary = { onOpenBrief(BriefTarget.weekly) },
+                friday = onOpenFriday,
+                choose = { id, choice ->
+                    decide(id, choice, if (choice == PlanChoice.RESCHEDULE) com.craftflowtechnologies.meetingmind.core.work.DueDates.startOfDay(System.currentTimeMillis()) + 7 * 86_400_000L else null)
+                },
+                save = {
+                    viewModel.applyPlan(decisions.values.toList()) { n ->
+                        doneSummary = if (n == 0) "Nothing needed changing." else "Plan saved: $n ${if (n == 1) "thing" else "things"} changed."
+                        decisions.clear()
+                        viewModel.loadReview()
+                    }
+                },
+                project = onOpenProject,
+                prepare = { on -> viewModel.updateSettings { it.copy(notifyWeekly = on) } },
+                pro = if (proLine) onOpenPro else null
+            )
+        )
+        return
     }
 
     Box(Modifier.fillMaxSize().background(MM.colors.background).testTag("weekly_review")) {

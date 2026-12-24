@@ -66,12 +66,44 @@ import java.util.Calendar
  * shows, how follow-ups read, and what stays on the phone.
  */
 @Composable
-fun WorkSettingsScreen(viewModel: WorkViewModel, onNavigateBack: () -> Unit) {
+fun WorkSettingsScreen(viewModel: WorkViewModel, onNavigateBack: () -> Unit, onOpenPaywall: () -> Unit = {}) {
     val s by viewModel.settings.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
     var asTown by remember { mutableStateOf(!com.craftflowtechnologies.meetingmind.feature.work.town.TownPreference.asList(context)) }
+    // The short page first, where the phone can draw it; every other setting is one tap further.
+    var everything by remember { mutableStateOf(false) }
+    if (com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable() && !everything) {
+        val projects by viewModel.projects.collectAsState()
+        var dialFor by remember { mutableStateOf<String?>(null) }
+        com.craftflowtechnologies.meetingmind.feature.work.room.SettingsPage(
+            settings = s,
+            dials = projects.map { p -> com.craftflowtechnologies.meetingmind.feature.work.room.DialLine(p.notebook.id, p.notebook.name, com.craftflowtechnologies.meetingmind.core.work.ZuriDials.of(p.notebook.propertiesJson).label) },
+            asList = !asTown,
+            actions = com.craftflowtechnologies.meetingmind.feature.work.room.SettingsActions(
+                back = onNavigateBack,
+                profile = { profile -> viewModel.updateSettings { it.copy(profile = profile) } },
+                terms = { terms -> viewModel.updateSettings { it.copy(termsOverride = terms) } },
+                dial = { dialFor = it },
+                asList = { on ->
+                    asTown = !on
+                    com.craftflowtechnologies.meetingmind.feature.work.town.TownPreference.setAsList(context, on)
+                },
+                everything = { everything = true }
+            )
+        )
+        projects.firstOrNull { it.notebook.id == dialFor }?.notebook?.let { p ->
+            ZuriDialDialog(
+                current = com.craftflowtechnologies.meetingmind.core.work.ZuriDials.of(p.propertiesJson),
+                mayHandle = remember { ZuriDialGate.mayHandle(context) },
+                locked = org.json.JSONObject(p.propertiesJson.ifBlank { "{}" }).optBoolean("confidential"),
+                onDismiss = { dialFor = null },
+                onOpenPaywall = { dialFor = null; onOpenPaywall() }
+            ) { dial -> dialFor = null; viewModel.updateProject(p, dial = dial) }
+        }
+        return
+    }
     WorkSettingsContent(
-        s, onNavigateBack,
+        s, { if (everything) everything = false else onNavigateBack() },
         asTown = asTown,
         setAsTown = {
             asTown = it

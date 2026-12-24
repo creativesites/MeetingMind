@@ -6,10 +6,11 @@ Updated: 2026-12-23. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
-## Work redesign: design awaits founder approval (2026-12-24, branch `claude/admiring-heisenberg-daf60a`)
-- **Design:** `design/work-next/` (clickable prototype; audit findings and old-to-new screen map in its README and `docs.js`). Nothing in the app changed.
-- **Audit of Work town (`claude/serene-goodall-pco2g2`), from code and renders, not on a phone:** no meeting or wrap-up reaches the town; 19:00–05:00 it says "Day's done" while items need you; "Write a note" opens the list; two homes and three project pages.
-- **If approved:** build on the app's engine (`feature/world`), not the WebView.
+## Work, redesigned: built (approved and built 2026-12-24, branch `claude/admiring-heisenberg-daf60a`, not merged)
+- **In the app:** the Work home and every inner page from `design/work-next/`, each with its own small world (`feature/world/scene/work`, pages in `feature/work/room`). The WebView town is removed. Phones that cannot draw the worlds keep the older screens where one exists. What differs from the design is listed in its README.
+- **Merged into this branch first:** `claude/serene-goodall-pco2g2` (dev build v65).
+- **Checked:** `assembleDebug` passes. Full suite 6,178 tests, 12 failed: 11 also fail without this change, 1 passed when its class ran again. Page screenshots in `app/src/test/screenshots/work/room_*`. **Not tried on a phone**, so the 3D windows, taps on them and moving between pages have not been seen running.
+
 ## Dev build v65: all recent space work together (2026-12-23, branch `claude/serene-goodall-pco2g2`, not merged to `main`)
 - Merged here: Work town, Personal, Faith, Circles and Learning worlds, video notes (PR #12). Left out: the iPhone trial (`claude/project-thread-nzq517`).
 - `assembleDebug` passes. 6,134 unit tests, 15 fail: the 11 that fail on `main`, plus 3 `OnboardingTest` and 1 `HomeStartTest` that pass when those classes run alone.

@@ -116,6 +116,16 @@ class ProjectPictureRepository(
         }
     }
 
+    /** Takes a pick back, so the notes show as disagreeing again. */
+    suspend fun unpick(projectId: String, fact: FactGroup) = withContext(Dispatchers.IO) {
+        edit(projectId) { props ->
+            val picks = props.optJSONObject(PICKS) ?: return@edit
+            picks.remove(fact.key)
+            picks.remove(ProjectPicture.seenKey(fact.key))
+            props.put(PICKS, picks)
+        }
+    }
+
     private suspend fun edit(projectId: String, change: (JSONObject) -> Unit) {
         val project = database.notebookDao().getById(projectId) ?: return
         val props = props(project.propertiesJson)

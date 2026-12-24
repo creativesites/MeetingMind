@@ -77,6 +77,14 @@ class ProjectPictureViewModel(
         show()
     }
 
+    fun unpick(fact: FactGroup) = viewModelScope.launch {
+        repository.unpick(projectId, fact)
+        show()
+    }
+
+    /** Reads what is in the database again, after something changed it from this page. */
+    fun reload() = viewModelScope.launch { show() }
+
     companion object {
         const val LOCKED = "You locked this project, so its notes are not sent to the cloud to be read. The page shows its tasks and decisions."
         const val NO_MODEL = "Your newest notes are not on this page yet: reading them needs the cloud model. Turn on Internet mode, or try again when you are online. Your notes are safe and whole."

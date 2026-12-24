@@ -106,6 +106,23 @@ fun SchedulerScreen(
         if (granted) vm.book() else vm.showMessage("Calendar writing is off. Allow it to book meetings from here.")
     }
 
+    if (com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable()) {
+        com.craftflowtechnologies.meetingmind.feature.work.room.SchedulePage(
+            s,
+            com.craftflowtechnologies.meetingmind.feature.work.room.ScheduleActions(
+                back = onNavigateBack, request = vm::setRequest, person = vm::togglePerson, project = vm::selectProject,
+                duration = vm::setDuration, day = vm::selectDay,
+                pick = { at -> s.slots.firstOrNull { it.startMs == at }?.let(vm::pick) },
+                book = {
+                    if (CalendarWriter(app).hasPermission()) vm.book()
+                    else writeLauncher.launch(Manifest.permission.WRITE_CALENDAR)
+                },
+                undo = vm::undo, allow = { readLauncher.launch(Manifest.permission.READ_CALENDAR) },
+                record = vm::setRecordWhenStarts, brief = vm::setBriefBefore, agenda = vm::setSendAgenda
+            )
+        )
+        return
+    }
     Scaffold(containerColor = MM.colors.background) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).statusBarsPadding()

@@ -1,7 +1,7 @@
-# Work, redesigned (proposal, awaiting approval)
+# Work, redesigned (approved and built 2026-12-24)
 
 A clickable prototype of the whole Work space: the town home plus every inner page.
-Open `index.html` in a browser. It uses sample data and changes nothing in the app.
+Open `index.html` in a browser. The prototype uses sample data.
 
 ## What is wrong with Work today
 
@@ -29,10 +29,24 @@ rendered headless with sample data. Not checked on a phone.
 - The `i` button on each screen says which current screens it replaces.
 - Recorder, note editor, meeting transcript and document viewer are shared app-wide and unchanged.
 
-## Building it (not started)
+## Built (2026-12-24)
 
-Use the app's engine (`feature/world`, spec in `design/playable-world/SPEC.md`), not the WebView.
-`stages.js` holds one scene per page with its camera and tap targets.
+Kotlin, on the app's engine: one world per page in `feature/world/scene/work`, the pages in
+`app/.../feature/work/room`, wired in `RoomRoutes.kt`. The WebView town is gone. Where a page replaces
+an older screen (wrap-up, brief, booking, week, settings, project, person, inbox, add), a phone that
+cannot draw the worlds still gets the older one.
+
+Differs from the prototype:
+
+- The board's columns are This week, To do and Done. The app records no "doing" state.
+- Follow-ups and nudges open the composer the app already had.
+- Booking says it shows your free times only; other people's calendars are not visible.
+- How much Zuri does is set per project, as before.
+- A project can be renamed from its page; the older screen offered no archive or delete either.
+- Search and the app menu are on the home. "Days in a row" is on the This week tile.
+
+Deeper tools stay one tap away on the screens that already had them ("Every task, with filters",
+"Contact details, history and more", "Voice notes, filed items and search", "Everything else").
 
 ## Not designed or not faked
 
