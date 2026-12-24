@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work, two views</title>
+<meta name="claude:search" content="A clickable prototype of a work space for a meetings and notes app, in two looks that share the same pages and data: a playable 3D world and a plain professional app. Shows tasks, projects, meetings, notes, people, decisions and an assistant. Drag things in the world, switch looks, or see both side by side. Uses sample data.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-look="3d">
+<header id="shell">
+<p><b>Work, in two views</b><span>Sample data. Do something in one and watch the other.</span></p>
+<div id="modes" class="seg" role="group" aria-label="Which view"><button data-do="look" data-x="3d">3D</button><button data-do="look" data-x="both">Side by side</button><button data-do="look" data-x="pro">Professional</button></div>
+<label>Screen <select id="jump"></select></label>
+</header>
+<main>
+<section id="stage" class="frame play" aria-label="3D view">
+<canvas id="gl" aria-hidden="true"></canvas><canvas id="lines" aria-hidden="true"></canvas>
+<div id="page" class="page"></div>
+<div id="pins"></div><div id="bubble" aria-live="polite"></div><div id="veil"></div>
+<div id="top" class="top"></div><nav id="nav" class="nav" aria-label="Work"></nav>
+<div id="toast" class="toast" role="status"></div><div id="drawer" class="drawer"></div>
+<div id="fail">This browser can’t draw 3D. Use the Professional view.</div>
+</section>
+<section id="pro" class="frame pro" aria-label="Professional view">
+<div class="pbody"><nav id="pnav" class="nav" aria-label="Work"></nav>
+<div class="pmain"><div id="ptop" class="top"></div><div id="ppage" class="page"></div></div></div>
+<div id="ptoast" class="toast" role="status"></div><div id="pdrawer" class="drawer"></div>
+</section>
+</main>
+<script src="core.js"></script><script src="kit.js"></script><script src="scenery.js"></script><script src="post.js"></script>
+<script src="state.js"></script><script src="worlds.js"></script><script src="pages.js"></script><script src="world.js"></script><script src="app.js"></script>
+</body>
+</html>

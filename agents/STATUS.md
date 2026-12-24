@@ -9,6 +9,7 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 ## Work: audit and master plan (2026-12-24, branch `claude/dreamy-goodall-ipauk3`)
 - Audit: `docs/planning/WORK_AUDIT_2026-12-24.md`. Plan, awaiting the founder's approval: `docs/planning/WORK_MASTER_PLAN_2026-12-24.md` (every Work feature with its state and stage). No app code changed.
 - Based on the code in `claude/admiring-heisenberg-daf60a`, which is not merged. The founder's decisions of 2026-12-24 are in `agents/PRODUCT.md`.
+- Prototype of both views, 3D and Professional: `design/work-two-views/` (artifact `84afa6d2-df40-446a-bf6d-da97d3f3ab86`), awaiting the founder's review. Checked in headless Chromium only, not on a phone.
 
 ## Fixes after v64 (2026-12-10, for v65)
 - **Weekly letter showed raw JSON:** `GeminiLanguageModel.generate` always asks for JSON, so plain requests came back wrapped. `AiMarkdown.plainReply` unwraps them for Zuri's weekly letter, Ask your journal and Zuri's read; a letter already kept as JSON is cleaned when shown. Test: `AiMarkdownTest`.
