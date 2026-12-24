@@ -69,6 +69,10 @@ internal data class PostLook(val ground: Color, val ink: Color, val edge: Color,
 internal fun isQuestion(post: Post): Boolean =
     (post.type == PostType.Study || post.type == PostType.Note) && post.body.trim().endsWith("?")
 
+/** An action with nobody's name on it. */
+internal fun isUnowned(post: Post): Boolean =
+    post.type == PostType.Task && post.meta?.assigneeUid.isNullOrBlank() && post.meta?.assigneeName.isNullOrBlank()
+
 /** Null keeps the island's plain card. */
 internal fun postLook(post: Post): PostLook? = when {
     isQuestion(post) -> PostLook(IslandPaint.Teal, IslandPaint.White, IslandPaint.TealEdge)
@@ -153,8 +157,10 @@ internal fun mainAction(item: FeedPost, circle: Circle, canModerate: Boolean, my
             if (item.mine || canModerate) MainAction("It’s cleared") { actions.onSetWorkStatus(post, WorkStatus.Done); actions.onMarkAnswered(post) }
             else MainAction("I can help") { actions.onOpenThread(post) }
         post.type == PostType.Task && !post.isResolved ->
-            if (item.mine || canModerate || (myUid != null && post.meta?.assigneeUid == myUid))
+            // An action nobody owns is there to be taken, even by the person who posted it.
+            if (!isUnowned(post) && (item.mine || canModerate || (myUid != null && post.meta?.assigneeUid == myUid)))
                 MainAction("Mark done") { actions.onSetWorkStatus(post, WorkStatus.Done); actions.onMarkAnswered(post) }
+            else if (isUnowned(post)) MainAction("I’ll take it") { actions.onClaimTask(post) }
             else MainAction("I can help") { actions.onOpenThread(post) }
         post.type == PostType.Devotional || post.type == PostType.Reading || post.type == PostType.Study ->
             if (faith) react(ReactionKind.Amen, "Say amen", "Amen, said") else react(ReactionKind.Heart, "Say thanks", "Thanked")

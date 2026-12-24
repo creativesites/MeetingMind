@@ -112,6 +112,9 @@ import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 import androidx.compose.foundation.gestures.animateScrollBy
 import com.craftflowtechnologies.meetingmind.core.circles2.ReadState
 
+/** Told which post is being read on Updates; set by the island so it can light that one up. */
+val LocalReadingPost = androidx.compose.runtime.staticCompositionLocalOf<((String?) -> Unit)?> { null }
+
 /** Everything the feed can do. Screens pass real ones; previews and screenshots pass [None]. */
 class FeedActions(
     val onNewPost: () -> Unit = {},
@@ -160,7 +163,9 @@ class FeedActions(
     /** Starts a new decision that replaces this one; the old one stays on record, marked replaced. */
     val onReplaceDecision: (Post) -> Unit = {},
     /** Ids of the posts on screen while the app is in front (read state). */
-    val onPostsSeen: (List<String>) -> Unit = {}
+    val onPostsSeen: (List<String>) -> Unit = {},
+    /** "I'll take it" on an action nobody owns. */
+    val onClaimTask: (Post) -> Unit = {}
 ) { companion object { val None = FeedActions() } }
 
 @Composable
@@ -326,6 +331,15 @@ fun FeedTab(
     }
     // Items above the first post: the ask, the faces, the chips and, when pinned, the leading post.
     val leading = 3 + if (state.pinnedPostId != null) 1 else 0
+    val reading = LocalReadingPost.current
+    if (reading != null) LaunchedEffect(feedListState, postIds) {
+        androidx.compose.runtime.snapshotFlow {
+            val layout = feedListState.layoutInfo
+            val line = layout.viewportStartOffset + (layout.viewportEndOffset - layout.viewportStartOffset) / 4
+            layout.visibleItemsInfo.filter { (it.key as? String)?.removePrefix("pinned_") in postIds }
+                .firstOrNull { it.offset + it.size > line }?.key as? String
+        }.collect { key -> reading(key?.removePrefix("pinned_")) }
+    }
     LazyColumn(
         modifier, state = feedListState, contentPadding = PaddingValues(start = MM.space.l, end = MM.space.l, top = MM.space.s, bottom = MM.space.xl),
         verticalArrangement = Arrangement.spacedBy(MM.space.l)

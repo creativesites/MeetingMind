@@ -19,6 +19,17 @@ class Env(
 ) {
     fun copy() = Env(top, mid, hor, sunC, lit, sky, gnd, rim, night, dir, water)
 
+    /** The same sky with the lamps turned down by [d] (0..1), so a lit screen has everyone's eyes. */
+    fun dimmed(d: Float): Env {
+        if (d <= 0f) return this
+        val dark = v(0f, 0f, 0f)
+        return Env(
+            mix(top, dark, d * .38f), mix(mid, dark, d * .38f), mix(hor, dark, d * .2f), sunC,
+            mix(lit, dark, d * .42f), mix(sky, dark, d * .42f), mix(gnd, dark, d * .42f), mix(rim, dark, d * .42f),
+            maxOf(night, d * .6f), dir, mix(water, dark, d * .3f)
+        )
+    }
+
     /** Moves a share [k] of the way to [g]. */
     fun blend(g: Env, k: Float) {
         top = mix(top, g.top, k); mid = mix(mid, g.mid, k); hor = mix(hor, g.hor, k); sunC = mix(sunC, g.sunC, k)

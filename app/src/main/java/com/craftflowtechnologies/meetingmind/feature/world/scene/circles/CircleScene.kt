@@ -52,11 +52,18 @@ class CircleScene(private val data: CircleSceneData, private val look: CircleLoo
 
     override val pose: Pose get() = when {
         look.atScreen -> SCREEN_POSE
+        // Home's page leaves the big screen showing above it, like a window.
+        look.window && data.spot == CircleSpot.HOME -> SCREEN_POSE
         look.window && data.spot == CircleSpot.CHAT -> Pose(tz = CHAT_AT.second, ty = 1.1f, dist = 9.4f, pitch = .52f)
         else -> poseOf(data.spot)
     }
     /** With a page open the island is a window at the top, so the picture moves right up. */
-    override val shift: Float? get() = if (look.window) .72f else null
+    override val shift: Float? get() = when {
+        !look.window -> null
+        // Home and Updates have taller windows, so the screen and the board sit clear of the status bar.
+        data.spot == CircleSpot.HOME || data.spot == CircleSpot.UPDATES -> .6f
+        else -> .72f
+    }
     /** The big screen is for Home and Chat; elsewhere it would sit behind the tree's board or the people. */
     private val screenShown get() = look.screen != null && (data.spot == CircleSpot.HOME || data.spot == CircleSpot.CHAT)
     private val seated: List<FaceItem> get() {
@@ -66,6 +73,11 @@ class CircleScene(private val data: CircleSceneData, private val look: CircleLoo
         return if (speaker == null || speaker in first) first else first.dropLast(1) + speaker
     }
     override val turn = .6f
+    /** Watching the screen (up close, or on Chat) turns the lamps down. */
+    private val watching get() = screenShown && (look.atScreen || data.spot == CircleSpot.CHAT && !look.window)
+    override val dim: Float get() = if (watching) 1f else 0f
+    /** While the screen is what's being looked at, a drag across reads through it instead of turning the island. */
+    override val swipes: Boolean get() = screenShown && (look.atScreen || look.window || data.spot == CircleSpot.CHAT)
     override val fixedTime: DayTime? get() = look.light
     override val start: Pair<Float, Float> get() = standing(data.spot)
     override val companionScale = .82f
@@ -294,9 +306,11 @@ class CircleScene(private val data: CircleSceneData, private val look: CircleLoo
             val (x, z) = EVENT_AT
             return v(x - 1.15f + i * .55f, 0f, z + 1.15f - (i % 2) * .2f)
         }
-        if (data.spot == CircleSpot.UPDATES && i in 0..1) {
+        if (data.spot == CircleSpot.UPDATES) {
             val (x, z) = UPDATES_AT
-            return v(x + .95f + i * .7f, 0f, z + 1.6f + i * .15f)
+            if (look.reader != null) {
+                if (id == look.reader) return v(x + 1.05f, 0f, z + .75f)
+            } else if (i in 0..1) return v(x + .95f + i * .7f, 0f, z + 1.6f + i * .15f)
         }
         return arcAt(if (i < 0) 0 else i)
     }
@@ -527,6 +541,7 @@ class CircleScene(private val data: CircleSceneData, private val look: CircleLoo
         if (i >= 0) {
             val at = hangAt(i)
             D(Shapes.ring, M(null, at.x, at.y, at.z, 0f, 0f, 0f, .3f, .3f, .5f), 0xfff2b0, em = 1f, noCast = true)
+            glow(at, 0xffe69a, .75f + if (reduced) 0f else .2f * sin(tm * 3f), .6f, 2)
         }
     }
 

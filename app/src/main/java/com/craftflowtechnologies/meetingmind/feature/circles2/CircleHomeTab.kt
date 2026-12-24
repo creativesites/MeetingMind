@@ -711,7 +711,8 @@ private fun NeedsTheTeam(items: List<FeedPost>, state: CircleHomeUiState, action
                     } else {
                         VerbChip("I can help", selected = false, onClick = { actions.onOpenThread(p) })
                     }
-                    else -> VerbChip("Take it", selected = false, onClick = { actions.onOpenThread(p) })
+                    else -> if (isUnowned(p)) VerbChip("I’ll take it", selected = false, onClick = { actions.onClaimTask(p) })
+                    else VerbChip("I can help", selected = false, onClick = { actions.onOpenThread(p) })
                 }
             }
         }

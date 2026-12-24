@@ -3,6 +3,7 @@ package com.craftflowtechnologies.meetingmind.feature.circles2
 import com.craftflowtechnologies.meetingmind.core.circles2.ChatMessage
 import com.craftflowtechnologies.meetingmind.core.circles2.MessageKind
 import com.craftflowtechnologies.meetingmind.core.circles2.Post
+import com.craftflowtechnologies.meetingmind.core.circles2.PostMeta
 import com.craftflowtechnologies.meetingmind.core.circles2.PostType
 import com.craftflowtechnologies.meetingmind.core.circles2.ReactionKind
 import com.craftflowtechnologies.meetingmind.core.circles2.testCircle
@@ -28,7 +29,10 @@ class PostLooksTest {
         assertEquals("Celebrate", label(item(PostType.Testimony)))
         assertEquals("I can help", label(item(PostType.Blocker)))
         assertEquals("It’s cleared", label(item(PostType.Blocker), moderator = true))
-        assertEquals("Mark done", label(item(PostType.Task, mine = true)))
+        assertEquals("I’ll take it", label(item(PostType.Task)))
+        assertEquals("I’ll take it", label(item(PostType.Task, mine = true)))
+        val owned = item(PostType.Task, mine = true).let { it.copy(post = it.post.copy(meta = PostMeta(assigneeName = "Ben"))) }
+        assertEquals("Mark done", label(owned))
         assertNull(label(item(PostType.Note, "Supper is at seven.")))
     }
 

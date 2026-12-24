@@ -75,7 +75,9 @@ data class CircleLook(
     /** A page is open, so only a window at the top shows the island. */
     val window: Boolean = false,
     /** The light I chose for the island; null follows the phone's clock. */
-    val light: DayTime? = null
+    val light: DayTime? = null,
+    /** Whose post is being read on Updates; they walk over to the tree. Null for an anonymous one. */
+    val reader: String? = null
 )
 
 data class CircleSceneData(

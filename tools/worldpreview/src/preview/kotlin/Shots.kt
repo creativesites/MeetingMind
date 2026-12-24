@@ -78,6 +78,8 @@ private fun circleShots(): List<Shot> = CircleKind.entries.flatMap { kind ->
     Shot("circle-faith-night", CircleScene(circle(CircleKind.FAITH, CircleSpot.HOME)), minute = 22 * 60, cardShare = .52f, frames = 150),
     Shot("circle-screen", CircleScene(circle(CircleKind.FAITH, CircleSpot.HOME), look(CircleSpot.HOME).copy(atScreen = true)), cardShare = .36f, frames = 150),
     Shot("circle-window-chat", CircleScene(circle(CircleKind.GENERAL, CircleSpot.CHAT), look(CircleSpot.CHAT).copy(window = true)), cardShare = 0f, frames = 150),
+    Shot("circle-window-home", CircleScene(circle(CircleKind.FAITH, CircleSpot.HOME), look(CircleSpot.HOME).copy(window = true)), cardShare = 0f, frames = 150),
+    Shot("circle-reading", CircleScene(circle(CircleKind.FAITH, CircleSpot.UPDATES), look(CircleSpot.UPDATES).copy(window = true, reader = "u2")), cardShare = 0f, frames = 150),
     Shot("circle-letter", CircleScene(circle(CircleKind.GENERAL, CircleSpot.CHAT), look(CircleSpot.CHAT)), cardShare = .36f, frames = 150, then = { w ->
         w.show(CircleScene(circle(CircleKind.GENERAL, CircleSpot.CHAT).copy(lastSaid = Said("m2", "u0")), look(CircleSpot.CHAT)))
         repeat(30) { w.advance(1f / 30); w.frame() }

@@ -274,7 +274,8 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
             onDismissPrompt = home::dismissTodayPrompt,
             onToggleChecklistItem = home::toggleChecklistItem,
             onSetDecisionStatus = home::setDecisionStatus,
-            onReplaceDecision = home::replaceDecision
+            onReplaceDecision = home::replaceDecision,
+            onClaimTask = home::claimTask
         )
         val chatActions = ChatActions(
             onDraft = chat::setDraft, onSeen = chat::onSeen, onSend = chat::send, onReply = chat::startReply, onCancelReply = chat::cancelReply,

@@ -543,3 +543,24 @@ test("quiz polls: shapePoll and createPoll support correctOptionId, correctIndex
   assert.equal(pollDoc.explanation, "Mitochondria are the powerhouses of the cell.");
   assert.equal(pollDoc.multi, false);
 });
+
+test("work circle: anyone takes an unowned action, once", async () => {
+  const W = world();
+  const { circleId } = await W.call("lead", "createCircle", {
+    name: "Engineering Core", template: "project_team", space: "work", displayName: "Tech Lead",
+    settings: { allowedTypes: ["task", "note"] }, requestId: crypto.randomUUID(),
+  });
+  await joinUser(W, "lead", circleId, "dev", "Dev");
+  await joinUser(W, "lead", circleId, "other", "Other");
+  const { postId } = await W.call("lead", "createPost", { circleId, type: "task", body: "Write the listing", anonymous: false, requestId: crypto.randomUUID() });
+
+  await W.call("dev", "claimTask", { circleId, postId });
+  const doc = W.db.dump(`circles/${circleId}/posts/${postId}`);
+  assert.equal(doc.meta.assigneeUid, "dev");
+  assert.equal(doc.meta.assigneeName, "Dev");
+
+  await W.call("dev", "claimTask", { circleId, postId });
+  assert.equal((await W.err("other", "claimTask", { circleId, postId })).code, "already_claimed");
+  const note = await W.call("lead", "createPost", { circleId, type: "note", body: "Notes", anonymous: false, requestId: crypto.randomUUID() });
+  assert.equal((await W.err("dev", "claimTask", { circleId, postId: note.postId })).code, "bad_request");
+});

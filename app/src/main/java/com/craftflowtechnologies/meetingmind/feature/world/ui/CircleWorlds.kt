@@ -83,6 +83,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import com.craftflowtechnologies.meetingmind.feature.circles2.LocalReadingPost
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldTap
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
@@ -103,6 +105,8 @@ fun WorldShell(
     modifier: Modifier = Modifier,
     handle: WorldHandle? = null,
     keyboardUp: Boolean = false,
+    /** How much of the island shows above an open page. */
+    windowHeight: Dp = 150.dp,
     top: @Composable RowScope.() -> Unit,
     card: @Composable () -> Unit,
     dock: @Composable () -> Unit = {},
@@ -114,8 +118,8 @@ fun WorldShell(
     BoxWithConstraints(modifier.fillMaxSize().background(MM.colors.background).testTag(tag)) {
         val density = LocalDensity.current
         val statusTop = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
-        val window = statusTop + 150.dp
-        val fold = rememberHeaderFold(150.dp)
+        val window = statusTop + windowHeight
+        val fold = rememberHeaderFold(windowHeight)
         val covered = if (open) 0f else with(density) { cardHeight.toDp() } / maxHeight
         // The camera frames for where the card is, so what matters stays above it.
         WorldView(scene, Modifier.fillMaxSize(), cardShare = covered.coerceIn(0f, .55f), handle = handle, onTap = onTap)
@@ -130,7 +134,7 @@ fun WorldShell(
             }
         } else {
             val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
-            val shown = if (keyboardUp) statusTop + 4.dp else window - 150.dp * fold.fraction
+            val shown = if (keyboardUp) statusTop + 4.dp else window - windowHeight * fold.fraction
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(maxHeight - shown)
                     .shadow(14.dp, shape).clip(shape).background(MM.colors.background).testTag("world_page")
@@ -261,10 +265,14 @@ fun CircleWorld(
         )
         else -> slide.card
     }
-    val board = post?.takeIf { tab == CircleTab.Updates }?.let { postCard(it, postAt.mod(posts.size), posts.size, ago(it.post.createdAt)) }
+    // With Updates open, the board and the tree follow the post being read.
+    var readingId by remember(circle.id) { mutableStateOf<String?>(null) }
+    val reading = if (open && tab == CircleTab.Updates) posts.firstOrNull { it.post.id == readingId } else null
+    val onBoard = reading ?: post
+    val board = onBoard?.takeIf { tab == CircleTab.Updates }?.let { postCard(it, posts.indexOf(it), posts.size, ago(it.post.createdAt)) }
     val look = CircleLook(
         screen = screen, board = board, speaker = said?.authorUid?.takeIf { tab == CircleTab.Chat }, person = person?.uid,
-        post = post?.post?.id, atScreen = atScreen && tab == CircleTab.Home && !open, window = open, light = light
+        post = onBoard?.post?.id, reader = reading?.post?.takeUnless { it.anonymous }?.authorUid, atScreen = atScreen && tab == CircleTab.Home && !open, window = open, light = light
     )
     val scene = remember(data, look) { CircleScene(data, look) }
 
@@ -391,11 +399,16 @@ fun CircleWorld(
 
     WorldShell(
         scene = scene, open = open, onClose = { onOpen(false) }, handle = handle, keyboardUp = keyboardUp, tag = "world_circle",
+        // Home looks out on the big screen and Updates on the tree, so their windows are taller.
+        windowHeight = if (tab == CircleTab.Home || tab == CircleTab.Updates) 220.dp else 150.dp,
         pageTitle = pageTitle,
         onTap = { tap ->
             when (tap.kind) {
                 WorldTap.Kind.SPOT -> CircleSpot.entries.firstOrNull { it.name == tap.id }?.let { pick(it.tab()) }
-                WorldTap.Kind.SCREEN -> if (tab == CircleTab.Chat) openPage(tab) else if (tab == CircleTab.Home) atScreen = !atScreen
+                WorldTap.Kind.SCREEN -> if (tab == CircleTab.Chat) openPage(tab) else if (tab == CircleTab.Home) { if (open) homeAt++ else atScreen = !atScreen }
+                // Dragging the screen: rightwards goes back through what was said, leftwards forward again.
+                WorldTap.Kind.NEWER -> if (tab == CircleTab.Chat) { playing = false; if (at > 0) speak(at - 1) } else if (tab == CircleTab.Home) homeAt--
+                WorldTap.Kind.OLDER -> if (tab == CircleTab.Chat) { playing = false; if (at < talk.lastIndex) speak(at + 1) } else if (tab == CircleTab.Home) homeAt++
                 WorldTap.Kind.POST -> state.posts.firstOrNull { it.post.id == tap.id }?.let {
                     postAt = posts.indexOfFirst { p -> p.post.id == tap.id }.coerceAtLeast(0); walk(CircleTab.Updates); feed.onOpenThread(it.post)
                 }
@@ -434,7 +447,7 @@ fun CircleWorld(
             menu(MM.colors.ink)
         },
         page = {
-            CompositionLocalProvider(LocalIslandPage provides true) {
+            CompositionLocalProvider(LocalIslandPage provides true, LocalReadingPost provides { id: String? -> readingId = id }) {
                 if (tab == CircleTab.Home) Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -444,6 +457,8 @@ fun CircleWorld(
                     PageTile(if (chat.unread > 0) "${chat.unread} new" else "${talk.size}", "Chat", "world_tile_chat") { openPage(CircleTab.Chat) }
                     PageTile("${state.members.size}", "People", "world_tile_people") { openPage(CircleTab.People) }
                     if (next != null) PageTile(dayOf(next.startsAt), "Next up", "world_tile_event") { feed.onOpenEvent(next) }
+                    // The button for what tapping or dragging the screen above does.
+                    if (slides.size > 1) PageTile("${homeAt.mod(slides.size) + 1}/${slides.size}", "Screen ›", "world_tile_screen") { homeAt++ }
                 }
                 page(::pick)
             }

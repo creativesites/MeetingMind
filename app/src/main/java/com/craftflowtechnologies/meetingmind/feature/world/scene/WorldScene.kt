@@ -80,6 +80,8 @@ abstract class WorldScene {
     open fun shown(s: Stage, previous: WorldScene?) {}
     /** True when a sideways swipe means newer or older rather than turning the view. */
     open val swipes: Boolean get() = false
+    /** How far the lamps are turned down, 0..1. */
+    open val dim: Float get() = 0f
     /** A card button that moves something here ("water", "up", "paddle"…). */
     open fun act(s: Stage, action: String) {}
     /** Drawn after the scene, over everything, for lines and labels in the sky. */
