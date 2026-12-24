@@ -56,6 +56,7 @@ import com.craftflowtechnologies.meetingmind.core.circles2.PostType
 import com.craftflowtechnologies.meetingmind.core.circles2.ReactionKind
 import com.craftflowtechnologies.meetingmind.core.circles2.WorkStatus
 import com.craftflowtechnologies.meetingmind.core.circles2.shareSpace
+import com.craftflowtechnologies.meetingmind.ui.theme.IslandPaint
 import com.craftflowtechnologies.meetingmind.ui.theme.LocalIslandColors
 import com.craftflowtechnologies.meetingmind.ui.theme.LocalMMColors
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
@@ -70,15 +71,15 @@ internal fun isQuestion(post: Post): Boolean =
 
 /** Null keeps the island's plain card. */
 internal fun postLook(post: Post): PostLook? = when {
-    isQuestion(post) -> PostLook(Color(0xFF12606E), Color.White, Color(0xFF0B4450))
+    isQuestion(post) -> PostLook(IslandPaint.Teal, IslandPaint.White, IslandPaint.TealEdge)
     else -> when (post.type) {
-        PostType.Prayer -> PostLook(Color(0xFF4B3287), Color.White, Color(0xFF291A52))
-        PostType.Testimony, PostType.Achievement -> PostLook(Color(0xFFFFCF5A), Color(0xFF3A2208), Color(0xFFC98D1A))
-        PostType.Encouragement -> PostLook(Color(0xFFFFC2D2), Color(0xFF4A1428), Color(0xFFD1809A))
-        PostType.Announcement -> PostLook(Color(0xFFB23A28), Color.White, Color(0xFF8A2618))
-        PostType.Devotional, PostType.Reading, PostType.Study -> PostLook(Color(0xFFF7ECD4), Color(0xFF33240F), Color(0xFFC9B387))
-        PostType.Blocker -> PostLook(Color(0xFFFFF0E8), Color(0xFF40160E), Color(0xFFD8A08C), tape = true)
-        PostType.Decision -> PostLook(Color(0xFF30357E), Color.White, Color(0xFF191C4E))
+        PostType.Prayer -> PostLook(IslandPaint.Plum, IslandPaint.White, IslandPaint.PlumEdge)
+        PostType.Testimony, PostType.Achievement -> PostLook(IslandPaint.Sun, IslandPaint.SunInk, IslandPaint.SunEdge)
+        PostType.Encouragement -> PostLook(IslandPaint.Rose, IslandPaint.RoseInk, IslandPaint.RoseEdge)
+        PostType.Announcement -> PostLook(IslandPaint.Brick, IslandPaint.White, IslandPaint.BrickEdge)
+        PostType.Devotional, PostType.Reading, PostType.Study -> PostLook(IslandPaint.Cream, IslandPaint.CreamInk, IslandPaint.CreamEdge)
+        PostType.Blocker -> PostLook(IslandPaint.Chalk, IslandPaint.ChalkInk, IslandPaint.ChalkEdge, tape = true)
+        PostType.Decision -> PostLook(IslandPaint.Indigo, IslandPaint.White, IslandPaint.IndigoEdge)
         else -> null
     }
 }
@@ -89,17 +90,17 @@ internal fun PostLookTheme(look: PostLook?, content: @Composable () -> Unit) {
     if (look == null || LocalIslandColors.current == null) return content()
     val darkGround = look.ground.luminance() < .4f
     val ink = look.ink
-    val gold = if (darkGround) Color(0xFFFFD98A) else Color(0xFF7A4A00)
+    val gold = if (darkGround) IslandPaint.GoldOnDark else IslandPaint.GoldOnLight
     val palette = MM.colors.copy(
         isDark = darkGround,
         background = look.ground, surface = look.ground, surfaceRaised = look.ground, canvas = look.ground,
         surfaceSunk = ink.copy(alpha = .10f), track = ink.copy(alpha = .12f),
         ink = ink, inkSecondary = ink.copy(alpha = .88f), inkMuted = ink.copy(alpha = .78f), inkFaint = ink.copy(alpha = .45f), onInk = look.ground,
         line = ink.copy(alpha = .18f), lineSoft = ink.copy(alpha = .13f), lineFaint = ink.copy(alpha = .09f),
-        accent = if (darkGround) Color(0xFFFFD98A) else ink, accentWash = ink.copy(alpha = .14f), onAccent = look.ground,
+        accent = if (darkGround) IslandPaint.GoldOnDark else ink, accentWash = ink.copy(alpha = .14f), onAccent = look.ground,
         gold = gold, goldInk = gold, goldWash = gold.copy(alpha = .18f),
-        success = if (darkGround) Color(0xFF9BE3A8) else Color(0xFF1F6B33),
-        danger = if (darkGround) Color(0xFFFFB4A8) else Color(0xFFA8261A)
+        success = if (darkGround) IslandPaint.DoneOnDark else IslandPaint.DoneOnLight,
+        danger = if (darkGround) IslandPaint.DangerOnDark else IslandPaint.DangerOnLight
     )
     CompositionLocalProvider(LocalMMColors provides palette) {
         MaterialTheme(colorScheme = materialSchemeFor(palette), typography = MaterialTheme.typography, content = content)
@@ -117,12 +118,12 @@ internal fun Modifier.postLip(look: PostLook, corner: androidx.compose.ui.unit.D
 internal fun BlockerTape(cleared: Boolean) {
     Box(
         Modifier.fillMaxWidth().heightIn(min = 12.dp).drawBehind {
-            if (cleared) drawRect(Color(0xFF3F9A52)) else {
-                drawRect(Color(0xFFD14B37))
+            if (cleared) drawRect(IslandPaint.TapeCleared) else {
+                drawRect(IslandPaint.TapeRed)
                 val step = 20.dp.toPx()
                 var x = -size.height
                 while (x < size.width) {
-                    drawLine(Color(0xFFFFCF5A), Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = step * .4f)
+                    drawLine(IslandPaint.Sun, Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = step * .4f)
                     x += step
                 }
             }
@@ -168,7 +169,7 @@ internal fun MainKey(action: MainAction, modifier: Modifier = Modifier) {
     val island = LocalIslandColors.current ?: return
     // Gold on the deep papers; white on the gold and pink ones, where gold would vanish.
     val bright = MM.colors.surface.let { it.red > .9f && it.green > .7f }
-    val face = if (action.done) MM.colors.ink.copy(alpha = .14f) else if (bright) Color.White else island.key
+    val face = if (action.done) MM.colors.ink.copy(alpha = .14f) else if (bright) IslandPaint.White else island.key
     val onFace = if (action.done) MM.colors.ink else island.onKey
     Box(
         modifier.fillMaxWidth().heightIn(min = 52.dp).clip(MM.radius.pill).background(face)

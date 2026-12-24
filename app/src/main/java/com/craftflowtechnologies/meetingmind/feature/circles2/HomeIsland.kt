@@ -30,7 +30,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -47,6 +46,7 @@ import com.craftflowtechnologies.meetingmind.core.circles2.shareSpace
 import com.craftflowtechnologies.meetingmind.core.ui.mm.SectionHeader
 import com.craftflowtechnologies.meetingmind.core.ui.mm.TextAction
 import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionReducedMotion
+import com.craftflowtechnologies.meetingmind.ui.theme.IslandPaint
 import com.craftflowtechnologies.meetingmind.ui.theme.LocalIslandColors
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 
@@ -160,7 +160,7 @@ internal fun CandleShelf(prayers: List<FeedPost>, canAsk: Boolean, actions: Feed
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().height(8.dp).clip(MM.radius.small).background(Color(0xFF8A5A36)))
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(MM.radius.small).background(IslandPaint.Shelf))
         Text("Tap a candle to light it.", style = MM.type.caption, color = MM.colors.inkMuted)
     }
 }
@@ -175,13 +175,13 @@ private fun Candle(lit: Boolean) {
     Canvas(Modifier.size(width = 34.dp, height = 70.dp)) {
         val w = 14.dp.toPx()
         val top = 30.dp.toPx()
-        drawRoundRect(Color(0xFFF3E8CF), Offset((size.width - w) / 2, top), Size(w, size.height - top), CornerRadius(4.dp.toPx()))
-        drawLine(Color(0xFF4A3A2A), Offset(size.width / 2, top), Offset(size.width / 2, top - 4.dp.toPx()), strokeWidth = 2.dp.toPx())
+        drawRoundRect(IslandPaint.Wax, Offset((size.width - w) / 2, top), Size(w, size.height - top), CornerRadius(4.dp.toPx()))
+        drawLine(IslandPaint.Wick, Offset(size.width / 2, top), Offset(size.width / 2, top - 4.dp.toPx()), strokeWidth = 2.dp.toPx())
         if (lit) {
             val c = Offset(size.width / 2 + sway * 1.5.dp.toPx(), 17.dp.toPx())
-            drawCircle(Color(0x44FFC36A), 16.dp.toPx(), c)
-            drawOval(Color(0xFFFFA63C), Offset(c.x - 6.dp.toPx(), c.y - 11.dp.toPx()), Size(12.dp.toPx(), 20.dp.toPx()))
-            drawOval(Color(0xFFFFE9A8), Offset(c.x - 3.dp.toPx(), c.y - 3.dp.toPx()), Size(6.dp.toPx(), 10.dp.toPx()))
+            drawCircle(IslandPaint.Halo, 16.dp.toPx(), c)
+            drawOval(IslandPaint.Flame, Offset(c.x - 6.dp.toPx(), c.y - 11.dp.toPx()), Size(12.dp.toPx(), 20.dp.toPx()))
+            drawOval(IslandPaint.FlameCore, Offset(c.x - 3.dp.toPx(), c.y - 3.dp.toPx()), Size(6.dp.toPx(), 10.dp.toPx()))
         }
     }
 }
