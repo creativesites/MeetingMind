@@ -111,7 +111,10 @@ data class TaskEntity(
     /** False for a date with no time of day ("Friday"); true when a time was given. */
     @ColumnInfo(defaultValue = "0") val hasTime: Boolean = false,
     /** An RRULE such as FREQ=WEEKLY;BYDAY=MO. [repeat] stays for older code. */
-    val repeatRule: String? = null
+    val repeatRule: String? = null,
+    // Schema 38: the three states of a task are to do, doing and done.
+    /** When the person started on it. Null is "to do"; [doneAt] wins over it. */
+    val startedAt: Long? = null
 )
 
 /** A section inside a task list: "This week", "Waiting", "Someday". */
@@ -266,6 +269,9 @@ interface TaskDao {
 
     @Query("UPDATE tasks SET doneAt = :at, updatedAt = :now WHERE id = :id")
     suspend fun setDone(id: String, at: Long?, now: Long)
+
+    @Query("UPDATE tasks SET startedAt = :at, updatedAt = :now WHERE id = :id")
+    suspend fun setStarted(id: String, at: Long?, now: Long)
 
     @Query("UPDATE tasks SET deletedAt = :at WHERE id = :id")
     suspend fun setDeleted(id: String, at: Long?)

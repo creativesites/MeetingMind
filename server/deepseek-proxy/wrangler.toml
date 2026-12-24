@@ -4,6 +4,8 @@ compatibility_date = "2026-09-01"
 
 [vars]
 MONTHLY_TOKENS = "6000000"
+# Reading typed notes in Work is counted on its own, with this fair-use limit.
+MONTHLY_READ_TOKENS = "8000000"
 
 # Create with: npx wrangler kv namespace create USAGE — then paste its id here.
 [[kv_namespaces]]

@@ -26,7 +26,11 @@ export class UsageLedger {
       const s = await this.snapshot(body.period);
       // The same operation id is charged once, so a retried request is never billed twice.
       if (body.opId && s.ops.includes(body.opId)) return json({ ...s, duplicate: true });
-      if (body.meter === 'audio') s.audioSeconds += body.amount; else s.actions += body.amount;
+      if (body.meter === 'audio') s.audioSeconds += body.amount;
+      else if (body.meter === 'read') {
+        const r = s.reads ?? { month: 0, day: '', today: 0 };
+        s.reads = { month: r.month + body.amount, day: body.day, today: (r.day === body.day ? r.today : 0) + body.amount };
+      } else s.actions += body.amount;
       if (body.opId) s.ops = [...s.ops, body.opId].slice(-200);
       await this.state.storage.put('usage', s);
       return json({ ...s, duplicate: false });
@@ -135,9 +139,12 @@ export async function handle(request, env, deps = {}) {
     if (!liveRequest) return json({ error: 'bad_request' }, 400, headers());
     if (!L.modelAllowed(liveRequest.model, env.ALLOWED_MODELS)) return json({ error: 'model_not_allowed' }, 403, headers());
   }
-  const meter = L.meterFor(route, kind);
-  const refused = L.refusal(meter, limits, usage);
-  if (refused) return json({ error: refused.error }, refused.status, { ...headers(), 'X-Allowance': 'exhausted' });
+  const day = new Date(now).toISOString().slice(0, 10);
+  const reading = L.isNoteRead(route, kind, request.headers.get('X-Purpose'));
+  const meter = reading ? 'read' : L.meterFor(route, kind);
+  const refused = reading ? L.readRefusal(L.readLimits(env.READ_LIMITS), usage, day) : L.refusal(meter, limits, usage);
+  // Reaching the reading limit says nothing about the monthly allowance, so it is not reported as that.
+  if (refused) return json({ error: refused.error }, refused.status, reading ? { ...headers(), 'Retry-After': '21600' } : { ...headers(), 'X-Allowance': 'exhausted' });
 
   const google = `https://${L.GOOGLE_HOST}`;
   const key = env.GEMINI_API_KEY;
@@ -232,7 +239,7 @@ export async function handle(request, env, deps = {}) {
       amount = Math.max(1, L.audioSecondsFromUsage(parsed?.usageMetadata));
     }
     const opId = OP_ID.test(request.headers.get('X-Operation-Id') ?? '') ? request.headers.get('X-Operation-Id') : null;
-    usage = await call(env.LEDGER, subject, '/commit', { period: period.id, meter, amount, opId });
+    usage = await call(env.LEDGER, subject, '/commit', { period: period.id, meter, amount, opId, day });
   }
   // A failed upstream call is passed on and never charged.
   return new Response(text, { status: up.status, headers: { 'content-type': up.headers.get('content-type') ?? 'application/json', ...headers() } });

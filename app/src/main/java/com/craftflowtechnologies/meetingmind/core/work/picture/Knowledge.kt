@@ -13,7 +13,8 @@ import org.json.JSONObject
 /** A piece of a note's meaning with the passage it came from. */
 data class Cited(val text: String, val quote: String)
 
-data class Fact(val label: String, val value: String, val quote: String)
+/** [replaces] is true when the note itself says this is a new value: "moved to", "now", "instead of". */
+data class Fact(val label: String, val value: String, val quote: String, val replaces: Boolean = false)
 
 data class StepList(val title: String, val steps: List<String>, val quote: String)
 
@@ -46,6 +47,9 @@ object KnowledgeJson {
     const val MAX_TEXT = 400
     const val MAX_LABEL = 40
 
+    /** A sentence that says a value took the place of an earlier one. */
+    private val CHANGED = Regex("\\b(moved (to|from|back|up)|pushed (to|back)|postponed|brought forward|rescheduled|delayed|now \\S|no longer|instead of|changed (to|from)|went (up|down)|raised to|cut to|lowered to|increased to|new (date|price|budget|deadline|total|cost))\\b")
+
     /** Lower case, single spaces, and none of the marks Markdown or a model may add or lose. */
     fun norm(s: String): String = s.lowercase()
         .replace(Regex("[*_`#>]"), "")
@@ -75,7 +79,7 @@ object KnowledgeJson {
                 val label = o.str("label", MAX_LABEL)
                 val value = o.str("value", 120)
                 val quote = o.str("quote")
-                if (label.isNotBlank() && value.isNotBlank() && quoted(quote)) Fact(label, value, quote) else null
+                if (label.isNotBlank() && value.isNotBlank() && quoted(quote)) Fact(label, value, quote, o.optBoolean("replaces") || CHANGED.containsMatchIn(norm(quote))) else null
             },
             steps = list("steps") { o ->
                 val arr = o.optJSONArray("steps") ?: return@list null
@@ -99,7 +103,7 @@ object KnowledgeJson {
         fun <T> arr(list: List<T>, make: (T) -> JSONObject) = JSONArray().also { a -> list.forEach { a.put(make(it)) } }
         return JSONObject().apply {
             k.summary?.let { put("summary", cited(it)) }
-            put("facts", arr(k.facts) { JSONObject().put("label", it.label).put("value", it.value).put("quote", it.quote) })
+            put("facts", arr(k.facts) { JSONObject().put("label", it.label).put("value", it.value).put("quote", it.quote).put("replaces", it.replaces) })
             put("steps", arr(k.steps) { JSONObject().put("title", it.title).put("steps", JSONArray(it.steps)).put("quote", it.quote) })
             put("tools", arr(k.tools, ::cited))
             put("ideas", arr(k.ideas, ::cited))

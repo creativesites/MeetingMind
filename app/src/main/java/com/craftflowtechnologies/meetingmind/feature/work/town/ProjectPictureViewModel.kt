@@ -21,6 +21,10 @@ import com.craftflowtechnologies.meetingmind.core.work.picture.ReadOutcome
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -40,18 +44,24 @@ class ProjectPictureViewModel(
     private val projectId: String,
     private val repository: ProjectPictureRepository,
     private val model: suspend () -> LanguageModel?,
-    private val toggle: suspend (PictureRow) -> Unit
+    private val toggle: suspend (PictureRow) -> Unit,
+    private val changes: Flow<String>? = null
 ) : AndroidViewModel(application) {
 
     private val _state = MutableStateFlow(PictureUiState())
     val state: StateFlow<PictureUiState> = _state.asStateFlow()
+
+    init {
+        // A task ticked or filed anywhere else changes this page while it is open (D5).
+        changes?.let { flow -> viewModelScope.launch { runCatching { flow.distinctUntilChanged().drop(1).collectLatest { kotlinx.coroutines.delay(80); repository.page(projectId)?.let { p -> _state.update { it.copy(project = p) } } } } } }
+    }
 
     fun refresh() = viewModelScope.launch {
         show()
         val before = _state.value.project ?: return@launch
         if (_state.value.reading) return@launch
         if (before.locked) { _state.update { it.copy(notice = LOCKED) }; return@launch }
-        if (before.unread == 0) { _state.update { it.copy(notice = null) }; return@launch }
+        if (before.unread == 0 && before.untracked == 0) { _state.update { it.copy(notice = null) }; return@launch }
         _state.update { it.copy(reading = true, notice = null) }
         val outcome = runCatching { repository.refresh(projectId, model()) }.getOrDefault(ReadOutcome.FAILED)
         // A first reading is not news: there was nothing on the page to compare with.
@@ -61,7 +71,7 @@ class ProjectPictureViewModel(
     }
 
     private suspend fun show() {
-        val project = repository.state(projectId)
+        val project = repository.page(projectId)
         _state.update { it.copy(loading = false, project = project, news = project?.news?.takeIf { n -> !n.seen } ?: it.news) }
         // Seen once it has been on screen; the lines stay until the person leaves.
         repository.markSeen(projectId)
@@ -76,6 +86,14 @@ class ProjectPictureViewModel(
         repository.pick(projectId, fact, value)
         show()
     }
+
+    fun unpick(fact: FactGroup) = viewModelScope.launch {
+        repository.unpick(projectId, fact)
+        show()
+    }
+
+    /** Reads what is in the database again, after something changed it from this page. */
+    fun reload() = viewModelScope.launch { show() }
 
     companion object {
         const val LOCKED = "You locked this project, so its notes are not sent to the cloud to be read. The page shows its tasks and decisions."
@@ -100,7 +118,8 @@ class ProjectPictureViewModel(
                     app, projectId, ProjectPictureRepository(database),
                     // Cloud first: the notes are read by the cloud model or not at all.
                     model = { models.route(sensitive = false).takeIf { it.cloud }?.model },
-                    toggle = { row -> work.toggle(row.id) }
+                    toggle = { row -> work.toggle(row.id) },
+                    changes = database.workDao().observeWorkVersion()
                 ) as T
             }
         }

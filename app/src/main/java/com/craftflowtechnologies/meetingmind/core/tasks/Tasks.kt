@@ -68,7 +68,9 @@ data class Task(
     /** Whether [dueAt] carries a time of day. */
     val hasTime: Boolean = false,
     /** An RRULE such as FREQ=WEEKLY;BYDAY=MO; [repeat] is kept in step for older code. */
-    val repeatRule: String? = null
+    val repeatRule: String? = null,
+    /** When it was started: "doing". */
+    val startedAt: Long? = null
 ) {
     val done get() = doneAt != null
 }
@@ -403,7 +405,8 @@ fun TaskEntity.toDomain() = Task(
     sectionId = sectionId,
     position = position,
     hasTime = hasTime,
-    repeatRule = repeatRule
+    repeatRule = repeatRule,
+    startedAt = startedAt
 )
 
 /**
@@ -438,7 +441,8 @@ fun Task.toEntity(deletedAt: Long? = null) = TaskEntity(
     sectionId = sectionId,
     position = position,
     hasTime = hasTime,
-    repeatRule = repeatRule
+    repeatRule = repeatRule,
+    startedAt = startedAt
 )
 
 private fun NotebookEntity.toTaskList() = TaskList(id, name, space, colorHex, kind == "PROJECT")

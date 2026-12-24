@@ -114,7 +114,9 @@ fun TasksScreen(
     /** Opens straight onto one task (from Work, a notification or a link); Back returns to Tasks home. */
     initialTaskId: String? = null,
     /** Opens straight onto one list. */
-    initialListId: String? = null
+    initialListId: String? = null,
+    /** Opens on Plan my day. */
+    plan: Boolean = false
 ) {
     val colors = MM.colors
     val ctx = rememberTaskCtx(vm)
@@ -123,6 +125,7 @@ fun TasksScreen(
         mutableStateListOf<TasksRoute>(TasksRoute.Home).apply {
             initialListId?.let { add(TasksRoute.OpenList(it)) }
             initialTaskId?.let { add(TasksRoute.OpenTask(it)) }
+            if (plan) add(TasksRoute.Plan)
         }
     }
     var sheet by remember { mutableStateOf<TaskSheet?>(null) }

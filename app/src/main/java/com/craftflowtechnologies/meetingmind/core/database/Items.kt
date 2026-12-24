@@ -164,6 +164,14 @@ interface ItemDao {
     @Query("SELECT * FROM items WHERE deletedAt IS NULL AND kind = 'DECISION' ORDER BY createdAt DESC LIMIT :limit")
     fun observeDecisions(limit: Int): Flow<List<ItemEntity>>
 
+    /** Everything ever recorded in a project, deleted things too: what was removed is not made again. */
+    @Query("SELECT * FROM items WHERE projectId = :projectId")
+    suspend fun everIn(projectId: String): List<ItemEntity>
+
+    /** Every question that was not dropped, open ones and answered ones, newest first. */
+    @Query("SELECT * FROM items WHERE deletedAt IS NULL AND kind = 'QUESTION' AND status IN ('OPEN', 'ANSWERED') ORDER BY createdAt DESC LIMIT :limit")
+    fun observeQuestions(limit: Int): Flow<List<ItemEntity>>
+
     @Query("SELECT * FROM items WHERE deletedAt IS NULL AND (projectId = :entityId OR orgId = :entityId OR ownerPersonId = :entityId OR counterpartyPersonId = :entityId OR id IN (SELECT itemId FROM item_links WHERE targetId = :entityId)) ORDER BY createdAt DESC")
     fun observeAround(entityId: String): Flow<List<ItemEntity>>
 

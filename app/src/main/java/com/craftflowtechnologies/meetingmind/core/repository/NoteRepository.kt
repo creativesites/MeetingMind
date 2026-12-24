@@ -709,6 +709,11 @@ class NoteRepository(
         notebookDao.upsert(existing.copy(archivedAt = clock(), updatedAt = clock()))
     }
 
+    suspend fun unarchiveNotebook(id: String) = withContext(Dispatchers.IO) {
+        val existing = notebookDao.getById(id) ?: return@withContext
+        if (existing.archivedAt != null) notebookDao.upsert(existing.copy(archivedAt = null, updatedAt = clock()))
+    }
+
     /** Deletes the notebook only. Its notes move out of it (the foreign key sets them to none). */
     suspend fun deleteNotebook(id: String) = withContext(Dispatchers.IO) {
         if (id != MeetMindDatabase.DEFAULT_NOTEBOOK_ID) notebookDao.delete(id)

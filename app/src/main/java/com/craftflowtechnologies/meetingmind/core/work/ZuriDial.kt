@@ -26,7 +26,7 @@ enum class ZuriDial(val key: String, val label: String, val line: String) {
 
 object ZuriDials {
     const val KEY = "zuri"
-    val DEFAULT = ZuriDial.PROPOSE
+    val DEFAULT = ZuriDial.HANDLE
 
     /** The dial stored on a project. Anything unreadable is the default. */
     fun of(propertiesJson: String?): ZuriDial {

@@ -13,7 +13,6 @@ import com.craftflowtechnologies.meetingmind.core.work.ItemStatus
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -52,7 +51,6 @@ class ZuriRecordTest {
                 createdAt = now, updatedAt = now, listId = "atlas", space = "WORK"
             )
         )
-        ZuriUndo.clear()
     }
 
     @After fun tearDown() = db.close()
@@ -105,26 +103,24 @@ class ZuriRecordTest {
                 Change.CloseTasks("c2", "done", src, taskIds = listOf("t1"), reason = "merged")
             )
         )
-        ZuriUndo.remember(applied)
         val before = ZuriRecord.since(db, 0L, projectId = "atlas")
-        val changeId = before.first().changeId
-        assertTrue(ZuriUndo.canUndo(changeId))
+        assertTrue(before.all { it.canUndo && it.batchId == applied.batchId })
 
         now += 1_000
-        assertEquals(2, ZuriUndo.undo(changeId))
+        // Nothing in memory is used: a new applier, as after the app was closed and opened again.
+        assertEquals(2, ZuriUndo.undo(db, notes, before.first().batchId))
         assertNull(db.taskDao().getById("t1")!!.doneAt)
-        assertFalse(ZuriUndo.canUndo(changeId))
-        assertEquals(0, ZuriUndo.undo(changeId))
+        assertEquals(0, ZuriUndo.undo(db, notes, before.first().batchId))
+        assertEquals(0, applied.undoAll())
 
         val after = ZuriRecord.since(db, 0L, projectId = "atlas")
         assertEquals(before.size, after.size)
-        assertTrue(after.all { it.undone })
+        assertTrue(after.all { it.undone && !it.canUndo })
         assertNull(ZuriRecord.headline(after))
     }
 
     @Test fun somethingZuriNeverAppliedCannotBeUndone() = runBlocking {
-        assertFalse(ZuriUndo.canUndo(null))
-        assertFalse(ZuriUndo.canUndo("nope"))
-        assertEquals(0, ZuriUndo.undo("nope"))
+        assertEquals(0, ZuriUndo.undo(db, notes, null))
+        assertEquals(0, ZuriUndo.undo(db, notes, "nope"))
     }
 }

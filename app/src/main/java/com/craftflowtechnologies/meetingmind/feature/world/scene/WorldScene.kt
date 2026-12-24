@@ -69,6 +69,11 @@ abstract class WorldScene {
     abstract fun draw(s: Stage)
     open fun update(s: Stage, dt: Float) {}
     open fun hits(s: Stage): List<Hit> = emptyList()
+    /** What can be picked up here, and where [thing] may be put down. The controller draws them. */
+    open fun things(s: Stage): List<Thing> = emptyList()
+    open fun zones(s: Stage, thing: String): List<Zone> = emptyList()
+    /** What putting [thing] down on [zone] means; null when nothing comes of it. */
+    open fun dropped(zone: String, thing: String): WorldTap? = null
     open fun flame(s: Stage): Flame? = null
     /** Where the companion stands: x, y, z. */
     open fun companionAt(): Triple<Float, Float, Float> = Triple(start.first, ground?.height?.invoke(start.first, start.second) ?: 0f, start.second)

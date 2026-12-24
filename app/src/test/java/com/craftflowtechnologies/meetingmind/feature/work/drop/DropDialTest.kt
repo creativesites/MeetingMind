@@ -10,7 +10,6 @@ import com.craftflowtechnologies.meetingmind.ai.work.DropSplitter
 import com.craftflowtechnologies.meetingmind.ai.work.DropTally
 import com.craftflowtechnologies.meetingmind.ai.work.DropTallyStore
 import com.craftflowtechnologies.meetingmind.core.agent.ChangeSetValidator
-import com.craftflowtechnologies.meetingmind.core.agent.ZuriUndo
 import com.craftflowtechnologies.meetingmind.core.database.ItemEntity
 import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
 import com.craftflowtechnologies.meetingmind.core.database.NotebookEntity
@@ -76,7 +75,6 @@ class DropDialTest {
         app = ApplicationProvider.getApplicationContext()
         db = Room.inMemoryDatabaseBuilder(app, MeetMindDatabase::class.java).allowMainThreadQueries().build()
         db.itemDao().insert(ItemEntity(id = "dec1", kind = "DECISION", status = "ACTIVE", text = "Launch on 14 October", createdAt = now, updatedAt = now, projectId = "atlas"))
-        ZuriUndo.clear()
     }
 
     @After fun tearDown() = db.close()
@@ -159,7 +157,7 @@ class DropDialTest {
     }
 
     @Test fun proposeFilesNothingUntilTheTap() = runBlocking {
-        atlas(null)
+        atlas(ZuriDial.PROPOSE)
         model = Fixed(newThings)
         val vm = paste(planning)
 

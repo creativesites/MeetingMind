@@ -76,7 +76,7 @@ class WorkRhythmTest {
     @Test fun theMorningLineNamesTheDayForOrdinaryWork() {
         val n = WorkNotices.morning(client, wed10, facts)!!
         assertEquals("Acme review at 10:30 and 1 more · 3 things need you · 1 to file", n.text)
-        assertEquals(DeepLink.Home, n.link)
+        assertEquals(DeepLink.WorkSpace, n.link)
     }
 
     @Test fun aSensitiveProfileGetsCountsOnly() {

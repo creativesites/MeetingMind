@@ -46,6 +46,12 @@ Ephemeral tokens are minted with `POST https://generativelanguage.googleapis.com
 as v1beta-only. The socket the app opens is `LIVE_WS_URL` (default: the v1beta `BidiGenerateContentConstrained`
 method). **Verify the token flow against a real key before release** (see "Known limits").
 
+## Reading notes in Work
+A text request with `X-Purpose: note-read` is Zuri reading a note someone typed. It never draws on the plan's actions. It
+has its own fair-use limit per person, `READ_LIMITS` (`{"day":200,"month":2000}` requests); past it the proxy answers 429
+with `Retry-After`, and the app tries again later. Deploy this before a build that sends the header, or those requests
+count as ordinary actions.
+
 ## Allowances
 `PLAN_ALLOWANCES` is a JSON object, one entry per plan, in **seconds of cloud audio** and **AI actions** per month (UTC
 calendar month):

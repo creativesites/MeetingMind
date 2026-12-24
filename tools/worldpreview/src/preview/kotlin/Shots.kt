@@ -72,6 +72,8 @@ private fun isles(n: Int) = SeaData(
         .take(n).mapIndexed { i, (name, kind) -> IsleItem("$i", name, kind, unread = if (i % 3 == 0) 4 else 0) }
 )
 
+fun allShots(): List<Shot> = shots() + workShots()
+
 private fun circleShots(): List<Shot> = CircleKind.entries.flatMap { kind ->
     CircleSpot.entries.map { spot -> Shot("circle-${kind.name.lowercase()}-${spot.name.lowercase()}", CircleScene(circle(kind, spot), look(spot)), cardShare = .36f, frames = 150) }
 } + listOf(

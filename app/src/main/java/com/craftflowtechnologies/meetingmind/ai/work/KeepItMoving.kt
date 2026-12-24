@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.ai.work
 
+import com.craftflowtechnologies.meetingmind.core.agent.withId
 import android.content.Context
 import com.craftflowtechnologies.meetingmind.ai.automation.AutopilotWorkspace
 import com.craftflowtechnologies.meetingmind.ai.cloud.CloudAi
@@ -65,6 +66,22 @@ object KeepItMovingRules {
 
     fun isConfidentialProject(propertiesJson: String?): Boolean =
         propertiesJson?.let { runCatching { JSONObject(it).optBoolean("confidential") }.getOrDefault(false) } == true
+
+    /** The most parts of one meeting that are read. At nine thousand characters each this is well over three hours of talk. */
+    const val MAX_PARTS = 24
+
+    /** The whole recording, cut between lines into parts that each fit one [excerpt]. */
+    fun parts(lines: List<TranscriptLine>, budget: Int = EXCERPT_CHARS): List<List<TranscriptLine>> {
+        val out = mutableListOf<MutableList<TranscriptLine>>()
+        var size = 0
+        for (line in lines) {
+            val length = excerpt(listOf(line), Int.MAX_VALUE).length + 1
+            if (out.isEmpty() || size + length > budget) { out += mutableListOf<TranscriptLine>(); size = 0 }
+            out.last() += line
+            size += length
+        }
+        return out
+    }
 
     /** Lines as "[startMs] Speaker: text", kept in order until the character budget is spent. */
     fun excerpt(lines: List<TranscriptLine>, budget: Int = EXCERPT_CHARS): String {
@@ -194,10 +211,7 @@ class KeepItMovingRunner(
         }
         if (lines.isEmpty()) return@withContext null
 
-        val projectNoteIds = db.noteDao().getActiveOnce().filter { it.notebookId == projectId }.map { it.id }.toSet()
-        // A project's tasks: filed in its list, or made from one of its notes.
-        val tasks = db.taskDao().getOpen()
-            .filter { it.listId == projectId || (it.noteId != null && it.noteId in projectNoteIds) }
+        val tasks = db.workDao().tasksIn(projectId).filter { it.doneAt == null }
             .take(KeepItMovingRules.MAX_TASKS)
         val items = db.itemDao().allLive().filter { it.projectId == projectId && !it.itemStatus.isEnd }.take(KeepItMovingRules.MAX_ITEMS)
         val people = db.peopleDao().getAll().filter { !it.isSelf && it.deletedAt == null }
@@ -211,11 +225,22 @@ class KeepItMovingRunner(
             items = items.map { KimItem(it.id, it.itemKind, it.status, it.text) },
             people = people.map { KimPerson(it.id, it.name) }
         )
-        val raw = (model.generate(KeepItMovingPrompt.build(input), maxOutputTokens = KeepItMovingRules.MAX_TOKENS) as? AiResult.Success)
-            ?.value ?: return@withContext null
         val scope = KeepItMovingScope(taskIds = tasks.map { it.id }.toSet(), itemIds = items.map { it.id }.toSet())
-        val parsed = KeepItMovingParser.parse(raw, meetingId, scope, clock(), newId)
-        ChangeSetValidator(db).validate(parsed).kept.takeIf { it.changes.isNotEmpty() }
+        // Every part of the meeting is read. What was said later about the same thing is what counts.
+        val found = LinkedHashMap<String, com.craftflowtechnologies.meetingmind.core.agent.Change>()
+        var title = ""
+        var answered = false
+        for (part in KeepItMovingRules.parts(lines).take(KeepItMovingRules.MAX_PARTS)) {
+            val raw = (model.generate(KeepItMovingPrompt.build(input.copy(lines = part)), maxOutputTokens = KeepItMovingRules.MAX_TOKENS) as? AiResult.Success)?.value ?: continue
+            answered = true
+            val parsed = KeepItMovingParser.parse(raw, meetingId, scope, clock(), newId)
+            if (title.isBlank()) title = parsed.title
+            parsed.changes.forEach { c -> val about = com.craftflowtechnologies.meetingmind.core.agent.ZuriAsks.target(c); found.remove(about); found[about] = c }
+        }
+        if (!answered) return@withContext null
+        val ids = mutableSetOf<String>()
+        val changes = found.values.map { c -> if (ids.add(c.id)) c else c.withId(newId()) }
+        ChangeSetValidator(db).validate(ChangeSet(newId(), title, changes, clock())).kept.takeIf { it.changes.isNotEmpty() }
     }
 
     private companion object {

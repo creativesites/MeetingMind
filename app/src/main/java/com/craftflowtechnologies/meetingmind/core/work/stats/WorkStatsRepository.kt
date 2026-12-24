@@ -41,12 +41,13 @@ class WorkStatsRepository(
                 )
             }
 
+        val projectOf = database.workDao().taskProjects().associate { it.taskId to it.projectId }
         val tasks = database.taskDao().exportAll()
             .filter { it.deletedAt == null }
             .map { t ->
                 StatTask(
                     id = t.id,
-                    projectId = t.listId,
+                    projectId = projectOf[t.id],
                     title = t.title,
                     ownerId = ownerOf(t.personId),
                     createdAt = t.createdAt,

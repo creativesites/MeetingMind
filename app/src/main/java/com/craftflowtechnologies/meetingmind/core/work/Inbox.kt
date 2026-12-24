@@ -123,7 +123,7 @@ class InboxRepository(
     private val dao = database.inboxDao()
 
     /** Adds what was shared. Files are copied by [copy] first; a file that can't be copied is skipped. Returns the new items. */
-    suspend fun add(parts: List<SharedPart>, copy: suspend (String) -> CopiedFile? = { null }): List<InboxItemEntity> = withContext(Dispatchers.IO) {
+    suspend fun add(parts: List<SharedPart>, home: Filing? = null, copy: suspend (String) -> CopiedFile? = { null }): List<InboxItemEntity> = withContext(Dispatchers.IO) {
         parts.mapNotNull { p ->
             val copied = p.uri?.let { copy(it) }
             if (p.uri != null && copied == null) return@mapNotNull null
@@ -133,7 +133,8 @@ class InboxRepository(
             val isYouTubeUrl = p.kind == InboxKind.URL &&
                 com.craftflowtechnologies.meetingmind.core.youtube.YouTubeUrlParser.isYouTubeUrl(p.text ?: p.uri)
             // Documents are read on the phone as soon as they arrive (spec §R4, step 1).
-            val document = p.kind == InboxKind.PDF || p.kind == InboxKind.IMAGE
+            // A web link is read too: the words of the page, so the link is worth something later.
+            val document = p.kind == InboxKind.PDF || p.kind == InboxKind.IMAGE || (p.kind == InboxKind.URL && !isYouTubeUrl && p.text != null)
             InboxItemEntity(
                 id = "inbox_${UUID.randomUUID()}",
                 kind = p.kind.name,
@@ -141,6 +142,7 @@ class InboxRepository(
                 text = p.text,
                 title = p.title?.takeIf { it.isNotBlank() } ?: copied?.name?.substringBeforeLast('.'),
                 status = InboxStatus.NEW.name,
+                proposedJson = home?.copy(home = true)?.toJson(),
                 createdAt = clock(),
                 source = resolvedSource,
                 mediaDurationMs = p.durationMs ?: copied?.durationMs,
@@ -220,7 +222,9 @@ data class Filing(
     /** For a document: two sentences on what it is, from its text only. Null when there is none. */
     val summary: String? = null,
     /** For a document: where each task or the decision was found, keyed by the claim's text. */
-    val citations: Map<String, Citation> = emptyMap()
+    val citations: Map<String, Citation> = emptyMap(),
+    /** The person added it from inside this project, so nothing Zuri reads in it moves it elsewhere. */
+    val home: Boolean = false
 ) {
     fun toJson(): String {
         val cites = JSONObject()
@@ -228,7 +232,7 @@ data class Filing(
         return JSONObject().put("action", action.name).put("target", target?.name ?: JSONObject.NULL).put("targetId", targetId ?: JSONObject.NULL)
             .put("targetLabel", targetLabel ?: JSONObject.NULL).put("title", title ?: JSONObject.NULL).put("tasks", JSONArray(tasks)).put("decision", decision ?: JSONObject.NULL)
             .put("contactName", contactName ?: JSONObject.NULL).put("contactEmail", contactEmail ?: JSONObject.NULL).put("contactPhone", contactPhone ?: JSONObject.NULL)
-            .put("reason", reason ?: JSONObject.NULL).put("summary", summary ?: JSONObject.NULL).put("citations", cites).toString()
+            .put("reason", reason ?: JSONObject.NULL).put("summary", summary ?: JSONObject.NULL).put("citations", cites).put("home", home).toString()
     }
 
     companion object {
@@ -238,7 +242,7 @@ data class Filing(
             Filing(
                 FilingAction.valueOf(o.getString("action")), str("target")?.let { FilingTarget.valueOf(it) }, str("targetId"), str("targetLabel"), str("title"),
                 o.optJSONArray("tasks")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty(), str("decision"), str("contactName"), str("contactEmail"), str("contactPhone"), str("reason"),
-                str("summary"), citationsFrom(o.optJSONObject("citations"))
+                str("summary"), citationsFrom(o.optJSONObject("citations")), o.optBoolean("home")
             )
         }.getOrNull()
 
@@ -291,6 +295,8 @@ class InboxProposer(
         // Read the row again: the document reader may have moved it on since the caller looked, and
         // a write from a stale copy would undo its read state.
         val current = dao.get(item.id) ?: item
+        // Already filed or put aside: guessing again would bring it back.
+        if (current.status == InboxStatus.FILED.name || current.status == InboxStatus.DISMISSED.name) return@withContext Filing.fromJson(current.proposedJson)
         val document = current.kind == InboxKind.PDF.name || current.kind == InboxKind.IMAGE.name
         val readState = ReadStatus.parse(current.readStatus)
         // A document that is still being read waits for its text. Only a read that finished, or failed in
@@ -310,12 +316,17 @@ class InboxProposer(
         }
         val body = selection?.text ?: current.text.orEmpty()
         if (body.isNotBlank()) {
-            val sensitive = keepOnDevice || matched.any { it.confidential }
+            val homeId = Filing.fromJson(current.proposedJson)?.takeIf { it.home }?.targetId
+            val sensitive = keepOnDevice || matched.any { it.confidential } || candidates.any { it.id == homeId && it.confidential }
             val model = models?.forPack(sensitive)
             if (model != null) {
                 val raw = (model.generate(prompt(current, candidates, body, document), maxOutputTokens = 400) as? AiResult.Success)?.value
                 refine(raw, body, candidates)?.let { filing = it }
             }
+        }
+        // Added from inside a project: whatever was read in it, it stays there.
+        Filing.fromJson(current.proposedJson)?.takeIf { it.home }?.let { home ->
+            filing = (filing ?: home).copy(target = home.target, targetId = home.targetId, targetLabel = home.targetLabel, reason = home.reason, home = true)
         }
         val proposed = filing?.let { if (selection != null) cite(it, selection, pages) else it }
         // Written from the fresh row, and only the proposal's columns change.
@@ -436,7 +447,7 @@ class InboxFiler(private val context: Context, private val database: MeetMindDat
                 val notebook = filing.takeIf { it.target == FilingTarget.PROJECT }?.targetId
                 val filed = notebook?.let { fileNote(item, filing.copy(title = filing.title ?: item.title)) }
                 filed?.let { (noteId, created) -> ref.put("noteId", noteId).put("noteCreated", created) }
-                filing.tasks.forEach { work.addTask(it, noteId = filed?.first) }
+                filing.tasks.forEach { work.addTask(it, noteId = filed?.first, listId = notebook) }
                 ref.put("tasks", filing.tasks.size)
             }
             FilingAction.DECISION -> {

@@ -26,6 +26,21 @@ enum class AssistantSpace(val label: String, val notebookSpace: NotebookSpace?) 
  * only short questions and single changes are answered; anything bigger gets [NEEDS_INTERNET].
  */
 object ZuriRules {
+
+    /** The most sources shown under one answer. */
+    const val MAX_SOURCES = 6
+
+    /**
+     * The sources to show under [answer]: the ones it names, in the order it names them. Zuri is asked to name every
+     * source by its title, so one that is not named was only looked at and is left out.
+     */
+    fun shownSources(answer: String, looked: List<AskSource>): List<AskSource> =
+        looked.distinctBy { listOf(it.noteId, it.meetingId, it.taskId, it.title.takeIf { _ -> it.noteId == null && it.meetingId == null && it.taskId == null }) }
+            .filter { it.title.trim().length >= 3 }
+            .map { it to answer.indexOf(it.title.trim(), ignoreCase = true) }
+            .filter { it.second >= 0 }
+            .sortedBy { it.second }.map { it.first }.take(MAX_SOURCES)
+
     const val NEEDS_INTERNET = "This needs Internet mode"
     const val CONFIDENTIAL_NO_MODEL =
         "You locked this project, so it stays on your phone, and no on-device model is installed. Unlock the project and Zuri will answer."

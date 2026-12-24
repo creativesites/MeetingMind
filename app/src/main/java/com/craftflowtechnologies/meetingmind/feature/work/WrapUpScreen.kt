@@ -182,11 +182,15 @@ fun WrapUpScreen(
     val momentTitle = meeting?.title.orEmpty()
     val eyebrow = "Wrap-up" + meeting?.let { m -> " · " + dayLabel(m.createdAt) + " · " + (m.durationMs / 60000).coerceAtLeast(1) + " min" }.orEmpty()
 
+    val usually by androidx.compose.runtime.produceState<Pair<String, String>?>(null, meeting?.id, project?.id) {
+        value = meeting?.takeIf { project == null }?.let { viewModel.usualProject(it.title, it.id) }
+    }
     val page = WrapUpPage(
         title = momentTitle,
         eyebrow = eyebrow,
         projectLabel = terms.project,
         projectName = project?.name,
+        usually = usually,
         people = with,
         keyMoments = keyMoments,
         speakerCount = speakers.size,
@@ -213,6 +217,7 @@ fun WrapUpScreen(
         onPlay = onPlay,
         onOpenPerson = onOpenPerson,
         onChooseProject = { projectPicker = true },
+        onFile = { viewModel.setProject(it) },
         onNameSpeakers = { naming = true },
         onHintDismiss = { hintPrefs.edit().putBoolean(HINT_CHECKED_KEY, true).apply(); hintVisible = false },
         onEdit = { editing = it },
@@ -269,20 +274,26 @@ fun WrapUpScreen(
         key = "unveil:${viewModel.meetingId}",
         titleWords = momentTitle.split(' ').count { it.isNotBlank() }.coerceAtLeast(1)
     ) {
-        WrapUpContent(
-            page = page,
-            actions = actions,
-            snackbar = snackbar,
-            listState = listState,
-            headerModifier = Modifier.momentLayer(com.craftflowtechnologies.meetingmind.core.ui.mm.companion.moment.StageTarget.HEADER),
-            bodyModifier = Modifier.momentLayer(com.craftflowtechnologies.meetingmind.core.ui.mm.companion.moment.StageTarget.BODY, 0),
-            statusSlot = {
-                com.craftflowtechnologies.meetingmind.feature.moments.NoteStatus(
-                    outcome = noteMoment.facts?.outcome,
-                    onRetry = { onPlay(null) }, onRedoOnline = { onPlay(null) }, onPlay = { onPlay(null) }
-                )
-            }
-        )
+        val status: @androidx.compose.runtime.Composable () -> Unit = {
+            com.craftflowtechnologies.meetingmind.feature.moments.NoteStatus(
+                outcome = noteMoment.facts?.outcome,
+                onRetry = { onPlay(null) }, onRedoOnline = { onPlay(null) }, onPlay = { onPlay(null) }
+            )
+        }
+        // The same wrap-up, one card at a time, where the phone can draw its small world.
+        if (com.craftflowtechnologies.meetingmind.feature.work.room.workRooms()) {
+            com.craftflowtechnologies.meetingmind.feature.work.room.RoomWrapUp(page, actions, snackbar, status = status)
+        } else {
+            WrapUpContent(
+                page = page,
+                actions = actions,
+                snackbar = snackbar,
+                listState = listState,
+                headerModifier = Modifier.momentLayer(com.craftflowtechnologies.meetingmind.core.ui.mm.companion.moment.StageTarget.HEADER),
+                bodyModifier = Modifier.momentLayer(com.craftflowtechnologies.meetingmind.core.ui.mm.companion.moment.StageTarget.BODY, 0),
+                statusSlot = status
+            )
+        }
     }
     com.craftflowtechnologies.meetingmind.feature.moments.NoteFirstKeep(
         state = noteMoment,
@@ -374,6 +385,8 @@ internal data class WrapUpPage(
     val eyebrow: String,
     val projectLabel: String,
     val projectName: String?,
+    /** Where the last ones with this name went, when this one is in no project yet: its id and name. */
+    val usually: Pair<String, String>? = null,
     val people: List<WorkPerson>,
     val keyMoments: List<Long>,
     val speakerCount: Int,
@@ -404,6 +417,7 @@ internal class WrapUpActions(
     val onOpenPerson: (String) -> Unit,
     val onChooseProject: () -> Unit,
     val onNameSpeakers: () -> Unit,
+    val onFile: (String) -> Unit = {},
     val onHintDismiss: () -> Unit,
     val onEdit: (Finding) -> Unit,
     val onDismissFinding: (Finding) -> Unit,

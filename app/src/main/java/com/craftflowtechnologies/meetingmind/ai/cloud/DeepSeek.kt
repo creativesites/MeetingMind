@@ -72,7 +72,9 @@ class DeepSeek(private val context: Context, private val baseUrl: String = BASE_
     /** One chat completion. [json] asks for a JSON object back. */
     suspend fun complete(system: String, prompt: String, json: Boolean, timeoutMs: Long = 120_000L, maxTokens: Int = 4096): AiResult<String> = withContext(Dispatchers.IO) {
         GeminiLog.attach(context)
-        if (!com.craftflowtechnologies.meetingmind.BuildConfig.DEBUG && usedThisMonth() >= MONTHLY_TOKENS) {
+        // Reading typed notes has its own limit on the server; it neither uses nor waits for the monthly allowance.
+        val purpose = AiPurpose.current()
+        if (purpose == null && !com.craftflowtechnologies.meetingmind.BuildConfig.DEBUG && usedThisMonth() >= MONTHLY_TOKENS) {
             return@withContext AiResult.Failed("This month's built-in AI allowance is used up. It resets on the 1st, or add your own Gemini key in Settings.", retryable = false)
         }
         val proxy = proxyUrl
@@ -97,6 +99,7 @@ class DeepSeek(private val context: Context, private val baseUrl: String = BASE_
                 .url(if (proxy != null) "${proxy.trimEnd('/')}/chat/completions" else "$baseUrl/chat/completions")
                 .apply {
                     if (proxy != null) header("X-Install-Id", installId()) else header("Authorization", "Bearer $key")
+                    if (proxy != null) purpose?.let { header(AiPurpose.HEADER, it.header) }
                 }
                 .post(body.toString().toRequestBody("application/json".toMediaType()))
                 .build()
@@ -127,7 +130,7 @@ class DeepSeek(private val context: Context, private val baseUrl: String = BASE_
                     ?: return@withContext AiResult.Failed("DeepSeek sent an answer the app couldn't read. Try again.")
                 val content = o.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty().trim()
                 val tokens = o.optJSONObject("usage")?.optLong("total_tokens") ?: ((system.length + prompt.length + content.length) / 4L)
-                record(tokens)
+                if (purpose == null) record(tokens)
                 GeminiLog.add("DeepSeek → OK in $secs, $tokens tokens")
                 if (content.isBlank()) AiResult.Failed("DeepSeek returned an empty answer.") else AiResult.Success(content)
             }
@@ -338,7 +341,8 @@ class FallbackTransport(
                 if (request.vocabularyHints.isNotEmpty()) append("\n\nTerms likely to appear: ").append(request.vocabularyHints.joinToString(", "))
             },
             json = request.responseSchema != null || request.jsonOutput,
-            timeoutMs = request.timeoutMs ?: 120_000L
+            timeoutMs = request.timeoutMs ?: 120_000L,
+            maxTokens = request.maxOutputTokens ?: 4096
         )
         if (second is AiResult.Success) DeepSeek.lastProvider = "DeepSeek"
         return if (second !is AiResult.Success && geminiError != null) {

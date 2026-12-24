@@ -212,6 +212,13 @@ interface NoteDao {
     @Upsert
     suspend fun upsertBlocks(blocks: List<NoteBlockEntity>)
 
+    /** Blocks that are a table or code, and whole Markdown pastes that have one in them. */
+    @Query(
+        "SELECT * FROM note_blocks WHERE noteId IN (:noteIds) AND (type IN ('TABLE', 'CODE') OR " +
+            "(type = 'MARKDOWN' AND (text LIKE '%```%' OR text LIKE '%|%--%|%')) OR type LIKE 'HEADING%')"
+    )
+    suspend fun tableAndCodeBlocks(noteIds: List<String>): List<NoteBlockEntity>
+
     @Query("DELETE FROM note_blocks WHERE noteId = :noteId AND id NOT IN (:keepIds)")
     suspend fun deleteBlocksExcept(noteId: String, keepIds: List<String>)
 

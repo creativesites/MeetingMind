@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.core.work
 
+import kotlinx.coroutines.flow.first
 import android.content.Context
 import android.util.Log
 import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
@@ -19,6 +20,7 @@ object WorkStartup {
                 .onSuccess { prefs.edit().putBoolean(PEOPLE_BACKFILLED, true).apply() }
                 .onFailure { Log.w("WorkStartup", "People backfill will retry next launch: ${it.message}") }
         }
+        AudioKeep.schedule(context, com.craftflowtechnologies.meetingmind.core.datastore.UserPreferencesManager(context).workSettings.first().keepAudioDays)
         // Schema 18: findings and waiting-on tasks become items, once. People come first, so owners resolve.
         if (!prefs.getBoolean(ITEMS_BACKFILLED, false)) {
             runCatching { ItemBackfill.run(MeetMindDatabase.getInstance(context)) }

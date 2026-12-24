@@ -19,6 +19,32 @@ export const DEFAULT_ALLOWANCES = {
   pro_plus: { audioSeconds: 216000, actions: 1000 },
   church: { audioSeconds: 360000, actions: 1500 },
 };
+/**
+ * Reading the person's typed notes is not an AI action: it has its own meter with a fair-use limit, by the UTC day
+ * and by the month (founder decision, 2026-12-24). READ_LIMITS overrides: {"day":200,"month":2000}.
+ */
+export const READ_PURPOSE = 'note-read';
+export const DEFAULT_READ_LIMITS = { day: 200, month: 2000 };
+
+export function readLimits(raw) {
+  let o = null;
+  try { o = raw ? JSON.parse(raw) : null; } catch { /* the defaults hold */ }
+  const n = (v, d) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : d);
+  return { day: n(o?.day, DEFAULT_READ_LIMITS.day), month: n(o?.month, DEFAULT_READ_LIMITS.month) };
+}
+
+/** Only a plain text generate call can be a note reading; anything else draws on its normal meter whatever it claims. */
+export function isNoteRead(route, requestKind, purpose) {
+  return purpose === READ_PURPOSE && route.name === 'generate' && !route.stream && requestKind === 'action';
+}
+
+export function readRefusal(limits, usage, day) {
+  const reads = usage.reads ?? { month: 0, day: '', today: 0 };
+  const today = reads.day === day ? reads.today : 0;
+  if (reads.month >= limits.month || today >= limits.day) return { status: 429, error: 'read_limit' };
+  return null;
+}
+
 /** Gemini counts audio at 32 tokens per second. */
 export const AUDIO_TOKENS_PER_SECOND = 32;
 

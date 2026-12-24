@@ -29,6 +29,8 @@ sealed interface DeepLink {
     data object Tasks : DeepLink
     /** The Work Inbox (a share landed, or the morning Pulse mentions it). */
     data object Inbox : DeepLink
+    /** Adding to Work from the home screen: "write", "voice", "record" or "file". */
+    data class Capture(val how: String) : DeepLink
     /** The Work space. */
     data object WorkSpace : DeepLink
     /** Prepare for a calendar event. */
@@ -85,6 +87,7 @@ object DeepLinks {
             "tasks" -> DeepLink.Tasks
             "inbox" -> DeepLink.Inbox
             "work" -> DeepLink.WorkSpace
+            "capture" -> meeting?.let { DeepLink.Capture(it) }
             "learn" -> DeepLink.Learn
             "personal" -> DeepLink.PersonalSpace
             "journal" -> DeepLink.Journal
@@ -114,6 +117,7 @@ object DeepLinks {
             DeepLink.Tasks -> "tasks" to null
             DeepLink.Inbox -> "inbox" to null
             DeepLink.WorkSpace -> "work" to null
+            is DeepLink.Capture -> "capture" to link.how
             DeepLink.Learn -> "learn" to null
             DeepLink.PersonalSpace -> "personal" to null
             DeepLink.Journal -> "journal" to null

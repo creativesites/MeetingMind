@@ -19,6 +19,8 @@ enum class TidyGroup(val label: String) {
         fun of(change: Change): TidyGroup = when (change) {
             is Change.CloseTasks -> CLOSE
             is Change.MergeTasks -> MERGE
+            is Change.DeleteTasks -> CLOSE
+            is Change.UpdateItem, is Change.PickFact -> UPDATE
             is Change.UpdateTask -> if (change.id.startsWith("tidy-date-")) NEW_DATE else UPDATE
             is Change.CreateTask -> if (change.id.startsWith("tidy-chase-")) CHASE else NEW_TASK
             is Change.FileNote -> FILE

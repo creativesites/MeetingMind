@@ -121,6 +121,9 @@ class Pulse(
         out
     }
 
+    /** People and organisations with something still open and no meeting for [quietDays], longest first. */
+    suspend fun goneQuiet(now: Long = clock(), quietDays: Int = 21): List<AttentionRow> = withContext(Dispatchers.IO) { quiet(now, quietDays, names()) }
+
     private suspend fun quiet(now: Long, quietDays: Int, names: Map<String, String>): List<AttentionRow> {
         val open = dao.openItems()
         val people = database.workDao().otherPeople()

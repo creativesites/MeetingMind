@@ -82,6 +82,13 @@ enum class WorkSection(val label: String) {
 /** The fourth tab in the bottom bar (§7.4). */
 enum class TabSlot(val label: String) { SEARCH("Search"), WORK("Work") }
 
+/** What can be done by itself after a meeting of a kind. */
+enum class AfterStep(val label: String, val what: String) {
+    MINUTES("Write the minutes", "Decisions, actions and questions, as a note"),
+    FOLLOW_UP("Write the follow-up", "Ready to send. You send it"),
+    REMINDER("Remind me on Friday", "A task to check what came out of it")
+}
+
 data class WorkSettings(
     val profile: WorkProfile = WorkProfile.CLIENT_WORK,
     /** Words the person typed; null means the profile's own. */
@@ -124,7 +131,11 @@ data class WorkSettings(
     val quietStartMinute: Int = 18 * 60,
     val quietEndMinute: Int = 8 * 60,
     /** Whether Work suggests nudging someone who is late on a promise to you. The manual Nudge stays either way. */
-    val suggestNudges: Boolean = true
+    val suggestNudges: Boolean = true,
+    /** The steps to do after each kind of meeting, by recording type. Empty until the person chooses. */
+    val afterMeeting: Map<String, Set<AfterStep>> = emptyMap(),
+    /** How long the sound of a Work meeting is kept, in days. 0 keeps it for good. The transcript always stays. */
+    val keepAudioDays: Int = 0
 ) {
     val terms: Terms get() = termsOverride ?: profile.terms
 
@@ -152,7 +163,8 @@ data class WorkSettings(
         defaultChannel?.let { put("channel", it.name) }
         put("footer", footer); put("onDevice", onDeviceOnly); put("consent", consentReminder); put("voices", recogniseVoices)
         put("quietOn", quietHoursOn); put("quietStart", quietStartMinute); put("quietEnd", quietEndMinute)
-        put("suggestNudges", suggestNudges)
+        put("suggestNudges", suggestNudges); put("audioDays", keepAudioDays)
+        put("after", JSONObject().apply { afterMeeting.filterValues { it.isNotEmpty() }.forEach { (type, steps) -> put(type, JSONArray(steps.map { it.name })) } })
     }.toString()
 
     companion object {
@@ -207,7 +219,11 @@ data class WorkSettings(
                     quietHoursOn = o.optBoolean("quietOn", false),
                     quietStartMinute = o.optInt("quietStart", 18 * 60),
                     quietEndMinute = o.optInt("quietEnd", 8 * 60),
-                    suggestNudges = o.optBoolean("suggestNudges", true)
+                    suggestNudges = o.optBoolean("suggestNudges", true),
+                    afterMeeting = o.optJSONObject("after")?.let { a ->
+                        a.keys().asSequence().toList().associateWith { k -> a.optJSONArray(k)?.let { s -> (0 until s.length()).mapNotNull { i -> AfterStep.entries.firstOrNull { it.name == s.optString(i) } }.toSet() }.orEmpty() }
+                    }.orEmpty(),
+                    keepAudioDays = o.optInt("audioDays", 0)
                 )
             }.getOrDefault(WorkSettings())
         }

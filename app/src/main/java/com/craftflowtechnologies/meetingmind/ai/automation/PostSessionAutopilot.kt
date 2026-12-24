@@ -788,6 +788,18 @@ object AutopilotWorkspace {
         // Keep it moving (spec §6): proposes updates to the project's existing work for the wrap-up. It only stores
         // a proposal, and it runs whatever the Autopilot switches say, so it comes first. Its own gate applies.
         runCatching { com.craftflowtechnologies.meetingmind.ai.work.KeepItMoving.proposeForMeeting(context, meetingId) }
+        // What the meeting brought goes into its project, marked New; the wrap-up is still the check.
+        runCatching {
+            com.craftflowtechnologies.meetingmind.ai.work.MeetingAdds(
+                com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase.getInstance(context), com.craftflowtechnologies.meetingmind.core.agent.WorkAppliers.of(context)
+            ).add(meetingId)
+        }
+        // The steps the person chose for this kind of meeting.
+        runCatching {
+            com.craftflowtechnologies.meetingmind.ai.work.AfterMeeting(
+                com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase.getInstance(context), com.craftflowtechnologies.meetingmind.core.agent.WorkAppliers.of(context)
+            ).run(meetingId, com.craftflowtechnologies.meetingmind.core.datastore.UserPreferencesManager(context).workSettings.first())
+        }
         if (!isUnlocked(context)) return null
         val appWide = AutopilotPreferences.isAutoRunEnabled(context)
         val studyPack = AutopilotPreferences.isStudyPackAfterLectureEnabled(context)

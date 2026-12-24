@@ -74,7 +74,12 @@ import androidx.room.migration.Migration
         GrowthStepProgressEntity::class,
         PersonalDailyPlanEntity::class,
         ProjectPageEntity::class,
-        NoteKnowledgeEntity::class
+        NoteKnowledgeEntity::class,
+        ZuriBatchEntity::class,
+        ZuriNewEntity::class,
+        ZuriMemoryEntity::class,
+        ZuriReadEntity::class,
+        NoteCleanEntity::class
     ],
     version = MeetMindDatabase.VERSION,
     exportSchema = true
@@ -124,6 +129,7 @@ abstract class MeetMindDatabase : RoomDatabase() {
     abstract fun personalGrowthDao(): PersonalGrowthDao
     abstract fun projectPageDao(): ProjectPageDao
     abstract fun noteKnowledgeDao(): NoteKnowledgeDao
+    abstract fun zuriDao(): ZuriDao
 
     companion object {
         @Volatile
@@ -886,7 +892,30 @@ abstract class MeetMindDatabase : RoomDatabase() {
             "CREATE TABLE IF NOT EXISTS `note_knowledge` (`noteId` TEXT NOT NULL, `contentHash` TEXT NOT NULL, `json` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`noteId`))"
         )
 
-        val ALL_MIGRATIONS: Array<Migration> get() = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37)
+        /** 37 -> 38: Zuri's batches (lasting Undo and questions), the New marks, what she was told to remember, and "doing" on a task. */
+        val MIGRATION_37_38 = object : Migration(37, 38) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_37_38_SQL.forEach { db.execSQL(it) }
+            }
+        }
+
+        internal val MIGRATION_37_38_SQL: List<String> = listOf(
+            "CREATE TABLE IF NOT EXISTS `zuri_batches` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `state` TEXT NOT NULL, `projectId` TEXT, `noteId` TEXT, `changesJson` TEXT NOT NULL, `undoJson` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+            "CREATE INDEX IF NOT EXISTS `index_zuri_batches_state_createdAt` ON `zuri_batches` (`state`, `createdAt`)",
+            "CREATE INDEX IF NOT EXISTS `index_zuri_batches_projectId` ON `zuri_batches` (`projectId`)",
+            "CREATE INDEX IF NOT EXISTS `index_zuri_batches_noteId` ON `zuri_batches` (`noteId`)",
+            "CREATE TABLE IF NOT EXISTS `zuri_new` (`entityType` TEXT NOT NULL, `entityId` TEXT NOT NULL, `projectId` TEXT, `at` INTEGER NOT NULL, PRIMARY KEY(`entityType`, `entityId`))",
+            "CREATE INDEX IF NOT EXISTS `index_zuri_new_projectId` ON `zuri_new` (`projectId`)",
+            "CREATE TABLE IF NOT EXISTS `zuri_memory` (`id` TEXT NOT NULL, `projectId` TEXT, `text` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+            "CREATE INDEX IF NOT EXISTS `index_zuri_memory_projectId` ON `zuri_memory` (`projectId`)",
+            "ALTER TABLE `tasks` ADD COLUMN `startedAt` INTEGER",
+            "CREATE TABLE IF NOT EXISTS `zuri_reads` (`noteId` TEXT NOT NULL, `hash` TEXT, `units` TEXT NOT NULL, `at` INTEGER NOT NULL, `state` TEXT NOT NULL, `tries` INTEGER NOT NULL, PRIMARY KEY(`noteId`))",
+            "CREATE TABLE IF NOT EXISTS `note_clean` (`noteId` TEXT NOT NULL, `hash` TEXT NOT NULL, `markdown` TEXT NOT NULL, `at` INTEGER NOT NULL, PRIMARY KEY(`noteId`))",
+            // Notes that are here already are not turned into tasks by an update: they are read when they next change, or when asked.
+            "INSERT INTO `zuri_reads` (`noteId`, `hash`, `units`, `at`, `state`, `tries`) SELECT `id`, NULL, '', `updatedAt`, 'READ', 0 FROM `notes`"
+        )
+
+        val ALL_MIGRATIONS: Array<Migration> get() = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38)
 
         internal val MIGRATION_21_22_SQL: List<String> = listOf(
             "CREATE TABLE IF NOT EXISTS `learning_sessions` (`id` TEXT NOT NULL, `noteId` TEXT NOT NULL, `meetingId` TEXT, `title` TEXT NOT NULL, `courseName` TEXT, `status` TEXT NOT NULL DEFAULT 'ACTIVE', `lastStudiedAt` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`noteId`) REFERENCES `notes`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`meetingId`) REFERENCES `meetings`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
@@ -1050,7 +1079,7 @@ abstract class MeetMindDatabase : RoomDatabase() {
             "CREATE INDEX IF NOT EXISTS `index_scripture_collection_items_collectionId` ON `scripture_collection_items` (`collectionId`)"
         )
 
-        const val VERSION = 37
+        const val VERSION = 38
 
         /** Drops the cached instance after a failed open, so a retry really reopens. */
         internal fun forget() = synchronized(this) {
@@ -1080,9 +1109,11 @@ abstract class MeetMindDatabase : RoomDatabase() {
          * like [com.craftflowtechnologies.meetingmind.ai.pipeline.AiToolWorker] and [com.craftflowtechnologies.meetingmind.ai.pipeline.MeetingProcessingWorker],
          * must resolve [getInstance] internally (WorkManager instantiates Workers itself, so there
          * is no constructor to inject a database into). Never called from production code.
+         * Under the lock, so background work left over from an earlier test that is still opening the
+         * real database can't finish afterwards and take this one's place.
          */
         @androidx.annotation.VisibleForTesting
-        fun setInstanceForTest(database: MeetMindDatabase?) {
+        fun setInstanceForTest(database: MeetMindDatabase?) = synchronized(this) {
             INSTANCE = database
         }
     }

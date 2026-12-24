@@ -18,6 +18,7 @@ import com.craftflowtechnologies.meetingmind.core.scripture.BibleStore
 import com.craftflowtechnologies.meetingmind.core.tasks.TaskKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -68,9 +69,12 @@ data class WorkTask(
     val meetingId: String?,
     val noteId: String?,
     val startMs: Long?,
-    val kind: TaskKind
+    val kind: TaskKind,
+    /** When it was started, for the board's Doing column. */
+    val startedAt: Long? = null
 ) {
     val done get() = doneAt != null
+    val doing get() = !done && startedAt != null
     fun isOverdue(now: Long) = !done && dueAt != null && dueAt < DueDates.startOfDay(now)
 }
 
@@ -88,7 +92,7 @@ data class NoteIndicators(val hasRecording: Boolean, val transcript: String?, va
 const val SEARCH_MAX_RESULTS = 200
 private const val HIGH_ID = "\uFFFF"
 
-class WorkRepository(private val database: MeetMindDatabase) {
+class WorkRepository(internal val database: MeetMindDatabase) {
     private val work = database.workDao()
 
     fun isWork(type: String?): Boolean = type?.let { t -> runCatching { Workflows.space(RecordingType.valueOf(t)) == NotebookSpace.WORK }.getOrDefault(false) } ?: false
@@ -254,6 +258,18 @@ class WorkRepository(private val database: MeetMindDatabase) {
         val people = WorkPeople(database)
         val speakers = database.speakerDao().getSpeakersForMeetingDirect(meetingId).associateBy { it.id }
         val now = System.currentTimeMillis()
+        val first = meeting.reviewedAt == null
+        // What Zuri added when the meeting ended follows the wrap-up the first time it is confirmed: renamed, moved or taken out there.
+        if (first) {
+            val now0 = findings(meetingId).associateBy { it.id }
+            work.tasksForMeeting(meetingId).filter { it.sourceItemId != null && it.deletedAt == null }.forEach { t ->
+                val f = now0[t.sourceItemId]
+                when {
+                    f == null -> database.taskDao().upsert(t.copy(deletedAt = now, updatedAt = now))
+                    f.text != t.title || f.dueAt != t.dueAt -> database.taskDao().upsert(t.copy(title = f.text, dueAt = f.dueAt ?: t.dueAt, updatedAt = now))
+                }
+            }
+        }
         findings(meetingId).filter { (it.kind == FindingKind.ACTION || it.kind == FindingKind.FOLLOW_UP) && it.taskId == null }.forEach { f ->
             val ownerPerson = ownerPersonOf(f, speakers, people)
             database.taskDao().upsert(
@@ -266,7 +282,7 @@ class WorkRepository(private val database: MeetMindDatabase) {
             )
         }
         work.setReviewed(meetingId, now)
-        promoteToItems(meetingId, reviewed = true)
+        promoteToItems(meetingId, reviewed = true, first = first)
         applyChoices(meetingId, choices)
     }
 
@@ -297,10 +313,10 @@ class WorkRepository(private val database: MeetMindDatabase) {
      * Promotes a recording's findings to items (D4.1). Called by [confirm], and once for older
      * recordings by [WorkStartup]. Safe to repeat: each finding becomes one item.
      */
-    suspend fun promoteToItems(meetingId: String, reviewed: Boolean, clock: () -> Long = System::currentTimeMillis) = withContext(Dispatchers.IO) {
+    suspend fun promoteToItems(meetingId: String, reviewed: Boolean, first: Boolean = false, clock: () -> Long = System::currentTimeMillis) = withContext(Dispatchers.IO) {
         val people = WorkPeople(database)
         val speakers = database.speakerDao().getSpeakersForMeetingDirect(meetingId).associateBy { it.id }
-        ItemPromotion(database, ItemRepository(database, clock)).promote(meetingId, findings(meetingId), reviewed) { ownerPersonOf(it, speakers, people) }
+        ItemPromotion(database, ItemRepository(database, clock)).promote(meetingId, findings(meetingId), reviewed, first) { ownerPersonOf(it, speakers, people) }
     }
 
     // ---------------------------------------------------------------- tasks
@@ -337,33 +353,69 @@ class WorkRepository(private val database: MeetMindDatabase) {
     private suspend fun TaskEntity.toWork(names: Map<String, String>) = WorkTask(
         id, title, dueAt, doneAt, waitingOn,
         ownerName = personId?.let { names[it] } ?: ownerSpeakerId?.let { work.speaker(it) }?.let { it.customName.ifBlank { it.originalLabel } },
-        personId = personId, meetingId = meetingId, noteId = noteId, startMs = startMs, kind = enumOr(kind, TaskKind.TASK)
+        personId = personId, meetingId = meetingId, noteId = noteId, startMs = startMs, kind = enumOr(kind, TaskKind.TASK), startedAt = startedAt
     )
 
-    suspend fun addTask(title: String, waitingOnPersonId: String? = null, noteId: String? = null, dueText: String? = null) = withContext(Dispatchers.IO) {
+    /** [forPersonId] is who the person owes it to; [waitingOnPersonId] is who owes it to them. Returns the task's id. */
+    suspend fun addTask(title: String, waitingOnPersonId: String? = null, noteId: String? = null, dueText: String? = null, listId: String? = null, forPersonId: String? = null): String = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val task = TaskEntity(
             "task_${UUID.randomUUID()}", title.trim(), "", TaskKind.TASK.name, DueDates.parse(dueText ?: title, now), null, "NONE", null,
-            waitingOnPersonId, noteId, null, null, null, null, now, now, waitingOn = waitingOnPersonId != null, space = "WORK"
+            waitingOnPersonId ?: forPersonId, noteId, null, null, null, null, now, now, waitingOn = waitingOnPersonId != null, space = "WORK"
         )
-        database.taskDao().upsert(task)
+        // [listId] is how a task sits in a project that has no note to hang it on.
+        database.taskDao().upsert(if (listId == null) task else task.copy(listId = listId))
         // Something someone owes you is a commitment, so it shows under They owe and in the change log.
         if (waitingOnPersonId != null) {
-            val notebook = noteId?.let { database.noteDao().getById(it) }?.notebookId
+            val notebook = listId ?: noteId?.let { database.noteDao().getById(it) }?.notebookId
             ItemRepository(database).create(
                 ItemEntity("", ItemKind.COMMITMENT.name, ItemStatus.OPEN.name, task.title, ownerPersonId = waitingOnPersonId, projectId = notebook, noteId = noteId,
                     dueAt = task.dueAt, taskId = task.id, direction = Direction.THEIRS.name, reviewed = true, source = ItemSource.USER, createdAt = now, updatedAt = now),
                 links = listOf(ItemLinkEntity("", LinkType.PERSON, waitingOnPersonId, "OWNER"))
             )
+        } else if (forPersonId != null) {
+            ItemRepository(database).create(
+                ItemEntity("", ItemKind.COMMITMENT.name, ItemStatus.OPEN.name, task.title, counterpartyPersonId = forPersonId, projectId = listId ?: noteId?.let { database.noteDao().getById(it) }?.notebookId,
+                    noteId = noteId, dueAt = task.dueAt, taskId = task.id, direction = Direction.MINE.name, reviewed = true, source = ItemSource.USER, createdAt = now, updatedAt = now),
+                links = listOf(ItemLinkEntity("", LinkType.PERSON, forPersonId, "COUNTERPARTY"))
+            )
         }
+        task.id
     }
 
     suspend fun toggle(taskId: String) = withContext(Dispatchers.IO) {
         // A commitment with no task of its own is ticked as the item.
         if (taskId.startsWith("item_")) return@withContext toggleCommitment(taskId)
-        val t = database.taskDao().getById(taskId) ?: return@withContext
-        database.taskDao().setDone(taskId, if (t.doneAt == null) System.currentTimeMillis() else null, System.currentTimeMillis())
-        ItemRepository(database).onTaskDone(taskId, done = t.doneAt == null)
+        // The Tasks app's own tick: a repeating task moves to its next date instead of ending.
+        com.craftflowtechnologies.meetingmind.core.tasks.TaskRepository(
+            database.taskDao(), database.peopleDao(),
+            onTaskDone = { id, done -> ItemRepository(database).onTaskDone(id, done) }
+        ).toggleDone(taskId)
+    }
+
+    /** Moves a task between To do and Doing. A promise with no task of its own has no such state. */
+    suspend fun setDoing(taskId: String, doing: Boolean) = withContext(Dispatchers.IO) {
+        if (!taskId.startsWith("item_")) System.currentTimeMillis().let { database.taskDao().setStarted(taskId, it.takeIf { _ -> doing }, it) }
+    }
+
+    /**
+     * A task typed in one line: "Send the draft to Ana Friday 3pm #Atlas !1 @email every week". What isn't a date, a
+     * project, a priority, a label or a repeat stays in the title. [projectId] is where it goes when the line names none.
+     */
+    suspend fun quickAdd(line: String, projectId: String? = null, now: Long = System.currentTimeMillis()): String? = withContext(Dispatchers.IO) {
+        val lists = work.observeProjects().first().map { com.craftflowtechnologies.meetingmind.core.tasks.QuickAddList(it.id, it.name) }
+        val read = com.craftflowtechnologies.meetingmind.core.tasks.QuickAddParser.parse(line, now, lists)
+        val title = read.title.trim().ifEmpty { return@withContext null }
+        val id = "task_${UUID.randomUUID()}"
+        database.taskDao().upsert(
+            TaskEntity(
+                id, title, "", TaskKind.TASK.name, read.dueAt, null, com.craftflowtechnologies.meetingmind.core.tasks.QuickAddParser.legacyRepeat(read.repeatRule).name, null,
+                null, null, null, null, null, null, now, now, listId = read.listId ?: projectId, space = "WORK",
+                hasTime = read.hasTime, priority = read.priority, repeatRule = read.repeatRule
+            )
+        )
+        if (read.labels.isNotEmpty()) com.craftflowtechnologies.meetingmind.core.tasks.TaskRepository(database.taskDao(), database.peopleDao()).setLabels(id, read.labels)
+        id
     }
 
     suspend fun snooze(taskId: String, days: Int) = withContext(Dispatchers.IO) {
@@ -390,6 +442,23 @@ class WorkRepository(private val database: MeetMindDatabase) {
     /** Per-project counts that decide each project's status line. Start of today is read when the flow is made. */
     fun observeProjectItemCounts(): Flow<List<ProjectItemCounts>> =
         work.observeProjectItemCounts(DueDates.startOfDay(System.currentTimeMillis()))
+
+    /** The person says it was never decided. It leaves the lists and Zuri does not offer it again. */
+    suspend fun notDecided(itemId: String) {
+        ItemRepository(database).setStatus(itemId, ItemStatus.REVERSED)
+    }
+
+    /** Something the person wrote down for a project themselves. */
+    suspend fun addItem(projectId: String, kind: ItemKind, text: String): String? {
+        val words = text.trim().ifEmpty { return null }
+        return ItemRepository(database).create(
+            ItemEntity(id = "", kind = kind.name, status = ItemStatus.allowedFor(kind).first().name, text = words, projectId = projectId, reviewed = true, source = ItemSource.USER, createdAt = 0, updatedAt = 0)
+        ).id
+    }
+
+    /** A risk that has passed or a requirement that is met. Kept, with its history. */
+    suspend fun closeItem(id: String) { ItemRepository(database).setStatus(id, ItemStatus.CLOSED) }
+    suspend fun setItemText(id: String, text: String) = ItemRepository(database).setText(id, text)
 
     /** A decision the person has agreed to: PROPOSED becomes ACTIVE (In force). */
     suspend fun confirmDecision(itemId: String) {
@@ -484,6 +553,20 @@ class WorkRepository(private val database: MeetMindDatabase) {
         }
         database.questionDao().getQuestionsForMeetingDirect(meetingId).firstOrNull { it.id == id }
             ?.let { database.questionDao().updateQuestion(it.copy(resolved = true, answer = answer?.trim()?.ifEmpty { null } ?: it.answer)) }
+    }
+
+    /** The question is [name]'s to answer. Someone new is added to the people list. */
+    suspend fun giveQuestion(id: String, name: String) = withContext(Dispatchers.IO) {
+        val clean = name.trim().ifEmpty { return@withContext }
+        val person = database.peopleDao().findByName(clean)?.takeIf { it.deletedAt == null }?.id ?: WorkPeople(database).createPerson(clean, null, null, null, null).id
+        ItemRepository(database).setOwner(id, person)
+        Unit
+    }
+
+    /** It no longer needs an answer. The question is kept, with its history. */
+    suspend fun dropQuestion(id: String) = withContext(Dispatchers.IO) {
+        ItemRepository(database).setStatus(id, ItemStatus.DROPPED)
+        Unit
     }
 
     // ---------------------------------------------------------------- follow-ups

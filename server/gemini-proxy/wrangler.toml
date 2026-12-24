@@ -11,6 +11,8 @@ LIVE_SESSION_ACTIONS = "5"
 FOUNDER_LIMIT = "100"
 FOUNDER_DAYS = "90"
 FOUNDER_MULTIPLIER = "1.5"
+# Reading typed notes in Work has its own fair-use limit and never uses a plan's actions.
+READ_LIMITS = "{\"day\":200,\"month\":2000}"
 # PLAN_ALLOWANCES is deliberately NOT set here. The proxy refuses to serve until it is set (README).
 
 # Create with: npx wrangler kv namespace create CACHE, then paste its id here. Caches RevenueCat lookups for 5 minutes.

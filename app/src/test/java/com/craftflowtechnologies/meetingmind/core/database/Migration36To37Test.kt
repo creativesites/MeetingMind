@@ -44,7 +44,7 @@ class Migration36To37Test {
     fun theTableIsAddedAndNotesSurvive() = runBlocking {
         val db = Room.databaseBuilder(context, MeetMindDatabase::class.java, dbName)
             .addMigrations(*MeetMindDatabase.ALL_MIGRATIONS).allowMainThreadQueries().build().also { migrated = it }
-        assertEquals(37, db.openHelper.readableDatabase.version)
+        assertEquals(MeetMindDatabase.VERSION, db.openHelper.readableDatabase.version)
         assertEquals("Scope grew", db.noteDao().getById("n1")?.plainText)
         db.noteKnowledgeDao().upsert(NoteKnowledgeEntity("n1", "h", "{}", 1L))
         assertEquals(listOf("h"), db.noteKnowledgeDao().forNotes(listOf("n1")).map { it.contentHash })

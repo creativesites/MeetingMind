@@ -92,3 +92,21 @@ test('deepseek-proxy allows deepseek-v4 models and meters streamed SSE tokens', 
     globalThis.fetch = origFetch;
   }
 });
+
+test('deepseek-proxy counts note reading apart from the monthly allowance', async () => {
+  const month = new Date().toISOString().slice(0, 7);
+  const installId = 'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee';
+  const kv = makeKv({ [`usage:${month}:${installId}`]: '6000000' });
+  const env = { USAGE: kv, MONTHLY_TOKENS: '6000000', MONTHLY_READ_TOKENS: '100', DEEPSEEK_API_KEY: 'k' };
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ choices: [], usage: { total_tokens: 100 } }), { status: 200 });
+  const ask = (headers) => worker.fetch(new Request('https://deepseek.example/v1/chat/completions', {
+    method: 'POST', headers: { 'X-Install-Id': installId, ...headers }, body: JSON.stringify({ model: 'deepseek-v4-flash', messages: [] })
+  }), env, makeCtx());
+  try {
+    assert.equal((await ask({})).status, 429);
+    assert.equal((await ask({ 'X-Purpose': 'note-read' })).status, 200);
+    assert.equal(kv._store.get(`usage:${month}:${installId}`), '6000000');
+    assert.equal((await ask({ 'X-Purpose': 'note-read' })).status, 429);
+  } finally { globalThis.fetch = origFetch; }
+});

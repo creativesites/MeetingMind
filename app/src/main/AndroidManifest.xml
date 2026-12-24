@@ -180,6 +180,14 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_next_meeting_info" />
         </receiver>
+        <receiver android:name="com.craftflowtechnologies.meetingmind.core.widget.WorkCaptureWidget" android:exported="true" android:label="@string/widget_work_capture_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_work_capture_info" />
+        </receiver>
+        <receiver android:name="com.craftflowtechnologies.meetingmind.core.widget.WorkTodayWidget" android:exported="true" android:label="@string/widget_work_today_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_work_today_info" />
+        </receiver>
         <!-- Speaker separation runs here, so a crash in its native model cannot take down the app. -->
         <service
             android:name="com.craftflowtechnologies.meetingmind.ai.diarization.DiarizationService"

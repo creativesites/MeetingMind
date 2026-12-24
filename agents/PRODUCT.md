@@ -19,6 +19,12 @@
   - `PageComposer`, `ProjectTidier`, `DropSplitter`, `AssistantEngine`: fall back to a fixed layout or the phone's model without saying so.
 - **Not struck out, waiting for the founder:** a project the person has marked confidential, a recording marked "keep on this phone", the Clinical and Legal work profiles, and Zuri's read of the journal are the person's own privacy choices, and they are declared to Google Play in `docs/DATA_SAFETY.md`. Proposal: keep the lock, make no on-phone imitation of the feature, and offer "Unlock for Zuri" in one tap.
 
+## Work (founder decisions, 2026-12-24)
+- Zuri adds new things to a project by itself, with Undo. It asks before changing or closing anything the person already has.
+- Reading typed notes does not count towards the monthly allowance.
+- Work has two views: 3D (default) and Professional, a normal app look. Both have every feature, and a person can easily switch. The old Work screens are not the Professional view; they stay until it replaces them.
+- Function first, then design. The plan is `docs/planning/WORK_MASTER_PLAN_2026-12-24.md` (awaiting approval).
+
 ## Scope
 - MVP: transcription (offline and online), workflows, the Work vertical, the Faith vertical, the Learning vertical.
 - Learning is in the MVP and the first Play release (founder decision, 2026-11-16; replaces the earlier cut). Release 1 scope is in `design/learning-vertical-design-spec.md`.

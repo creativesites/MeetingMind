@@ -50,6 +50,9 @@ class WorldController(reduced: Boolean = false) {
     var cardShare = 0f
     var minuteOfDay = 12 * 60
     var onTap: (WorldTap) -> Unit = {}
+    /** Something was picked up: the phone can answer with a tick. */
+    var onLift: () -> Unit = {}
+    private val hand = Holding()
     private var timeOverride: DayTime? = null
     private var greetAt = 0f
 
@@ -70,6 +73,7 @@ class WorldController(reduced: Boolean = false) {
         c.outfit = next.outfit
         if (previous?.key == next.key) { next.shown(stage, previous); return }
         stage.leave()
+        hand.clear()
         timeOverride = null
         stage.env = time.env()
         stage.camera.snap(next.poseFor(width / height))
@@ -112,7 +116,7 @@ class WorldController(reduced: Boolean = false) {
     }
 
     /** True while something is still moving, so a still (reduced motion) view knows when it can stop. */
-    val busy: Boolean get() = stage.particles.isNotEmpty() || stage.companion.hopping || stage.bubble != null || greetAt > 0f
+    val busy: Boolean get() = stage.particles.isNotEmpty() || stage.companion.hopping || stage.bubble != null || greetAt > 0f || hand.moving
 
     fun frame(): Frame {
         val f = Frame()
@@ -155,6 +159,11 @@ class WorldController(reduced: Boolean = false) {
         val seed = stage.rnd.seed
         stage.rnd.seed = 83
         s.draw(stage)
+        for (thing in s.things(stage)) {
+            val held = hand.thing?.id == thing.id
+            thing.draw(stage, hand.place(thing, stage.t), held)
+        }
+        hand.thing?.let { h -> for (z in s.zones(stage, h.id)) stage.zone(z, z.id == hand.over?.id) }
         stage.rnd.seed = seed
         if (s.hasCompanion) {
             val c = stage.companion
@@ -298,6 +307,57 @@ class WorldController(reduced: Boolean = false) {
             onTap(WorldTap(if (dx < 0) WorldTap.Kind.OLDER else WorldTap.Kind.NEWER))
     }
 
+    /** Picks up the thing under the finger. False when there is none. */
+    fun lift(x: Float, y: Float): Boolean {
+        val s = scene ?: return false
+        val best = s.things(stage).mapNotNull { th ->
+            val at = stage.camera.project(th.home, width, height) ?: return@mapNotNull null
+            val d = hypot(at.first - x, at.second - y)
+            // A finger is wider than a parcel: be a little more generous than for a tap.
+            if (d < th.radius * 1.3f * density && s.zones(stage, th.id).isNotEmpty()) th to d else null
+        }.minByOrNull { it.second }?.first ?: return false
+        hand.thing = best
+        hand.over = null
+        carry(x, y)
+        onLift()
+        return true
+    }
+
+    /** Moves what is in the hand to under the finger, in front of where it came from. */
+    fun carry(x: Float, y: Float) {
+        val s = scene ?: return
+        val thing = hand.thing ?: return
+        val camera = stage.camera
+        val dir = camera.ray(x, y, width, height)
+        val away = maxOf(1.5f, (thing.home - camera.eye).let { it.x * camera.forward.x + it.y * camera.forward.y + it.z * camera.forward.z } * .86f)
+        val along = maxOf(.2f, dir.x * camera.forward.x + dir.y * camera.forward.y + dir.z * camera.forward.z)
+        // A little above the finger, so the hand doesn't hide it.
+        hand.at = camera.eye + dir * (away / along) + camera.up * .18f
+        hand.over = s.zones(stage, thing.id).mapNotNull { z ->
+            val at = camera.project(z.at, width, height) ?: return@mapNotNull null
+            val d = hypot(at.first - x, at.second - y)
+            if (d < z.radius * density) z to d else null
+        }.minByOrNull { it.second }?.first
+    }
+
+    /** Lets go: on a zone it does what the zone says; anywhere else the thing goes home and nothing changes. */
+    fun drop() {
+        val thing = hand.thing ?: return
+        val zone = hand.over
+        hand.thing = null
+        hand.over = null
+        val tap = zone?.let { scene?.dropped(it.id, thing.id) }
+        if (zone == null || tap == null) { hand.rest(thing.id, hand.at, stage.t, 0f); return }
+        // It lies there until the page draws what became of it, and comes back if nothing did.
+        hand.rest(thing.id, zone.at, stage.t, 1.6f)
+        stage.hit("drop")
+        stage.burst(zone.at + v(0f, .3f, 0f), 0xffd45e)
+        onTap(tap)
+    }
+
+    /** The touch was taken away (the page scrolled, a call came in): nothing is done. */
+    fun cancelCarry() { hand.thing?.let { hand.rest(it.id, hand.at, stage.t, 0f) }; hand.thing = null; hand.over = null }
+
     fun tap(x: Float, y: Float) {
         val s = scene ?: return
         val camera = stage.camera
@@ -315,7 +375,7 @@ class WorldController(reduced: Boolean = false) {
         // The nearest thing under the finger wins.
         var best: Hit? = null
         var bestDistance = Float.MAX_VALUE
-        for (h in s.hits(stage)) {
+        for (h in s.hits(stage) + s.things(stage).map { Hit(it.home, it.tap, it.radius, it.id) }) {
             val at = camera.project(h.at, width, height) ?: continue
             val d = hypot(at.first - x, at.second - y)
             if (d < h.radius * density && d < bestDistance) { best = h; bestDistance = d }

@@ -67,7 +67,14 @@ class AppAssistantHost(
                 UpcomingMeeting(e.title, e.begin, e.end, e.allDay, people)
             }
         },
-        staysOnPhone = { meetingId -> com.craftflowtechnologies.meetingmind.core.work.WorkPrivacy.mustStayOnDevice(context, meetingId = meetingId) }
+        staysOnPhone = { meetingId -> com.craftflowtechnologies.meetingmind.core.work.WorkPrivacy.mustStayOnDevice(context, meetingId = meetingId) },
+        pageMaker = { projectId, request ->
+            val services = com.craftflowtechnologies.meetingmind.feature.work.pages.PageServices.of(context)
+            services.composer.compose(projectId, com.craftflowtechnologies.meetingmind.core.work.pages.PageWords.audienceOf(request), fullAccess = true, request = request)
+                ?.takeIf { it.usedCloud }?.let { services.repository.save(it.page) }?.let { it.id to it.title }
+        },
+        onApplied = { com.craftflowtechnologies.meetingmind.core.tasks.TaskReminders.sync(context) },
+        booker = com.craftflowtechnologies.meetingmind.core.calendar.PhoneBooker(context)
     )
 
     /** True for a turn that goes to the cloud model; confidential project data is kept out of those. */
@@ -76,6 +83,13 @@ class AppAssistantHost(
     /** Confirmations waiting for the person (true when something was applied), and how to undo, by action id. */
     private val pending = mutableMapOf<String, suspend () -> Boolean>()
     private val undos = mutableMapOf<String, suspend () -> Unit>()
+
+    override suspend fun remembered(cloud: Boolean): List<String> {
+        if (!scope.work) return emptyList()
+        val project = scope.projectId?.let { db.notebookDao().getById(it) }
+        val locked = project != null && com.craftflowtechnologies.meetingmind.ai.work.KeepItMovingRules.isConfidentialProject(project.propertiesJson)
+        return db.zuriDao().memoryFor(project?.id.takeIf { !(locked && cloud) }).take(40).map { it.text }
+    }
 
     override suspend fun beginTurn(cloud: Boolean) {
         cloudTurn = cloud

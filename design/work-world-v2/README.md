@@ -48,15 +48,13 @@ added, updated or dropped. "Use a sample later update" in Add shows all of it.
 
 ## In the app (built 2026-12-23)
 
-- **Town:** `app/src/main/assets/town/` holds copies of `core.js`, `kit.js`, `scenery.js`, `post.js`,
-  `places.js` and the styles, with its own `data.js` and `app.js` that read the person's projects.
-  The page is offline and can only ask the app to open a screen (`feature/work/town/TownScreen.kt`).
-  A change to a copied file here has to be copied there too.
+- **Town:** the WebView town was replaced on 2026-12-24 by the Work home drawn with the app's own
+  engine (`design/work-next/`).
 - **Project page:** native, `ProjectPictureScreen.kt`. The cloud model reads each note once
   (`ai/work/KnowledgeReader.kt`), every entry keeping a quote that must be in the note; the app
   composes the parts (`core/work/picture/`).
 - **Long pastes:** read in parts of 30,000 characters, up to 8 parts.
-- **List view:** the previous Work page, unchanged.
+- **List view:** the previous Work page, one switch from the town.
 - **Not built:** approving page changes before they happen (filing is still approved in Drop it in),
   search and ask across notes from the town, briefing another AI, passage highlight when a source is
   opened (it opens the note), upcoming meetings and wrap-up in the Meetings place, tables and code parts.

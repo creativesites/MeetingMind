@@ -66,6 +66,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -196,7 +197,11 @@ fun InboxScreen(
     onOpenMeeting: (String, Long?) -> Unit = { _, _ -> },
     onOpenProcessing: (String) -> Unit = {},
     onOpenDocument: ((String, Int?) -> Unit)? = null,
-    onOpenProject: ((String) -> Unit)? = null
+    onOpenProject: ((String) -> Unit)? = null,
+    /** Set when it was opened from a project: whatever is added here stays in that project. */
+    projectId: String? = null,
+    /** "voice" or "file" starts that at once. */
+    start: String? = null
 ) {
     val openItems by viewModel.inboxItems.collectAsState()
     val filedItems by viewModel.inboxFiledItems.collectAsState()
@@ -219,10 +224,10 @@ fun InboxScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            viewModel.importUriToInbox(uri) { count ->
+            viewModel.importUriToInbox(uri, projectId = projectId) { count ->
                 Toast.makeText(
                     context,
-                    if (count > 0) "Imported into Work Inbox" else "Couldn't import file",
+                    if (count > 0) (if (projectId != null) "Added to the project" else "Imported into Work Inbox") else "Couldn't import file",
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -246,8 +251,10 @@ fun InboxScreen(
         if (clip == null) {
             Toast.makeText(context, "Nothing was recorded", Toast.LENGTH_SHORT).show()
         } else {
-            viewModel.addVoiceNoteToInbox(clip) { id ->
-                if (id != null) {
+            viewModel.addVoiceNoteToInbox(clip, projectId) { id ->
+                if (id != null && projectId != null) {
+                    Toast.makeText(context, "Added to the project. It is being written up.", Toast.LENGTH_SHORT).show()
+                } else if (id != null) {
                     undo = InboxUndo(id, InboxUndoKind.VOICE, if (atLimit) "Voice note added at 10 minutes" else "Voice note added")
                 } else {
                     Toast.makeText(context, "Couldn't add the voice note", Toast.LENGTH_SHORT).show()
@@ -281,6 +288,18 @@ fun InboxScreen(
         }
     }
 
+    // "Say it" and "A file" on the Add page land here with their action already chosen.
+    var started by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(start) {
+        if (started || start == null) return@LaunchedEffect
+        started = true
+        when (start) {
+            "voice" -> onVoiceTap()
+            "file" -> filePicker.launch(arrayOf("*/*"))
+            else -> if (start.startsWith("item:")) inspectingId = start.substringAfter(':')
+        }
+    }
+
     // The timer moves on while a note records, and stops it on its own at the ten-minute limit.
     LaunchedEffect(voiceRecording) {
         while (voiceRecording) {
@@ -299,7 +318,7 @@ fun InboxScreen(
         onDispose {
             if (voiceRecorder.isRecording) {
                 val clip = voiceRecorder.stop()
-                if (clip != null) viewModel.addVoiceNoteToInbox(clip)
+                if (clip != null) viewModel.addVoiceNoteToInbox(clip, projectId)
             }
             voiceRecorder.release()
         }
@@ -318,7 +337,8 @@ fun InboxScreen(
                             mime = "application/pdf",
                             source = "Document Scanner"
                         )
-                    )
+                    ),
+                    projectId
                 )
             }
         }
@@ -482,8 +502,8 @@ fun InboxScreen(
             onDismiss = { showCaptureTextSheet = false },
             onSave = { text, title, source ->
                 showCaptureTextSheet = false
-                viewModel.addTextToInbox(text, title, source)
-                Toast.makeText(context, "Added to Work Inbox", Toast.LENGTH_SHORT).show()
+                viewModel.addTextToInbox(text, title, source, projectId)
+                Toast.makeText(context, if (projectId != null) "Added to the project" else "Added to Work Inbox", Toast.LENGTH_SHORT).show()
             }
         )
     }

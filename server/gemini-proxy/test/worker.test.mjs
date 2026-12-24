@@ -325,3 +325,31 @@ test('a Pro user reaches the speech and image models through the proxy, charged 
   const denied = await handle(req('https://proxy.test/v1beta/interactions', { method: 'POST', body: JSON.stringify({ model: 'gemini-4-carbon' }) }, { 'X-RC-User': 'rc1' }), env, { fetch: up, now: NOW });
   assert.equal(denied.status, 403);
 });
+
+test('reading notes has its own meter and never uses the monthly actions', async () => {
+  const env = makeEnv({ READ_LIMITS: '{"day":2,"month":3}' });
+  const f = upstream();
+  const read = (at) => handle(generate(textBody, { 'X-Purpose': 'note-read' }), env, { now: at, fetch: f });
+  assert.equal((await read(NOW)).status, 200);
+  const second = await read(NOW);
+  assert.equal(second.status, 200);
+  assert.equal(second.headers.get('X-Usage-Actions-Used'), '0');
+  const third = await read(NOW);
+  assert.equal(third.status, 429);
+  assert.equal((await third.json()).error, 'read_limit');
+  assert.equal(third.headers.get('X-Allowance'), null);
+  // Actions are untouched, the next day reads again, and the month still has an end.
+  assert.equal((await handle(generate(textBody), env, { now: NOW, fetch: f })).status, 200);
+  assert.equal((await read(NOW + 86_400_000)).status, 200);
+  assert.equal((await read(NOW + 2 * 86_400_000)).status, 429);
+});
+
+test('a purpose cannot move audio or a stream off its own meter', async () => {
+  const env = makeEnv({ PLAN_ALLOWANCES: JSON.stringify({ free: { audioSeconds: 0, actions: 0 } }) });
+  const f = upstream();
+  const headers = { 'X-Purpose': 'note-read' };
+  assert.equal((await handle(generate(audioBody, headers), env, { now: NOW, fetch: f })).status, 402);
+  const stream = req('https://proxy.test/v1beta/models/gemini-3.6-flash:streamGenerateContent', { method: 'POST', body: textBody }, headers);
+  assert.equal((await handle(stream, env, { now: NOW, fetch: f })).status, 402);
+  assert.equal(f.calls.length, 0);
+});

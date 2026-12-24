@@ -74,16 +74,21 @@ object PasteAndPages {
 }
 
 object PageServices {
-    /** After a paste is filed: see [PasteAndPages.run]. */
-    suspend fun afterPaste(app: android.app.Application, projectIds: Set<String>): Int {
-        val db = MeetMindDatabase.getInstance(app)
+    fun of(context: android.content.Context): ProjectPageServices {
+        val app = context.applicationContext
         val prefs = com.craftflowtechnologies.meetingmind.core.datastore.UserPreferencesManager(app)
         val models = com.craftflowtechnologies.meetingmind.core.work.DeviceWorkModels(
             app,
             com.craftflowtechnologies.meetingmind.ai.modelmanagement.LocalModelStorage(app),
             com.craftflowtechnologies.meetingmind.ai.cloud.CloudAi.transport(app)
         ) { prefs.preferencesFlow.first().processingProfile }
-        val services = ProjectPageServices(db, models) {}
+        return ProjectPageServices(MeetMindDatabase.getInstance(app), models) {}
+    }
+
+    /** After a paste is filed: see [PasteAndPages.run]. */
+    suspend fun afterPaste(app: android.app.Application, projectIds: Set<String>): Int {
+        val db = MeetMindDatabase.getInstance(app)
+        val services = of(app)
         val unlimited = com.craftflowtechnologies.meetingmind.ai.work.DropAllowance.unlimited(
             canDeepSynthesis = com.craftflowtechnologies.meetingmind.core.billing.FeatureGate.can(com.craftflowtechnologies.meetingmind.core.billing.Capability.DEEP_SYNTHESIS),
             closedTesting = com.craftflowtechnologies.meetingmind.core.billing.TieringModeStore.current(app) == com.craftflowtechnologies.meetingmind.core.billing.TieringMode.CLOSED_TESTING
@@ -94,7 +99,7 @@ object PageServices {
             composer = services.composer,
             mayRefreshWords = com.craftflowtechnologies.meetingmind.core.work.pages.PageGate.mayRefreshWords(unlimited),
             tasksAndItems = { id ->
-                db.taskDao().getOpen().count { it.listId == id } + db.itemDao().allLive().count { it.projectId == id }
+                db.workDao().tasksIn(id).count { it.doneAt == null } + db.itemDao().allLive().count { it.projectId == id }
             }
         )
     }

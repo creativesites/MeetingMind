@@ -90,7 +90,7 @@ object Widgets {
     private fun ids(context: Context, cls: Class<*>) = runCatching { AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, cls)) }.getOrDefault(IntArray(0))
 
     fun hasAny(context: Context) = ids(context, VerseWidget::class.java).isNotEmpty() || ids(context, TodayWidget::class.java).isNotEmpty() ||
-        ids(context, NextMeetingWidget::class.java).isNotEmpty()
+        ids(context, NextMeetingWidget::class.java).isNotEmpty() || ids(context, WorkCaptureWidget::class.java).isNotEmpty() || ids(context, WorkTodayWidget::class.java).isNotEmpty()
 
     internal suspend fun draw(context: Context) {
         val manager = AppWidgetManager.getInstance(context)
@@ -116,6 +116,9 @@ object Widgets {
 
         val nextIds = ids(context, NextMeetingWidget::class.java)
         if (nextIds.isNotEmpty()) runCatching { drawNextMeeting(context, manager, nextIds) }
+
+        ids(context, WorkCaptureWidget::class.java).takeIf { it.isNotEmpty() }?.let { drawCapture(context, manager, it) }
+        ids(context, WorkTodayWidget::class.java).takeIf { it.isNotEmpty() }?.let { w -> runCatching { drawWorkToday(context, manager, w) } }
 
         val todayIds = ids(context, TodayWidget::class.java)
         if (todayIds.isNotEmpty()) {

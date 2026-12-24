@@ -269,6 +269,7 @@ class WrapUpViewModel(
         database.workDao().linkSpeaker(speaker.id, me.id)
     }
 
+    suspend fun usualProject(title: String, meetingId: String) = com.craftflowtechnologies.meetingmind.core.work.RepeatMeetings.suggest(database, title, meetingId)
     fun setProject(notebookId: String?) = act { meeting.value?.noteId?.let { work.setProject(it, notebookId) } }
 
     fun newProject(name: String) = act {

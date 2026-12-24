@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work, redesigned</title>
+<meta name="claude:search" content="A clickable phone prototype of a redesigned work space for a meetings and notes app, drawn as a small playable 3D town. Covers projects, promises, meeting prep, wrap-up, paste-in notes, people and more, with an audit of the current screens. Uses sample data.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Fraunces:wght@500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+<aside id="side"></aside>
+<main id="stage">
+<canvas id="gl" aria-hidden="true"></canvas>
+<canvas id="lines" aria-hidden="true"></canvas>
+<div id="page"></div>
+<div id="bubble" aria-live="polite"></div>
+<header id="top"></header>
+<div id="bottom"></div>
+<div id="sheetwrap"></div>
+<div id="toast" aria-live="polite"></div>
+<div id="fail">The world needs WebGL, which is turned off in this browser.</div>
+</main>
+</div>
+<script src="core.js"></script>
+<script src="kit.js"></script>
+<script src="scenery.js"></script>
+<script src="post.js"></script>
+<script src="data.js"></script>
+<script src="stages.js"></script>
+<script src="pages.js"></script>
+<script src="docs.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -76,6 +76,7 @@ class SchedulerViewModel(application: Application, initialProjectId: String?) : 
     private val db = MeetMindDatabase.getInstance(application)
     private val reader = CalendarEvents(application)
     private val writer = CalendarWriter(application)
+    private val booker = com.craftflowtechnologies.meetingmind.core.calendar.PhoneBooker(application)
     private val prefs = SchedulerPreferences(application)
     private val zone: ZoneId = ZoneId.systemDefault()
 
@@ -170,12 +171,20 @@ class SchedulerViewModel(application: Application, initialProjectId: String?) : 
 
     fun setRecordWhenStarts(on: Boolean) {
         prefs.recordWhenStarts = on
+        keepOffers()
         _state.value = _state.value.copy(recordWhenStarts = on)
     }
 
     fun setBriefBefore(on: Boolean) {
         prefs.briefBefore = on
+        keepOffers()
         _state.value = _state.value.copy(briefBefore = on)
+    }
+
+    /** The switches stay on the page after booking, and change the meeting that was just booked. */
+    private fun keepOffers() {
+        val booked = _state.value.booked ?: return
+        com.craftflowtechnologies.meetingmind.core.calendar.MeetingOffers.keep(getApplication(), booked.eventId, booked.startMs, prefs.briefBefore, prefs.recordWhenStarts)
     }
 
     fun pick(slot: Slot) {
@@ -211,7 +220,7 @@ class SchedulerViewModel(application: Application, initialProjectId: String?) : 
                 attendees = attendees,
                 reminderMinutes = if (s.briefBefore) SchedulerPreferences.BRIEF_MINUTES else SchedulerPreferences.DEFAULT_REMINDER_MINUTES,
             )
-            val eventId = writer.insert(draft)
+            val eventId = booker.book(draft)
             if (eventId == null) {
                 _state.value = _state.value.copy(message = "Couldn't add it to your calendar. Check that a calendar account is synced to this phone.")
                 return@launch
