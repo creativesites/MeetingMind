@@ -3,8 +3,12 @@
 ## Build
 ```sh
 cd /home/user/MeetingMind
-./gradlew --no-daemon -q -Dorg.gradle.jvmargs=-Xmx6g --max-workers=4 assembleDebug
+GEMINI_PROXY_URL=https://meetingmind-gemini.meetingmind.workers.dev \
+  ./gradlew --no-daemon -q -Dorg.gradle.jvmargs=-Xmx6g --max-workers=4 assembleDebug
 ```
+**Never leave out `GEMINI_PROXY_URL`.** Without it the APK has no cloud AI at all (no key is built in).
+Check it: `grep GEMINI_PROXY_URL app/build/generated/source/buildConfig/debug/com/craftflowtechnologies/meetingmind/BuildConfig.java`
+
 Output: `app/build/outputs/apk/debug/app-arm64-v8a-debug.apk` (about 71 to 74 MB).
 - Debug builds use application id `com.craftflowtechnologies.meetingmind.dev`, so they install beside the tester app and keep their own data.
 - Run the full unit suite first: `./gradlew --no-daemon -q -Dorg.gradle.jvmargs=-Xmx6g --max-workers=4 compileDebugKotlin testDebugUnitTest` (about 15 to 20 minutes; run in the background).
