@@ -10,6 +10,7 @@ Updated: 2026-12-24. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 - APK from `72d7343a`, Room schema 38. Merged: `dreamy-goodall-ipauk3` (Work, two views; replaces the Work town), `affectionate-knuth-mumo09` (Personal), `jolly-wright-q0iuzx` (Faith), `zealous-carson-cykjeq` (Circles). The sections below describe each.
 - `assembleDebug` passes. 6,342 tests, 14 fail: the 11 that fail on `main`, and `BibleScreenshotTest`, `PersonalHomeStyleTest`, `RoomRoutesTest` that pass when run alone. Gemini proxy tests: 43 pass. **Not tried on a phone.**
 - Deploy `server/gemini-proxy`, `server/deepseek-proxy` and `server/circles-api` for note reading, Tea and sermon sharing to work as designed.
+- Rebuilt from `e19e6f50`: the Faith tab opens in the Faith world, and the APK has `GEMINI_PROXY_URL` (earlier ones did not, so they had no cloud AI). 6,344 tests, 12 fail: the 11 on `main` and one `BibleScreenshotTest` that passes alone. Three models answered through the proxy from here; not tried on a phone.
 
 ## Work: the master plan, built and waiting for a phone (approved 2026-12-24, branch `claude/dreamy-goodall-ipauk3`, not merged)
 - Plan, with what is built and what is not at the top of section 4: `docs/planning/WORK_MASTER_PLAN_2026-12-24.md`. Audit: `docs/planning/WORK_AUDIT_2026-12-24.md`. Decisions: `agents/PRODUCT.md`.
