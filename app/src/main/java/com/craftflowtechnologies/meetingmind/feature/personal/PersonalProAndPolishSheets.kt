@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.personal
 
+import com.craftflowtechnologies.meetingmind.feature.world.ui.CapsuleWorld
+import com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,9 +29,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Reply
@@ -64,8 +64,6 @@ import com.craftflowtechnologies.meetingmind.core.companion.CompanionPage
 import com.craftflowtechnologies.meetingmind.core.companion.CompanionState
 import com.craftflowtechnologies.meetingmind.core.database.PersonEntity
 import com.craftflowtechnologies.meetingmind.core.model.Note
-import com.craftflowtechnologies.meetingmind.core.personal.GuidedActivityDefinition
-import com.craftflowtechnologies.meetingmind.core.personal.RoutineStepKind
 import com.craftflowtechnologies.meetingmind.core.tasks.Task
 import com.craftflowtechnologies.meetingmind.core.ui.mm.InsetPanel
 import com.craftflowtechnologies.meetingmind.core.ui.mm.MMCard
@@ -74,122 +72,8 @@ import com.craftflowtechnologies.meetingmind.core.ui.mm.SecondaryButton
 import com.craftflowtechnologies.meetingmind.core.ui.mm.SectionHeader
 import com.craftflowtechnologies.meetingmind.core.ui.mm.TextAction
 import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.ZuriSlot
-import com.craftflowtechnologies.meetingmind.feature.work.previewOf
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
-
-/**
- * Full-screen calm stage for Guided Coaching Activities (Track 1):
- * Shows the 3D Breathing Pacer (for breathing activities) or Reading companion, full coaching script,
- * Read-to-Me TTS button, Add-to-Routine shortcut, and an optional post-activity reflection saved
- * straight into Today's Journal Day-Page.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun GuidedActivityStageSheet(
-    activity: GuidedActivityDefinition,
-    onDismiss: () -> Unit,
-    onPlayAudio: () -> Unit,
-    onAddToRoutine: () -> Unit,
-    onSaveReflection: (String) -> Unit
-) {
-    val c = MM.colors
-    var reflection by remember(activity.id) { mutableStateOf("") }
-    var breathingRunning by remember(activity.id) { mutableStateOf(true) }
-
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.surfaceRaised) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = MM.space.l)
-                .padding(bottom = MM.space.xl),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(MM.space.m)
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "${activity.durationMinutes} MIN · ${activity.category.label.uppercase()}",
-                        style = MM.type.overline,
-                        color = c.accent
-                    )
-                    Text(activity.title, style = MM.type.title, color = c.ink)
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = c.inkSecondary)
-                }
-            }
-
-            if (activity.stepKind == RoutineStepKind.BREATHING) {
-                Breathing3DPacer(isRunning = breathingRunning)
-                TextAction(
-                    text = if (breathingRunning) "Pause pacer" else "Resume pacer",
-                    onClick = { breathingRunning = !breathingRunning }
-                )
-            } else {
-                ZuriSlot(
-                    page = CompanionPage.HOME,
-                    state = CompanionState.READING,
-                    size = 96.dp
-                )
-            }
-
-            MMCard {
-                Text("GUIDED SCRIPT", style = MM.type.overline, color = c.inkMuted)
-                Spacer(Modifier.height(MM.space.xs))
-                Text(activity.spokenScript, style = MM.type.body, color = c.ink)
-                Spacer(Modifier.height(MM.space.m))
-                Row(horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
-                    PrimaryButton(
-                        text = "Listen with Read-to-Me",
-                        onClick = onPlayAudio,
-                        leadingIcon = Icons.Rounded.Headphones,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Spacer(Modifier.height(MM.space.xs))
-                TextAction("Add this activity to a Routine", onClick = onAddToRoutine)
-            }
-
-            MMCard {
-                Text(
-                    activity.reflectionPrompt ?: "Keep a quick thought in Today's Journal (optional)",
-                    style = MM.type.bodyStrong,
-                    color = c.ink
-                )
-                Spacer(Modifier.height(MM.space.s))
-                InsetPanel {
-                    BasicTextField(
-                        value = reflection,
-                        onValueChange = { reflection = it },
-                        textStyle = MM.type.body.copy(color = c.ink),
-                        cursorBrush = SolidColor(c.accent),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = MMSize.minTouch * 2),
-                        decorationBox = { inner ->
-                            Box {
-                                if (reflection.isEmpty()) {
-                                    Text("Write a reflection to stitch into Today's Journal…", style = MM.type.body, color = c.inkMuted)
-                                }
-                                inner()
-                            }
-                        }
-                    )
-                }
-                Spacer(Modifier.height(MM.space.m))
-                PrimaryButton(
-                    text = if (reflection.isNotBlank()) "Save Reflection & Done" else "Done",
-                    onClick = {
-                        if (reflection.isNotBlank()) onSaveReflection(reflection)
-                        onDismiss()
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-    }
-}
 
 /**
  * Ceremony sheet for unsealing an unlocked 3D Time Capsule or revisiting a Memory,
@@ -217,7 +101,8 @@ internal fun MemoryUnsealCeremonySheet(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(MM.space.m)
         ) {
-            ZuriSlot(
+            // The capsule itself, opening; the companion is in it, so Zuri isn't drawn twice.
+            if (worldAvailable()) CapsuleWorld(memoryNote.id) else ZuriSlot(
                 page = CompanionPage.HOME,
                 state = CompanionState.NOSTALGIC,
                 size = 96.dp

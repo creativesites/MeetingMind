@@ -66,15 +66,62 @@ import java.util.Calendar
  * shows, how follow-ups read, and what stays on the phone.
  */
 @Composable
-fun WorkSettingsScreen(viewModel: WorkViewModel, onNavigateBack: () -> Unit) {
+fun WorkSettingsScreen(viewModel: WorkViewModel, onNavigateBack: () -> Unit, onOpenPaywall: () -> Unit = {}) {
     val s by viewModel.settings.collectAsState()
-    WorkSettingsContent(s, onNavigateBack) { change -> viewModel.updateSettings(change) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var asTown by remember { mutableStateOf(!com.craftflowtechnologies.meetingmind.feature.work.town.TownPreference.asList(context)) }
+    // The short page first, where the phone can draw it; every other setting is one tap further.
+    var everything by remember { mutableStateOf(false) }
+    if (com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable() && !everything) {
+        val projects by viewModel.projects.collectAsState()
+        var dialFor by remember { mutableStateOf<String?>(null) }
+        com.craftflowtechnologies.meetingmind.feature.work.room.SettingsPage(
+            settings = s,
+            dials = projects.map { p -> com.craftflowtechnologies.meetingmind.feature.work.room.DialLine(p.notebook.id, p.notebook.name, com.craftflowtechnologies.meetingmind.core.work.ZuriDials.of(p.notebook.propertiesJson).label) },
+            asList = !asTown,
+            actions = com.craftflowtechnologies.meetingmind.feature.work.room.SettingsActions(
+                back = onNavigateBack,
+                profile = { profile -> viewModel.updateSettings { it.copy(profile = profile) } },
+                terms = { terms -> viewModel.updateSettings { it.copy(termsOverride = terms) } },
+                dial = { dialFor = it },
+                asList = { on ->
+                    asTown = !on
+                    com.craftflowtechnologies.meetingmind.feature.work.town.TownPreference.setAsList(context, on)
+                },
+                everything = { everything = true }
+            )
+        )
+        projects.firstOrNull { it.notebook.id == dialFor }?.notebook?.let { p ->
+            ZuriDialDialog(
+                current = com.craftflowtechnologies.meetingmind.core.work.ZuriDials.of(p.propertiesJson),
+                mayHandle = remember { ZuriDialGate.mayHandle(context) },
+                locked = org.json.JSONObject(p.propertiesJson.ifBlank { "{}" }).optBoolean("confidential"),
+                onDismiss = { dialFor = null },
+                onOpenPaywall = { dialFor = null; onOpenPaywall() }
+            ) { dial -> dialFor = null; viewModel.updateProject(p, dial = dial) }
+        }
+        return
+    }
+    WorkSettingsContent(
+        s, { if (everything) everything = false else onNavigateBack() },
+        asTown = asTown,
+        setAsTown = {
+            asTown = it
+            com.craftflowtechnologies.meetingmind.feature.work.town.TownPreference.setAsList(context, !it)
+        }
+    ) { change -> viewModel.updateSettings(change) }
 }
 
 /** The settings page without its data: [s] is what it shows, [set] changes it. Stateless, so it can be shot in tests. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun WorkSettingsContent(s: WorkSettings, onNavigateBack: () -> Unit, set: (change: (WorkSettings) -> WorkSettings) -> Unit) {
+internal fun WorkSettingsContent(
+    s: WorkSettings,
+    onNavigateBack: () -> Unit,
+    asTown: Boolean = true,
+    setAsTown: (Boolean) -> Unit = {},
+    set: (change: (WorkSettings) -> WorkSettings) -> Unit
+) {
     val days = listOf(2 to "Mon", 3 to "Tue", 4 to "Wed", 5 to "Thu", 6 to "Fri", 7 to "Sat", 1 to "Sun")
     Scaffold(containerColor = MM.colors.background) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = MM.space.xxl)) {
@@ -107,6 +154,18 @@ internal fun WorkSettingsContent(s: WorkSettings, onNavigateBack: () -> Unit, se
                                 Text(label, color = WorkAliveColors.OnScene, style = MM.type.caption.copy(fontWeight = FontWeight.SemiBold))
                             }
                         }
+                    }
+                }
+            }
+
+            item {
+                AliveCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), contentPadding = PaddingValues(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Open Work as your town", style = MM.type.body, color = MM.colors.ink)
+                            Text("Off opens the list instead.", style = MM.type.caption, color = MM.colors.inkMuted)
+                        }
+                        Switch(checked = asTown, onCheckedChange = setAsTown)
                     }
                 }
             }

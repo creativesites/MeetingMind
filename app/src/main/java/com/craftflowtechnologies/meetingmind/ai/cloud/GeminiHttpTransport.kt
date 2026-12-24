@@ -413,12 +413,19 @@ class GeminiHttpTransport(
                 val parts = JSONArray()
                 val extUri = request.externalMediaUri?.takeIf { it.isNotBlank() }
                 if (extUri != null) {
-                    parts.put(
-                        JSONObject().put(
-                            "file_data",
-                            JSONObject().put("mime_type", request.externalMediaMimeType).put("file_uri", extUri)
-                        )
+                    val part = JSONObject().put(
+                        "file_data",
+                        JSONObject().put("mime_type", request.externalMediaMimeType).put("file_uri", extUri)
                     )
+                    val from = request.externalMediaStartSeconds
+                    val to = request.externalMediaEndSeconds
+                    if (from != null || to != null) {
+                        val clip = JSONObject()
+                        from?.let { clip.put("start_offset", "${it}s") }
+                        to?.let { clip.put("end_offset", "${it}s") }
+                        part.put("video_metadata", clip)
+                    }
+                    parts.put(part)
                 }
                 parts.put(JSONObject().put("text", buildPrompt(request)))
                 if (fileUri != null) {

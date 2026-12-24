@@ -196,7 +196,7 @@ fun JournalMemoryScreen(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text("Bring me one on Sunday mornings", color = c.ink, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                    Text("A quiet notification at nine. Pages you hide never come back.", color = c.inkSoft, fontFamily = InterFamily, fontSize = 13.sp)
+                    Text("One quiet notification at nine. Hidden pages never appear in it.", color = c.inkSoft, fontFamily = InterFamily, fontSize = 13.sp)
                 }
                 Switch(
                     checked = sunday, onCheckedChange = onSunday, modifier = Modifier.testTag("journal_memory_sunday"),

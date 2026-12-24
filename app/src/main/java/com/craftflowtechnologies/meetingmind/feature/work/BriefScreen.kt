@@ -147,6 +147,31 @@ fun BriefScreen(
     fun fileName(b: Brief, f: ExportFormat) = "${b.title.ifBlank { "Brief" }} - ${b.target.kind.label}.${f.extension}".replace('/', '-')
     fun toggle(key: String) { open = if (key in open) open - key else open + key }
 
+    // On a page of its own where the phone can draw it; "more" opens the full brief with tone, language and files.
+    var classic by remember(target) { mutableStateOf(false) }
+    if (com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable() && !classic) {
+        com.craftflowtechnologies.meetingmind.feature.work.room.BriefPage(
+            brief = brief, audience = options.audience, writing = writing,
+            actions = com.craftflowtechnologies.meetingmind.feature.work.room.BriefRoomActions(
+                back = onNavigateBack,
+                audience = { options = options.copy(audience = it) },
+                open = { itemId -> scope.launch { viewModel.evidenceOf(itemId)?.let { (m, at) -> onOpenMeeting(m, at) } } },
+                share = {
+                    brief?.let { b ->
+                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, b.title)
+                            putExtra(Intent.EXTRA_TEXT, BriefCopy.plain(b, options))
+                        }, "Share brief"))
+                    }
+                },
+                pdf = { brief?.let { pdf.launch(fileName(it, ExportFormat.PDF)) } },
+                copy = { brief?.let { copy(context, it, options) } },
+                more = { classic = true }
+            )
+        )
+        return
+    }
     BriefContent(
         target = target, options = options, brief = brief, writing = writing, open = open,
         exportMenu = exportMenu, onExportMenu = { exportMenu = it }, onToggle = ::toggle,

@@ -23,6 +23,11 @@ object PrayRoomColors {
     val SlateDeep = Color(0xFF334155)
     val Red = Color(0xFFEF4444)
     val Blush = Color(0xFFFCA5A5)
+    /** Pray with me's clearing: the sky before it draws, the sheet over it, the unlit and filling button. */
+    val Dusk = Color(0xFF0E0B1A)
+    val Sheet = Color(0xEB181330)
+    val Unlit = Color(0xFF3A3550)
+    val Kindle = Color(0xFFFF9F4A)
 }
 
 /**

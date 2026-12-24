@@ -1,0 +1,230 @@
+package com.craftflowtechnologies.meetingmind.feature.world.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldScene
+import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldTap
+import com.craftflowtechnologies.meetingmind.ui.theme.GardenColors
+import com.craftflowtechnologies.meetingmind.ui.theme.InterFamily
+import com.craftflowtechnologies.meetingmind.ui.theme.MM
+import com.craftflowtechnologies.meetingmind.ui.theme.OutfitFamily
+
+/** Opens the map from any world place; the navigation graph provides it. */
+val LocalOpenWorldMap = compositionLocalOf<(() -> Unit)?> { null }
+
+/** A button on a place's card. */
+class WorldAction(val label: String, val tag: String, val icon: ImageVector? = null, val primary: Boolean = false, val onClick: () -> Unit)
+
+/** What the card over a place says and offers. */
+class WorldCard(
+    val title: String,
+    val line: String,
+    val actions: List<WorldAction> = emptyList(),
+    /** The way to the whole classic screen; null when there is none. */
+    val everything: String? = "Everything here",
+    /** Something of the place's own above the buttons: tabs, a pager. */
+    val extra: (@Composable () -> Unit)? = null
+)
+
+/** Whether a place is showing its world or its classic screen. */
+class WorldPlaceState(private val open: MutableState<Boolean>) {
+    var showingClassic: Boolean
+        get() = open.value
+        private set(value) { open.value = value }
+
+    fun openClassic() { showingClassic = true }
+    fun backToWorld() { showingClassic = false }
+}
+
+@Composable
+fun rememberWorldPlaceState(name: String): WorldPlaceState {
+    val open = rememberSaveable(name) { mutableStateOf(false) }
+    return remember(open) { WorldPlaceState(open) }
+}
+
+/**
+ * A place as a world: the scene fills the screen with one card over it, and the card opens the
+ * classic screen, unchanged, so nothing a person could do before is lost. Without the world (tests,
+ * a GPU that can't draw it) only [classic] shows.
+ */
+@Composable
+fun WorldPlace(
+    name: String,
+    scene: WorldScene,
+    card: WorldCard,
+    onTap: (WorldTap) -> Unit,
+    modifier: Modifier = Modifier,
+    /** True when a bottom bar already sits under this place. */
+    aboveBar: Boolean = true,
+    onBack: (() -> Unit)? = null,
+    menu: (@Composable () -> Unit)? = null,
+    handle: WorldHandle? = null,
+    state: WorldPlaceState = rememberWorldPlaceState(name),
+    classic: @Composable () -> Unit
+) {
+    if (!worldAvailable()) {
+        classic()
+        return
+    }
+    val onMap = LocalOpenWorldMap.current
+    if (state.showingClassic) {
+        BackHandler { state.backToWorld() }
+        Box(modifier.fillMaxSize()) {
+            classic()
+            WorldReturn(
+                Modifier.align(Alignment.BottomStart).then(if (aboveBar) Modifier else Modifier.navigationBarsPadding())
+            ) { state.backToWorld() }
+        }
+        return
+    }
+    var height by remember { mutableStateOf(1) }
+    var cardHeight by remember { mutableStateOf(0) }
+    Box(modifier.fillMaxSize().onSizeChanged { height = maxOf(1, it.height) }.testTag("world_place_$name")) {
+        WorldView(scene, Modifier.fillMaxSize(), cardShare = cardHeight.toFloat() / height, handle = handle, onTap = onTap)
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (onBack != null) Glass(Icons.AutoMirrored.Rounded.ArrowBack, "Back", "world_back", onBack)
+            if (onMap != null) Glass(Icons.Rounded.Map, "World map", "world_map_button", onMap)
+            Box(Modifier.weight(1f))
+            menu?.let {
+                Box(Modifier.size(44.dp).clip(CircleShape).background(MM.colors.surface.copy(alpha = .86f)), contentAlignment = Alignment.Center) { it() }
+            }
+        }
+        WorldCardSheet(
+            card, onOpen = state::openClassic,
+            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { cardHeight = it.height },
+            aboveBar = aboveBar
+        )
+    }
+}
+
+/** The way back from a classic screen to its world. */
+@Composable
+fun WorldReturn(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.padding(12.dp).shadow(6.dp, CircleShape).clip(CircleShape).background(MM.colors.surface)
+            .border(1.dp, MM.colors.line, CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 44.dp).padding(horizontal = 16.dp).testTag("world_return"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(Icons.Rounded.Public, contentDescription = null, tint = MM.colors.ink, modifier = Modifier.size(18.dp))
+        Text("World", color = MM.colors.ink, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun Glass(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).background(MM.colors.surface.copy(alpha = .86f))
+            .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label }.testTag(tag),
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, contentDescription = null, tint = MM.colors.ink, modifier = Modifier.size(20.dp)) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun WorldCardSheet(card: WorldCard, onOpen: () -> Unit, modifier: Modifier = Modifier, aboveBar: Boolean = true) {
+    val colors = MM.colors
+    var pulled by remember { mutableStateOf(0f) }
+    Column(
+        modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+            .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(colors.surface)
+            .pointerInput(card.everything) {
+                if (card.everything != null) detectVerticalDragGestures(
+                    onDragStart = { pulled = 0f },
+                    onDragEnd = { if (pulled < -48.dp.toPx()) onOpen() }
+                ) { change, amount -> change.consume(); pulled += amount }
+            }
+            .then(if (aboveBar) Modifier else Modifier.navigationBarsPadding())
+            .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 12.dp).testTag("world_card"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                card.title, color = colors.ink, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold, fontSize = 21.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }
+            )
+            if (card.line.isNotBlank()) Text(card.line, color = colors.inkSecondary, fontFamily = InterFamily, fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        card.extra?.invoke()
+        if (card.actions.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            card.actions.forEach { WorldButton(it) }
+        }
+        card.everything?.let { label ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onOpen)
+                    .heightIn(min = 40.dp).testTag("world_everything"),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null, tint = colors.inkSecondary, modifier = Modifier.size(20.dp))
+                Text(label, color = colors.inkSecondary, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+fun WorldButton(action: WorldAction, modifier: Modifier = Modifier) {
+    val colors = MM.colors
+    val shape = CircleShape
+    val ink = if (action.primary) GardenColors.OnGold else colors.ink
+    Row(
+        modifier.clip(shape)
+            .then(if (action.primary) Modifier.background(GardenColors.Gold) else Modifier.border(1.dp, colors.line, shape))
+            .clickable(role = Role.Button, onClick = action.onClick)
+            .heightIn(min = 44.dp).padding(horizontal = 16.dp).testTag(action.tag),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        action.icon?.let { Icon(it, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp)) }
+        Text(action.label, color = ink, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+    }
+}

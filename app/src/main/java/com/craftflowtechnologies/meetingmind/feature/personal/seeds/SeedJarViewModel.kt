@@ -30,7 +30,9 @@ data class SeedIdeaUi(
     val createdAt: Long,
     /** How many times it has been watered, and when last: watered seeds glow, and sprout for a week. */
     val waters: Int = 0,
-    val lastWaterAt: Long? = null
+    val lastWaterAt: Long? = null,
+    /** Its words and everything added since, for reading it in the world. */
+    val story: String = ""
 )
 
 /**
@@ -72,8 +74,10 @@ class SeedJarViewModel(app: Application) : AndroidViewModel(app) {
         SeedJarUiState(
             phase = GardenTime.phase(now),
             ideas = ideas.map {
-                val waters = SeedKeys.read(it.metadata).waters
-                SeedIdeaUi(it.id, SeedJarRepository.titleOf(it, untitled), it.createdAt, waters.size, waters.maxOfOrNull { w -> w.at })
+                val details = SeedKeys.read(it.metadata)
+                val waters = details.waters
+                val story = (listOf(it.plainText, details.voiceText) + waters.map { w -> w.text ?: w.said }).filterNot { line -> line.isNullOrBlank() }.joinToString("\n")
+                SeedIdeaUi(it.id, SeedJarRepository.titleOf(it, untitled), it.createdAt, waters.size, waters.maxOfOrNull { w -> w.at }, story)
             },
             toSort = sortable.map { note ->
                 val suggestion = SeedSort.suggest(listOf(note.title, note.plainText).joinToString(" "), who.spaces)

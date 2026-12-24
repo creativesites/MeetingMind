@@ -28,14 +28,6 @@ class PersonalPolishTest {
     }
 
     @Test
-    fun formatMinuteOfDayFormatsMidnightNoonAndEvening() {
-        assertEquals("12:00 AM", formatMinuteOfDay(0))
-        assertEquals("7:30 AM", formatMinuteOfDay(7 * 60 + 30))
-        assertEquals("12:15 PM", formatMinuteOfDay(12 * 60 + 15))
-        assertEquals("9:00 PM", formatMinuteOfDay(21 * 60))
-    }
-
-    @Test
     fun ideaCollisionRespectsExcludedPairsOrderIndependently() {
         val n1 = Note(id = "a", workflow = RecordingType.IDEA, title = "Podcast studio", plainText = "Build a quiet acoustic podcast studio for founders", createdAt = 1L, updatedAt = 1L, notebookId = null, eventDate = null, pinned = false, isPrivate = false, status = NoteStatus.OPEN, answeredAt = null, metadata = emptyMap())
         val n2 = Note(id = "b", workflow = RecordingType.IDEA, title = "Acoustic room", plainText = "Design a quiet acoustic studio for founder podcast interviews", createdAt = 2L, updatedAt = 2L, notebookId = null, eventDate = null, pinned = false, isPrivate = false, status = NoteStatus.OPEN, answeredAt = null, metadata = emptyMap())

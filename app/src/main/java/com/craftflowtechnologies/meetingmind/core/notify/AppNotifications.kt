@@ -317,8 +317,8 @@ object AppNotifications {
     fun personalReminder(context: Context, id: Int, title: String, text: String, link: DeepLink = DeepLink.PersonalSpace) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-                NotificationChannel(CHANNEL_PERSONAL_RHYTHM, "Personal routines & capsules", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Gentle opt-in routine invitations and unlocked time capsules"
+                NotificationChannel(CHANNEL_PERSONAL_RHYTHM, "Time capsules", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "When a sealed time capsule is ready to open"
                 }
             )
         }

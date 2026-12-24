@@ -131,7 +131,8 @@ fun FaithScreen(
     onOpenPrayerList: () -> Unit = {},
     onOpenTasks: () -> Unit = {},
     onOpenTestimonies: () -> Unit = {},
-    onOpenFellowship: () -> Unit = {}
+    onOpenFellowship: () -> Unit = {},
+    onOpenWorld: () -> Unit = {}
 ) {
     var assistantOpen by remember { mutableStateOf(false) }
     // By id, so the question survives rotation and a note deleted elsewhere closes it.
@@ -235,7 +236,8 @@ fun FaithScreen(
         onOpenNote = onOpenNote,
         onDeleteNote = { noteToDeleteId = it.id },
         onOpenPlans = onOpenPlans,
-        onMarkPlanRead = { plans.firstOrNull { !it.finished }?.let { p -> extras.setDone(p.plan, p.nextUnread ?: p.dayFor(extras.today), true) } }
+        onMarkPlanRead = { plans.firstOrNull { !it.finished }?.let { p -> extras.setDone(p.plan, p.nextUnread ?: p.dayFor(extras.today), true) } },
+        onOpenWorld = onOpenWorld.takeIf { com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable() }
     )
 
     FaithHomeContent(

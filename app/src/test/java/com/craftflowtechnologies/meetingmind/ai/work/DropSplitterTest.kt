@@ -115,6 +115,27 @@ class DropSplitterTest {
         assertEquals(1, result.dropped.size)
     }
 
+    @Test fun aVeryLongPasteIsReadInPartsAndNothingPastTheFirstIsLost() = runBlocking {
+        val filler = (1..900).joinToString("\n\n") { "Paragraph $it of the planning chat, with enough words to take up room." }
+        val long = "Sam: write the rollback script by Friday\n\n$filler\n\nPriya: book the room for the workshop"
+        assertTrue(long.length > DropSplitter.MAX_CHARS)
+        fun task(title: String, line: String) =
+            """{"changes":[{"id":"c1","kind":"CREATE_TASK","title":"$title","label":"$title","source":{"label":"$line"},"projectId":"atlas"}]}"""
+        val model = object : LanguageModel {
+            var calls = 0
+            override suspend fun generate(prompt: String, maxOutputTokens: Int): AiResult<String> =
+                AiResult.Success(
+                    if (++calls == 1) task("Write the rollback script", "Sam: write the rollback script by Friday")
+                    else task("Book the room", "Priya: book the room for the workshop")
+                )
+        }
+        val result = splitter.split(long, listOf(DropProject("atlas", "Atlas")), emptySet(), model)
+
+        assertTrue(model.calls > 1)
+        assertNull(result.notice)
+        assertEquals(listOf("c1", "p2_c1"), result.set.changes.map { it.id })
+    }
+
     @Test fun noModelFallsBackToNotesOnly() = runBlocking {
         val result = splitter.split(pile, listOf(DropProject("atlas", "Atlas")), emptySet(), model = null)
 

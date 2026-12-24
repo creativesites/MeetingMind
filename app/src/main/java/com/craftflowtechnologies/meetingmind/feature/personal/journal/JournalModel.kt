@@ -11,21 +11,30 @@ import java.util.Locale
 /** How the day felt, picked with a pencil circle. Optional. */
 enum class JournalMood(val label: String) { HEAVY("Heavy"), TIRED("Tired"), OKAY("Okay"), LIGHT("Light") }
 
+/** A question answered while writing: it joins the page with its answer. */
+data class JournalQa(val question: String, val answer: String)
+
 /** One page being written. Pure data, so the page can be previewed and tested on its own. */
 data class JournalPageDraft(
     val text: String = "",
     val mood: JournalMood? = null,
     /** Written in the handwriting face ("Aa"). */
     val hand: Boolean = false,
-    /** The day's question, pencilled at the top, when the page answers it. */
+    /** The question pencilled at the top, when the page answers one. */
     val prompt: String? = null,
     /** A bloomed practice pressed into the page. */
     val bloom: String? = null,
-    /** Zuri's margin question, once it has asked, and the person's answer. */
+    /** Zuri's question being answered now, and the answer so far. */
     val marginQuestion: String? = null,
-    val marginAnswer: String = ""
+    val marginAnswer: String = "",
+    /** Questions already answered and added to the page. */
+    val answered: List<JournalQa> = emptyList()
 ) {
-    val isEmpty: Boolean get() = text.isBlank() && marginAnswer.isBlank()
+    val isEmpty: Boolean get() = text.isBlank() && marginAnswer.isBlank() && answered.isEmpty()
+
+    /** Every exchange that belongs on the kept page, the one still open included. */
+    val exchanges: List<JournalQa>
+        get() = answered + listOfNotNull(marginQuestion?.takeIf { marginAnswer.isNotBlank() }?.let { JournalQa(it, marginAnswer.trim()) })
 }
 
 /** A kept page, as the pages browser shows it. */
@@ -47,38 +56,11 @@ object JournalKeys {
     const val PROMPT = "journal_prompt"
     const val BLOOM = "journal_bloom"
     const val HAND = "journal_hand"
+    /** The questions answered on the page, one a line. */
     const val MARGIN = "journal_margin_q"
+    /** The one line the person chose to hold on to. */
+    const val LINE = "journal_line"
     const val PAGE = "journal_page"
-}
-
-/**
- * Zuri's margin note: one gentle follow-up question, chosen on the phone from what was written. It
- * is never sent anywhere and never generated; the same words always get the same question.
- */
-object JournalMargin {
-    /** How much has to be written before Zuri leans in. */
-    const val MIN_CHARS = 60
-    /** How long the pen has to rest first, milliseconds. */
-    const val PAUSE_MS = 4000L
-
-    private val byTheme: List<Pair<List<String>, String>> = listOf(
-        listOf("tired", "exhausted", "drained", "sleep", "worn") to "What would rest look like tomorrow, even a small one?",
-        listOf("busy", "meeting", "deadline", "too much", "overwhelm", "yes to") to "And what would you say no to tomorrow?",
-        listOf("worried", "anxious", "afraid", "scared", "nervous") to "What's the smallest part of it you could do something about?",
-        listOf("grateful", "thankful", "glad", "lucky") to "Who could you tell?",
-        listOf("angry", "annoyed", "frustrated", "unfair") to "What did that feeling want you to protect?",
-        listOf("sad", "miss", "lonely", "alone") to "Who would you like to hear from this week?",
-        listOf("proud", "finished", "did it", "managed") to "What helped you get there?",
-        listOf("learn", "realised", "realized", "noticed") to "How would you say it to a friend?"
-    )
-    private const val GENERIC = "What do you want to remember about today?"
-
-    fun question(text: String): String {
-        val lower = text.lowercase(Locale.ROOT)
-        return byTheme.firstOrNull { (words, _) -> words.any { it in lower } }?.second ?: GENERIC
-    }
-
-    fun ready(text: String, idleMs: Long): Boolean = text.trim().length >= MIN_CHARS && idleMs >= PAUSE_MS
 }
 
 /** The page's date lines: "Wednesday", then "2 DECEMBER 2026 · PAGE 15". */
@@ -107,10 +89,9 @@ object JournalNote {
         }
         draft.prompt?.takeIf { it.isNotBlank() }?.let { add(NoteBlockType.QUOTE, it) }
         draft.text.trim().split(Regex("\n\\s*\n")).map { it.trim() }.filter { it.isNotEmpty() }.forEach { add(NoteBlockType.PARAGRAPH, it) }
-        val q = draft.marginQuestion
-        if (q != null && draft.marginAnswer.isNotBlank()) {
-            add(NoteBlockType.QUOTE, q)
-            add(NoteBlockType.PARAGRAPH, draft.marginAnswer.trim())
+        draft.exchanges.forEach {
+            add(NoteBlockType.QUOTE, it.question)
+            add(NoteBlockType.PARAGRAPH, it.answer)
         }
         if (out.isEmpty()) add(NoteBlockType.PARAGRAPH, "")
         return out
@@ -121,7 +102,7 @@ object JournalNote {
         draft.prompt?.let { put(JournalKeys.PROMPT, it) }
         draft.bloom?.let { put(JournalKeys.BLOOM, it) }
         if (draft.hand) put(JournalKeys.HAND, "1")
-        draft.marginQuestion?.takeIf { draft.marginAnswer.isNotBlank() }?.let { put(JournalKeys.MARGIN, it) }
+        draft.exchanges.takeIf { it.isNotEmpty() }?.let { all -> put(JournalKeys.MARGIN, all.joinToString("\n") { it.question }) }
         put(JournalKeys.PAGE, page.toString())
     }
 

@@ -84,8 +84,6 @@ object AppMenuModel {
                 go("personal.seeds", "Seed jar", MenuIcon.SEED_JAR, Routes.PERSONAL_SEEDS, "Your ideas, and memos to sort"),
                 go("personal.sky", "Your sky", MenuIcon.SKY, Routes.PERSONAL_SKY, "Patterns in your reflections"),
                 MenuEntry("personal.youtube", "Notes from a talk or video", MenuIcon.VIDEO, MenuTarget.YouTube(NotebookSpace.PERSONAL), "Things to try become seed packets"),
-                go("personal.rituals", "Rituals", MenuIcon.PLANS, Routes.gardenPlaceRoute("rituals"), "Morning and evening routines"),
-                go("personal.journeys", "Journeys & challenges", MenuIcon.PLANS, Routes.gardenPlaceRoute("journeys"), "Guided journeys, challenges and coaching"),
                 go("personal.living_journal", "Living journal", MenuIcon.JOURNAL, Routes.gardenPlaceRoute("journal"), "Day pages, volumes and the calendar"),
                 go("personal.vault", "Keepsakes", MenuIcon.ARCHIVE, Routes.gardenPlaceRoute("keepsakes"), "Time capsules and memories, sealed until their day"),
                 go("personal.privacy", "Privacy & sync", MenuIcon.SETTINGS, Routes.gardenPlaceRoute("privacy"), "Sanctuary lock, Obsidian and Day One"),

@@ -481,7 +481,8 @@ class LessonViewModel(
             concepts = cards,
             waveform = StudyFormat.waveform(open.segments, open.durationMs),
             practiceCount = activities.count { !it.isStale && !it.isDismissed },
-            isPlaying = false
+            isPlaying = false,
+            transcript = open.segments.filter { it.text.isNotBlank() }.map { TranscriptLine(it.startMs, it.text.trim()) }
         )
     }
 

@@ -26,11 +26,12 @@ enum class JournalStage { OPENING, WRITING, KEPT }
 
 /** Keeps a half-written page across rotation and process death. */
 private val DraftSaver = Saver<JournalPageDraft, List<String?>>(
-    save = { listOf(it.text, it.mood?.name, if (it.hand) "1" else null, it.prompt, it.bloom, it.marginQuestion, it.marginAnswer) },
+    save = { listOf(it.text, it.mood?.name, if (it.hand) "1" else null, it.prompt, it.bloom, it.marginQuestion, it.marginAnswer) + it.answered.flatMap { a -> listOf(a.question, a.answer) } },
     restore = { l ->
         JournalPageDraft(
             text = l[0].orEmpty(), mood = l[1]?.let { m -> JournalMood.entries.firstOrNull { it.name == m } }, hand = l[2] == "1",
-            prompt = l[3], bloom = l[4], marginQuestion = l[5], marginAnswer = l[6].orEmpty()
+            prompt = l[3], bloom = l[4], marginQuestion = l[5], marginAnswer = l[6].orEmpty(),
+            answered = l.drop(7).chunked(2).map { (q, a) -> JournalQa(q.orEmpty(), a.orEmpty()) }
         )
     }
 )
@@ -46,16 +47,23 @@ fun JournalHost(
     onTalk: (String?) -> Unit,
     onOpenNote: (String) -> Unit,
     onOpenPages: () -> Unit,
+    /** Straight to the blank page. */
+    startWriting: Boolean = false,
     vm: JournalViewModel = viewModel()
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val animate = rememberSystemAnimationScale() > 0f
     val time = rememberGardenTime(animate)
     val today = remember { LocalDate.now() }
-    var stage by rememberSaveable { mutableStateOf(if (prompt != null) JournalStage.WRITING else JournalStage.OPENING) }
+    var stage by rememberSaveable { mutableStateOf(if (prompt != null || startWriting) JournalStage.WRITING else JournalStage.OPENING) }
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(JournalPageDraft(prompt = prompt)) }
     var keptId by rememberSaveable { mutableStateOf<String?>(null) }
     var keptPage by rememberSaveable { mutableStateOf(0) }
+    var keepable by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var held by rememberSaveable { mutableStateOf<String?>(null) }
+    val helpers by vm.helpers.collectAsStateWithLifecycle()
+    val starters = remember(state.entries, today) { JournalQuestions.starters(state.entries, today) }
+    val zuri: (suspend (WritingAsk) -> WritingOutcome)? = if (helpers?.margin == false) null else { request -> vm.question(request, today) }
     val scope = rememberCoroutineScope()
     val page = if (stage == JournalStage.KEPT) keptPage else state.nextPage
 
@@ -65,6 +73,8 @@ fun JournalHost(
         scope.launch {
             val id = vm.keep(d, n, today)
             keptPage = n
+            keepable = JournalQuestions.keepable((listOf(d.text) + d.exchanges.map { it.answer }).joinToString("\n"))
+            held = null
             draft = JournalPageDraft(prompt = prompt)
             after(id)
         }
@@ -89,11 +99,13 @@ fun JournalHost(
                     if (draft.isEmpty) onClose()
                     else keepThen { id -> keptId = id; stage = JournalStage.KEPT }
                 },
-                onClose = leave, onPages = onOpenPages
+                onClose = leave, onPages = onOpenPages, zuri = zuri, starters = starters
             )
             JournalStage.KEPT -> JournalKeptScreen(
                 date = today, page = keptPage, animate = animate, time = time, onGarden = onClose,
-                onRead = keptId?.let { id -> { onOpenNote(id) } }
+                onRead = keptId?.let { id -> { onOpenNote(id) } },
+                lines = if (keptId == null) emptyList() else keepable, held = held,
+                onHold = { line -> keptId?.let { vm.keepLine(it, line); held = line } }
             )
         }
     }

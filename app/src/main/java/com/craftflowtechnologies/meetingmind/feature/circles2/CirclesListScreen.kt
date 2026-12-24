@@ -1,5 +1,8 @@
 package com.craftflowtechnologies.meetingmind.feature.circles2
 
+import com.craftflowtechnologies.meetingmind.feature.world.ui.CirclesSeaWorld
+import com.craftflowtechnologies.meetingmind.feature.world.ui.WorldReturn
+import com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable
 import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.border
 import androidx.compose.ui.unit.sp
@@ -153,18 +156,31 @@ fun CirclesListScreen(
     if (showNotify) CirclesNotificationSettingsDialog(
         notifyVm, circles = (list as? CirclesListState.Ready)?.circles.orEmpty(), onDismiss = { showNotify = false }
     )
-    CirclesListContent(
-        unread = unread, notify = notifyState.prefs, onNotificationSettings = { showNotify = true },
-        state = list, join = join, showJoin = showJoin,
-        onBack = onBack, onOpen = onOpenCircle, onCreate = onCreate,
-        onShowJoin = { showJoin = true }, onHideJoin = { showJoin = false; vm.resetJoin() },
-        onPaste = vm::onPaste, onJoinName = vm::onJoinName,
-        // The first circle is when "tell me when something happens" makes sense, so that is when we ask.
-        onJoin = { vm.join { id -> showJoin = false; vm.resetJoin(); if (repo.isFirstCircle()) askNotifications { onOpenCircle(id) } else onOpenCircle(id) } },
-        onRefresh = vm::refresh,
-        account = accountState, onLink = account::link, onSwitch = account::switchAccount, onDismissConflict = account::dismissConflict,
-        onCreateInSpace = onCreateInSpace
-    )
+    val content: @Composable () -> Unit = {
+        CirclesListContent(
+            unread = unread, notify = notifyState.prefs, onNotificationSettings = { showNotify = true },
+            state = list, join = join, showJoin = showJoin,
+            onBack = onBack, onOpen = onOpenCircle, onCreate = onCreate,
+            onShowJoin = { showJoin = true }, onHideJoin = { showJoin = false; vm.resetJoin() },
+            onPaste = vm::onPaste, onJoinName = vm::onJoinName,
+            // The first circle is when "tell me when something happens" makes sense, so that is when we ask.
+            onJoin = { vm.join { id -> showJoin = false; vm.resetJoin(); if (repo.isFirstCircle()) askNotifications { onOpenCircle(id) } else onOpenCircle(id) } },
+            onRefresh = vm::refresh,
+            account = accountState, onLink = account::link, onSwitch = account::switchAccount, onDismissConflict = account::dismissConflict,
+            onCreateInSpace = onCreateInSpace
+        )
+    }
+    // Your circles as islands, with the same list over them. Nothing to show as islands until they've loaded.
+    val ready = list as? CirclesListState.Ready
+    var classicView by rememberSaveable { mutableStateOf(false) }
+    when {
+        ready == null || !worldAvailable() -> content()
+        !classicView -> CirclesSeaWorld(ready.circles, unread, onOpen = onOpenCircle, onClassic = { classicView = true }) { content() }
+        else -> Box(Modifier.fillMaxSize()) {
+            content()
+            WorldReturn(Modifier.align(Alignment.BottomStart)) { classicView = false }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

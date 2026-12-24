@@ -340,13 +340,14 @@ class WorkRepository(private val database: MeetMindDatabase) {
         personId = personId, meetingId = meetingId, noteId = noteId, startMs = startMs, kind = enumOr(kind, TaskKind.TASK)
     )
 
-    suspend fun addTask(title: String, waitingOnPersonId: String? = null, noteId: String? = null, dueText: String? = null) = withContext(Dispatchers.IO) {
+    suspend fun addTask(title: String, waitingOnPersonId: String? = null, noteId: String? = null, dueText: String? = null, listId: String? = null) = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val task = TaskEntity(
             "task_${UUID.randomUUID()}", title.trim(), "", TaskKind.TASK.name, DueDates.parse(dueText ?: title, now), null, "NONE", null,
             waitingOnPersonId, noteId, null, null, null, null, now, now, waitingOn = waitingOnPersonId != null, space = "WORK"
         )
-        database.taskDao().upsert(task)
+        // [listId] is how a task sits in a project that has no note to hang it on.
+        database.taskDao().upsert(if (listId == null) task else task.copy(listId = listId))
         // Something someone owes you is a commitment, so it shows under They owe and in the change log.
         if (waitingOnPersonId != null) {
             val notebook = noteId?.let { database.noteDao().getById(it) }?.notebookId

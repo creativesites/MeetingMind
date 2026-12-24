@@ -7,6 +7,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -411,7 +413,13 @@ fun JournalOpeningScreen(
 
 /** After Done: the book closes on the page and a card says it is kept. */
 @Composable
-fun JournalKeptScreen(date: LocalDate, page: Int, animate: Boolean, time: State<Float>, onGarden: () -> Unit, onRead: (() -> Unit)?) {
+fun JournalKeptScreen(
+    date: LocalDate, page: Int, animate: Boolean, time: State<Float>, onGarden: () -> Unit, onRead: (() -> Unit)?,
+    /** Lines of the page the person might hold on to, and the one they chose. */
+    lines: List<String> = emptyList(),
+    held: String? = null,
+    onHold: (String) -> Unit = {}
+) {
     val desk = JournalColors.desk(MM.colors.isDark)
     val clock = remember { Animatable(if (animate) 0f else ClosingSeconds) }
     LaunchedEffect(animate) {
@@ -431,9 +439,30 @@ fun JournalKeptScreen(date: LocalDate, page: Int, animate: Boolean, time: State<
                 ZuriSlot(page = CompanionPage.HOME, size = 56.dp, state = CompanionState.CELEBRATING)
                 Text(stringResource(R.string.journal_kept_title, page), color = desk.ink, fontFamily = FrauncesFamily, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, textAlign = TextAlign.Center)
                 Text(stringResource(R.string.journal_kept_line), color = desk.inkSoft, fontFamily = InterFamily, fontSize = 14.sp, textAlign = TextAlign.Center)
+                if (lines.isNotEmpty()) HoldALine(lines, held, desk, onHold)
                 Spacer(Modifier.height(4.dp))
                 GoldPill(stringResource(R.string.journal_back_garden), "journal_back_garden", Modifier.fillMaxWidth(), onGarden)
                 if (onRead != null) QuietPill(stringResource(R.string.journal_read), "journal_read", desk, Modifier.fillMaxWidth(), onRead)
+            }
+        }
+    }
+}
+
+/** "One line to hold on to?": tapping a line keeps it with the page, to be met again on this day. */
+@Composable
+private fun HoldALine(lines: List<String>, held: String?, desk: com.craftflowtechnologies.meetingmind.ui.theme.JournalDesk, onHold: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().testTag("journal_hold"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            if (held == null) stringResource(R.string.journal_hold_title) else stringResource(R.string.journal_hold_done),
+            color = desk.ink, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp
+        )
+        Column(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            (held?.let { listOf(it) } ?: lines).forEachIndexed { i, line ->
+                Text(
+                    "“$line”", color = desk.ink, fontFamily = FrauncesFamily, fontSize = 15.sp, lineHeight = 20.sp,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, desk.line, RoundedCornerShape(12.dp))
+                        .clickable(enabled = held == null, role = Role.Button) { onHold(line) }.padding(10.dp).testTag("journal_hold_$i")
+                )
             }
         }
     }

@@ -99,7 +99,9 @@ data class WrittenPage(
     val day: JournalDay?,
     val wonder: String?,
     /** True when a model wrote it; false for the simple tidy. */
-    val byZuri: Boolean
+    val byZuri: Boolean,
+    /** The words [wonder] is about. */
+    val wonderQuote: String? = null
 )
 
 /**
@@ -158,24 +160,32 @@ object JournalWriterPrompt {
             append("\"people\": first names of people they mentioned (may be empty).\n")
             append("\"todos\": things they said they need or want to do, as short tasks (may be empty).\n")
         }
-        if (h.margin) append("\"wonder\": one gentle, open question that invites them to write a little more, under 15 words.\n")
+        if (h.margin) {
+            append("\"wonder_quote\": 2 to 12 words copied exactly from what they said, where something is left unfinished (a feeling named but not looked at, a choice they are circling, someone passed over). An empty string when nothing is.\n")
+            append("\"wonder\": one plain question about exactly those words, at most 16 words, no therapy phrases, no advice, no yes-or-no. An empty string when wonder_quote is empty; saying nothing is often right.\n")
+        }
         append("\nWhat they said:\n").append(transcript.trim())
     }
 
-    /** Reads the model's reply; null when it is not the JSON asked for. */
-    fun parse(reply: String, h: JournalHelpers, pageOnly: Boolean = false): WrittenPage? {
+    /**
+     * Reads the model's reply; null when it is not the JSON asked for. [said] is the transcript: a
+     * question whose words are not in it is dropped.
+     */
+    fun parse(reply: String, h: JournalHelpers, pageOnly: Boolean = false, said: String = ""): WrittenPage? {
         val start = reply.indexOf('{'); val end = reply.lastIndexOf('}')
         if (start < 0 || end <= start) return null
         val o = runCatching { JSONObject(reply.substring(start, end + 1)) }.getOrNull() ?: return null
         val page = if (pageOnly || !h.tidy) "" else o.optString("page").trim()
         val day = if (h.day) JournalDay.from(o).takeUnless { it.isEmpty } else null
+        val wonder = if (h.margin) JournalQuestions.grounded(o.optString("wonder_quote"), o.optString("wonder"), said, emptyList()) else null
         return WrittenPage(
             title = o.optString("title").trim().trim('"').takeIf { h.title && it.isNotEmpty() && it.length <= 80 },
             page = page,
             mood = if (h.mood) JournalMood.entries.firstOrNull { it.name.equals(o.optString("mood").trim(), ignoreCase = true) } else null,
             day = day,
-            wonder = o.optString("wonder").trim().takeIf { h.margin && it.isNotEmpty() && it.length <= 160 },
-            byZuri = true
+            wonder = wonder?.question,
+            byZuri = true,
+            wonderQuote = wonder?.quote
         )
     }
 }
@@ -192,6 +202,7 @@ object SpokenKeys {
     const val MOOD_SUGGESTED = "journal_mood_suggested"
     const val DAY = "journal_day"
     const val WONDER = "journal_wonder"
+    const val WONDER_QUOTE = "journal_wonder_quote"
     const val DURATION_MS = "journal_duration_ms"
     /** "1" once the person pressed Keep on the finished page. */
     const val KEPT = "journal_kept"
@@ -214,6 +225,7 @@ object SpokenNote {
         written.mood?.let { put(SpokenKeys.MOOD_SUGGESTED, it.name) }
         written.day?.let { put(SpokenKeys.DAY, it.toJson()) }
         written.wonder?.let { put(SpokenKeys.WONDER, it) }
+        written.wonderQuote?.let { put(SpokenKeys.WONDER_QUOTE, it) }
         if (durationMs > 0) put(SpokenKeys.DURATION_MS, durationMs.toString())
     }
 }

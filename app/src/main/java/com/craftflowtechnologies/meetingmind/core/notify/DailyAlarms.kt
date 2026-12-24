@@ -91,8 +91,9 @@ class DailyAlarmReceiver : BroadcastReceiver() {
             ReminderScheduler.handles(key) -> ReminderScheduler.onAlarm(context, key)
             com.craftflowtechnologies.meetingmind.core.work.WorkRhythmScheduler.handles(key) ->
                 com.craftflowtechnologies.meetingmind.core.work.WorkRhythmScheduler.onAlarm(context, key)
-            com.craftflowtechnologies.meetingmind.core.personal.PersonalRhythmScheduler.handles(key) ->
-                com.craftflowtechnologies.meetingmind.core.personal.PersonalRhythmScheduler.onAlarm(context, key)
+            // Routines were removed: an alarm an older build set for one stops here instead of ringing daily for nothing.
+            key.startsWith(com.craftflowtechnologies.meetingmind.core.personal.PersonalRhythmScheduler.RETIRED_ROUTINE_PREFIX) ->
+                DailyAlarms.cancel(context, key)
         }
     }
 }

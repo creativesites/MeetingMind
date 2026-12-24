@@ -1,15 +1,82 @@
 # Status
 
-Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle built 2026-12-10 and handed over with `docs/release-notes/v64.md` (Personal round 3, AI overhaul, Circles, promo-code redeem). Next: **v65** on `ccr-193c8c6b-bozoxb`: Work, ready (merged after v64) and three fixes (weekly letter JSON, dates as Sky themes, Home's night card and header). Before v64/v65 ship: deploy `server/gemini-proxy`, `server/circles-api` and `firestore.rules`; test one Pray With Me live-token session on the S20+; declare calendar data in Play's Data safety form if Zuri sends event titles or guests to the cloud. Room schema 36.
+Updated: 2026-12-23. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle built 2026-12-10 and handed over with `docs/release-notes/v64.md` (Personal round 3, AI overhaul, Circles, promo-code redeem). Next: **v65** on `ccr-193c8c6b-bozoxb`: Work, ready (merged after v64) and three fixes (weekly letter JSON, dates as Sky themes, Home's night card and header). Before v64/v65 ship: deploy `server/gemini-proxy`, `server/circles-api` and `firestore.rules`; test one Pray With Me live-token session on the S20+; declare calendar data in Play's Data safety form if Zuri sends event titles or guests to the cloud. Room schema 36.
 
 **Promo codes (2026-12-10, for v64):** lifetime codes were hard to redeem. The redeem sheet now has a code box that opens `play.google.com/redeem?code=…` already filled in (`PaywallViewModel.redeemUrl`), says to open the app straight after (Play refunds a purchase the app never acknowledges), and shows "Code not working?" with the person's RevenueCat ID to copy. With that ID the founder grants Pro for life in RevenueCat (Customers → the ID → Grant entitlement → `meetingmind_pro`, Lifetime); the app and the proxy read plans from RevenueCat entitlements, so a grant works however Google Play treats the code. Tests: `RedeemUrlTest`, `PaywallPremiumScreenshotTest.redeemSheet`.
 
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
-## Work: audit and master plan (2026-12-24, branch `claude/dreamy-goodall-ipauk3`)
-- Audit: `docs/planning/WORK_AUDIT_2026-12-24.md`. Plan, awaiting the founder's approval: `docs/planning/WORK_MASTER_PLAN_2026-12-24.md` (every Work feature with its state and stage). No app code changed.
-- Based on the code in `claude/admiring-heisenberg-daf60a`, which is not merged. The founder's decisions of 2026-12-24 are in `agents/PRODUCT.md`.
-- Prototype of both views, 3D and Professional: `design/work-two-views/` (artifact `84afa6d2-df40-446a-bf6d-da97d3f3ab86`), awaiting the founder's review. Checked in headless Chromium only, not on a phone.
+## Work: the master plan is being built (approved 2026-12-24, branch `claude/dreamy-goodall-ipauk3`)
+- Plan and checklist: `docs/planning/WORK_MASTER_PLAN_2026-12-24.md`. Audit behind it: `docs/planning/WORK_AUDIT_2026-12-24.md`. Decisions: `agents/PRODUCT.md`.
+- Includes `claude/admiring-heisenberg-daf60a` (merged here 2026-12-24).
+- Prototype of both views, 3D and Professional: `design/work-two-views/` (artifact `84afa6d2-df40-446a-bf6d-da97d3f3ab86`), approved 2026-12-24. Checked in headless Chromium only, not on a phone.
+
+## Work, redesigned: built (approved and built 2026-12-24, branch `claude/admiring-heisenberg-daf60a`, not merged)
+- **In the app:** the Work home and every inner page from `design/work-next/`, each with its own small world (`feature/world/scene/work`, pages in `feature/work/room`). The WebView town is removed. Phones that cannot draw the worlds keep the older screens where one exists. What differs from the design is listed in its README.
+- **Merged into this branch first:** `claude/serene-goodall-pco2g2` (dev build v65).
+- **Checked:** `assembleDebug` passes. Full suite 6,178 tests, 12 failed: 11 also fail without this change, 1 passed when its class ran again. Page screenshots in `app/src/test/screenshots/work/room_*`. **Not tried on a phone**, so the 3D windows, taps on them and moving between pages have not been seen running.
+
+## Dev build v65: all recent space work together (2026-12-23, branch `claude/serene-goodall-pco2g2`, not merged to `main`)
+- Merged here: Work town, Personal, Faith, Circles and Learning worlds, video notes (PR #12). Left out: the iPhone trial (`claude/project-thread-nzq517`).
+- `assembleDebug` passes. 6,134 unit tests, 15 fail: the 11 that fail on `main`, plus 3 `OnboardingTest` and 1 `HomeStartTest` that pass when those classes run alone.
+- The APK was built with no Gemini, DeepSeek or proxy values: cloud AI needs a key typed into Settings. **Not tried on a phone.**
+- Rebuilt 2026-12-24 with Circles v3, Personal journal reading (Rituals and Journeys removed) and the video notes preview and world, plus a fix for the blank Work town and study island. 6,151 tests, 12 fail: the 11 that fail on `main` and one `BibleScreenshotTest` that passes alone.
+
+## Work town: built in the app (approved 2026-12-23, branch `claude/serene-goodall-pco2g2`, not merged)
+- Work now opens as the town (3D scenery from `design/work-world-v2/`, offline, fed real projects). The old Work page is its List view; Work settings can open that by default.
+- Each project has a page built from its notes and items; the cloud model reads notes (never private notes or locked projects). Schema 37 (`note_knowledge`). Long pastes are read in parts.
+- Not built: approval of page changes before they happen, search/ask/brief from the town, passage highlight, meetings in the town, tables and code parts. See the design README.
+- Checked here: `assembleDebug` passes; 6,057 unit tests, 11 fail and the same 11 fail on `main` (4cfc97ba). Town page run in headless Chromium. **Not tried on a phone or with the real cloud model.**
+- Reading notes does not count against the free paste allowance; decide whether it should.
+## Circles as a playable world (2026-12-23, branch `claude/zealous-carson-cykjeq`, not merged)
+- **Approved by the founder 2026-12-23** from the design in `design/circles-world/` (what is and isn't ported is listed there).
+- **Built:** each circle is an island (faith, study, work, community) behind the same pages and dock, with its pages; the circles list is a sea of islands. "Classic view" switches back. Code: `feature/world/scene/circles`, `ui/CircleWorlds.kt`, `ui/CircleMapping.kt`. No backend or rules change.
+- **This branch includes the Personal world** (`claude/admiring-heisenberg-daf60a`), so merging it brings both.
+- **Fixed on the way:** on a circle's Home (classic header) the app menu button sat on top of the circle's ⋯ menu, so circle settings could not be opened from Home. It predates this work and is probably in v64.
+- **Checked:** drawn on desktop OpenGL and unit tested. **Not yet run on a phone or emulator.**
+- **To check on a phone:** frame rate and battery with the page over the island; typing in Chat (the window folds away with the keyboard); the letter and walk-in moments; TalkBack; a long member list.
+
+- **v3 approved and built (2026-12-23)** after the first phone test, from `design/circles-world-v3`: the island fills the screen with a small card under it, a big screen (pinned post, gathering, prayers; in Chat, one message at a time with its sender), full-screen pages under a window on the island, and people acting out what happens (a letter from the sender, a lantern for a post, a newcomer walking in). The pulled-up sheet is gone. Words on the big screen come from `ui/CircleCards.kt`; anonymous is "Someone".
+- **v3 parts not ported from the web design:** the shelf and prayer corner, walking to a gathering, floating emoji, sounds, and the full page redesigns (only post cards, People tiles and Home shortcuts changed; Chat and Home content are as before). **Not yet run on a phone.**
+
+## Personal's playable world (2026-12-23, branch `claude/admiring-heisenberg-daf60a`, not merged)
+- **Built:** Personal's places are 3D worlds (OpenGL ES 2 in Kotlin, no game engine), each with a card over it and "Everything here" to the unchanged classic screen. A map (`personal/world`), a journal world (glade, pop-up book, days, photos, shelf) and small scenes on journal, writing, seed, practice and capsule pages. Code in `feature/world/`; how to do the next space: `design/playable-world/SPEC.md`; approved web prototype beside it.
+- **Checked:** drawn on desktop OpenGL (`tools/worldpreview`) and unit tested. **Not yet run on a phone or emulator.**
+- **To check on the S20+:** it draws at all; frame rate and battery; scroll and drag on pages with small scenes; writing with the keyboard up; background and return; reduced motion; the journal lock.
+- **Not in the app:** the prototype's sounds, its wipe between places, and the scene on a person's page.
+- **Journal-next built (founder approved 2026-12-23):** design and words in `design/playable-world/journal-next/`.
+  - **Reading board** (`ReadingBoard` over `ReadScene`): a whole page, a thread across pages, a seed's story, a ready letter, a constellation or the kept lines; scrolls, autoplays, reads aloud (phone voice).
+  - **Writing:** no daily question. "Zuri reads along" (off by default) and "Ask me"; a question is dropped unless it quotes the page (`JournalQuestions`). The question after a spoken page follows the same rule.
+  - **One line to hold on to:** chosen after keeping or on the page; shown on the page, in Keepsakes, and offered on the same date in later years.
+  - **Open:** reading along makes one AI call per pause after 40+ new characters, also when Zuri stays quiet, so a long page can make many calls against the monthly allowance. Founder to say whether to cap it.
+  - **Checked (2026-12-23):** personal, world and guard tests pass; `assembleDebug` builds. Full suite: 6,006 tests. 21 failures also happen at `5123704`, before this work (Circles, integrations, import, processing and others), and `ImportViewModelTest` "no audio track" is flaky. Not run on a device; lint not re-run.
+  - **To check on the S20+:** board scrolling and autoplay, Listen following the paragraph, question timing with a real model, the board with the journal lock on.
+- **Found while linting, app-wide and older than this work:** `minSdk` is 24 but `java.time` (API 26) is used widely without core library desugaring (about 1,700 `NewApi` lint errors), so Android 7 phones are likely to crash. Needs desugaring turned on, or `minSdk` 26.
+- **Rituals and Journeys removed** (founder, 2026-12-23; `PRODUCT.md`): seven places now. Affected tests: 671 passed.
+- The world is off unless `LocalWorldEnabled` is provided (`MainActivity` does), so existing screen tests are unchanged.
+
+## Faith's playable world (2026-12-23, branch `claude/jolly-wright-q0iuzx`, not merged)
+- **Approved by the founder 2026-12-23** from `design/faith-world-v2/` (artifact `9aa98c72-505a-4764-aa89-c757d143f281`): build around the Faith screens and behaviour we have; improve Pray With Me as an interactive world. v1 (`design/faith-world/`) is superseded.
+- **Built on Personal's engine**, so this branch includes `claude/admiring-heisenberg-daf60a`; it ships with Personal's world or after it.
+- **Valley:** "Walk your Faith world" on Faith home opens `faith/world` (behind the Faith lock): eight places and a map, each opening an existing screen. **Pray With Me:** setup and session happen in a clearing, with the same view model, choices and controls; hold to begin; lanterns, the devotional, ACTS stones and the light answer to touch. Talk it through, and phones that can't draw the world, keep the plain screens.
+- **Code:** `feature/world/scene/faith/`, `feature/world/ui/FaithWorlds.kt`, `feature/prayer/PrayWorld.kt`. Tests: `FaithWorldTest`. Preview: `tools/worldpreview/run.sh out faith`.
+- **Full suite (2026-12-23):** 6,066 tests, 13 failures. One was this work (hardcoded colours), fixed. Ten also fail on `origin/main`; `ImportViewModelTest` video-with-no-audio and `AssistantVoiceRecoveryTest` failed only in the full run and passed alone. `assembleDebug` builds.
+- **Not yet run on a phone or emulator.** On the S20+: it draws, frame rate and battery, one live prayer in the clearing (light follows both voices, lantern taps), the keyboard in the session, TalkBack on Hold to begin.
+- **Not in the app:** the prototype's sounds and the take-turns "sample prayer" button.
+## Learning world (2026-12-23, branch `claude/brave-wozniak-im9ggp`)
+- v2 design approved (https://claude.ai/artifact/R3cTuZRAhitMJK6FnAX3Yg) and built. The approval includes Teach Zuri and Exam summit, which `AGENTS.md` had placed later.
+- Island: `app/src/main/assets/learning_world/` (WebView, no network) fed by `feature/learn/world/`. It is the Learning tab and the Learning home style; the old pages are its list view, used for TalkBack, or when 3D cannot run.
+- Long lectures: with a large context (cloud) the lesson reads the whole recording in up to 6 parts (was 2 samples), and says how far it got if it stopped. Up to 11 AI calls per long lecture (was 6), so more allowance per lecture.
+- Reader: one chapter at a time, contents, transcript search, highlights and notes (kept on the phone only, not backed up or synced by us).
+- Learning, StudyKit and UI guard tests pass (636) and the debug APK builds. **Not tried on a phone:** 3D speed, battery, back button, the "Island view" button's place on the list.
+- The Learning home's phone AI guide card shows in list view only.
+## Video notes redesign (approved 2026-12-22, branch `claude/quirky-euler-9cf9kq`)
+- **Founder approved the mockup** (artifact `DvhK7Q3xEf5PUk1Mba8GZd`). New screens in `feature/youtube/`: link and lens (replace the bottom sheet), watching, moments deck, video note (styles, Ask, seeds, review card), failure.
+- **Engine:** read in 15-minute slices (`video_metadata` offsets) and streamed; a long video is no longer cut at one reply's length. Video notes are always polished.
+- **Not yet checked against live Gemini** (no key in the build container): the clip offsets, a video over 30 minutes, and whether the watching screen fills as it streams. Test these on a device first. If Google refuses the clip, the video is read whole.
+- **Cost:** the proxy counts one AI action per slice, so an hour-long video is 4 or 5 actions of Free's 30. Founder to decide whether a video should count as one.
+
+**Added 2026-12-23 (founder ask, same branch):** the shared YouTube card shows a floating preview whenever a video link is on the clipboard, on every home including Learning and Personal (the old banner is gone); a watched video offers "Open my notes". The video note has a walkable world (`VideoWorldScreen`): a bud per moment, what was said there, "Test me". The preview asks YouTube for title and thumbnail as soon as a link is seen, without a tap: check `docs/DATA_SAFETY.md`. Android's clipboard behaviour needs a device check.
 
 ## Fixes after v64 (2026-12-10, for v65)
 - **Weekly letter showed raw JSON:** `GeminiLanguageModel.generate` always asks for JSON, so plain requests came back wrapped. `AiMarkdown.plainReply` unwraps them for Zuri's weekly letter, Ask your journal and Zuri's read; a letter already kept as JSON is cleaned when shown. Test: `AiMarkdownTest`.

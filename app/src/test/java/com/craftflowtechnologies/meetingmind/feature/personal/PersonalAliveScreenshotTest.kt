@@ -19,6 +19,10 @@ import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalKep
 import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalMood
 import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalOpeningScreen
 import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalPageDraft
+import com.craftflowtechnologies.meetingmind.feature.personal.journal.WritingQuestion
+import com.craftflowtechnologies.meetingmind.feature.personal.journal.WritingOutcome
+import com.craftflowtechnologies.meetingmind.feature.personal.journal.WritingAsk
+import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalQa
 import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalPageUi
 import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalPagesScreen
 import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalWriteScreen
@@ -140,17 +144,25 @@ class PersonalAliveScreenshotTest {
         mood = JournalMood.TIRED, prompt = "What took more energy today than it should have?", bloom = "Lunch walk"
     )
 
+    private val question = WritingQuestion("said yes to two more things", "What would saying no have cost you?")
+
+    /** Zuri, standing in: it always has the one grounded question. */
+    private val zuri: suspend (WritingAsk) -> WritingOutcome = { WritingOutcome.Asked(question) }
+
     private fun writing(dark: Boolean, hand: Boolean) {
         rule.setContent {
             StillFrame(dark) {
                 var d by remember { mutableStateOf(written.copy(hand = hand)) }
-                JournalWriteScreen(day, 15, d, { d = it }, listOf("Lunch walk"), animate = false, time = remember { mutableFloatStateOf(2f) }, onTalk = {}, onDone = {}, onClose = {}, onPages = {})
+                JournalWriteScreen(day, 15, d, { d = it }, listOf("Lunch walk"), animate = false, time = remember { mutableFloatStateOf(2f) }, onTalk = {}, onDone = {}, onClose = {}, onPages = {}, zuri = zuri)
             }
         }
-        // After the pen rests, Zuri leaves a question in the margin.
-        rule.mainClock.advanceTimeBy(4_500)
+        // Nothing is read until the person asks, or turns reading along on.
+        rule.mainClock.advanceTimeBy(9_000)
+        rule.onNodeWithTag("journal_margin_note").assertDoesNotExist()
+        rule.onNodeWithTag("journal_zuri_ask").performClick()
+        rule.waitForIdle()
         rule.onNodeWithTag("journal_margin_note").assertExists()
-        rule.onNodeWithText("And what would you say no to tomorrow?").assertExists()
+        rule.onNodeWithText(question.question).assertExists()
         shot(if (hand) "journal_write_hand" else "journal_write", dark)
     }
 
@@ -158,25 +170,27 @@ class PersonalAliveScreenshotTest {
     @Test fun journal_write_dark() = writing(true, false)
     @Test fun journal_write_hand_light() = writing(false, true)
 
-    @Test fun `answering Zuri's margin note adds a place to answer, and Done hands the page back`() {
+    @Test fun `answering Zuri's question adds it to the page, and Done hands the page back`() {
         var latest: JournalPageDraft? = null
         var done = 0
         rule.setContent {
             StillFrame(false) {
                 var d by remember { mutableStateOf(written) }
                 latest = d
-                JournalWriteScreen(day, 15, d, { d = it }, emptyList(), animate = false, time = remember { mutableFloatStateOf(2f) }, onTalk = {}, onDone = { done++ }, onClose = {}, onPages = {})
+                JournalWriteScreen(day, 15, d, { d = it }, emptyList(), animate = false, time = remember { mutableFloatStateOf(2f) }, onTalk = {}, onDone = { done++ }, onClose = {}, onPages = {}, zuri = zuri)
             }
         }
         rule.onNodeWithTag("journal_mood_LIGHT").performScrollTo().performClick()
+        // Reading along: the question comes once the pen rests.
+        rule.onNodeWithTag("journal_zuri_switch").performClick()
         rule.mainClock.advanceTimeBy(4_500)
         rule.onNodeWithTag("journal_margin_yes").performScrollTo().performClick()
         rule.onNodeWithTag("journal_margin_text").performScrollTo().performTextInput("The extra review.")
+        rule.onNodeWithTag("journal_margin_save").performScrollTo().performClick()
         rule.onNodeWithTag("journal_done").performClick()
         val d = latest!!
         assertEquals(JournalMood.LIGHT, d.mood)
-        assertEquals("And what would you say no to tomorrow?", d.marginQuestion)
-        assertEquals("The extra review.", d.marginAnswer)
+        assertEquals(listOf(JournalQa(question.question, "The extra review.")), d.exchanges)
         assertEquals(1, done)
         // No blooms in the garden: nothing to press.
         rule.onNodeWithTag("journal_tool_bloom").assertDoesNotExist()

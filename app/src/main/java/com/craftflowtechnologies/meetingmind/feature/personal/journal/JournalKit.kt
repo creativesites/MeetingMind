@@ -46,24 +46,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** The day's question at the top of today's page: one a day, the same all day. */
-object JournalPrompts {
-    val ALL = listOf(
-        "What made today feel like today?",
-        "What are you carrying that you could set down?",
-        "Who did you think about today, and why?",
-        "What went better than you expected?",
-        "What would you like to remember about today?",
-        "What is asking for your attention right now?",
-        "What gave you a little energy today?",
-        "What are you grateful for tonight?",
-        "What surprised you today?",
-        "What do you need more of this week?"
-    )
-
-    fun forDay(day: LocalDate): String = ALL[(day.toEpochDay() % ALL.size).toInt().let { if (it < 0) it + ALL.size else it }]
-}
-
 internal val DayLong: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)
 internal val DayShort: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 internal val DayYear: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)

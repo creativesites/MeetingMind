@@ -269,20 +269,26 @@ fun WrapUpScreen(
         key = "unveil:${viewModel.meetingId}",
         titleWords = momentTitle.split(' ').count { it.isNotBlank() }.coerceAtLeast(1)
     ) {
-        WrapUpContent(
-            page = page,
-            actions = actions,
-            snackbar = snackbar,
-            listState = listState,
-            headerModifier = Modifier.momentLayer(com.craftflowtechnologies.meetingmind.core.ui.mm.companion.moment.StageTarget.HEADER),
-            bodyModifier = Modifier.momentLayer(com.craftflowtechnologies.meetingmind.core.ui.mm.companion.moment.StageTarget.BODY, 0),
-            statusSlot = {
-                com.craftflowtechnologies.meetingmind.feature.moments.NoteStatus(
-                    outcome = noteMoment.facts?.outcome,
-                    onRetry = { onPlay(null) }, onRedoOnline = { onPlay(null) }, onPlay = { onPlay(null) }
-                )
-            }
-        )
+        val status: @androidx.compose.runtime.Composable () -> Unit = {
+            com.craftflowtechnologies.meetingmind.feature.moments.NoteStatus(
+                outcome = noteMoment.facts?.outcome,
+                onRetry = { onPlay(null) }, onRedoOnline = { onPlay(null) }, onPlay = { onPlay(null) }
+            )
+        }
+        // The same wrap-up, one card at a time, where the phone can draw its small world.
+        if (com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable()) {
+            com.craftflowtechnologies.meetingmind.feature.work.room.RoomWrapUp(page, actions, snackbar, status = status)
+        } else {
+            WrapUpContent(
+                page = page,
+                actions = actions,
+                snackbar = snackbar,
+                listState = listState,
+                headerModifier = Modifier.momentLayer(com.craftflowtechnologies.meetingmind.core.ui.mm.companion.moment.StageTarget.HEADER),
+                bodyModifier = Modifier.momentLayer(com.craftflowtechnologies.meetingmind.core.ui.mm.companion.moment.StageTarget.BODY, 0),
+                statusSlot = status
+            )
+        }
     }
     com.craftflowtechnologies.meetingmind.feature.moments.NoteFirstKeep(
         state = noteMoment,

@@ -164,6 +164,12 @@ fun PersonalHomeScreen(
         ) {
             Box(Modifier.padding(top = 10.dp).align(Alignment.CenterHorizontally).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(colors.line))
             QuestionCard(state, animate, onAnswerAloud, onWriteAnswer, onOpenSky)
+            com.craftflowtechnologies.meetingmind.core.ui.YouTubeNotesCard(
+                onClick = onTalkNotes,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp).testTag("personal_youtube"),
+                title = "Talk from a YouTube video",
+                benefit = "Paste a link and plant what you want to try"
+            )
             ToTend(state, tiles, onOpenPlant, onPlantNew, onOpenPractices, tend)
             if (state.recent.isNotEmpty()) Recent(state.recent, onOpenNote)
             if (state.packets.any { it.unplanted > 0 }) PacketsSection(state.packets, tiles, onOpenNote, onPlantSeed)

@@ -34,8 +34,6 @@ class GardenPlacesTest {
 
     @Test
     fun routes_are_one_page_per_place() {
-        assertEquals("garden/rituals", GardenPlace.RITUALS.route)
-        assertEquals("garden/journeys", GardenPlace.JOURNEYS.route)
         assertEquals("garden/journal", GardenPlace.JOURNAL.route)
         assertEquals("garden/seed_jar", GardenPlace.SEED_JAR.route)
         assertEquals("garden/keepsakes", GardenPlace.KEEPSAKES.route)
@@ -52,7 +50,9 @@ class GardenPlacesTest {
 
     @Test
     fun unknown_or_missing_names_resolve_to_nothing() {
-        assertNull(GardenPlace.fromRouteName("growth"))
+        // Rituals and Journeys were removed; an old link to one resolves to nothing.
+        assertNull(GardenPlace.fromRouteName("rituals"))
+        assertNull(GardenPlace.fromRouteName("journeys"))
         assertNull(GardenPlace.fromRouteName(null))
     }
 }

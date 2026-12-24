@@ -1,5 +1,8 @@
 package com.craftflowtechnologies.meetingmind.feature.personal.journal
 
+import com.craftflowtechnologies.meetingmind.feature.world.ui.PageWorld
+import com.craftflowtechnologies.meetingmind.feature.world.ui.ParagraphWorld
+import com.craftflowtechnologies.meetingmind.feature.world.ui.rememberParagraphScenes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -108,6 +111,7 @@ fun JournalPageHost(noteId: String, journal: JournalViewModel, onBack: () -> Uni
         onSeal = { onSeal(entry.id) },
         waitingBloom = JournalBlooms.waiting(entry, state.bloomed, state.entries),
         onPressBloom = { journal.setBloom(entry.id, it) },
+        onKeepLine = { journal.keepLine(entry.id, it) },
         onBack = onBack,
         onPlay = {
             val f = file ?: return@JournalPageScreen
@@ -145,7 +149,9 @@ fun JournalPageScreen(
     onSeal: (() -> Unit)? = null,
     /** A practice that bloomed on this page's day, its flower not pressed in yet. */
     waitingBloom: JournalBloom? = null,
-    onPressBloom: (String) -> Unit = {}
+    onPressBloom: (String) -> Unit = {},
+    /** Holds on to one line of the page, or lets it go (null). */
+    onKeepLine: ((String?) -> Unit)? = null
 ) {
     val c = JournalColors.ui(dark)
     var exact by rememberSaveable(entry.id) { mutableStateOf(false) }
@@ -155,6 +161,8 @@ fun JournalPageScreen(
             JournalIconAction(Icons.Outlined.EditNote, "Edit in notes", c, "journal_page_edit", onEditInNotes)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            // What the page speaks of, standing up off it. The page below holds all of it, as ever.
+            PageWorld(entry)
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.paper).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Text(entry.title.ifBlank { entry.date.format(DayLong) }, color = c.paperInk, fontFamily = FrauncesFamily, fontWeight = FontWeight.Medium, fontSize = 26.sp, lineHeight = 32.sp, modifier = Modifier.weight(1f).testTag("journal_page_title"))
@@ -165,6 +173,7 @@ fun JournalPageScreen(
                 if (entry.fromVoice && transcript.isNotEmpty()) Tabs(exact, c) { exact = it }
                 if (entry.writing) Text("Zuri is writing this page…", color = c.accent, fontFamily = InterFamily, fontSize = 15.sp)
                 val paras = if (exact) listOf(transcript.joinToString(" ")) else entry.paragraphs
+                val scenes = rememberParagraphScenes(if (exact) emptyList() else paras)
                 paras.forEachIndexed { i, p ->
                     // Keepsakes are taped in after the first paragraph, as you would in a paper journal.
                     if (i == 1 && !exact) PageKeepsakes(entry, c, voice, onPlayVoice, onOpenMedia)
@@ -173,10 +182,12 @@ fun JournalPageScreen(
                         fontSize = if (entry.hand && !exact) 22.sp else 17.sp, lineHeight = if (entry.hand && !exact) 26.sp else 27.sp,
                         fontStyle = if (exact) FontStyle.Italic else FontStyle.Normal
                     )
+                    scenes[i]?.let { ParagraphWorld(entry, i, it) }
                 }
                 if (paras.size < 2 && !exact) PageKeepsakes(entry, c, voice, onPlayVoice, onOpenMedia)
                 entry.bloom?.let { PressedBloom(it, Modifier.padding(top = 4.dp)) }
                 waitingBloom?.let { b -> WaitingBloom(b, c) { onPressBloom(b.title) } }
+                if (!exact) HeldLine(entry, c, onKeepLine)
                 if (entry.byZuri && !exact) Text("Written up by Zuri from what you said.", color = c.paperInkSoft, fontFamily = InterFamily, fontSize = 12.sp)
                 onAdd?.let { add ->
                     JournalPill("Add to page", c.copy(ink = c.paperInk, line = c.paperRule), "journal_page_add", PillKind.QUIET, Icons.Outlined.AddPhotoAlternate, onClick = add)
@@ -185,8 +196,38 @@ fun JournalPageScreen(
             JournalLabel("How it felt", c)
             MoodChips(entry.mood, entry.suggestedMood, c, "journal_page_mood", onMood)
             entry.day?.takeUnless { it.isEmpty }?.let { d -> DayDrawnOut(d, sentTodos, c, onSendTodo) }
-            entry.wonder?.takeIf { entry.marginQuestion != it }?.let { q -> Wonder(q, c) { a -> onAnswer(q, a) } }
+            entry.wonder?.takeIf { it !in entry.asked }?.let { q -> Wonder(q, entry.wonderQuote, c) { a -> onAnswer(q, a) } }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** The one line held from this page, or the way to choose one. */
+@Composable
+private fun HeldLine(entry: JournalEntry, c: JournalUi, onKeepLine: ((String?) -> Unit)?) {
+    var choosing by rememberSaveable(entry.id) { mutableStateOf(false) }
+    val held = entry.keptLine
+    if (held != null) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.5.dp, c.paperRule, RoundedCornerShape(16.dp)).padding(12.dp).testTag("journal_page_line")) {
+            Text("THE LINE YOU KEPT", color = c.paperInkSoft, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, letterSpacing = 1.2.sp)
+            Text("“$held”", color = c.paperInk, fontFamily = CaveatFamily, fontSize = 23.sp, lineHeight = 26.sp)
+            onKeepLine?.let { keep -> JournalPill("Let it go", c.copy(ink = c.paperInk, line = c.paperRule), "journal_page_line_drop", PillKind.QUIET) { keep(null) } }
+        }
+        return
+    }
+    val keep = onKeepLine ?: return
+    val lines = remember(entry.paragraphs, entry.asked) { JournalQuestions.keepable(entry.paragraphs.filterNot { it in entry.asked }.joinToString("\n")) }
+    if (lines.isEmpty()) return
+    if (!choosing) {
+        JournalPill("Keep one line", c.copy(ink = c.paperInk, line = c.paperRule), "journal_page_line_choose", PillKind.QUIET) { choosing = true }
+    } else Column(Modifier.testTag("journal_page_line_options"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Tap the one you’d want to meet again.", color = c.paperInkSoft, fontFamily = InterFamily, fontSize = 13.sp)
+        lines.forEachIndexed { i, line ->
+            Text(
+                "“$line”", color = c.paperInk, fontFamily = FrauncesFamily, fontSize = 15.sp, lineHeight = 21.sp,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, c.paperRule, RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button) { keep(line); choosing = false }.padding(10.dp).testTag("journal_page_line_$i")
+            )
         }
     }
 }
@@ -270,13 +311,13 @@ private fun DayDrawnOut(d: JournalDay, sent: List<String>, c: JournalUi, onSendT
 }
 
 @Composable
-private fun Wonder(question: String, c: JournalUi, onAnswer: (String) -> Unit) {
+private fun Wonder(question: String, quote: String?, c: JournalUi, onAnswer: (String) -> Unit) {
     var open by rememberSaveable(question) { mutableStateOf(false) }
     var text by rememberSaveable(question) { mutableStateOf("") }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.accentSoft).padding(16.dp).testTag("journal_page_wonder"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
-            JournalLabel("Zuri wonders", c)
+            JournalLabel(quote?.let { "Zuri · about “$it”" } ?: "Zuri wonders", c)
         }
         Text(question, color = c.ink, fontFamily = CaveatFamily, fontSize = 24.sp, lineHeight = 27.sp)
         if (open) {
