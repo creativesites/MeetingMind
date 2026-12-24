@@ -84,7 +84,7 @@ class WorldController(reduced: Boolean = false) {
         stage.leave()
         hand.clear()
         timeOverride = null
-        stage.env = time.env()
+        stage.env = time.env().dimmed(next.dim)
         stage.camera.snap(next.poseFor(width / height))
         stage.camera.shift.snap(shiftTarget())
         if (arriving && !stage.reduced) stage.camera.arrive()
@@ -103,7 +103,7 @@ class WorldController(reduced: Boolean = false) {
         val s = scene ?: return
         stage.t += dt
         weather(s, dt)
-        stage.env.blend(underCloud(time.env()), if (stage.reduced) 1f else 1f - kotlin.math.exp(-dt * 2.4f))
+        stage.env.blend(underCloud(time.env()).dimmed(s.dim), if (stage.reduced) 1f else 1f - kotlin.math.exp(-dt * 2.4f))
         stage.camera.shift.t = shiftTarget()
         stage.camera.update(dt, stage.t, stage.reduced, width / height)
         if (greetAt > 0f && stage.t > greetAt) {

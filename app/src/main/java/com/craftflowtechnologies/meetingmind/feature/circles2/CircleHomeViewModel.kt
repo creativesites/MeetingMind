@@ -585,6 +585,20 @@ class CircleHomeViewModel(val circleId: String, private val repo: CirclesReposit
         }
     }
 
+    fun claimTask(post: Post) {
+        viewModelScope.launch {
+            repo.api.claimTask(circleId, post.id).fold(
+                onOk = {
+                    repo.store.recordActivity(repo.clock())
+                    refreshHabits()
+                    say("It’s yours.")
+                },
+                // A Worker from before this answers "Not found".
+                onErr = { f -> say(if (f.message == "Not found") "Taking an action is coming soon. It turns on when Circles is updated." else f.message) }
+            )
+        }
+    }
+
     fun toggleChecklistItem(post: Post, item: ChecklistItem) {
         viewModelScope.launch {
             repo.toggleChecklistItem(circleId, post.id, item.id, !item.done).fold(

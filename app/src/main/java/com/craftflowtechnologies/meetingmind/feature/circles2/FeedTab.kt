@@ -109,6 +109,11 @@ import com.craftflowtechnologies.meetingmind.core.ui.mm.StatusLine
 import com.craftflowtechnologies.meetingmind.core.ui.mm.TextAction
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
+import androidx.compose.foundation.gestures.animateScrollBy
+import com.craftflowtechnologies.meetingmind.core.circles2.ReadState
+
+/** Told which post is being read on Updates; set by the island so it can light that one up. */
+val LocalReadingPost = androidx.compose.runtime.staticCompositionLocalOf<((String?) -> Unit)?> { null }
 
 /** Everything the feed can do. Screens pass real ones; previews and screenshots pass [None]. */
 class FeedActions(
@@ -158,7 +163,9 @@ class FeedActions(
     /** Starts a new decision that replaces this one; the old one stays on record, marked replaced. */
     val onReplaceDecision: (Post) -> Unit = {},
     /** Ids of the posts on screen while the app is in front (read state). */
-    val onPostsSeen: (List<String>) -> Unit = {}
+    val onPostsSeen: (List<String>) -> Unit = {},
+    /** "I'll take it" on an action nobody owns. */
+    val onClaimTask: (Post) -> Unit = {}
 ) { companion object { val None = FeedActions() } }
 
 @Composable
@@ -313,6 +320,26 @@ fun FeedTab(
                 if (ids.isNotEmpty()) latestOnSeen(ids)
             }
     }
+    val island = com.craftflowtechnologies.meetingmind.ui.theme.LocalIslandColors.current != null
+    val feedScope = androidx.compose.runtime.rememberCoroutineScope()
+    // What was unread when the page opened: seeing a post marks it read, and the faces shouldn't vanish for that.
+    val newPosts = remember(circle.id, state.posts.isEmpty(), state.me == null) {
+        val me = state.me
+        val cursor = maxOf(me?.readFeedAt ?: 0L, 0L)
+        if (me == null || cursor <= 0L) emptyList()
+        else ReadState.unreadPosts(state.posts.map { it.post }, me.uid, state.posts.filter { it.mine }.map { it.post.id }.toSet(), cursor, me.feedSeen)
+    }
+    // Items above the first post: the ask, the faces, the chips and, when pinned, the leading post.
+    val leading = 3 + if (state.pinnedPostId != null) 1 else 0
+    val reading = LocalReadingPost.current
+    if (reading != null) LaunchedEffect(feedListState, postIds) {
+        androidx.compose.runtime.snapshotFlow {
+            val layout = feedListState.layoutInfo
+            val line = layout.viewportStartOffset + (layout.viewportEndOffset - layout.viewportStartOffset) / 4
+            layout.visibleItemsInfo.filter { (it.key as? String)?.removePrefix("pinned_") in postIds }
+                .firstOrNull { it.offset + it.size > line }?.key as? String
+        }.collect { key -> reading(key?.removePrefix("pinned_")) }
+    }
     LazyColumn(
         modifier, state = feedListState, contentPadding = PaddingValues(start = MM.space.l, end = MM.space.l, top = MM.space.s, bottom = MM.space.xl),
         verticalArrangement = Arrangement.spacedBy(MM.space.l)
@@ -321,7 +348,19 @@ fun FeedTab(
         // Updates opens on a calm prompt, the way Home and Notes start: your face and one line that opens the composer.
         if (!homeSections && canPost && state.me != null) {
             item(key = "share_prompt") {
-                SharePrompt(circle, state, onClick = { actions.onStartPost(PostType.Note) })
+                if (island) AskCard(circle, state, actions)
+                else SharePrompt(circle, state, onClick = { actions.onStartPost(PostType.Note) })
+            }
+        }
+        if (!homeSections && island && newPosts.isNotEmpty() && selectedFilter == "All") {
+            item(key = "new_from") {
+                NewFromRow(circle, newPosts, state) { p ->
+                    feedScope.launch {
+                        val at = feedListState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == p.id }
+                        if (at != null) feedListState.animateScrollBy(at.offset.toFloat())
+                        else feedListState.animateScrollToItem(leading + filteredPosts.filter { it.post.id != state.pinnedPostId }.indexOfFirst { it.post.id == p.id }.coerceAtLeast(0))
+                    }
+                }
             }
         }
         if (homeSections) item { CircleHero(circle, state, actions) }
@@ -518,6 +557,7 @@ fun FeedTab(
                         pinned = true,
                         canModerate = state.canModerate,
                         members = state.members,
+                        myUid = state.me?.uid,
                         modifier = Modifier.animateItem(),
                         onSelectTag = { tag ->
                             val clean = tag.removePrefix("#")
@@ -535,6 +575,7 @@ fun FeedTab(
                     actions,
                     canModerate = state.canModerate,
                     members = state.members,
+                    myUid = state.me?.uid,
                     modifier = Modifier.animateItem(),
                     onSelectTag = { tag ->
                         val clean = tag.removePrefix("#")
@@ -839,7 +880,9 @@ fun PostCard(
     canModerate: Boolean = isAdmin,
     members: List<Member> = emptyList(),
     modifier: Modifier = Modifier,
-    onSelectTag: ((String) -> Unit)? = null
+    onSelectTag: ((String) -> Unit)? = null,
+    /** Who I am, so an action given to me offers "Mark done". */
+    myUid: String? = null
 ) {
     val post = item.post
     // AI-written briefs can be reported (Play AI-content policy). Held outside the menu so the sheet outlives it.
@@ -870,15 +913,21 @@ fun PostCard(
         ShareHelper.shareText(context, "${circle.name} · ${post.type.label}", shareText, "Share Post")
     }
     val gutter = MM.space.l
+    val island = com.craftflowtechnologies.meetingmind.ui.theme.LocalIslandColors.current != null
+    val look = if (island) postLook(post) else null
+    val main = if (island) mainAction(item, circle, canModerate, myUid, actions) else null
+    PostLookTheme(look) {
+    @Suppress("NAME_SHADOWING") val c = MM.colors
     Surface(
         shape = MM.radius.card,
         color = c.surface,
-        border = if (c.isDark) null else BorderStroke(MMSize.hairline, c.lineFaint),
-        modifier = modifier.fillMaxWidth()
+        border = if (c.isDark || look != null) null else BorderStroke(MMSize.hairline, c.lineFaint),
+        modifier = modifier.fillMaxWidth().then(if (look != null) Modifier.padding(bottom = 5.dp).postLip(look, 24.dp) else Modifier)
     ) {
         Column(Modifier.fillMaxWidth().animateContentSize(MM.motion.standard())) {
             // On an island page each post wears the colour of what it is.
-            if (com.craftflowtechnologies.meetingmind.feature.world.ui.LocalIslandPage.current) Box(
+            if (look?.tape == true) BlockerTape(post.isResolved)
+            if (look == null && com.craftflowtechnologies.meetingmind.feature.world.ui.LocalIslandPage.current) Box(
                 Modifier.fillMaxWidth().height(6.dp).background(
                     when (postKindLine(post)?.second) {
                         KindTone.Gold -> c.goldInk
@@ -999,7 +1048,8 @@ fun PostCard(
                 SelectionContainer {
                     Text(
                         post.body,
-                        style = MM.type.body,
+                        // A story or a question is the whole card, so it is said larger.
+                        style = if (look != null && (post.type == PostType.Testimony || post.type == PostType.Achievement || isQuestion(post))) MM.type.heading else MM.type.body,
                         color = c.ink,
                         maxLines = if (expanded) Int.MAX_VALUE else 8,
                         overflow = TextOverflow.Ellipsis,
@@ -1072,13 +1122,20 @@ fun PostCard(
                 }
             }
 
+            main?.let { MainKey(it, Modifier.padding(start = gutter, end = gutter, top = MM.space.m)) }
+
             // ---- footer: the quiet verbs ----
             Row(
                 Modifier.fillMaxWidth().padding(start = MM.space.s, end = MM.space.xs, top = MM.space.xs, bottom = MM.space.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (post.type == PostType.Prayer) {
-                    PrayButton(post.counts.prayed, item.prayedByMe) { actions.onPray(post) }
+                    // Inside a circle the candle is the card's main button; the footer only counts.
+                    if (main == null || post.answered) PrayButton(post.counts.prayed, item.prayedByMe) { actions.onPray(post) }
+                    else Text(
+                        if (post.counts.prayed > 0) "${post.counts.prayed} praying" else "Be the first to pray",
+                        style = MM.type.secondary, color = c.inkSecondary, modifier = Modifier.padding(horizontal = MM.space.s)
+                    )
                 } else {
                     ReactionButton(item, circle) { k -> actions.onReact(post, k) }
                 }
@@ -1126,6 +1183,7 @@ fun PostCard(
                 }
             }
         }
+    }
     }
 }
 

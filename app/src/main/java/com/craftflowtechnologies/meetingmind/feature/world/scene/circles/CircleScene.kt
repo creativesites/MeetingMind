@@ -10,6 +10,7 @@ import com.craftflowtechnologies.meetingmind.feature.world.engine.lerp
 import com.craftflowtechnologies.meetingmind.feature.world.engine.sin
 import com.craftflowtechnologies.meetingmind.feature.world.engine.v
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Bloom
+import com.craftflowtechnologies.meetingmind.feature.world.kit.DayTime
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Line
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Outfit
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Prop
@@ -51,11 +52,18 @@ class CircleScene(private val data: CircleSceneData, private val look: CircleLoo
 
     override val pose: Pose get() = when {
         look.atScreen -> SCREEN_POSE
+        // Home's page leaves the big screen showing above it, like a window.
+        look.window && data.spot == CircleSpot.HOME -> SCREEN_POSE
         look.window && data.spot == CircleSpot.CHAT -> Pose(tz = CHAT_AT.second, ty = 1.1f, dist = 9.4f, pitch = .52f)
         else -> poseOf(data.spot)
     }
     /** With a page open the island is a window at the top, so the picture moves right up. */
-    override val shift: Float? get() = if (look.window) .72f else null
+    override val shift: Float? get() = when {
+        !look.window -> null
+        // Home and Updates have taller windows, so the screen and the board sit clear of the status bar.
+        data.spot == CircleSpot.HOME || data.spot == CircleSpot.UPDATES -> .6f
+        else -> .72f
+    }
     /** The big screen is for Home and Chat; elsewhere it would sit behind the tree's board or the people. */
     private val screenShown get() = look.screen != null && (data.spot == CircleSpot.HOME || data.spot == CircleSpot.CHAT)
     private val seated: List<FaceItem> get() {
@@ -65,6 +73,12 @@ class CircleScene(private val data: CircleSceneData, private val look: CircleLoo
         return if (speaker == null || speaker in first) first else first.dropLast(1) + speaker
     }
     override val turn = .6f
+    /** Watching the screen (up close, or on Chat) turns the lamps down. */
+    private val watching get() = screenShown && (look.atScreen || data.spot == CircleSpot.CHAT && !look.window)
+    override val dim: Float get() = if (watching) 1f else 0f
+    /** While the screen is what's being looked at, a drag across reads through it instead of turning the island. */
+    override val swipes: Boolean get() = screenShown && (look.atScreen || look.window || data.spot == CircleSpot.CHAT)
+    override val fixedTime: DayTime? get() = look.light
     override val start: Pair<Float, Float> get() = standing(data.spot)
     override val companionScale = .82f
     override val outfit = Outfit(hat = hatOf(data.kind))
@@ -131,7 +145,7 @@ class CircleScene(private val data: CircleSceneData, private val look: CircleLoo
             }
         }
         bush(-3.4f, -.4f, .4f); bush(3.3f, -3.1f, .45f)
-        buildUpdates(); buildChat(); buildHouse(); buildScreen()
+        buildUpdates(); buildChat(); buildHouse(); buildScreen(); buildLights()
         // stones for the people
         for (i in 0 until 20) {
             val a = i / 19f * PI
@@ -267,44 +281,69 @@ class CircleScene(private val data: CircleSceneData, private val look: CircleLoo
         HangKind.NOTE -> if (kind == CircleKind.FAITH) 0xfff0cf else if (kind == CircleKind.LEARNING) 0xbfe8ff else 0xfffaf0
     }
 
-    private fun Stage.drawPeople() {
-        val (x, z) = PEOPLE_AT
-        shownFaces.forEachIndexed { i, f ->
-            val at = faceAt(i)
-            val greeted = bounce("face-${f.id}")
-            if (look.person == f.id && data.spot == CircleSpot.PEOPLE) {
-                D(Shapes.ring, M(null, at.x, .06f, at.z, PI / 2, 0f, 0f, .46f, .46f, .6f), 0xffd15c, em = 1f, noCast = true)
-                D(Shapes.cone, M(null, at.x, 1.85f + if (reduced) 0f else abs(sin(t * 3f)) * .12f, at.z, PI, 0f, 0f, .14f, .26f, .14f), 0xffd15c, em = .8f, noCast = true)
-            }
-            // Walking over from the jetty, so not yet standing here.
-            if (flights.any { it.kind == "walk" && it.then == f.id }) return@forEachIndexed
-            person(null, at.x, at.z, ry = (x - at.x) * .2f, s = .72f, dress = f.colour, band = if (f.leader) 0xffd15c else 0xfff4e0, wrap = WRAPS[i % WRAPS.size], wave = greeted > 0f, hop = jump("face-${f.id}"))
-            if (data.spot == CircleSpot.PEOPLE) board(null, at.x, 1.16f + (i % 2) * .26f, at.z, .62f, .22f, listOf(Line(f.name.take(9), 92f)))
-        }
-        if (data.waiting > 0) {
-            person(null, x + 2.25f, z + .55f, ry = -.6f, s = .72f, dress = 0x9aa0a6, wave = true)
-            postSign(null, x + 2.25f, z + .9f, .9f, .3f, listOf(Line(if (data.waiting == 1) "1 waiting" else "${data.waiting} waiting", 78f)), lift = .14f)
-        }
+    /* ---------- the crowd: each person is in one place, and walks to where things are happening ---------- */
+
+    /** Everyone drawn: the first faces, and whoever's words are on the screen. */
+    private val crowd: List<FaceItem> get() {
+        val speaker = data.faces.firstOrNull { it.id == look.speaker && it.id != data.me }
+        return if (speaker == null || speaker in shownFaces) shownFaces else shownFaces.dropLast(1) + speaker
     }
 
-    internal fun faceAt(i: Int): V3 {
-        val n = shownFaces.size
+    /** Who has a seat at the table, in seat order; nobody while the page is about people. */
+    private val atTable: List<FaceItem> get() = when (data.spot) {
+        CircleSpot.CHAT -> seated
+        CircleSpot.HOME -> seated.take(3)
+        else -> emptyList()
+    }
+
+    /** Where person [id] is heading. */
+    private fun placeOf(id: String): V3 {
+        val seat = atTable.indexOfFirst { it.id == id }
+        if (seat >= 0) return seatAt(seat)
+        val i = crowd.indexOfFirst { it.id == id }
+        // The next gathering on the screen: a few walk over to the house.
+        if (data.spot == CircleSpot.HOME && data.event != null && look.screen?.id == data.event.id && i in 0..3) {
+            val (x, z) = EVENT_AT
+            return v(x - 1.15f + i * .55f, 0f, z + 1.15f - (i % 2) * .2f)
+        }
+        if (data.spot == CircleSpot.UPDATES) {
+            val (x, z) = UPDATES_AT
+            if (look.reader != null) {
+                if (id == look.reader) return v(x + 1.05f, 0f, z + .75f)
+            } else if (i in 0..1) return v(x + .95f + i * .7f, 0f, z + 1.6f + i * .15f)
+        }
+        return arcAt(if (i < 0) 0 else i)
+    }
+
+    private fun arcAt(i: Int): V3 {
+        val n = crowd.size
         val k = if (n > 1) i.toFloat() / (n - 1) else .5f
         val a = lerp(PI * .9f, PI * .1f, k)
         val (x, z) = PEOPLE_AT
         return v(x + cos(a) * 2f, 0f, z - .35f + sin(a) * .65f)
     }
 
-    private fun Stage.drawChat() {
-        val (x, z) = CHAT_AT
-        // the others sit round the table, facing in
-        seated.forEachIndexed { i, f ->
-            val at = seatAt(i)
+    private fun Stage.drawPeople() {
+        val (x, z) = PEOPLE_AT
+        val (chatX, _) = CHAT_AT
+        crowd.forEachIndexed { i, f ->
+            // Walking over from the jetty, so not yet standing here.
+            if (flights.any { it.kind == "walk" && it.then == f.id }) return@forEachIndexed
+            val to = placeOf(f.id)
+            val px = spring("walk-x-${f.id}", to.x, k = 9f, d = 6f)
+            val pz = spring("walk-z-${f.id}", to.z, k = 9f, d = 6f)
+            val walking = hypot(to.x - px, to.z - pz) > .12f
+            val at = v(px, 0f, pz)
+            val seat = atTable.indexOfFirst { it.id == f.id }
+            val greeted = bounce("face-${f.id}")
             // Whoever just spoke stands up with their phone.
             val since = since("actor-${f.id}")
             val up = if (since == null || reduced || since > 3f) 0f else minOf(1f, since * 4f) * minOf(1f, (3f - since) * 2f)
             val bob = if (up > 0f) abs(sin(since!! * 9f)) * .1f * up else 0f
-            person(null, at.x, at.z, y = up * .3f + bob, ry = (x - at.x) * .7f * (1f - up * .8f), s = .68f + up * .12f, dress = f.colour, wrap = WRAPS[i % WRAPS.size], wave = up > 0f)
+            val step = if (walking) abs(sin(t * 9f + i)) * .1f else 0f
+            val facing = if (walking) kotlin.math.atan2(to.x - px, to.z - pz) else if (seat >= 0) (chatX - at.x) * .7f * (1f - up * .8f) else (x - at.x) * .2f
+            val s = if (seat >= 0) .68f + up * .12f else .72f
+            person(null, at.x, at.z, y = up * .3f + bob, ry = facing, s = s, dress = f.colour, band = if (f.leader) 0xffd15c else 0xfff4e0, wrap = WRAPS[i % WRAPS.size], wave = up > 0f || greeted > 0f, hop = maxOf(step, jump("face-${f.id}")))
             if (up > 0f) {
                 val y = up * .3f + bob + .6f
                 D(Shapes.box, M(null, at.x - .22f, y, at.z + .3f, -.3f, 0f, 0f, .085f, .13f, .015f), 0x2a2a3a)
@@ -313,9 +352,71 @@ class CircleScene(private val data: CircleSceneData, private val look: CircleLoo
             if (data.spot == CircleSpot.CHAT) {
                 val speaking = look.speaker == f.id
                 if (speaking) D(Shapes.ring, M(null, at.x, .05f, at.z, PI / 2, 0f, 0f, .42f, .42f, .6f), 0xffd15c, em = 1f, noCast = true)
-                board(null, at.x, 1.15f + up * .5f + (i % 2) * .22f, at.z + .1f, .6f, .22f, listOf(Line(f.name.take(9), 120f)), bg = if (speaking) 0xffd15c else 0xfffdf6)
+                if (seat >= 0) board(null, at.x, 1.15f + up * .5f + (i % 2) * .22f, at.z + .1f, .6f, .22f, listOf(Line(f.name.take(9), 120f)), bg = if (speaking) 0xffd15c else 0xfffdf6)
+            }
+            if (data.spot == CircleSpot.PEOPLE) {
+                if (look.person == f.id) {
+                    D(Shapes.ring, M(null, at.x, .06f, at.z, PI / 2, 0f, 0f, .46f, .46f, .6f), 0xffd15c, em = 1f, noCast = true)
+                    D(Shapes.cone, M(null, at.x, 1.85f + if (reduced) 0f else abs(sin(t * 3f)) * .12f, at.z, PI, 0f, 0f, .14f, .26f, .14f), 0xffd15c, em = .8f, noCast = true)
+                }
+                board(null, at.x, 1.16f + (i % 2) * .26f, at.z, .62f, .22f, listOf(Line(f.name.take(9), 92f)))
             }
         }
+        if (data.waiting > 0) {
+            person(null, x + 2.25f, z + .55f, ry = -.6f, s = .72f, dress = 0x9aa0a6, wave = true)
+            postSign(null, x + 2.25f, z + .9f, .9f, .3f, listOf(Line(if (data.waiting == 1) "1 waiting" else "${data.waiting} waiting", 78f)), lift = .14f)
+        }
+    }
+
+    internal fun faceAt(i: Int): V3 = shownFaces.getOrNull(i)?.let { placeOf(it.id) } ?: arcAt(i)
+
+    /* ---------- evening lights and prayer lanterns ---------- */
+
+    private fun stringPoint(a: V3, b: V3, k: Float) = v(lerp(a.x, b.x, k), lerp(a.y, b.y, k) - sin(k * PI) * .5f, lerp(a.z, b.z, k))
+
+    private fun Stage.buildLights() {
+        for ((a, b) in STRINGS) {
+            var from = a
+            for (i in 1..8) {
+                val to = stringPoint(a, b, i / 8f)
+                rod(null, from, to, .012f, 0x3a2f28)
+                from = to
+            }
+        }
+        for (side in floatArrayOf(-4.9f, 4.8f)) D(Shapes.cylinder, M(null, side, 0f, -.15f, sx = .055f, sy = 2.05f, sz = .055f), 0x70492c)
+    }
+
+    private fun Stage.drawLights() {
+        val on = (env.night * 1.6f + .25f).coerceIn(0f, 1f)
+        STRINGS.forEachIndexed { s, (a, b) ->
+            for (i in 1..7) {
+                val p = stringPoint(a, b, i / 8f)
+                val twinkle = if (reduced) 1f else .8f + .2f * sin(tm * 2f + i + s * 3f)
+                D(Shapes.sphere, M(null, p.x, p.y - .08f, p.z, sx = .07f, sy = .085f, sz = .07f), BULBS[(i + s) % BULBS.size], em = on * twinkle, noCast = true)
+            }
+        }
+        if (kind != CircleKind.FAITH) return
+        // Each request I'm praying for floats on the water; each one answered rises into the sky.
+        val prayers = data.hanging.filter { it.kind == HangKind.PRAYER || it.kind == HangKind.PRAISE }
+        prayers.filter { it.lit && !it.done }.take(6).forEachIndexed { i, _ ->
+            val a = -.4f + i * .16f
+            val r = 6.35f + (i % 2) * .35f
+            val lift = if (reduced) 0f else sin(tm * 1.3f + i) * .03f
+            val at = v(sin(a) * r, -.27f + lift, cos(a) * r)
+            D(Shapes.cylinder, M(null, at.x, at.y - .17f, at.z, sx = .2f, sy = .06f, sz = .2f), 0x8a5a36)
+            D(Shapes.box, M(null, at.x, at.y, at.z, 0f, i.toFloat(), 0f, .12f, .14f, .12f), 0xffc46b, em = .95f, noCast = true)
+            glow(at, 0xffb45e, .5f, .5f, 2)
+        }
+        prayers.filter { it.done }.take(6).forEachIndexed { i, _ ->
+            val h = if (reduced) .4f else (t * .045f + i * .31f) % 1f
+            val at = v(-3f + i * 1.2f, 2.5f + h * 6f, -5.5f - h * 3f)
+            D(Shapes.sphere, M(null, at.x, at.y, at.z, sx = .2f, sy = .26f, sz = .2f), 0xffb45e, em = 1f, noCast = true)
+            glow(at, 0xffb45e, .6f, .5f, 2)
+        }
+    }
+
+    private fun Stage.drawChat() {
+        val (x, z) = CHAT_AT
         if (kind == CircleKind.FAITH) fire(x, z)
         data.chainHours?.let { taken ->
             for (h in 0 until 24) {
@@ -340,6 +441,7 @@ class CircleScene(private val data: CircleSceneData, private val look: CircleLoo
         drawHanging()
         drawChat()
         drawPeople()
+        drawLights()
         val (ex, ez) = EVENT_AT
         data.event?.let { e ->
             postSign(null, ex + .05f, ez + .75f, 1.25f, .5f, listOf(Line(e.title.take(22), 62f), Line(e.whenLabel, 50f, 0x8a5a36)), lift = .3f)
@@ -439,6 +541,7 @@ class CircleScene(private val data: CircleSceneData, private val look: CircleLoo
         if (i >= 0) {
             val at = hangAt(i)
             D(Shapes.ring, M(null, at.x, at.y, at.z, 0f, 0f, 0f, .3f, .3f, .5f), 0xfff2b0, em = 1f, noCast = true)
+            glow(at, 0xffe69a, .75f + if (reduced) 0f else .2f * sin(tm * 3f), .6f, 2)
         }
     }
 
@@ -543,6 +646,11 @@ class CircleScene(private val data: CircleSceneData, private val look: CircleLoo
         private val SPOTS = listOf(UPDATES_AT, CHAT_AT, EVENT_AT, 0f to .5f)
         /** Where lanterns hang under the tree: across and up. */
         private val BOUGHS = listOf(-.55f to 1.5f, .45f to 1.65f, -.05f to 2.05f, .8f to 1.25f, -.85f to 1.95f, .15f to 1.2f, .7f to 2.15f)
+        private val BULBS = intArrayOf(0xffd98a, 0xff9f7a, 0xffe9b0, 0xa9d8ff, 0xc9f0a8)
+        private val STRINGS = listOf(
+            v(-2.35f, 4.3f, -4.5f) to v(-4.2f, 2.7f, -3.6f), v(2.35f, 4.3f, -4.5f) to v(4.1f, 2.9f, -3.4f),
+            v(-4.2f, 2.7f, -3.6f) to v(-4.9f, 1.95f, -.15f), v(4.1f, 2.9f, -3.4f) to v(4.8f, 2f, -.15f)
+        )
         private val WRAPS = intArrayOf(0x2f8f6b, 0xd9704e, 0x4a5aa8, 0xc9922e, 0x8a4f9e)
 
         fun poseOf(spot: CircleSpot): Pose = when (spot) {

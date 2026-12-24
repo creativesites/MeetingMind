@@ -89,6 +89,8 @@ sealed class ArchiveFilter(val label: String) {
     data object Evenings : ArchiveFilter("Evenings")
     /** Only the days the person wrote a reflection on. */
     data object Reflections : ArchiveFilter("With my reflections")
+    /** Kept from a circle. */
+    data object Shared : ArchiveFilter("Shared with me")
     data class Format(val format: com.craftflowtechnologies.meetingmind.core.devotional.DevotionalFormat) : ArchiveFilter(format.label)
     data class Series(val title: String) : ArchiveFilter(title)
 
@@ -97,6 +99,7 @@ sealed class ArchiveFilter(val label: String) {
         Favourites -> i.favourite
         Evenings -> i.evening
         Reflections -> i.hasReflection
+        Shared -> i.sharedFrom != null
         is Format -> i.format == format
         is Series -> i.series == title
     }
@@ -120,6 +123,7 @@ fun DevotionalArchive(items: List<ArchiveItem>?, onNavigateBack: () -> Unit, onO
             add(ArchiveFilter.All); add(ArchiveFilter.Favourites)
             if (all.any { it.hasReflection }) add(ArchiveFilter.Reflections)
             if (all.any { it.evening }) add(ArchiveFilter.Evenings)
+            if (all.any { it.sharedFrom != null }) add(ArchiveFilter.Shared)
             all.mapNotNull { it.format }.distinct().forEach { add(ArchiveFilter.Format(it)) }
             all.mapNotNull { it.series }.distinct().forEach { add(ArchiveFilter.Series(it)) }
         }
@@ -201,7 +205,7 @@ private fun ArchiveRow(i: ArchiveItem, onOpen: (String) -> Unit) {
                 fontSize = 12.sp, lineHeight = 16.sp, color = InkMuted, modifier = Modifier.width(58.dp))
             Column(Modifier.weight(1f)) {
                 Text(i.title, fontSize = 16.sp, lineHeight = 21.sp, color = Ink, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val meta = listOfNotNull(i.passage, i.format?.label, i.series).joinToString(" · ")
+                val meta = listOfNotNull(i.passage, i.format?.label, i.series, i.sharedFrom?.let { "From $it" }).joinToString(" · ")
                 if (meta.isNotBlank()) Text(meta, fontSize = 12.5.sp, color = InkSecondary, modifier = Modifier.padding(top = 3.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 // The journal side of the archive: the first line of what they wrote.
                 i.reflectionLine?.let { line ->

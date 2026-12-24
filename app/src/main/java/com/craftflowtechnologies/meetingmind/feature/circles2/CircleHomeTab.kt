@@ -63,14 +63,25 @@ class HomeNav(
 
 /** Circle Home: Faith's living room, Work's status board, a study room, or Family and friends' front porch. */
 @Composable
-fun CircleHomeTab(state: CircleHomeUiState, now: Long, actions: FeedActions, nav: HomeNav, modifier: Modifier = Modifier) {
+fun CircleHomeTab(state: CircleHomeUiState, now: Long, actions: FeedActions, nav: HomeNav, modifier: Modifier = Modifier, talk: HomeTalk? = null) {
     val circle = state.circle ?: return
-    when {
+    // Inside a circle's colours the chat shows on Home too.
+    val shown = talk.takeIf { com.craftflowtechnologies.meetingmind.ui.theme.LocalIslandColors.current != null }
+    androidx.compose.runtime.CompositionLocalProvider(LocalHomeTalk provides shown) { when {
         circle.isWork -> WorkOverview(circle, state, now, actions, nav, modifier)
         circle.isLearning -> StudyRoom(circle, state, now, actions, nav, modifier)
         circle.isGeneral -> FrontPorch(circle, state, now, actions, nav, modifier)
         else -> FaithHome(circle, state, now, actions, nav, modifier)
-    }
+    } }
+}
+
+private val LocalHomeTalk = androidx.compose.runtime.compositionLocalOf<HomeTalk?> { null }
+
+/** "New since you were here": a tile with faces inside a circle, the quiet strip elsewhere. */
+@Composable
+private fun SinceRow(circle: Circle, state: CircleHomeUiState, count: Int, now: Long, onCatchUp: () -> Unit) {
+    if (com.craftflowtechnologies.meetingmind.ui.theme.LocalIslandColors.current != null) NewThingsTile(circle, count, state.members, state.myUid, onCatchUp)
+    else SinceStrip(count, state.lastVisitAt, now, onCatchUp)
 }
 
 // ---------------------------------------------------------------- Study room
@@ -81,6 +92,7 @@ fun CircleHomeTab(state: CircleHomeUiState, now: Long, actions: FeedActions, nav
  */
 @Composable
 private fun StudyRoom(circle: Circle, state: CircleHomeUiState, now: Long, actions: FeedActions, nav: HomeNav, modifier: Modifier) {
+    val talkHere = LocalHomeTalk.current
     val d = remember(state.posts, state.events, state.members, state.unreadFeedCount, now) { CircleHomeDigest.faith(state, now) }
     val live = remember(state.posts) { state.posts.filter { !it.post.deleted } }
     val table = remember(live) { live.filter { it.post.type == PostType.Shared }.sortedByDescending { it.post.createdAt }.take(3) }
@@ -95,7 +107,7 @@ private fun StudyRoom(circle: Circle, state: CircleHomeUiState, now: Long, actio
     ) {
         state.failure?.let { f -> item(key = "failure") { StatusLine(StatusKind.Warning, f.message) } }
         item(key = "banner") { CirclesReveal(0) { HomeBanner(circle, d.faces, state.myUid, nav) } }
-        if (d.newSinceVisit > 0) item(key = "since") { SinceStrip(d.newSinceVisit, state.lastVisitAt, now, nav.onCatchUp) }
+        if (d.newSinceVisit > 0) item(key = "since") { SinceRow(circle, state, d.newSinceVisit, now, nav.onCatchUp) }
         if (table.isEmpty() && questions.isEmpty() && d.gatherings.isEmpty()) {
             item(key = "welcome") {
                 WarmCard {
@@ -136,6 +148,7 @@ private fun StudyRoom(circle: Circle, state: CircleHomeUiState, now: Long, actio
                 Gatherings(d.gatherings, now, actions.onOpenEvent, if (state.canModerate) actions.onNewEvent else null, word = "Study sessions", emptyLine = "No study sessions planned yet.")
             }
         }
+        if (talkHere != null) item(key = "talk") { TalkTile(circle, state.members, talkHere) }
         item(key = "faces") { FacesRow(circle, d.faces, state.myUid, nav, actions) }
     }
 }
@@ -148,6 +161,7 @@ private fun StudyRoom(circle: Circle, state: CircleHomeUiState, now: Long, actio
  */
 @Composable
 private fun FrontPorch(circle: Circle, state: CircleHomeUiState, now: Long, actions: FeedActions, nav: HomeNav, modifier: Modifier) {
+    val talkHere = LocalHomeTalk.current
     val d = remember(state.posts, state.events, state.members, state.unreadFeedCount, now) { CircleHomeDigest.faith(state, now) }
     val live = remember(state.posts) { state.posts.filter { !it.post.deleted } }
     val good = remember(live, now) {
@@ -163,7 +177,7 @@ private fun FrontPorch(circle: Circle, state: CircleHomeUiState, now: Long, acti
     ) {
         state.failure?.let { f -> item(key = "failure") { StatusLine(StatusKind.Warning, f.message) } }
         item(key = "banner") { CirclesReveal(0) { HomeBanner(circle, d.faces, state.myUid, nav) } }
-        if (d.newSinceVisit > 0) item(key = "since") { SinceStrip(d.newSinceVisit, state.lastVisitAt, now, nav.onCatchUp) }
+        if (d.newSinceVisit > 0) item(key = "since") { SinceRow(circle, state, d.newSinceVisit, now, nav.onCatchUp) }
         if (good.isEmpty() && shared.isEmpty() && d.gatherings.isEmpty() && d.quiet) {
             item(key = "welcome") {
                 WarmCard {
@@ -209,6 +223,7 @@ private fun FrontPorch(circle: Circle, state: CircleHomeUiState, now: Long, acti
                 }
             }
         }
+        if (talkHere != null) item(key = "talk") { TalkTile(circle, state.members, talkHere) }
         item(key = "faces") { FacesRow(circle, d.faces, state.myUid, nav, actions) }
     }
 }
@@ -221,6 +236,7 @@ private fun FrontPorch(circle: Circle, state: CircleHomeUiState, now: Long, acti
  */
 @Composable
 private fun FaithHome(circle: Circle, state: CircleHomeUiState, now: Long, actions: FeedActions, nav: HomeNav, modifier: Modifier) {
+    val talkHere = LocalHomeTalk.current
     val d = remember(state.posts, state.events, state.members, state.unreadFeedCount, now) { CircleHomeDigest.faith(state, now) }
     val allowed = circle.settings.allowedTypes
     LazyColumn(
@@ -230,20 +246,27 @@ private fun FaithHome(circle: Circle, state: CircleHomeUiState, now: Long, actio
     ) {
         state.failure?.let { f -> item(key = "failure") { StatusLine(StatusKind.Warning, f.message) } }
         item(key = "banner") { CirclesReveal(0) { HomeBanner(circle, d.faces, state.myUid, nav) } }
-        if (d.newSinceVisit > 0) item(key = "since") { SinceStrip(d.newSinceVisit, state.lastVisitAt, now, nav.onCatchUp) }
+        if (d.newSinceVisit > 0) item(key = "since") { SinceRow(circle, state, d.newSinceVisit, now, nav.onCatchUp) }
         if (state.isAdmin && state.pending.isNotEmpty()) item(key = "pending") {
             StatusLine(StatusKind.Info, "${state.pending.size} waiting for your approval", actionLabel = "Review", onAction = { nav.onOpenUpdates(null) })
         }
         if (d.quiet) {
             item(key = "welcome") { FaithWelcome(circle, actions) }
         } else {
-            item(key = "devotional") { CirclesReveal(1) { DevotionalHero(d.devotional, PostType.Devotional in allowed, actions, now) } }
-            item(key = "prayer") { CirclesReveal(2) { HoldInPrayer(d.prayers, PostType.Prayer in allowed, actions, nav, now) } }
+            item(key = "devotional") { CirclesReveal(1) { OnPaper(PostType.Devotional) { DevotionalHero(d.devotional, PostType.Devotional in allowed, actions, now) } } }
+            item(key = "prayer") {
+                CirclesReveal(2) {
+                    if (com.craftflowtechnologies.meetingmind.ui.theme.LocalIslandColors.current != null)
+                        CandleShelf(d.prayers, PostType.Prayer in allowed, actions, { nav.onOpenUpdates("Prayer") }, { actions.onStartPost(PostType.Prayer) })
+                    else HoldInPrayer(d.prayers, PostType.Prayer in allowed, actions, nav, now)
+                }
+            }
+            if (talkHere != null) item(key = "talk") { TalkTile(circle, state.members, talkHere) }
             item(key = "gatherings") {
                 Gatherings(d.gatherings, now, actions.onOpenEvent, if (state.canModerate) actions.onNewEvent else null, word = "Gatherings", emptyLine = "No gatherings planned yet.")
             }
-            d.testimony?.let { t -> item(key = "testimony") { TestimonyCard(t, actions, now) } }
-            d.reading?.let { r -> item(key = "reading") { ReadingCard(r, actions, now) } }
+            d.testimony?.let { t -> item(key = "testimony") { OnPaper(PostType.Testimony) { TestimonyCard(t, actions, now) } } }
+            d.reading?.let { r -> item(key = "reading") { OnPaper(PostType.Reading) { ReadingCard(r, actions, now) } } }
         }
         item(key = "faces") { FacesRow(circle, d.faces, state.myUid, nav, actions) }
     }
@@ -315,10 +338,21 @@ private fun SinceStrip(count: Int, lastVisit: Long, now: Long, onCatchUp: () -> 
 private fun WarmCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         shape = MM.radius.card,
-        color = CirclesPalette.WarmBg,
+        color = if (LocalOnPaper.current) MM.colors.surface else CirclesPalette.WarmBg,
         modifier = modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
         Column(Modifier.padding(MM.space.l), verticalArrangement = Arrangement.spacedBy(MM.space.s), content = content)
+    }
+}
+
+private val LocalOnPaper = androidx.compose.runtime.compositionLocalOf { false }
+
+/** Puts a Home card on the same paper its post has in Updates. */
+@Composable
+private fun OnPaper(type: PostType, content: @Composable () -> Unit) {
+    if (com.craftflowtechnologies.meetingmind.ui.theme.LocalIslandColors.current == null) return content()
+    PostLookTheme(postLook(com.craftflowtechnologies.meetingmind.core.circles2.Post("", type, ""))) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalOnPaper provides true, content = content)
     }
 }
 
@@ -549,6 +583,7 @@ private fun FaithWelcome(circle: Circle, actions: FeedActions) {
  */
 @Composable
 private fun WorkOverview(circle: Circle, state: CircleHomeUiState, now: Long, actions: FeedActions, nav: HomeNav, modifier: Modifier) {
+    val talkHere = LocalHomeTalk.current
     val w = remember(state.posts, state.events, state.myUid, state.unreadFeedCount, now) { CircleHomeDigest.work(state, now) }
     LazyColumn(
         modifier,
@@ -557,7 +592,7 @@ private fun WorkOverview(circle: Circle, state: CircleHomeUiState, now: Long, ac
     ) {
         state.failure?.let { f -> item(key = "failure") { StatusLine(StatusKind.Warning, f.message) } }
         item(key = "runway") { CirclesReveal(0) { RunwayHero(w, now, actions, state.canModerate) } }
-        if (w.newSinceVisit > 0) item(key = "since") { SinceStrip(w.newSinceVisit, state.lastVisitAt, now, nav.onCatchUp) }
+        if (w.newSinceVisit > 0) item(key = "since") { SinceRow(circle, state, w.newSinceVisit, now, nav.onCatchUp) }
         if (state.isAdmin && state.pending.isNotEmpty()) item(key = "pending") {
             StatusLine(StatusKind.Info, "${state.pending.size} waiting for your approval", actionLabel = "Review", onAction = { nav.onOpenUpdates(null) })
         }
@@ -596,6 +631,7 @@ private fun WorkOverview(circle: Circle, state: CircleHomeUiState, now: Long, ac
                 }
             }
         }
+        if (talkHere != null) item(key = "talk") { TalkTile(circle, state.members, talkHere) }
         item(key = "faces") { FacesRow(circle, CircleHomeDigestFaces(state.members), state.myUid, nav, actions) }
     }
 }
@@ -675,7 +711,8 @@ private fun NeedsTheTeam(items: List<FeedPost>, state: CircleHomeUiState, action
                     } else {
                         VerbChip("I can help", selected = false, onClick = { actions.onOpenThread(p) })
                     }
-                    else -> VerbChip("Take it", selected = false, onClick = { actions.onOpenThread(p) })
+                    else -> if (isUnowned(p)) VerbChip("I’ll take it", selected = false, onClick = { actions.onClaimTask(p) })
+                    else VerbChip("I can help", selected = false, onClick = { actions.onOpenThread(p) })
                 }
             }
         }

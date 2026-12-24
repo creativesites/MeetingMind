@@ -10,12 +10,12 @@ export const GENERAL_POST_TYPES = ["achievement", "encouragement", "reading", "a
 // "shared" is something from the app (a devotional, a meeting, practice cards…) that others can keep. Every circle
 // takes it, whatever its allowedTypes: what can be shared where is decided by SHARE_KINDS_BY_SPACE.
 export const POST_TYPES = [...new Set([...FAITH_POST_TYPES, ...WORK_POST_TYPES, ...LEARNING_POST_TYPES, ...GENERAL_POST_TYPES, "shared"])];
-export const SHARE_KINDS = ["devotional", "prayer", "plan", "verse", "meeting", "cards", "lesson", "note"];
+export const SHARE_KINDS = ["devotional", "sermon", "prayer", "plan", "verse", "meeting", "cards", "lesson", "note"];
 export const SHARE_KINDS_BY_SPACE = {
-  faith: ["devotional", "prayer", "plan", "verse", "note"],
+  faith: ["devotional", "sermon", "prayer", "plan", "verse", "note"],
   work: ["meeting", "note"],
   learning: ["meeting", "cards", "lesson", "plan", "note"],
-  general: ["devotional", "prayer", "plan", "verse", "note"],
+  general: ["devotional", "sermon", "prayer", "plan", "verse", "note"],
 };
 
 export const FAITH_REACTIONS = ["praying", "amen", "heart", "celebrate"];

@@ -934,6 +934,7 @@ fun MeetingDetailScreen(
     var showExportDialog by remember { mutableStateOf(false) }
     var showHandoffSheet by remember { mutableStateOf(false) }
     var showSermonCirclePackSheet by remember { mutableStateOf(false) }
+    var sermonToShare by remember { mutableStateOf<com.craftflowtechnologies.meetingmind.core.model.Note?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
     // Redo transcript: null = closed; otherwise the dialog, with this way preselected when it is available.
     var redoTranscriptAsk by remember { mutableStateOf<RedoAsk?>(null) }
@@ -1527,6 +1528,16 @@ fun MeetingDetailScreen(
                     }
                 }
             } else null,
+            onShareSermon = meeting?.noteId?.takeIf { meeting?.recordingType == RecordingType.SERMON && meeting?.status == MeetingStatus.READY }?.let { noteId ->
+                {
+                    redoScope.launch {
+                        sermonToShare = com.craftflowtechnologies.meetingmind.core.repository.NoteRepository(
+                            context, com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase.getInstance(context)
+                        ).getNote(noteId)
+                    }
+                    Unit
+                }
+            },
             onShareSermonPack = if (meeting?.recordingType == RecordingType.SERMON && meeting?.status == MeetingStatus.READY) {
                 { showSermonCirclePackSheet = true }
             } else null,
@@ -1606,6 +1617,14 @@ fun MeetingDetailScreen(
         )
     }
 
+    sermonToShare?.let { sermonNote ->
+        com.craftflowtechnologies.meetingmind.feature.circles2.ShareToCirclesSheet(
+            source = com.craftflowtechnologies.meetingmind.feature.circles2.ShareSource.FromNote(sermonNote),
+            onDismiss = { sermonToShare = null },
+            onNavigateCreateCircle = { sermonToShare = null },
+            onShared = { where -> Toast.makeText(context, "Shared with $where", Toast.LENGTH_SHORT).show() }
+        )
+    }
     if (showSermonCirclePackSheet) {
         val m = meeting
         val questionsList = questions.map { it.text }

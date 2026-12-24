@@ -10,7 +10,8 @@ import org.json.JSONObject
  * Journal pages, seeds and the sky are personal and are never shared: there is no kind for them.
  */
 enum class ShareKind(val wire: String, val label: String, val keepLabel: String, val keptLine: String) {
-    Devotional("devotional", "Devotional", "Add to my devotionals", "Added to your devotionals"),
+    Devotional("devotional", "Devotional", "Keep a copy", "Added to your devotionals"),
+    Sermon("sermon", "Sermon", "Keep a copy", "Added to your sermons"),
     Prayer("prayer", "Prayer request", "Save to my notes", "Saved to your notes"),
     Plan("plan", "Reading plan", "Save to my notes", "Saved to your notes"),
     Verse("verse", "Verse card", "Save to my notes", "Saved to your notes"),
@@ -26,7 +27,7 @@ enum class ShareKind(val wire: String, val label: String, val keepLabel: String,
         fun forSpace(space: String?): List<ShareKind> = when (space?.lowercase()) {
             "work" -> listOf(Meeting, Note)
             "learning" -> listOf(Meeting, Cards, Lesson, Plan, Note)
-            else -> listOf(Devotional, Prayer, Plan, Verse, Note)
+            else -> listOf(Devotional, Sermon, Prayer, Plan, Verse, Note)
         }
 
         fun allowedIn(kind: ShareKind, space: String?): Boolean = kind in forSpace(space)
@@ -58,7 +59,7 @@ data class ShareInfo(
     /** "12 min · with a recording", "24 cards". Empty when there is nothing to say. */
     fun detail(): String = listOfNotNull(
         minutes?.takeIf { it > 0 }?.let { "$it min" },
-        count?.takeIf { it > 0 }?.let { n -> if (kind == ShareKind.Cards) "$n cards" else if (kind == ShareKind.Meeting) "$n actions" else null },
+        count?.takeIf { it > 0 }?.let { n -> when (kind) { ShareKind.Cards -> "$n cards"; ShareKind.Meeting -> "$n actions"; ShareKind.Sermon -> if (n == 1) "1 point" else "$n points"; else -> null } },
         if (voice) "with a recording" else null
     ).joinToString(" · ")
 
@@ -110,6 +111,35 @@ sealed interface SharedThing {
         val origin: String? = null,
         val voice: SharedVoice? = null
     ) : SharedThing { override val kind get() = ShareKind.Devotional }
+
+    /**
+     * A sermon's notes: what the preacher said, as the sharer's phone wrote it up. The recording, and the sharer's
+     * private response and prayer, are never in it.
+     */
+    @Immutable
+    data class Sermon(
+        override val title: String,
+        val date: Long? = null,
+        val scripture: List<String> = emptyList(),
+        val mainMessage: String? = null,
+        val keyPoints: List<String> = emptyList(),
+        val quotes: List<String> = emptyList(),
+        val application: String? = null,
+        val prayerPoints: List<String> = emptyList(),
+        val questions: List<String> = emptyList(),
+        /** A fuller written outline, when the sharer's notes have one. */
+        val outline: List<SharedBlock> = emptyList(),
+        /** The sharer's own notes on it, only when they chose to send them. */
+        val notes: List<String> = emptyList(),
+        val transcript: String? = null
+    ) : SharedThing {
+        override val kind get() = ShareKind.Sermon
+
+        /** Whether there is anything here to read besides the title. */
+        val isEmpty: Boolean
+            get() = scripture.isEmpty() && mainMessage == null && keyPoints.isEmpty() && quotes.isEmpty() && application == null &&
+                prayerPoints.isEmpty() && questions.isEmpty() && outline.isEmpty() && notes.isEmpty() && transcript == null
+    }
 
     @Immutable
     data class Meeting(
@@ -171,6 +201,19 @@ object SharePayload {
                     put("voice", JSONObject().put("style", v.style).put("gender", v.gender).put("rate", v.rate.toDouble()).put("speakPrayer", v.speakPrayer))
                 }
             }
+            is SharedThing.Sermon -> {
+                t.date?.let { put("date", it) }
+                put("scripture", JSONArray(t.scripture))
+                t.mainMessage?.let { put("mainMessage", it) }
+                put("keyPoints", JSONArray(t.keyPoints))
+                put("quotes", JSONArray(t.quotes))
+                t.application?.let { put("application", it) }
+                put("prayerPoints", JSONArray(t.prayerPoints))
+                put("questions", JSONArray(t.questions))
+                if (t.outline.isNotEmpty()) put("outline", blocksJson(t.outline))
+                if (t.notes.isNotEmpty()) put("notes", JSONArray(t.notes))
+                t.transcript?.let { put("transcript", it.take(MAX_TRANSCRIPT)) }
+            }
             is SharedThing.Meeting -> {
                 t.date?.let { put("date", it) }
                 t.minutes?.let { put("minutes", it) }
@@ -180,11 +223,14 @@ object SharePayload {
                 if (t.lecture) put("lecture", true)
             }
             is SharedThing.Written -> {
-                put("blocks", JSONArray(t.blocks.map { b -> JSONObject().put("t", b.type).put("text", b.text).apply { if (b.checked) put("checked", true) } }))
+                put("blocks", blocksJson(t.blocks))
                 t.verseRef?.let { put("verseRef", it) }
             }
         }
     }
+
+    private fun blocksJson(blocks: List<SharedBlock>) =
+        JSONArray(blocks.map { b -> JSONObject().put("t", b.type).put("text", b.text).apply { if (b.checked) put("checked", true) } })
 
     fun decode(bytes: ByteArray): SharedThing {
         val text = bytes.toString(Charsets.UTF_8).trimStart('﻿').trim()
@@ -195,7 +241,28 @@ object SharePayload {
         val title = o.optString("title").trim().ifEmpty { kind.label }
         fun str(k: String): String? = if (o.has(k) && !o.isNull(k)) o.optString(k).trim().ifEmpty { null } else null
         fun list(k: String): List<String> = o.optJSONArray(k)?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).trim().ifEmpty { null } } }.orEmpty()
+        fun blocks(k: String): List<SharedBlock> = o.optJSONArray(k)?.let { a ->
+            (0 until a.length()).mapNotNull { i ->
+                val bo = a.optJSONObject(i) ?: return@mapNotNull null
+                val t = bo.optString("text").trim()
+                if (t.isEmpty()) null else SharedBlock(bo.optString("t", "p").ifEmpty { "p" }, t, bo.optBoolean("checked"))
+            }
+        }.orEmpty()
         return when (kind) {
+            ShareKind.Sermon -> SharedThing.Sermon(
+                title = title,
+                date = if (o.has("date")) o.optLong("date").takeIf { it > 0 } else null,
+                scripture = list("scripture"),
+                mainMessage = str("mainMessage"),
+                keyPoints = list("keyPoints"),
+                quotes = list("quotes"),
+                application = str("application"),
+                prayerPoints = list("prayerPoints"),
+                questions = list("questions"),
+                outline = blocks("outline"),
+                notes = list("notes"),
+                transcript = str("transcript")
+            )
             ShareKind.Devotional -> SharedThing.Devotional(
                 title = title,
                 day = str("day") ?: java.time.LocalDate.now().toString(),
@@ -231,13 +298,7 @@ object SharePayload {
             else -> SharedThing.Written(
                 kind = kind,
                 title = title,
-                blocks = o.optJSONArray("blocks")?.let { a ->
-                    (0 until a.length()).mapNotNull { i ->
-                        val bo = a.optJSONObject(i) ?: return@mapNotNull null
-                        val t = bo.optString("text").trim()
-                        if (t.isEmpty()) null else SharedBlock(bo.optString("t", "p").ifEmpty { "p" }, t, bo.optBoolean("checked"))
-                    }
-                }.orEmpty(),
+                blocks = blocks("blocks"),
                 verseRef = str("verseRef")
             )
         }
@@ -250,6 +311,12 @@ object SharePayload {
             summary = (t.scripture.firstOrNull()?.let { "$it · " }.orEmpty() + (t.motivation ?: t.reflection.firstOrNull() ?: t.keyText).orEmpty()).trim().trimEnd('·', ' ').take(ShareInfo.MAX_SUMMARY).ifBlank { null },
             minutes = readingMinutes((t.reflection + t.application + listOfNotNull(t.prayer, t.motivation, t.keyText, t.liveItToday)).joinToString(" ")),
             voice = withRecording
+        )
+        is SharedThing.Sermon -> ShareInfo(
+            ShareKind.Sermon, t.title,
+            summary = (t.scripture.firstOrNull()?.let { "$it · " }.orEmpty() + (t.mainMessage ?: t.keyPoints.firstOrNull() ?: t.outline.firstOrNull()?.text).orEmpty()).trim().trimEnd('·', ' ').take(ShareInfo.MAX_SUMMARY).ifBlank { null },
+            minutes = readingMinutes((t.keyPoints + t.quotes + t.prayerPoints + t.questions + t.notes + t.outline.map { it.text } + listOfNotNull(t.mainMessage, t.application)).joinToString(" ")),
+            count = t.keyPoints.size.takeIf { it > 0 }
         )
         is SharedThing.Meeting -> ShareInfo(
             ShareKind.Meeting, t.title,

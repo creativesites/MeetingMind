@@ -92,6 +92,7 @@ import com.craftflowtechnologies.meetingmind.core.ui.mm.StatusLine
 import com.craftflowtechnologies.meetingmind.core.ui.mm.TextAction
 import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.rememberCompanionSettings
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
+import com.craftflowtechnologies.meetingmind.core.circles2.shareSpace
 import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 
 /** Entry point: wires the two view models and the sheets around [CircleHomeContent]. */
@@ -230,6 +231,8 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
     BackHandler(showSettings) { showSettings = false }
 
     val circle = state.circle
+    // The circle's pages and sheets wear its island's colours.
+    com.craftflowtechnologies.meetingmind.ui.theme.IslandTheme(circle?.shareSpace ?: "faith") {
     if (showSettings && circle != null) {
         val coverUi by home.cover.collectAsState()
         CircleSettingsContent(
@@ -271,7 +274,8 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
             onDismissPrompt = home::dismissTodayPrompt,
             onToggleChecklistItem = home::toggleChecklistItem,
             onSetDecisionStatus = home::setDecisionStatus,
-            onReplaceDecision = home::replaceDecision
+            onReplaceDecision = home::replaceDecision,
+            onClaimTask = home::claimTask
         )
         val chatActions = ChatActions(
             onDraft = chat::setDraft, onSeen = chat::onSeen, onSend = chat::send, onReply = chat::startReply, onCancelReply = chat::cancelReply,
@@ -417,7 +421,7 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
                 onExplanation = chat::setPollExplanation
             ),
             chat::closePollDraft,
-            space = circle?.settings?.space ?: "faith",
+            space = circle?.shareSpace ?: "faith",
             onClosesAt = chat::setPollClosesAt
         )
     }
@@ -533,6 +537,7 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
             confirmButton = { TextAction("Delete", { home.deleteComment(postId, c.id); deletingComment = null }) },
             dismissButton = { TextAction("Keep", { deletingComment = null }) }
         )
+    }
     }
 }
 
@@ -655,7 +660,10 @@ fun CircleHomeContent(
         val pageInsets = if (showDock) Modifier else Modifier.navigationBarsPadding().imePadding()
         when (tab) {
             CircleTab.Home -> androidx.compose.runtime.CompositionLocalProvider(LocalCircleId provides (circle?.id ?: ""), LocalCircleName provides (circle?.name ?: "")) {
-                CircleHomeTab(state, now, feed, homeNav, Modifier.weight(1f).nestedScroll(fold.connection).then(pageInsets))
+                CircleHomeTab(
+                    state, now, feed, homeNav, Modifier.weight(1f).nestedScroll(fold.connection).then(pageInsets),
+                    talk = HomeTalk(chat.messages, chat.myUid, chat.unread) { idea -> idea?.let(chatActions.onDraft); onTab(CircleTab.Chat) }
+                )
             }
             CircleTab.Updates -> FeedTab(
                 state, now, feed, Modifier.weight(1f).then(pageInsets), savedDraft = savedDraft,
@@ -668,7 +676,7 @@ fun CircleHomeContent(
                 actions = chatActions,
                 modifier = Modifier.weight(1f).then(if (showDock) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier),
                 isFaith = circle?.let { !it.isWork && it.settings.space != "learning" } ?: true,
-                space = circle?.settings?.space ?: "faith",
+                space = circle?.shareSpace ?: "faith",
                 scrollToMessageId = targetChatMessageId,
                 onScrollHandled = onScrollHandled
             ) }
@@ -685,7 +693,8 @@ fun CircleHomeContent(
                 keyboardUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0,
                 onBack = onBack, onSearch = onSearch, onInvite = if (canInvite) onInvite else null, menu = menu,
                 dock = { pick -> dock(circle, pick) },
-                page = { pick -> page(circle, pick) }
+                page = { pick -> page(circle, pick) },
+                draft = draft
             )
         }
         // Edge to edge: the top and the sides clear the status bar and cutouts here; the bottom is cleared by the dock

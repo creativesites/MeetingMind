@@ -1,5 +1,11 @@
 package com.craftflowtechnologies.meetingmind.feature.circles2
 
+import com.craftflowtechnologies.meetingmind.ui.theme.LocalIslandColors
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -366,7 +372,7 @@ fun ChatTab(
                                 Spacer(Modifier.height(4.dp))
                             }
                             // "Seen by" is shown under my latest message: members who have read the chat since it was sent.
-                            val seen = if (i == lastOwn) state.members.count { it.uid != m.authorUid && it.lastReadAt > 0L && it.lastReadAt >= m.createdAt } else 0
+                            val seen = if (i == lastOwn) seenBy(state.members, m) else emptyList()
                             MessageItem(
                                 m = m,
                                 state = state,
@@ -562,6 +568,50 @@ private fun DayDivider(label: String) {
     )
 }
 
+/** Who has read the chat since [m] was sent, from each member's own read mark. */
+internal fun seenBy(members: List<Member>, m: ChatMessage): List<Member> =
+    members.filter { it.uid != m.authorUid && maxOf(it.lastReadAt, it.readChatAt) >= maxOf(1L, m.createdAt) }
+
+/** "Seen by" with the faces of the people who have, the first few of them. */
+@Composable
+private fun SeenBy(circleId: String, seen: List<Member>) {
+    val names = seen.joinToString { it.displayName }
+    Row(
+        Modifier.padding(top = 2.dp).clearAndSetSemantics { contentDescription = "Seen by $names" },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(if (seen.size == 1) "Seen" else "Seen by ${seen.size}", style = MM.type.caption, color = MM.colors.inkSecondary)
+        Row(horizontalArrangement = Arrangement.spacedBy((-5).dp)) {
+            seen.take(5).forEach { MemberAvatar(circleId = circleId, uid = it.uid, name = it.displayName, avatarVersion = it.avatarVersion, size = 18.dp) }
+        }
+    }
+}
+
+/**
+ * A few things one might answer to what was just said. Tapping one only puts it in the box; sending is still a tap of
+ * its own. Nothing is offered after my own message.
+ */
+internal fun replyIdeas(messages: List<ChatMessage>, myUid: String?, space: String): List<String> {
+    val m = messages.lastOrNull { !it.deleted } ?: return listOf("Hello everyone!")
+    if (m.authorUid == myUid) return emptyList()
+    val text = m.text.lowercase()
+    return when {
+        m.kind == MessageKind.Chain -> listOf("Praying with you.", "I’ll take an hour")
+        m.kind == MessageKind.Celebration -> listOf("So proud of you!", "Congratulations! 🎉")
+        m.kind == MessageKind.Poll -> emptyList()
+        '?' in text -> listOf("Yes, I can", "Not today, sorry", "Let me check")
+        Regex("\\blate\\b").containsMatchIn(text) -> listOf("No rush", "See you soon")
+        Regex("\\b(at (one|two|seven|\\d+)|sunday|monday|tuesday|wednesday|thursday|friday|saturday|room|session|review|lunch)\\b").containsMatchIn(text) ->
+            listOf("I’ll be there", "Can’t make it", "Thanks for the heads up")
+        else -> when (space) {
+            "work" -> listOf("On it", "Thanks!")
+            "learning", "study" -> listOf("Thank you!", "Same here")
+            "faith" -> listOf("Amen", "Praying with you")
+            else -> listOf("Love it!", "Thank you!")
+        }
+    }
+}
+
 @Composable
 private fun UnreadDivider() {
     Row(Modifier.fillMaxWidth().padding(vertical = MM.space.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -585,7 +635,7 @@ private fun MessageItem(
     now: Long,
     actions: ChatActions,
     continued: Boolean = false,
-    seen: Int = 0,
+    seen: List<Member> = emptyList(),
     isHighlighted: Boolean = false,
     space: String = "faith",
     onScrollToMessage: (String) -> Unit = {},
@@ -898,7 +948,7 @@ private fun MessageItem(
                 }
             }
             ReactionRow(m.id, actions, mine, reactions)
-            if (seen > 0) Text(if (seen == 1) "Seen" else "Seen by $seen", style = MM.type.caption, color = c.inkSecondary)
+            if (seen.isNotEmpty()) SeenBy(state.circleId, seen)
         }
     }
 }
@@ -1132,6 +1182,18 @@ private fun ChatInput(
             }
         }
 
+        val ideas = if (draft.isEmpty() && bar == null && stagedAttachment == null && !recording && !state.loading) replyIdeas(state.messages, state.myUid, space) else emptyList()
+        if (ideas.isNotEmpty()) Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = MM.space.m).testTag("chat_ideas"),
+            horizontalArrangement = Arrangement.spacedBy(MM.space.s)
+        ) {
+            ideas.forEach { idea ->
+                Surface(onClick = { actions.onDraft(idea) }, shape = MM.radius.pill, color = c.surfaceSunk) {
+                    Text(idea, style = MM.type.secondary.copy(fontWeight = FontWeight.Medium), color = c.ink, modifier = Modifier.padding(horizontal = MM.space.l, vertical = 10.dp))
+                }
+            }
+        }
+
         if (recording) {
             var elapsedSeconds by remember(recording) { mutableIntStateOf(0) }
             LaunchedEffect(recording) {
@@ -1236,7 +1298,7 @@ private fun ChatInput(
                 Surface(
                     onClick = { plus = true },
                     shape = MM.radius.pill,
-                    color = Color.Transparent,
+                    color = c.surfaceSunk,
                     modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -1251,7 +1313,7 @@ private fun ChatInput(
 
                 val placeholderText = if (stagedAttachment != null) "Add a caption…" else "Message…"
                 Surface(
-                    shape = MM.radius.card,
+                    shape = RoundedCornerShape(22.dp),
                     color = if (c.isDark) c.surfaceRaised else c.surface,
                     border = BorderStroke(MMSize.hairline, c.line),
                     modifier = Modifier
@@ -1293,7 +1355,7 @@ private fun ChatInput(
                         Surface(
                             onClick = onMicStart,
                             shape = MM.radius.pill,
-                            color = Color.Transparent,
+                            color = c.surfaceSunk,
                             modifier = Modifier.size(44.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -1317,14 +1379,14 @@ private fun ChatInput(
                                 }
                             },
                             shape = MM.radius.pill,
-                            color = c.ink,
+                            color = LocalIslandColors.current?.key ?: c.ink,
                             modifier = Modifier.size(44.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     Icons.AutoMirrored.Rounded.Send,
                                     contentDescription = "Send",
-                                    tint = c.onInk,
+                                    tint = LocalIslandColors.current?.onKey ?: c.onInk,
                                     modifier = Modifier.size(MMSize.iconSmall)
                                 )
                             }

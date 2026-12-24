@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.world.scene.circles
 
+import com.craftflowtechnologies.meetingmind.feature.world.kit.DayTime
+
 /*
  * The data contract for Circles' worlds (design/playable-world/SPEC.md §6). A scene reads this and
  * nothing else. feature/world/ui builds it from the Circles view-model state, so the world only ever
@@ -46,8 +48,17 @@ data class ScreenCard(
     val poll: List<Pair<String, Int>> = emptyList(),
     /** A prayer chain's hours, taken or not. */
     val hours: List<Boolean> = emptyList(),
-    val mine: Boolean = false
+    val mine: Boolean = false,
+    /** The messages leading up to this one, oldest first, so the screen shows a conversation and not one line. */
+    val talk: List<TalkLine> = emptyList(),
+    /** What I have typed and not sent. Only my own screen ever shows it. */
+    val draft: String = "",
+    /** A quiet line under the talk, such as who is typing. */
+    val note: String = ""
 )
+
+/** One bubble of the conversation on the big screen. */
+data class TalkLine(val who: String, val line: String, val colour: Int, val mine: Boolean = false)
 
 /** What the person has chosen to look at. */
 data class CircleLook(
@@ -62,7 +73,11 @@ data class CircleLook(
     /** Fly right up to the big screen. */
     val atScreen: Boolean = false,
     /** A page is open, so only a window at the top shows the island. */
-    val window: Boolean = false
+    val window: Boolean = false,
+    /** The light I chose for the island; null follows the phone's clock. */
+    val light: DayTime? = null,
+    /** Whose post is being read on Updates; they walk over to the tree. Null for an anonymous one. */
+    val reader: String? = null
 )
 
 data class CircleSceneData(

@@ -78,7 +78,7 @@ async function notifyUsers(ctx, circleId, uids, cat, message) {
   });
 }
 
-const SHARE_LABEL = { devotional: "a devotional", prayer: "a prayer request", plan: "a reading plan", verse: "a verse", meeting: "a meeting", cards: "practice cards", lesson: "a lesson", note: "a note" };
+const SHARE_LABEL = { devotional: "a devotional", sermon: "a sermon", prayer: "a prayer request", plan: "a reading plan", verse: "a verse", meeting: "a meeting", cards: "practice cards", lesson: "a lesson", note: "a note" };
 function postNotificationBody(post) {
   if (post.anonymous) return "Someone shared a prayer request";
   const who = post.authorName || "Someone";
@@ -863,6 +863,28 @@ async function setDecisionStatus(ctx) {
   return {};
 }
 
+/**
+ * "I'll take it": any member puts their own name on an action nobody owns. Read and written in one transaction, so two
+ * people can't both take it.
+ */
+async function claimTask(ctx) {
+  const circleId = str(ctx.body, "circleId");
+  const postId = str(ctx.body, "postId");
+  const { member } = await load(ctx, circleId);
+  await livePost(ctx, circleId, postId);
+  const path = `${C(circleId)}/posts/${postId}`;
+  await ctx.db.runTx(async (tx) => {
+    const post = (await tx.get(path))?.data;
+    if (!post) throw notFound("That post");
+    if (post.type !== "task") throw bad("bad_request", "Only an action can be taken on.");
+    if (post.status === "answered") throw new ApiError(409, "already_done", "That action is already done.");
+    if (post.meta?.assigneeUid === ctx.uid) return [];
+    if (post.meta?.assigneeUid || post.meta?.assigneeName?.trim()) throw new ApiError(409, "already_claimed", "Someone already has that one.");
+    return [w.update(path, { "meta.assigneeUid": ctx.uid, "meta.assigneeName": member.displayName })];
+  });
+  return {};
+}
+
 async function toggleChecklistItem(ctx) {
   const circleId = str(ctx.body, "circleId");
   await load(ctx, circleId);
@@ -1235,7 +1257,7 @@ async function getNotifyPrefs(ctx) {
 
 export const HANDLERS = {
   createCircle, updateCircle, createInvite, createEmailInvite, revokeInvite, join, leave, removeMember, setRole, setMute,
-  createPost, approvePost, rejectPost, editPost, addUpdate, markAnswered, setWorkStatus, toggleChecklistItem, deletePost,
+  createPost, approvePost, rejectPost, editPost, addUpdate, markAnswered, setWorkStatus, claimTask, toggleChecklistItem, deletePost,
   prayed, react, syncCounts, commentAsAuthor, report, registerToken, unregisterToken, notifyChat,
   setNotifyPrefs, setCircleNotify, getNotifyPrefs,
   createPoll, closePoll, startChain, celebrate, myCircles, adoptGuestCircles, reportMessage,

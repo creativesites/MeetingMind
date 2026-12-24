@@ -72,6 +72,7 @@ interface CirclesApi {
     suspend fun addUpdate(circleId: String, postId: String, body: String): CirclesResult<Unit>
     suspend fun markAnswered(circleId: String, postId: String): CirclesResult<Unit>
     suspend fun setWorkStatus(circleId: String, postId: String, status: WorkStatus): CirclesResult<Unit> = CirclesFailure.notConnected.asResult()
+    suspend fun claimTask(circleId: String, postId: String): CirclesResult<Unit> = CirclesFailure.notConnected.asResult()
     suspend fun toggleChecklistItem(circleId: String, postId: String, itemId: String, done: Boolean? = null): CirclesResult<Unit> = CirclesFailure.notConnected.asResult()
     suspend fun deletePost(circleId: String, postId: String): CirclesResult<Unit>
     /** Returns true if this person had already prayed. */
@@ -168,6 +169,7 @@ object NotConfiguredCirclesApi : CirclesApi {
     override suspend fun addUpdate(circleId: String, postId: String, body: String) = no<Unit>()
     override suspend fun markAnswered(circleId: String, postId: String) = no<Unit>()
     override suspend fun setWorkStatus(circleId: String, postId: String, status: WorkStatus) = no<Unit>()
+    override suspend fun claimTask(circleId: String, postId: String) = no<Unit>()
     override suspend fun toggleChecklistItem(circleId: String, postId: String, itemId: String, done: Boolean?) = no<Unit>()
     override suspend fun deletePost(circleId: String, postId: String) = no<Unit>()
     override suspend fun prayed(circleId: String, postId: String) = no<Boolean>()
@@ -432,6 +434,7 @@ class HttpCirclesApi(
     override suspend fun addUpdate(circleId: String, postId: String, body: String) = unit("addUpdate", post(circleId, postId).put("body", body))
     override suspend fun markAnswered(circleId: String, postId: String) = unit("markAnswered", post(circleId, postId))
     override suspend fun setWorkStatus(circleId: String, postId: String, status: WorkStatus) = unit("setWorkStatus", post(circleId, postId).put("status", status.wire))
+    override suspend fun claimTask(circleId: String, postId: String) = unit("claimTask", post(circleId, postId))
     override suspend fun toggleChecklistItem(circleId: String, postId: String, itemId: String, done: Boolean?): CirclesResult<Unit> =
         unit("toggleChecklistItem", JSONObject().put("circleId", circleId).put("postId", postId).put("itemId", itemId).apply {
             if (done != null) put("done", done)
