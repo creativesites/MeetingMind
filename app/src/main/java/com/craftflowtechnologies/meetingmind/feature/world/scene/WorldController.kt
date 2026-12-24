@@ -55,6 +55,8 @@ class WorldController(reduced: Boolean = false) {
     private var timeOverride: DayTime? = null
     private var greetAt = 0f
 
+    init { stage.report = { onTap(it) } }
+
     private class Static(val land: Mesh?, val grass: Mesh?, val scenery: List<Baked>)
     private val statics = LinkedHashMap<String, Static>(8, .75f, true)
 
@@ -62,6 +64,7 @@ class WorldController(reduced: Boolean = false) {
 
     fun resize(w: Int, h: Int, density: Float) {
         width = maxOf(1, w).toFloat(); height = maxOf(1, h).toFloat(); this.density = density
+        stage.viewWidth = width; stage.viewHeight = height; stage.density = density
         scene?.let { stage.camera.aim(it.poseFor(width / height)) }
     }
 
@@ -116,7 +119,7 @@ class WorldController(reduced: Boolean = false) {
     /** True while something is still moving, so a still (reduced motion) view knows when it can stop. */
     val busy: Boolean
         get() = stage.particles.isNotEmpty() || stage.companion.hopping || stage.companion.falling ||
-            stage.companion.held || stage.bubble != null || greetAt > 0f
+            stage.companion.held || stage.bubble != null || greetAt > 0f || holding || toy != null || scene?.busy(stage) == true
 
     fun frame(): Frame {
         val f = Frame()
@@ -284,6 +287,10 @@ class WorldController(reduced: Boolean = false) {
     private var dragFrom: Pair<Float, Float>? = null
     private var dragged = 0f to 0f
     private var grabbedAt: Pair<Float, Float>? = null
+    private var toy: Grab? = null
+    private var toyAt = 0f to 0f
+    private var holding = false
+    private var held = false
     private var carriedX = 0f
     private var carriedAt = 0f
     private var sideways = 0f
@@ -313,26 +320,35 @@ class WorldController(reduced: Boolean = false) {
             c.feel(Feeling.GASP, 1f)
             stage.say("Up! Up up up.", seconds = 1.4f)
             carriedX = x; carriedAt = stage.t; sideways = 0f
+        } else {
+            toy = scene?.grab(stage, x, y)
+            toyAt = x to y
         }
     }
 
-    /** Where a finger points on the upright plane facing the camera through [p]. */
-    private fun onCard(x: Float, y: Float, p: V3): V3 {
-        val camera = stage.camera
-        val dir = camera.ray(x, y, width, height)
-        val n = v(camera.forward.x, 0f, camera.forward.z)
-        val along = dir.x * n.x + dir.z * n.z
-        if (kotlin.math.abs(along) < 1e-4f) return p
-        return camera.eye + dir * (((p.x - camera.eye.x) * n.x + (p.z - camera.eye.z) * n.z) / along)
+    /** A finger rests on the world, and may be holding something down. */
+    fun press(x: Float, y: Float) {
+        held = false
+        holding = scene?.press(stage, x, y) == true
+    }
+
+    fun unpress() {
+        if (!holding) return
+        holding = false
+        held = scene?.unpress(stage) == true
     }
 
     fun drag(dx: Float, dy: Float) {
         val s = scene ?: return
         val camera = stage.camera
+        toy?.let { g ->
+            g.move(stage, toyAt.first + dx, toyAt.second + dy)
+            return
+        }
         grabbedAt?.let { (sx, sy) ->
             val x = sx + dx; val y = sy + dy
             val c = stage.companion
-            val at = onCard(x, y, v(c.x, 1f, c.z))
+            val at = stage.onCard(x, y, v(c.x, 1f, c.z))
             val elapsed = maxOf(.016f, stage.t - carriedAt)
             sideways = lerp(sideways, (x - carriedX) / density / elapsed * .006f, .4f)
             c.carry(clamp(at.x, -3.2f, 3.2f), clamp(at.y - .6f, 0f, 2.7f), c.z, (x - carriedX) / density * -.05f)
@@ -349,6 +365,11 @@ class WorldController(reduced: Boolean = false) {
     }
 
     fun release() {
+        toy?.let { g ->
+            toy = null
+            g.up(stage)
+            return
+        }
         if (grabbedAt != null) {
             grabbedAt = null
             stage.companion.drop(if (stage.reduced) 0f else sideways)
@@ -376,6 +397,8 @@ class WorldController(reduced: Boolean = false) {
             val at = camera.project(p, width, height) ?: return false
             return hypot(at.first - x, at.second - y) < radius * density
         }
+        // The end of a long hold is not also a tap.
+        if (held) { held = false; return }
         val c = stage.companion
         watch(x, y)
         if (s.hasCompanion && near(v(c.x, c.y + .55f * s.companionScale, c.z), 38f)) {
@@ -386,6 +409,7 @@ class WorldController(reduced: Boolean = false) {
             stage.say(line, seconds = 2f)
             return
         }
+        if (s.tapped(stage, x, y)) return
         // The nearest thing under the finger wins.
         var best: Hit? = null
         var bestDistance = Float.MAX_VALUE

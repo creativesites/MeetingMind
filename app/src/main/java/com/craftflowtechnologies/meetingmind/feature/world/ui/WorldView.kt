@@ -137,7 +137,16 @@ fun WorldView(
         )
         Box(
             Modifier.fillMaxSize()
-                .pointerInput(Unit) { detectTapGestures { view?.tap(it.x, it.y) } }
+                .pointerInput(gestures) {
+                    detectTapGestures(
+                        onPress = {
+                            if (gestures == WorldGestures.PLACE) view?.press(it.x, it.y)
+                            tryAwaitRelease()
+                            view?.unpress()
+                        },
+                        onTap = { view?.tap(it.x, it.y) }
+                    )
+                }
                 .pointerInput(gestures) {
                     var moved = Offset.Zero
                     val end = { moved = Offset.Zero; view?.release(); Unit }

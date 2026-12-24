@@ -6,11 +6,14 @@ import com.craftflowtechnologies.meetingmind.feature.world.engine.Pool
 import com.craftflowtechnologies.meetingmind.feature.world.engine.Shapes
 import com.craftflowtechnologies.meetingmind.feature.world.engine.TAU
 import com.craftflowtechnologies.meetingmind.feature.world.engine.V3
+import com.craftflowtechnologies.meetingmind.feature.world.engine.clamp
 import com.craftflowtechnologies.meetingmind.feature.world.engine.cos
 import com.craftflowtechnologies.meetingmind.feature.world.engine.sin
 import com.craftflowtechnologies.meetingmind.feature.world.engine.v
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Bloom
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Crop
+import com.craftflowtechnologies.meetingmind.feature.world.kit.Feeling
+import com.craftflowtechnologies.meetingmind.feature.world.kit.bloom
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Line
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Outfit
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Prop
@@ -36,6 +39,10 @@ import com.craftflowtechnologies.meetingmind.feature.world.kit.roses
 import com.craftflowtechnologies.meetingmind.feature.world.kit.tree
 import com.craftflowtechnologies.meetingmind.feature.world.scene.Flame
 import com.craftflowtechnologies.meetingmind.feature.world.scene.GardenData
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Grab
+import com.craftflowtechnologies.meetingmind.feature.world.scene.MAX_WILD
+import com.craftflowtechnologies.meetingmind.feature.world.scene.WildFlower
+import com.craftflowtechnologies.meetingmind.feature.world.scene.wildToText
 import com.craftflowtechnologies.meetingmind.feature.world.scene.Ground
 import com.craftflowtechnologies.meetingmind.feature.world.scene.Hit
 import com.craftflowtechnologies.meetingmind.feature.world.scene.PlaceId
@@ -143,7 +150,110 @@ class GardenScene(private val data: GardenData, private val answeredToday: Boole
         for (side in floatArrayOf(-1f, 1f)) D(Shapes.box, M(null, -1.55f + side * .73f, .18f, 1.15f - side * .09f, 0f, .12f, 0f, .05f, .2f, .37f), 0x7a5230)
     }
 
+    private class Swing { var angle = 0f; var speed = 0f; var riding = false }
+    private class Food(val x: Float, val z: Float, val since: Float)
+
+    private fun swing(s: Stage) = s.toy("swing") { Swing() }
+    private fun wild(s: Stage) = s.toy("wild") { data.wild.toMutableList() }
+    private fun pouring(s: Stage) = s.findToy<Boolean>("pouring") == true
+
+    private fun seat(a: Float) = v(-2.45f, .62f + (1 - cos(a)) * 1.4f, -1.95f + sin(a) * 1.4f)
+
+    /** A flower comes up where the water lands, unless the spot is taken. */
+    private fun water(s: Stage, atX: Float, atZ: Float) {
+        val x = clamp(atX, -3.6f, 3.6f); val z = clamp(atZ, -3f, 3.6f)
+        if (hypot(x - 1.75f, z - 1.35f) < 1.25f) { s.ripple(x, z); return }
+        if (hypot((x + 1.55f) * .8f, z - 1.15f) < .65f) { shown.forEach { s.kick("plant-${it.id}", .9f) }; return }
+        val flowers = wild(s)
+        if (flowers.any { hypot(it.x - x, it.z - z) < .42f }) return
+        if (flowers.size >= MAX_WILD) flowers.removeAt(0)
+        flowers.add(WildFlower(x, z, Math.floorMod((x * 37 + z * 91).toInt(), Bloom.entries.size)))
+        s.puff(v(x, .15f, z), 6, .5f, 1f, -2f, .5f, 0xc8f08a, .1f, 1)
+    }
+
+    private inner class Pour : Grab {
+        override fun move(s: Stage, x: Float, y: Float) {
+            val p = s.onPlane(x, y) ?: return
+            s.setToy("canAt", p)
+            repeat(2) { s.emit(v(p.x - .42f + s.rnd(-.05f, .05f), 1.12f, p.z), v(s.rnd(-.25f, .05f), -.3f, s.rnd(-.1f, .1f)), -7f, .5f, 0xbfe8ff, .075f, 1) }
+            water(s, p.x - .5f, p.z)
+        }
+
+        override fun up(s: Stage) {
+            s.setToy("canAt", null)
+            s.report(WorldTap(WorldTap.Kind.WILD, wildToText(wild(s))))
+        }
+    }
+
+    private inner class Push(private var lastX: Float) : Grab {
+        override fun move(s: Stage, x: Float, y: Float) {
+            val w = swing(s)
+            w.speed = clamp(w.speed + (x - lastX) / s.density * .03f, -2.5f, 2.5f)
+            lastX = x
+        }
+    }
+
+    override fun grab(s: Stage, x: Float, y: Float): Grab? = when {
+        pouring(s) -> Pour().also { it.move(s, x, y) }
+        s.near(seat(swing(s).angle) + v(0f, .15f, 0f), x, y, 46f) -> Push(x)
+        else -> null
+    }
+
+    override fun tapped(s: Stage, x: Float, y: Float): Boolean {
+        if (pouring(s)) {
+            s.onPlane(x, y)?.let { water(s, it.x, it.z); s.report(WorldTap(WorldTap.Kind.WILD, wildToText(wild(s)))) }
+            return true
+        }
+        val w = swing(s)
+        if (s.near(seat(w.angle) + v(0f, .15f, 0f), x, y, 46f)) {
+            val c = s.companion
+            if (w.riding) {
+                w.riding = false
+                c.hopTo(start.first, 0f, start.second, s.reduced)
+                s.say("Wheeee!", seconds = 1.4f)
+            } else c.hopTo(-2.35f, 0f, -1.5f, s.reduced) {
+                w.riding = true
+                w.speed = if (s.reduced) 0f else 1.6f
+                c.feel(Feeling.GIGGLE, 4f)
+                s.say("Push me! Swipe the swing.", seconds = 2.6f)
+            }
+            return true
+        }
+        val at = s.onPlane(x, y, .05f) ?: return false
+        if (hypot((at.x - 1.75f) / 1.12f, at.z - 1.35f) >= 1f) return false
+        s.setToy("food", Food(at.x, at.z, s.t))
+        repeat(9) { s.emit(v(at.x + s.rnd(-.18f, .18f), 1f + s.rnd(0f, .3f), at.z + s.rnd(-.18f, .18f)), v(0f, -.4f, 0f), -5f, .62f, 0xc98a4b, .07f, 1) }
+        s.ripple(at.x, at.z)
+        s.companion.feel(Feeling.WONDER, 3f)
+        val lines = listOf("They know your footsteps.", "The gold one is a bit greedy.", "Not a word about the bread.")
+        val n = s.toy("fed") { IntArray(1) }
+        s.say(lines[n[0]++ % lines.size], seconds = 2.4f)
+        return true
+    }
+
+    override fun busy(s: Stage): Boolean =
+        s.findToy<Food>("food")?.let { s.t - it.since < 5f } == true || swing(s).let { it.riding || abs(it.speed) > .02f }
+
+    override fun update(s: Stage, dt: Float) {
+        val w = s.findToy<Swing>("swing") ?: return
+        w.speed += (-w.angle * 6.2f - w.speed * .22f) * dt
+        w.angle = clamp(w.angle + w.speed * dt, -1f, 1f)
+        val c = s.companion
+        if (w.riding && (c.held || c.hopping)) w.riding = false
+        if (w.riding) seat(w.angle).let { c.x = it.x; c.y = it.y; c.z = it.z }
+    }
+
     override fun draw(s: Stage) = with(s) {
+        wild(s).forEach { f ->
+            val size = spring("wild-${f.x}-${f.z}", 1f, from = 0f)
+            if (size > .03f) stamp(proto("wild-${f.kind}") { bloom(Bloom.entries[f.kind % Bloom.entries.size], 0f, 0f) }, M(null, f.x, 0f, f.z, 0f, f.x * 9, 0f, size, size, size))
+        }
+        findToy<V3>("canAt")?.let { p ->
+            val can = M(null, p.x, 1.05f, p.z, 0f, 0f, -.75f, 1.35f, 1.35f, 1.35f)
+            D(Shapes.cylinder, M(can, 0f, -.17f, 0f, sx = .17f, sy = .28f, sz = .17f), 0x7fc4ea, gloss = .8f, rim = .5f)
+            rod(can, v(.12f, -.04f, 0f), v(.42f, .2f, 0f), .035f, 0x7fc4ea, gloss = .6f)
+            D(Shapes.ring, M(can, -.12f, .02f, 0f, sx = .12f, sy = .14f, sz = .2f), 0x5fa9d4)
+        }
         crest(0f, -2.26f, "GARDEN", place.line, 2.3f, 1.95f)
         // a second planter once the first is full
         if (shown.size > 3) {
@@ -166,8 +276,9 @@ class GardenScene(private val data: GardenData, private val answeredToday: Boole
         D(Shapes.cylinder, M(l, 0f, -.42f, 0f, sx = .14f, sy = .28f, sz = .14f), 0xffe29a, em = on)
         D(Shapes.cylinder, M(l, 0f, -.46f, 0f, sx = .17f, sy = .05f, sz = .17f), 0xc7792e)
         // swing on the old tree
-        val a = if (reduced) 0f else sin(t * 1.3f) * .09f
-        val top = v(-2.45f, 2.05f, -1.95f); val seat = v(-2.45f, .62f, -1.95f + sin(a) * 1.4f)
+        val pushed = findToy<Swing>("swing")?.takeIf { it.riding || abs(it.speed) > .02f || abs(it.angle) > .02f }
+        val a = pushed?.angle ?: if (reduced) 0f else sin(t * 1.3f) * .09f
+        val top = v(-2.45f, 2.05f, -1.95f); val seat = seat(a)
         for (d in floatArrayOf(-.22f, .22f)) rod(null, v(top.x + d, top.y, top.z), v(seat.x + d, seat.y, seat.z), .012f, 0xc9b183)
         D(Shapes.box, M(null, seat.x, seat.y, seat.z, a, 0f, 0f, .3f, .035f, .12f), 0xa9744a)
         // pond life
@@ -175,7 +286,9 @@ class GardenScene(private val data: GardenData, private val answeredToday: Boole
             lilyPad(x, .08f + sin(tm * 1.4f + x * 3) * .006f, z, x * 4 + if (reduced) 0f else sin(t * .3f + z) * .2f, r)
             if (x < 1.3f || x > 2.3f) lotus(x, .1f, z, z, r)
         }
-        koi(1.75f, 1.35f, .068f, 0); koi(1.75f, 1.35f, .068f, 1); koi(1.75f, 1.35f, .068f, 2)
+        val food = findToy<Food>("food")
+        val pull = food?.let { clamp((t - it.since - .3f) / 1.1f, 0f, 1f) * clamp(5f - (t - it.since), 0f, 1f) } ?: 0f
+        for (i in 0 until 3) koi(1.75f, 1.35f, .068f, i, food?.let { it.x to it.z }, pull)
         littleBird(-2.2f, .9f, -.3f, .9f, 0x4f9fe0)
         littleBird(-1.5f, .9f, -.55f, -1.1f + sin(tm * .7f) * .4f, 0xff8a5c)
         butterfly(-2.2f, 1.1f, 2.4f, 0, 0xffb13c); butterfly(1.9f, 1.3f, -1.4f, 1, 0x8fb4ff); butterfly(.4f, 1.6f, -2.2f, 2, 0xff8fc4)
@@ -195,6 +308,24 @@ class GardenScene(private val data: GardenData, private val answeredToday: Boole
     }
 
     override fun act(s: Stage, action: String) {
+        when (action) {
+            "pour" -> {
+                s.setToy("pouring", true)
+                s.companion.feel(Feeling.WONDER, 3f)
+                s.say("Go on, get everything wet.", seconds = 2.4f)
+            }
+            // For anyone who can't drag: one flower at a time, in open grass.
+            "plant-one" -> {
+                val n = wild(s).size
+                water(s, -1.4f + (n % 6) * .55f, 2.5f + (n / 6 % 3) * .45f)
+                s.report(WorldTap(WorldTap.Kind.WILD, wildToText(wild(s))))
+            }
+            "pour-done" -> {
+                s.setToy("pouring", null); s.setToy("canAt", null)
+                if (wild(s).isNotEmpty()) { s.companion.feel(Feeling.PROUD, 3f); s.say("Those are staying. You grew those.", seconds = 3f) }
+                s.report(WorldTap(WorldTap.Kind.WILD, wildToText(wild(s))))
+            }
+        }
         if (action != "water") return
         s.companion.prop = Prop.CAN
         s.companion.hopTo(-.55f, 0f, 1.7f, s.reduced) {
@@ -210,9 +341,8 @@ class GardenScene(private val data: GardenData, private val answeredToday: Boole
         return plants + listOfNotNull(
             if (shown.isEmpty()) Hit(v(-1.55f, .45f, 1.15f), WorldTap(WorldTap.Kind.NEW_PLANT), 60f) else null,
             Hit(v(1.3f, 1.15f, .05f), WorldTap(WorldTap.Kind.QUESTION), 44f),
-            Hit(v(-1.85f, 1.05f, -.45f), id = "bird", says = listOf("Tweet! The water is lovely.", "Chirp.")),
-            Hit(v(1.75f, .2f, 1.35f), id = "koi", says = listOf("Blub. Blub.", "The fish are pleased to see you.")),
-            Hit(v(-2.45f, .8f, -1.95f), id = "swing", says = listOf("Whee!"))
+            Hit(v(-1.85f, 1.05f, -.45f), id = "bird", says = listOf("Tweet! The water is lovely.", "Chirp."))
+
         )
     }
 

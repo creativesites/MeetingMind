@@ -69,8 +69,13 @@ fun GardenWorld(
     classic: @Composable () -> Unit
 ) {
     Here(PlaceId.GARDEN)
-    val data = remember(state.plants, state.lights, state.ideas) { gardenData(state) }
+    val context = LocalContext.current
+    var wild by remember { mutableStateOf(WorldToys.wild(context)) }
+    var pouring by remember { mutableStateOf(false) }
+    val handle = rememberWorldHandle()
+    val data = remember(state.plants, state.lights, state.ideas, wild) { gardenData(state, wild) }
     val scene = remember(data) { GardenScene(data) }
+    if (pouring) androidx.activity.compose.BackHandler { pouring = false; handle.act("pour-done") }
     val tended = state.plants.count { it.tendedToday }
     val summary = when {
         !state.loaded -> ""
@@ -79,8 +84,17 @@ fun GardenWorld(
     }
     val lookUp = lookUpAction()
     WorldPlace(
-        name = "garden", scene = scene, menu = menu,
-        card = WorldCard(
+        name = "garden", scene = scene, menu = menu, handle = handle,
+        card = if (pouring) WorldCard(
+            slim = true,
+            title = "Drag to pour",
+            line = "Flowers come up where the water lands.",
+            actions = listOf(
+                WorldAction("Done", "world_pour_done", Icons.Rounded.Check, primary = true) { pouring = false; handle.act("pour-done") },
+                WorldAction("Plant one here", "world_plant_one", Icons.Rounded.LocalFlorist) { handle.act("plant-one") }
+            ),
+            everything = null
+        ) else WorldCard(
             slim = true,
             title = state.question.ifBlank { "Your garden" },
             line = summary,
@@ -88,6 +102,7 @@ fun GardenWorld(
                 WorldAction("Answer aloud", "world_answer", Icons.Rounded.Mic, primary = true, onClick = onAnswerAloud),
                 WorldAction("Write", "world_write", Icons.Rounded.EditNote, onClick = onWrite),
                 WorldAction("Plant", "world_plant", Icons.Rounded.LocalFlorist, onClick = onPlant),
+                WorldAction("Pour water", "world_pour", Icons.Rounded.WaterDrop) { pouring = true; handle.act("pour") },
                 lookUp
             ).filterNotNull()
         ),
@@ -96,6 +111,7 @@ fun GardenWorld(
                 WorldTap.Kind.PLANT -> onOpenPlant(tap.id)
                 WorldTap.Kind.NEW_PLANT -> onPlant()
                 WorldTap.Kind.QUESTION -> onAnswerAloud()
+                WorldTap.Kind.WILD -> { WorldToys.saveWild(context, tap.id); wild = WorldToys.wild(context) }
                 else -> Unit
             }
         },
@@ -132,13 +148,14 @@ fun PracticesWorld(
             slim = true,
             title = selected?.title ?: "Practices",
             line = selected?.let { listOf(it.rhythmLabel, it.windowLine).filter(String::isNotBlank).joinToString(" · ") }
-                ?: if (state.plants.isEmpty()) "What would you like more of? Plant it here." else "Tap a bed to tend it.",
+                ?: if (state.plants.isEmpty()) "What would you like more of? Plant it here." else "Hold a bed to tend it, or tap to choose it.",
             actions = actions
         ),
         onTap = { tap ->
             when (tap.kind) {
                 // A first tap chooses the bed; a second opens it.
                 WorldTap.Kind.PRACTICE -> if (selectedId == tap.id) onOpenPlant(tap.id) else selectedId = tap.id
+                WorldTap.Kind.TEND -> onTend(tap.id)
                 WorldTap.Kind.NEW_PLANT -> onPlant()
                 else -> Unit
             }

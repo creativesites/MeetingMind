@@ -1,6 +1,8 @@
 package preview
 
+import com.craftflowtechnologies.meetingmind.feature.world.engine.v
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Feeling
+import com.craftflowtechnologies.meetingmind.feature.world.scene.WildFlower
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Prop
 import com.craftflowtechnologies.meetingmind.feature.world.kit.motifsIn
 import com.craftflowtechnologies.meetingmind.feature.world.scene.*
@@ -91,7 +93,25 @@ private fun zuriShots(): List<Shot> {
     )
 }
 
-fun allShots(): List<Shot> = shots() + zuriShots() + workShots()
+private fun toyShots(): List<Shot> = listOf(
+    Shot("toy-pour", GardenScene(GardenData(plants, wild = List(18) { WildFlower(-2.4f + it % 6 * .95f, 2.2f + it / 6 * .6f, it) })), then = { w ->
+        w.act("pour")
+        w.grab(420f, 1000f)
+        for (i in 1..12) { w.drag(i * 12f, 0f); w.advance(1f / 30); w.frame() }
+    }),
+    Shot("toy-hold", PracticesScene(PracticesData(plants.mapIndexed { i, p -> p.copy(tendedToday = false, resting = false, keptThisWeek = i + 1) })), then = { w ->
+        val (x, y) = w.stage.camera.project(v(1.15f, .45f, -1.15f), 780f, 1560f)!!
+        w.press(x, y)
+        repeat(20) { w.advance(1f / 30); w.frame() }
+    }),
+    Shot("toy-koi", GardenScene(GardenData(plants)), then = { w ->
+        val (x, y) = w.stage.camera.project(v(1.75f, .05f, 1.35f), 780f, 1560f)!!
+        w.tap(x, y)
+        repeat(45) { w.advance(1f / 30); w.frame() }
+    })
+)
+
+fun allShots(): List<Shot> = shots() + toyShots() + zuriShots() + workShots()
 
 private fun circleShots(): List<Shot> = CircleKind.entries.flatMap { kind ->
     CircleSpot.entries.map { spot -> Shot("circle-${kind.name.lowercase()}-${spot.name.lowercase()}", CircleScene(circle(kind, spot), look(spot)), cardShare = .36f, frames = 150) }

@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.world.ui
 
+import com.craftflowtechnologies.meetingmind.feature.personal.DayState
+import com.craftflowtechnologies.meetingmind.feature.world.scene.WildFlower
 import com.craftflowtechnologies.meetingmind.feature.personal.GardenPlantUi
 import com.craftflowtechnologies.meetingmind.feature.personal.PersonalUiState
 import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalEntry
@@ -31,10 +33,12 @@ import java.time.format.DateTimeFormatter
 internal fun GardenPlantUi.toItem() = PlantItem(
     id = id, title = title,
     grown = (look.leaves / 4f + (if (look.bud) .2f else 0f) + (if (look.bloom) .4f else 0f)).coerceIn(0f, 1.5f),
-    tendedToday = tendedToday, bloomed = bloomed, resting = resting
+    tendedToday = tendedToday, bloomed = bloomed, resting = resting,
+    keptThisWeek = week.count { it.state == DayState.KEPT }
 )
 
-fun gardenData(state: PersonalUiState) = GardenData(state.plants.map { it.toItem() }, state.lights, state.ideas)
+fun gardenData(state: PersonalUiState, wild: List<WildFlower> = emptyList()) =
+    GardenData(state.plants.map { it.toItem() }, state.lights, state.ideas, wild)
 
 fun practicesData(state: PersonalUiState, selectedId: String?) = PracticesData(state.plants.map { it.toItem() }, selectedId)
 

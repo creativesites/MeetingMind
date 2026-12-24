@@ -29,6 +29,8 @@ import com.craftflowtechnologies.meetingmind.feature.world.scene.ThemeStars
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldController
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldTap
+import com.craftflowtechnologies.meetingmind.feature.world.scene.wildFromText
+import com.craftflowtechnologies.meetingmind.feature.world.scene.wildToText
 import com.craftflowtechnologies.meetingmind.feature.world.scene.journal.BookScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.journal.DaysScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.journal.InsideScene
@@ -189,5 +191,45 @@ class WorldSceneTest {
         w.drag(200f, 0f)
         w.release()
         assertFalse(w.stage.companion.held)
+    }
+
+    @Test
+    fun `holding a bed tends it once, and the hold is not also a tap`() {
+        val w = world(PracticesScene(PracticesData(plants.map { it.copy(bloomed = false) })))
+        val found = mutableListOf<WorldTap>()
+        w.onTap = { found += it }
+        val (x, y) = w.stage.camera.project(v(1.15f, .45f, -1.35f + .2f), 780f, 1560f)!!
+        w.press(x, y)
+        repeat(60) { w.advance(1f / 30); w.frame() }
+        w.unpress()
+        w.tap(x, y)
+        assertEquals(listOf(WorldTap(WorldTap.Kind.TEND, "read")), found)
+    }
+
+    @Test
+    fun `a short press on a bed stays a tap`() {
+        val w = world(PracticesScene(PracticesData(plants.map { it.copy(bloomed = false) })))
+        val found = mutableListOf<WorldTap>()
+        w.onTap = { found += it }
+        val (x, y) = w.stage.camera.project(v(1.15f, .45f, -1.35f + .2f), 780f, 1560f)!!
+        w.press(x, y)
+        repeat(3) { w.advance(1f / 30); w.frame() }
+        w.unpress()
+        w.tap(x, y)
+        assertEquals(listOf(WorldTap(WorldTap.Kind.PRACTICE, "read")), found)
+    }
+
+    @Test
+    fun `watering grows flowers that are reported to be kept`() {
+        val w = world(GardenScene(GardenData(plants)))
+        val found = mutableListOf<WorldTap>()
+        w.onTap = { found += it }
+        w.act("pour")
+        w.grab(200f, 1150f)
+        for (i in 1..30) { w.drag(i * 14f, (i % 3) * 30f); w.advance(1f / 30); w.frame() }
+        w.release()
+        val kept = wildFromText(found.last { it.kind == WorldTap.Kind.WILD }.id)
+        assertTrue("some flowers came up", kept.isNotEmpty())
+        assertEquals(kept, wildFromText(wildToText(kept)))
     }
 }

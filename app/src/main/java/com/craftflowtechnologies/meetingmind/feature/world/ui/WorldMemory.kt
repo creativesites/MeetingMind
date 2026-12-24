@@ -1,10 +1,13 @@
 package com.craftflowtechnologies.meetingmind.feature.world.ui
 
+import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.craftflowtechnologies.meetingmind.feature.world.scene.PlaceId
+import com.craftflowtechnologies.meetingmind.feature.world.scene.WildFlower
+import com.craftflowtechnologies.meetingmind.feature.world.scene.wildFromText
 
 /** Where the person last was, so the map can point at it. */
 object WorldMemory {
@@ -24,3 +27,13 @@ internal fun lookUpAction(): WorldAction? = LocalLookUp.current?.let {
 
 @Composable
 internal fun Here(place: PlaceId) = LaunchedEffect(place) { WorldMemory.here = place }
+
+/** What the person made by playing: kept on this phone, and holding nothing about them. */
+internal object WorldToys {
+    private const val PREFS = "world_toys"
+
+    fun wild(context: Context): List<WildFlower> = wildFromText(prefs(context).getString("wild", "").orEmpty())
+    fun saveWild(context: Context, text: String) = prefs(context).edit().putString("wild", text).apply()
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+}

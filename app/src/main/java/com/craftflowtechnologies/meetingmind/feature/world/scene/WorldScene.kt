@@ -82,6 +82,16 @@ abstract class WorldScene {
     open val swipes: Boolean get() = false
     /** A card button that moves something here ("water", "up", "paddle"…). */
     open fun act(s: Stage, action: String) {}
+    /** A drag began at [x], [y]: what it takes hold of, or null to look around. */
+    open fun grab(s: Stage, x: Float, y: Float): Grab? = null
+    /** A finger rests at [x], [y]. True when something starts that needs holding. */
+    open fun press(s: Stage, x: Float, y: Float): Boolean = false
+    /** The finger has left. True when holding it did something, so it wasn't also a tap. */
+    open fun unpress(s: Stage): Boolean = false
+    /** A tap the scene handles itself, before [hits]. */
+    open fun tapped(s: Stage, x: Float, y: Float): Boolean = false
+    /** True while something of the scene's own is moving, so a still view keeps drawing. */
+    open fun busy(s: Stage): Boolean = false
     /** Drawn after the scene, over everything, for lines and labels in the sky. */
     open fun overlay(s: Stage) {}
 }

@@ -17,9 +17,9 @@ enum class PlaceId(val title: String, val line: String) {
 }
 
 /** A practice as a growing thing. [grown] runs from 0 (just planted) to 1.5 (lush). */
-data class PlantItem(val id: String, val title: String, val grown: Float, val tendedToday: Boolean, val bloomed: Boolean = false, val resting: Boolean = false)
+data class PlantItem(val id: String, val title: String, val grown: Float, val tendedToday: Boolean, val bloomed: Boolean = false, val resting: Boolean = false, val keptThisWeek: Int = 0)
 
-data class GardenData(val plants: List<PlantItem> = emptyList(), val lights: Int = 0, val ideas: Int = 0)
+data class GardenData(val plants: List<PlantItem> = emptyList(), val lights: Int = 0, val ideas: Int = 0, val wild: List<WildFlower> = emptyList())
 
 data class PracticesData(val practices: List<PlantItem> = emptyList(), val selectedId: String? = null)
 
@@ -83,7 +83,11 @@ data class WorldTap(val kind: Kind, val id: String = "") {
         /** Circles: an island on the sea, a post, a member, an event, or one of a circle's places. */
         CIRCLE, POST, FACE, EVENT, SPOT, SCREEN,
         /** A long drag down on a place: tip the view up into the sky. */
-        LOOK_UP
+        LOOK_UP,
+        /** A practice held until it was tended. */
+        TEND,
+        /** The wild flowers as they now stand, in [WorldTap.id] (see [wildToText]). */
+        WILD
     }
 }
 
