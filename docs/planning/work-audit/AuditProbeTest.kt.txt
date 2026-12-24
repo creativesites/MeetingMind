@@ -1,0 +1,145 @@
+package com.craftflowtechnologies.meetingmind.feature.work.drop
+
+import android.app.Application
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.craftflowtechnologies.meetingmind.ai.common.AiResult
+import com.craftflowtechnologies.meetingmind.ai.llm.LanguageModel
+import com.craftflowtechnologies.meetingmind.ai.work.DropAllowance
+import com.craftflowtechnologies.meetingmind.ai.work.DropSplitter
+import com.craftflowtechnologies.meetingmind.ai.work.DropTally
+import com.craftflowtechnologies.meetingmind.ai.work.DropTallyStore
+import com.craftflowtechnologies.meetingmind.core.agent.Change
+import com.craftflowtechnologies.meetingmind.core.agent.ChangeSetValidator
+import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
+import com.craftflowtechnologies.meetingmind.core.database.NotebookEntity
+import com.craftflowtechnologies.meetingmind.core.repository.NoteRepository
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.ZoneOffset
+import kotlinx.coroutines.flow.first
+import com.craftflowtechnologies.meetingmind.core.model.RecordingType
+import com.craftflowtechnologies.meetingmind.core.work.picture.ProjectPictureRepository
+import com.craftflowtechnologies.meetingmind.core.work.stats.WorkStatsRepository
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class AuditProbeTest {
+    private lateinit var app: Application
+    private lateinit var db: MeetMindDatabase
+    private lateinit var tally: MemoryTally
+    private lateinit var model: CountingModel
+    private var unlimited = false
+    private val now = 1_800_000_000_000L
+    private val month = DropAllowance.monthOf(now, ZoneOffset.UTC)
+
+    private class MemoryTally(var stored: DropTally) : DropTallyStore {
+        override fun read(): DropTally = stored
+        override fun write(tally: DropTally) { stored = tally }
+    }
+
+    private class CountingModel(private val reply: String) : LanguageModel {
+        var calls = 0
+        override suspend fun generate(prompt: String, maxOutputTokens: Int): AiResult<String> {
+            calls++
+            return AiResult.Success(reply)
+        }
+    }
+
+    private val reply = """
+        {"changes": [
+          {"id":"c1","kind":"CREATE_TASK","label":"Task for Sam","source":{"label":"Sam: write the rollback script by Friday"},
+           "title":"Write the rollback script","dueAt":"2026-12-11","ownerName":"Sam","projectId":"atlas"},
+          {"id":"c2","kind":"CREATE_ITEM","itemKind":"DECISION","text":"Keep v1 endpoints alive for 90 days","projectId":"atlas",
+           "label":"Decision to keep v1","source":{"label":"Keep v1 endpoints alive for 90 days"}},
+          {"id":"c3","kind":"CREATE_ITEM","itemKind":"QUESTION","text":"Does Acme still need SSO by March?","projectId":"acme",
+           "label":"Open question","source":{"label":"Does Acme still need SSO by March?"}}
+        ]}
+    """.trimIndent()
+
+    private val pile = "## Atlas\nSam: write the rollback script by Friday\n- Keep v1 endpoints alive for 90 days\n\n## Acme\nDoes Acme still need SSO by March?"
+
+    @Before fun setUp() = runBlocking {
+        app = ApplicationProvider.getApplicationContext()
+        db = Room.inMemoryDatabaseBuilder(app, MeetMindDatabase::class.java).allowMainThreadQueries().build()
+        db.notebookDao().upsert(project("atlas", "Atlas"))
+        db.notebookDao().upsert(project("acme", "Acme"))
+        db.notebookDao().upsert(project("payroll", "Payroll Redesign", confidential = true))
+        tally = MemoryTally(DropTally(month, 0))
+        model = CountingModel(reply)
+    }
+
+    @After fun tearDown() = db.close()
+
+    private fun project(id: String, name: String, confidential: Boolean = false) = NotebookEntity(
+        id = id, name = name, space = "WORK", colorHex = null, icon = null, createdAt = now, updatedAt = now,
+        archivedAt = null, sortOrder = 0, kind = "PROJECT",
+        propertiesJson = if (confidential) "{\"confidential\":true}" else "{}"
+    )
+
+    private fun viewModel(): DropItInViewModel {
+        val validator = ChangeSetValidator(db)
+        val deps = DropItInDeps(
+            database = db,
+            notes = NoteRepository(app, db) { now },
+            splitter = DropSplitter(validator, clock = { now }, zone = ZoneOffset.UTC),
+            validator = validator,
+            models = { model },
+            unlimited = { unlimited },
+            tally = tally,
+            clock = { now },
+            zone = ZoneOffset.UTC
+        )
+        return DropItInViewModel(app, deps)
+    }
+
+
+    // Each test asserts what a person would expect. A failure is a confirmed problem.
+    @Test fun p1_ownerOfAPastedTaskIsWaitedOn() = runBlocking {
+        val vm = viewModel(); vm.setText(pile); vm.splitNow(); vm.fileNow()
+        val t = db.taskDao().exportAll().single()
+        assertTrue("person linked", t.personId != null)
+        assertTrue("Sam's task is something I wait on", t.waitingOn)
+    }
+    @Test fun p2_theOriginalPasteIsKept() = runBlocking {
+        val vm = viewModel(); vm.setText(pile); vm.splitNow(); vm.fileNow()
+        assertEquals("notes kept", 1, db.noteDao().getAll().size)
+    }
+    @Test fun p3_aPastedTaskPointsAtItsSource() = runBlocking {
+        val vm = viewModel(); vm.setText(pile); vm.splitNow(); vm.fileNow()
+        assertTrue(db.taskDao().exportAll().single().noteId != null)
+    }
+    @Test fun p4_oneNoteFromAProjectStaysInIt() = runBlocking {
+        val vm = viewModel(); vm.readAgainstNow("atlas"); vm.setText(pile); vm.keepAsOneNote()
+        assertEquals("atlas", (vm.state.value.pieces.single() as Change.CreateNote).projectId)
+    }
+    @Test fun p5_aMeetingTaskCountsInItsProject() = runBlocking {
+        val n = NoteRepository(app, db) { now }.createNote(RecordingType.GENERAL, "Call", "atlas", useTemplate = false)
+        viewModel().let { it.setText(pile); it.splitNow(); it.fileNow() }
+        val t = db.taskDao().exportAll().single()
+        db.taskDao().upsert(t.copy(id = "m", title = "From the meeting", listId = null, noteId = n.id))
+        val zuri = WorkStatsRepository(db).projectStats("atlas")!!.openTasks
+        val old = db.workDao().observeTasksIn("atlas").first().size
+        println("PROBE zuri=$zuri oldScreen=$old real=2")
+        assertEquals("Zuri's count", 2, zuri)
+    }
+    @Test fun p6_twoNamesForOneDateAreCompared() = runBlocking {
+        val repo = ProjectPictureRepository(db); val nr = NoteRepository(app, db) { now }
+        for ((label, v) in listOf("Launch date" to "14 October", "Release date" to "21 October")) {
+            val n = nr.createNote(RecordingType.GENERAL, label, "atlas", useTemplate = false)
+            db.noteDao().upsert(db.noteDao().getById(n.id)!!.copy(plainText = "The $label is $v. We will tell the whole team about it on Monday morning at the office, and write to Acme."))
+            repo.refresh("atlas", CountingModel("""{"facts":[{"label":"$label","value":"$v","quote":"$label is $v"}]}"""))
+        }
+        val f = repo.state("atlas")!!.picture.facts
+        println("PROBE facts=${f.map { it.current.value }} disagree=${repo.state("atlas")!!.picture.disagreements}")
+        assertEquals(1, f.size)
+    }
+}
