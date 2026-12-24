@@ -121,6 +121,7 @@ class StudyKitStore(private val directory: File) {
                     })
                 }
             })
+            kit.coveredUntilMs?.let { put("coveredUntilMs", it) }
             put("rightWhys", JSONObject().apply {
                 kit.rightWhys.forEach { (id, why) -> put(id, why) }
             })
@@ -177,7 +178,8 @@ class StudyKitStore(private val directory: File) {
                 },
                 style = StudyContentJson.decodeStyle(json),
                 modelId = json.getString("modelId"),
-                createdAt = json.getLong("createdAt")
+                createdAt = json.getLong("createdAt"),
+                coveredUntilMs = if (json.has("coveredUntilMs")) json.getLong("coveredUntilMs") else null
             )
         }
 

@@ -88,6 +88,10 @@ data class LearningHomeActions(
     val onPractise: (style: PracticeStyle, courseId: String?) -> Unit = { _, _ -> },
     /** "Choose notes": the notes that look like lectures, to turn into lessons. */
     val onChooseNotes: () -> Unit = {},
+    /** "Explain it aloud" for one idea of a lecture. */
+    val onExplainAloud: (sessionId: String, conceptId: String) -> Unit = { _, _ -> },
+    /** The app's search. */
+    val onSearch: () -> Unit = {},
     /** Opens Plans from an allowance panel (the trigger says why). The default does nothing. */
     val onOpenPlans: (com.craftflowtechnologies.meetingmind.core.billing.PaywallTrigger) -> Unit = {}
 )

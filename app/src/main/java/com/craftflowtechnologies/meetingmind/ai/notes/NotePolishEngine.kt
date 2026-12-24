@@ -28,7 +28,8 @@ import java.util.Locale
  */
 class NotePolishEngine(
     private val languageModel: LanguageModel,
-    private val contextTokens: Int = DEFAULT_CONTEXT_TOKENS
+    private val contextTokens: Int = DEFAULT_CONTEXT_TOKENS,
+    private val maxOutputTokens: Int = MAX_OUTPUT_TOKENS
 ) {
     suspend fun polish(
         noteId: String,
@@ -41,7 +42,7 @@ class NotePolishEngine(
     ): AiResult<List<NoteBlock>> {
         if (segments.isEmpty()) return AiResult.Failed("There is no transcript to polish.")
         val prompt = buildPrompt(recordingType, segments, summary, userNotes, marks)
-        val raw = when (val res = languageModel.generate(prompt, maxOutputTokens = MAX_OUTPUT_TOKENS)) {
+        val raw = when (val res = languageModel.generate(prompt, maxOutputTokens = maxOutputTokens)) {
             is AiResult.Success -> res.value
             else -> return AiResult.Failed("Note polish could not run.")
         }
@@ -184,7 +185,7 @@ class NotePolishEngine(
 
     /** Line number (from 1) → segment, for the lines that fit in the model's context. */
     internal fun numberedTranscript(segments: List<TranscriptSegment>): Map<Int, TranscriptSegment> {
-        val budgetChars = ((contextTokens - MAX_OUTPUT_TOKENS - PROMPT_OVERHEAD_TOKENS).coerceAtLeast(800)) * CHARS_PER_TOKEN
+        val budgetChars = ((contextTokens - maxOutputTokens - PROMPT_OVERHEAD_TOKENS).coerceAtLeast(800)) * CHARS_PER_TOKEN
         val out = LinkedHashMap<Int, TranscriptSegment>()
         var used = 0
         val named = manySpeakers(segments)
@@ -213,7 +214,7 @@ class NotePolishEngine(
     companion object {
         const val KEY_POLISHED = "ai_polished_notes"
         private const val DEFAULT_CONTEXT_TOKENS = 8_192
-        private const val MAX_OUTPUT_TOKENS = 1_800
+        const val MAX_OUTPUT_TOKENS = 1_800
         private const val PROMPT_OVERHEAD_TOKENS = 700
         private const val CHARS_PER_TOKEN = 4
     }

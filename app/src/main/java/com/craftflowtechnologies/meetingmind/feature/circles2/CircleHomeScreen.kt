@@ -1,5 +1,13 @@
 package com.craftflowtechnologies.meetingmind.feature.circles2
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.ime
+import com.craftflowtechnologies.meetingmind.core.circles2.Circle
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material.icons.rounded.Public
+import com.craftflowtechnologies.meetingmind.feature.world.ui.CircleWorld
+import com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -580,27 +588,109 @@ fun CircleHomeContent(
     }
     // The Home scene folds as the page scrolls up and opens again at the top (reduced motion: the same, it follows the finger).
     val fold = rememberHeaderFold(HEADER_TALL - HEADER_FOLDED)
-    Box(Modifier.fillMaxSize().background(MM.colors.background)) {
-        // Edge to edge: the top and the sides clear the status bar and cutouts here; the bottom is cleared by the dock
-        // (or, while it steps aside for the keyboard, by the content itself), so nothing sits under 3-button navigation.
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-            val menu: @Composable (tint: Color) -> Unit = { tint ->
-                if (circle != null) {
-                    Box {
-                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Rounded.MoreHoriz, "More for this ${circle.groupWord.lowercase()}", tint = tint) }
-                        DropdownMenu(
-                            expanded = menuOpen, onDismissRequest = { menuOpen = false },
-                            containerColor = MM.colors.surfaceRaised, shape = MM.radius.card
-                        ) {
-                            CircleMenuItem(Icons.Rounded.NotificationsNone, "Notifications and daily rhythm") { menuOpen = false; onNotifications() }
-                            CircleMenuItem(Icons.Rounded.PhotoLibrary, "Photos and files") { menuOpen = false; onMedia() }
-                            if (circle.isWork) CircleMenuItem(Icons.Rounded.Gavel, "Decision ledger") { menuOpen = false; onDecisions() }
-                            CircleMenuItem(Icons.Rounded.Settings, "Settings") { menuOpen = false; onSettings() }
-                        }
+    // The circle as a playable world: the same pages, over the circle's island. "Classic view" is one tap away.
+    val worldPossible = worldAvailable() && circle != null && !state.gone
+    var classicView by rememberSaveable(circle?.id) { mutableStateOf(false) }
+    val world = worldPossible && !classicView
+    var pageOpen by rememberSaveable(circle?.id) { mutableStateOf(false) }
+    // Asked for from somewhere else while standing on the island: a message, a filter, a reply.
+    LaunchedEffect(targetChatMessageId, updatesFilter, chat.replyTo?.id) {
+        if (targetChatMessageId != null || updatesFilter != null || chat.replyTo != null) pageOpen = true
+    }
+    val menu: @Composable (tint: Color) -> Unit = { tint ->
+        if (circle != null) {
+            Box {
+                IconButton(onClick = { menuOpen = true }) { Icon(Icons.Rounded.MoreHoriz, "More for this ${circle.groupWord.lowercase()}", tint = tint) }
+                DropdownMenu(
+                    expanded = menuOpen, onDismissRequest = { menuOpen = false },
+                    containerColor = MM.colors.surfaceRaised, shape = MM.radius.card
+                ) {
+                    CircleMenuItem(Icons.Rounded.NotificationsNone, "Notifications and daily rhythm") { menuOpen = false; onNotifications() }
+                    CircleMenuItem(Icons.Rounded.PhotoLibrary, "Photos and files") { menuOpen = false; onMedia() }
+                    if (circle.isWork) CircleMenuItem(Icons.Rounded.Gavel, "Decision ledger") { menuOpen = false; onDecisions() }
+                    CircleMenuItem(Icons.Rounded.Settings, "Settings") { menuOpen = false; onSettings() }
+                    if (worldPossible) CircleMenuItem(Icons.Rounded.Public, if (classicView) "World view" else "Classic view") {
+                        menuOpen = false; classicView = !classicView
                     }
-                    com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
                 }
             }
+            com.craftflowtechnologies.meetingmind.core.navigation.AppMenuButton(focus = null)
+        }
+    }
+    // The page for the tab, with the dock: the same in the classic layout and over the island.
+    val dock: @Composable (Circle, (CircleTab) -> Unit) -> Unit = { circle, pick ->
+        // On the island with no page open nothing has been read yet, so both badges stay.
+        val reading = !world || pageOpen
+        CircleDock(
+            tab = tab,
+            isWork = circle.isWork,
+            chatUnread = if (reading && tab == CircleTab.Chat) 0 else chat.unread,
+            updatesUnread = if (reading && tab == CircleTab.Updates) 0 else state.unreadFeedCount,
+            onTab = pick,
+            onCompose = onCompose
+        )
+    }
+    val page: @Composable ColumnScope.(Circle, (CircleTab) -> Unit) -> Unit = { circle, pick ->
+        if (!notificationsEnabled && !notifyDismissed && state.me != null && !state.me.muted) {
+            Box(Modifier.padding(horizontal = MM.space.l, vertical = MM.space.xs)) {
+                StatusLine(
+                    StatusKind.Warning,
+                    "Notifications are off, so you may miss new posts here.",
+                    actionLabel = "Enable",
+                    onAction = {
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                            permLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            val intent = android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            runCatching { context.startActivity(intent) }
+                        }
+                        notifyDismissed = true
+                    }
+                )
+            }
+        }
+        // While the keyboard is up the dock steps aside, so the page itself clears the navigation bar and the keyboard.
+        val pageInsets = if (showDock) Modifier else Modifier.navigationBarsPadding().imePadding()
+        when (tab) {
+            CircleTab.Home -> androidx.compose.runtime.CompositionLocalProvider(LocalCircleId provides (circle?.id ?: ""), LocalCircleName provides (circle?.name ?: "")) {
+                CircleHomeTab(state, now, feed, homeNav, Modifier.weight(1f).nestedScroll(fold.connection).then(pageInsets))
+            }
+            CircleTab.Updates -> FeedTab(
+                state, now, feed, Modifier.weight(1f).then(pageInsets), savedDraft = savedDraft,
+                homeSections = false, filterRequest = updatesFilter, onFilterConsumed = onFilterConsumed
+            )
+            CircleTab.Chat -> androidx.compose.runtime.CompositionLocalProvider(LocalCircleName provides (circle?.name ?: "")) { ChatTab(
+                state = chat,
+                draft = draft,
+                now = now,
+                actions = chatActions,
+                modifier = Modifier.weight(1f).then(if (showDock) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier),
+                isFaith = circle?.let { !it.isWork && it.settings.space != "learning" } ?: true,
+                space = circle?.settings?.space ?: "faith",
+                scrollToMessageId = targetChatMessageId,
+                onScrollHandled = onScrollHandled
+            ) }
+            CircleTab.People -> MembersTab(state, members, Modifier.weight(1f).then(pageInsets))
+        }
+        if (showDock) dock(circle, pick)
+    }
+    Box(Modifier.fillMaxSize().background(MM.colors.background)) {
+        if (world && circle != null) {
+            CircleWorld(
+                state = state, chat = chat, tab = tab, onTab = onTab, now = now, feed = feed, chatActions = chatActions, members = members,
+                homeNav = homeNav, open = pageOpen, onOpen = { pageOpen = it },
+                // By its height, not just "visible": the page only needs the whole screen while a keyboard takes some of it.
+                keyboardUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0,
+                onBack = onBack, onSearch = onSearch, onInvite = if (canInvite) onInvite else null, menu = menu,
+                dock = { pick -> dock(circle, pick) },
+                page = { pick -> page(circle, pick) }
+            )
+        }
+        // Edge to edge: the top and the sides clear the status bar and cutouts here; the bottom is cleared by the dock
+        // (or, while it steps aside for the keyboard, by the content itself), so nothing sits under 3-button navigation.
+        else Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
             if (circle != null && !state.gone && tab == CircleTab.Home) {
                 // The circle's scene, edge to edge under the status bar, on Home only.
                 CircleCoverHeader(
@@ -645,59 +735,7 @@ fun CircleHomeContent(
                     if (state.failure != null) StatusLine(StatusKind.Warning, state.failure.message, actionLabel = "Back", onAction = onBack)
                     else StatusLine(StatusKind.Info, "Opening your circle...")
                 }
-                else -> {
-                    if (!notificationsEnabled && !notifyDismissed && state.me != null && !state.me.muted) {
-                        Box(Modifier.padding(horizontal = MM.space.l, vertical = MM.space.xs)) {
-                            StatusLine(
-                                StatusKind.Warning,
-                                "Notifications are off, so you may miss new posts here.",
-                                actionLabel = "Enable",
-                                onAction = {
-                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                                        permLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                                    } else {
-                                        val intent = android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
-                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        runCatching { context.startActivity(intent) }
-                                    }
-                                    notifyDismissed = true
-                                }
-                            )
-                        }
-                    }
-                    // While the keyboard is up the dock steps aside, so the page itself clears the navigation bar and the keyboard.
-                    val pageInsets = if (showDock) Modifier else Modifier.navigationBarsPadding().imePadding()
-                    when (tab) {
-                        CircleTab.Home -> androidx.compose.runtime.CompositionLocalProvider(LocalCircleId provides (circle?.id ?: ""), LocalCircleName provides (circle?.name ?: "")) {
-                            CircleHomeTab(state, now, feed, homeNav, Modifier.weight(1f).nestedScroll(fold.connection).then(pageInsets))
-                        }
-                        CircleTab.Updates -> FeedTab(
-                            state, now, feed, Modifier.weight(1f).then(pageInsets), savedDraft = savedDraft,
-                            homeSections = false, filterRequest = updatesFilter, onFilterConsumed = onFilterConsumed
-                        )
-                        CircleTab.Chat -> androidx.compose.runtime.CompositionLocalProvider(LocalCircleName provides (circle?.name ?: "")) { ChatTab(
-                            state = chat,
-                            draft = draft,
-                            now = now,
-                            actions = chatActions,
-                            modifier = Modifier.weight(1f).then(if (showDock) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier),
-                            isFaith = circle?.let { !it.isWork && it.settings.space != "learning" } ?: true,
-                            space = circle?.settings?.space ?: "faith",
-                            scrollToMessageId = targetChatMessageId,
-                            onScrollHandled = onScrollHandled
-                        ) }
-                        CircleTab.People -> MembersTab(state, members, Modifier.weight(1f).then(pageInsets))
-                    }
-                    if (showDock) CircleDock(
-                        tab = tab,
-                        isWork = circle.isWork,
-                        chatUnread = if (tab == CircleTab.Chat) 0 else chat.unread,
-                        updatesUnread = if (tab == CircleTab.Updates) 0 else state.unreadFeedCount,
-                        onTab = onTab,
-                        onCompose = onCompose
-                    )
-                }
+                else -> page(circle, onTab)
             }
         }
         // Above the 64 dp dock and the navigation bar, so a message never covers the dock or the composer.
@@ -921,10 +959,11 @@ private fun CircleCoverHeader(
 @Composable
 private fun CoverGlass(content: @Composable () -> Unit) {
     Box(
-        Modifier.size(44.dp).clip(CircleShape).background(com.craftflowtechnologies.meetingmind.ui.theme.CircleCoverColors.Glass)
+        // A pill, not a fixed circle: the menu slot holds two buttons, and stacked one hid the other.
+        Modifier.height(44.dp).widthIn(min = 44.dp).clip(CircleShape).background(com.craftflowtechnologies.meetingmind.ui.theme.CircleCoverColors.Glass)
             .border(1.dp, com.craftflowtechnologies.meetingmind.ui.theme.CircleCoverColors.GlassLine, CircleShape),
         contentAlignment = Alignment.Center
-    ) { content() }
+    ) { Row(verticalAlignment = Alignment.CenterVertically) { content() } }
 }
 
 private val HEADER_TALL = 236.dp

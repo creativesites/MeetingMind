@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Your work town, version 2</title>
+<meta name="claude:search" content="A playable 3D prototype of a work space as a small cosy town, built around long notes. Paste, speak or write long content such as AI chats, and each project gets a page assembled from it, with every part linked back to the words it came from. For developers, accountants and small business owners.">
+<meta name="claude:search" content="A playable 3D prototype of a work space as a small cosy town: today, projects, post room, promises, meetings, notes, people and week. Paste text to sort it into tasks, prepare for a meeting, review what was said, and see who owes what. Uses sample data.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=Fraunces:wght@500;600&family=Caveat:wght@500;700&display=swap">
+<link rel="stylesheet" href="screens.css">
+<link rel="stylesheet" href="town.css">
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<div id="stage">
+<canvas id="gl" aria-label="Your work town. Tap buildings, people and things. Drag to look around."></canvas>
+<canvas id="lines" aria-hidden="true"></canvas>
+<div id="wipe"></div>
+<div id="ui">
+  <div id="title"><span id="badge"></span><div><h1 id="head"></h1><small id="when"></small></div></div>
+  <button class="round" id="mapb" aria-label="Town map"></button>
+  <button class="round" id="timeb" aria-label="Change the time of day"></button>
+  <button class="round" id="sound" aria-label="Sound off"></button>
+  <div id="tags"></div><div id="bubble" aria-live="polite"></div>
+  <div id="sheet"><button id="ask"></button><div id="panel" class="off"></div><nav id="dock" aria-label="Places"></nav></div>
+</div>
+<div id="screens"></div>
+<div id="toast" aria-live="polite"></div>
+<div id="fail">This town needs WebGL, which is turned off in this browser.</div>
+</div>
+<script src="core.js"></script>
+<script src="kit.js"></script>
+<script src="scenery.js"></script>
+<script src="post.js"></script>
+<script src="samples.js"></script>
+<script src="data.js"></script>
+<script src="organise.js"></script>
+<script src="ui.js"></script>
+<script src="places.js"></script>
+<script src="screens.js"></script>
+<script src="project.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

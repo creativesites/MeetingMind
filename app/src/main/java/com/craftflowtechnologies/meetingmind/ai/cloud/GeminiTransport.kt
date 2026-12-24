@@ -88,6 +88,9 @@ data class GeminiRequest(
     val externalMediaUri: String? = null,
     /** MIME type for [externalMediaUri] when present. */
     val externalMediaMimeType: String = "video/mp4",
+    /** The part of [externalMediaUri] to read, in seconds. Null reads it all. */
+    val externalMediaStartSeconds: Long? = null,
+    val externalMediaEndSeconds: Long? = null,
     /** Native Gemini `tools` JSON array containing `functionDeclarations`. */
     val toolsJson: String? = null,
     /** Optional `functionCallingConfig.mode` (`AUTO`, `ANY`, `NONE`). */

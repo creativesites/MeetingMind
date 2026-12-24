@@ -558,7 +558,6 @@ fun HorizonHome(
                 // Notes from a YouTube video, as on every home (founder, 2026-12-03).
                 item(key = "youtube") {
                     androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = HorizonMargin).padding(top = 12.dp)) {
-                        com.craftflowtechnologies.meetingmind.feature.importing.YouTubeClipboardBanner(Modifier.padding(bottom = 10.dp))
                         com.craftflowtechnologies.meetingmind.feature.importing.YouTubeHomeCard()
                     }
                 }; index++

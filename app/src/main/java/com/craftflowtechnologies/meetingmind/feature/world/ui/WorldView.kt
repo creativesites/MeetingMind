@@ -42,6 +42,9 @@ import java.util.Calendar
 /** The app turns the world on (MainActivity). Off elsewhere, so tests and previews see the classic screens. */
 val LocalWorldEnabled = compositionLocalOf { false }
 
+/** True on a page opened from a circle's island, so its cards take the island's brighter dress. */
+val LocalIslandPage = compositionLocalOf { false }
+
 /** Set once if this phone can't draw the world; the app then stays on its classic screens. */
 object WorldSupport {
     var failed by mutableStateOf(false)

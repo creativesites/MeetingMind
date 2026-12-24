@@ -56,6 +56,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -733,6 +734,12 @@ internal fun RecordingBlock(
                             )
                         }
                     }
+                }
+            }
+            val study = com.craftflowtechnologies.meetingmind.feature.youtube.LocalStudyVideo.current
+            if (video != null && study != null && (card.status == "READY" || card.status == "COMPLETED")) {
+                TextButton(onClick = { study(card.meetingId) }, modifier = Modifier.padding(top = 6.dp).testTag("recording_study")) {
+                    Text("Study this video", fontSize = 13.sp, color = Accent, fontWeight = FontWeight.SemiBold)
                 }
             }
             if (video != null) {

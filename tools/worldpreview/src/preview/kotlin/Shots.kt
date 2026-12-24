@@ -4,6 +4,7 @@ import com.craftflowtechnologies.meetingmind.feature.world.kit.motifsIn
 import com.craftflowtechnologies.meetingmind.feature.world.scene.*
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.*
 import com.craftflowtechnologies.meetingmind.feature.world.scene.journal.*
+import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.*
 
 class Shot(
     val name: String,
@@ -47,7 +48,72 @@ private fun journal(view: JournalView) = JournalData(
     books = listOf(BookItem("2025", "2025", 120, 1), BookItem("2026", "2026", 58, 0), BookItem("garden", "Garden notes", 9, 2), BookItem("travel", "Travel", 14, 4))
 )
 
+private fun circle(kind: CircleKind, spot: CircleSpot) = CircleSceneData(
+    id = kind.name, name = "Sample", kind = kind, spot = spot,
+    faces = listOf("Grace", "David", "Ruth", "Musa", "Ada", "Tendai").mapIndexed { i, n -> FaceItem("u$i", n, intArrayOf(0x6a58a8, 0x2f8f6b, 0xe0655f, 0xc9922e, 0x4f6fc0, 0x7c3a55)[i], i < 2) },
+    hanging = listOf(HangItem("a", HangKind.PRAYER, lit = true), HangItem("b", HangKind.PRAISE, fresh = true), HangItem("c", HangKind.QUESTION), HangItem("d", HangKind.NOTE),
+        HangItem("e", HangKind.TASK, done = true), HangItem("f", HangKind.BLOCKER, fresh = true), HangItem("g", HangKind.DECISION)),
+    event = EventSign("e", "Cell group gathering", "In 4 days"), said = ChatSign("Ruth", "See you all at seven."), typing = true,
+    waiting = 1, chainHours = if (kind == CircleKind.FAITH) 9 else null, done = 2, total = 5, unread = 3, me = "u4",
+    lastSaid = Said("m1", "u2"), lastPost = Said("a", "u0")
+)
+
+private val message = ScreenCard("m1", "Chat", "Bring a chair if you can, we’re full tonight!", "Grace", 0x6a58a8, "5m", 3, 4)
+private val post = ScreenCard("a", "Prayer request", "Mum’s operation is on Friday. Please pray for steady hands and a calm night before.", "Ruth", 0xe0655f, "2h", 0, 7)
+private val slide = ScreenCard("p", "Pinned", "Psalm 27 this week. Read it slowly before Tuesday.", "Grace", 0x6a58a8, "1d", 0, 4)
+
+private fun look(spot: CircleSpot) = CircleLook(
+    screen = if (spot == CircleSpot.CHAT) message else slide, board = post, speaker = "u0", person = "u1", post = "a"
+)
+
+private fun isles(n: Int) = SeaData(
+    listOf("Tuesday cell group" to CircleKind.FAITH, "Atlas launch team" to CircleKind.WORK, "BIO 201 night owls" to CircleKind.LEARNING, "The Banda family" to CircleKind.GENERAL,
+        "Sunday choir" to CircleKind.FAITH, "Organic Chem 201" to CircleKind.LEARNING, "Board" to CircleKind.WORK)
+        .take(n).mapIndexed { i, (name, kind) -> IsleItem("$i", name, kind, unread = if (i % 3 == 0) 4 else 0) }
+)
+
+private fun circleShots(): List<Shot> = CircleKind.entries.flatMap { kind ->
+    CircleSpot.entries.map { spot -> Shot("circle-${kind.name.lowercase()}-${spot.name.lowercase()}", CircleScene(circle(kind, spot), look(spot)), cardShare = .36f, frames = 150) }
+} + listOf(
+    Shot("circle-faith-night", CircleScene(circle(CircleKind.FAITH, CircleSpot.HOME)), minute = 22 * 60, cardShare = .52f, frames = 150),
+    Shot("circle-screen", CircleScene(circle(CircleKind.FAITH, CircleSpot.HOME), look(CircleSpot.HOME).copy(atScreen = true)), cardShare = .36f, frames = 150),
+    Shot("circle-window-chat", CircleScene(circle(CircleKind.GENERAL, CircleSpot.CHAT), look(CircleSpot.CHAT).copy(window = true)), cardShare = 0f, frames = 150),
+    Shot("circle-letter", CircleScene(circle(CircleKind.GENERAL, CircleSpot.CHAT), look(CircleSpot.CHAT)), cardShare = .36f, frames = 150, then = { w ->
+        w.show(CircleScene(circle(CircleKind.GENERAL, CircleSpot.CHAT).copy(lastSaid = Said("m2", "u0")), look(CircleSpot.CHAT)))
+        repeat(30) { w.advance(1f / 30); w.frame() }
+    }),
+    Shot("circle-walk-in", CircleScene(circle(CircleKind.FAITH, CircleSpot.PEOPLE), look(CircleSpot.PEOPLE)), cardShare = .36f, frames = 150, then = { w ->
+        val d = circle(CircleKind.FAITH, CircleSpot.PEOPLE)
+        w.show(CircleScene(d.copy(faces = d.faces + FaceItem("new", "Kay", 0x3f8fa8)), look(CircleSpot.PEOPLE)))
+        repeat(40) { w.advance(1f / 30); w.frame() }
+    }),
+    Shot("circles-sea-chosen", SeaScene(isles(4).copy(selected = 1)), cardShare = .3f),
+    Shot("circles-sea", SeaScene(isles(4)), cardShare = .3f), Shot("circles-sea-full", SeaScene(isles(7)), cardShare = .52f)
+)
+
 /** Made-up data, only for looking at the scenes. */
+private val faith = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithWorldData(
+    verse = "Philippians 4:6-7", reading = "John 3:16", devotional = "Rest in the middle of the work",
+    week = listOf(true, false, true, true, false, true, false),
+    requests = listOf("Wisdom about the new job", "Mum’s surgery on Friday", "Rest and sleep", "My brother’s interview"),
+    answered = 3, plan = "Gospel of John", planPercent = 40
+)
+
+private fun faithShots(): List<Shot> = run {
+    val lanterns = faith.requests.mapIndexed { i, t -> com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayLantern("$i", t, i < 2) }
+    val f = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayData(lanterns = lanterns, devotional = true)
+    val places = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithPlace.entries.map {
+        Shot("faith_${it.name.lowercase()}", com.craftflowtechnologies.meetingmind.feature.world.scene.faith.faithScene(it, faith))
+    }
+    val pray = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayPlace.entries.map {
+        Shot("faith_pray_${it.name.lowercase()}", com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayScene(f.copy(place = it)), cardShare = .42f)
+    }
+    val levels = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayLevels().apply { companion = .8f }
+    places + pray + Shot("faith_map", com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithMapScene(com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithPlace.PRAYER), cardShare = .2f) +
+        Shot("faith_pray_speaking", com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayScene(f.copy(light = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayLight.SPEAKING), levels), cardShare = .45f) +
+        Shot("faith_pray_ended", com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayScene(f.copy(light = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayLight.ENDED)), cardShare = .4f, frames = 200)
+}
+
 fun shots(): List<Shot> = listOf(
     Shot("garden", GardenScene(GardenData(plants, lights = 3, ideas = 2))),
     Shot("garden-empty-night", GardenScene(GardenData()), minute = 22 * 60),
@@ -80,4 +146,4 @@ fun shots(): List<Shot> = listOf(
     Shot("days", DaysScene(journal(JournalView.DAYS)), frames = 120),
     Shot("photos", PhotosScene(journal(JournalView.PHOTOS)), frames = 120),
     Shot("shelf", ShelfScene(journal(JournalView.SHELF)), frames = 120)
-)
+) + faithShots() + circleShots()

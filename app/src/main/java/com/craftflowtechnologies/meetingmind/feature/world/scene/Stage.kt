@@ -14,6 +14,9 @@ class Particle(var p: V3, var velocity: V3, val gravity: Float, val life: Float,
     var age = 0f
 }
 
+/** Something on its way across the island: a letter, a lantern, a flame, or a person walking over. */
+class Flight(val kind: String, val from: V3, val to: V3, val since: Float, val time: Float, val lift: Float = 1.6f, val colour: Int = 0xffffff, val then: String = "")
+
 class Bubble(val text: String, val at: V3, val until: Float, val since: Float)
 
 /** Everything a scene can use while it draws and reacts: shapes, the companion, springs, sparks and words. */
@@ -22,6 +25,7 @@ class Stage : Draw() {
     val camera = Camera()
     val particles = ArrayList<Particle>()
     var bubble: Bubble? = null
+    val flights = ArrayList<Flight>()
     private var rippleIndex = 0
     val ripples = FloatArray(16) { -99f }
 
@@ -85,7 +89,7 @@ class Stage : Draw() {
 
     /** Forgets the last place. */
     fun leave() {
-        springs.clear(); struck.clear(); particles.clear(); bubble = null
+        springs.clear(); struck.clear(); particles.clear(); flights.clear(); bubble = null
         ripples.fill(-99f)
     }
 }

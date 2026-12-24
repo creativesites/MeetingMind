@@ -15,6 +15,9 @@ object Routes {
     const val DATA_BACKUP = "data_backup"
     const val NOTE = "note/{noteId}?media={media}&view={view}"
     const val IMPORT = "import"
+    /** A video's note, read in different ways and asked about. */
+    const val VIDEO_NOTE = "video_note/{noteId}"
+    fun videoNoteRoute(noteId: String) = "video_note/$noteId"
     const val PROCESSING = "processing/{meetingId}/{audioPath}/{durationMs}"
     const val MEETING_DETAIL = "meeting_detail/{meetingId}?startAtMs={startAtMs}"
     const val SEARCH = "search"
@@ -99,6 +102,8 @@ object Routes {
         "learn_exam" + listOfNotNull(goalId?.let { "goalId=$it" }, courseId?.let { "courseId=$it" }).joinToString("&", prefix = "?").takeIf { goalId != null || courseId != null }.orEmpty()
     const val FAITH = "faith"
     const val TESTIMONIES = "faith_testimonies"
+    /** Faith as a little valley (feature/world). */
+    const val FAITH_WORLD = "faith/world"
     const val FELLOWSHIP = "fellowship"
     const val CIRCLE_DETAIL = "fellowship_circle/{circleId}"
     const val CIRCLE_CREATE = "circle_create?space={space}"
@@ -136,6 +141,11 @@ object Routes {
     const val SETUP = "setup"
     // Work (docs/PLAN_PROFESSIONAL.md §6–7).
     const val WORK = "work"
+    /** Work as a list: the page the town's "List view" opens. */
+    const val WORK_LIST = "work_list"
+    /** A project's page in the town, built from its notes. */
+    const val PROJECT_PICTURE = "town/project/{projectId}"
+    fun projectPictureRoute(projectId: String) = "town/project/${android.net.Uri.encode(projectId)}"
     /** One Personal page per capability (feature/personal/garden/GardenPlace.kt), opened from the garden and the menu. */
     const val GARDEN_PLACE = "garden/{place}"
     fun gardenPlaceRoute(place: String) = "garden/$place"

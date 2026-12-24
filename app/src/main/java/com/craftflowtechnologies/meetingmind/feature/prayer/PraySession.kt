@@ -97,6 +97,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.craftflowtechnologies.meetingmind.ai.live.LiveVoiceState
 import com.craftflowtechnologies.meetingmind.core.prayer.PrayMode
+import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldTap
+import com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayData
+import com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayLantern
+import com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayLight
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -166,8 +170,9 @@ internal fun PraySessionContent(viewModel: PrayWithMeViewModel, ui: PrayUi, onCl
     }
     val elapsed = if (ui.startedAt > 0) ((now - ui.startedAt) / 1000).coerceAtLeast(0) else 0
 
+    val world = com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable() && ui.mode != PrayMode.TALK_IT_THROUGH
     Box(Modifier.fillMaxSize().background(Ink).testTag("pray_session")) {
-        Aurora(mood, ai, you)
+        if (world) SessionClearing(viewModel, ui, mood) else Aurora(mood, ai, you)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             // Top: close, what we're doing and for how long, captions.
             Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -197,7 +202,8 @@ internal fun PraySessionContent(viewModel: PrayWithMeViewModel, ui: PrayUi, onCl
             // The orb, smaller once there's conversation to read.
             val compact = captions && ui.lines.size > 1
             val orbSize by animateFloatAsState(if (compact) 150f else 230f, spring(dampingRatio = 0.8f, stiffness = 120f), label = "orb")
-            Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+            // In the clearing the light itself is the companion; this leaves it room.
+            if (world) Spacer(Modifier.weight(1f)) else Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
                 LivingOrb(mood, ai, you, Modifier.size(orbSize.dp).then(
                     if (mood == Mood.SPEAKING || mood == Mood.SINGING) Modifier.clip(CircleShape).clickable(onClickLabel = "Interrupt", onClick = viewModel::interrupt) else Modifier))
                 if (mood == Mood.SINGING) Notes(Modifier.size((orbSize + 60).dp))
@@ -207,7 +213,7 @@ internal fun PraySessionContent(viewModel: PrayWithMeViewModel, ui: PrayUi, onCl
                 Text(line, color = FixedWhite, fontSize = 21.sp, fontFamily = FontFamily.Serif, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("pray_status"))
             }
             if (!ended && ui.state != LiveVoiceState.CONNECTING) {
-                val hint = if ((mood == Mood.SPEAKING || mood == Mood.SINGING) && !ui.voiceInterrupt) "Tap the circle to interrupt" else null
+                val hint = if ((mood == Mood.SPEAKING || mood == Mood.SINGING) && !ui.voiceInterrupt) (if (world) "Tap the light to interrupt" else "Tap the circle to interrupt") else null
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Interrupt by voice · ${if (ui.voiceInterrupt) "On" else "Off"}", color = FixedWhite.copy(alpha = 0.75f), fontSize = 12.sp, fontWeight = FontWeight.Medium,
@@ -215,7 +221,8 @@ internal fun PraySessionContent(viewModel: PrayWithMeViewModel, ui: PrayUi, onCl
                             .clickable(onClickLabel = "Change whether your voice interrupts", onClick = viewModel::toggleVoiceInterrupt).padding(horizontal = 12.dp, vertical = 6.dp).testTag("pray_interrupt_toggle")
                     )
                 }
-                if (hint != null) Text(hint, color = FixedWhite.copy(alpha = 0.5f), fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                if (hint != null) Text(hint, color = FixedWhite.copy(alpha = if (world) 0.8f else 0.5f), fontSize = 12.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Interrupt", onClick = viewModel::interrupt).padding(top = 4.dp))
             }
             if (ui.state == LiveVoiceState.CONNECTING && ui.stage.isNotBlank()) Text(ui.stage, fontSize = 13.sp, color = FixedWhite.copy(alpha = 0.55f), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("pray_stage"))
             ui.error?.let { Text(it, fontSize = 13.sp, lineHeight = 18.sp, color = PrayRoomColors.Blush, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 6.dp)) }
@@ -245,6 +252,51 @@ private fun statusLine(m: Mood, ui: PrayUi): String = when (m) {
     Mood.THINKING -> "Thinking…"
     Mood.RECONNECTING -> "Reconnecting…"
     Mood.ENDED -> if (ui.state == LiveVoiceState.FAILED) "The connection stopped" else "Amen"
+}
+
+/** The clearing behind the conversation. Its lanterns, stones and book ask the companion, like the chips do. */
+@Composable
+private fun SessionClearing(viewModel: PrayWithMeViewModel, ui: PrayUi, mood: Mood) {
+    val levels = remember { com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayLevels() }
+    LaunchedEffect(viewModel) { viewModel.level.collect { levels.companion = it } }
+    LaunchedEffect(viewModel) { viewModel.userLevel.collect { levels.you = it } }
+    val data = sessionPrayData(ui)
+    PrayClearing(data, levels, 0.42f, Modifier.fillMaxSize()) { tap ->
+        if (mood == Mood.CONNECTING || mood == Mood.ENDED) return@PrayClearing
+        val ask = prayTapAsk(tap, data)
+        if (tap.kind == com.craftflowtechnologies.meetingmind.feature.world.scene.WorldTap.Kind.ORB && mood == Mood.SPEAKING) viewModel.interrupt()
+        else if (ask != null) viewModel.ask(ask)
+    }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Ink.copy(alpha = 0.45f), 0.2f to Color.Transparent, 0.5f to Color.Transparent, 0.72f to Ink.copy(alpha = 0.82f), 1f to Ink.copy(alpha = 0.95f))))
+}
+
+private fun lightOf(m: Mood) = when (m) {
+    Mood.CONNECTING -> PrayLight.CONNECTING
+    Mood.LISTENING -> PrayLight.LISTENING
+    Mood.THINKING -> PrayLight.THINKING
+    Mood.SPEAKING, Mood.SINGING -> PrayLight.SPEAKING
+    Mood.PAUSED, Mood.RECONNECTING -> PrayLight.PAUSED
+    Mood.ENDED -> PrayLight.ENDED
+}
+
+internal fun sessionPrayData(ui: PrayUi): PrayData {
+    val setup = ui.setup
+    return PrayData(
+        place = prayPlace(setup?.style ?: com.craftflowtechnologies.meetingmind.core.prayer.PrayerStyle.CONVERSATIONAL),
+        turns = prayTurns(ui.mode),
+        light = lightOf(moodOf(ui)),
+        lanterns = setup?.requests.orEmpty().take(4).mapIndexed { i, t -> PrayLantern(i.toString(), t, true) },
+        devotional = if (setup?.devotional != null) true else null,
+        heart = setup?.about.orEmpty()
+    )
+}
+
+/** What touching something in the clearing asks the companion for; null when it asks nothing. */
+internal fun prayTapAsk(tap: WorldTap, data: PrayData): String? = when (tap.kind) {
+    WorldTap.Kind.LANTERN -> data.lanterns.firstOrNull { it.id == tap.id }?.let { "Please pray with me now about this: ${it.title}" }
+    WorldTap.Kind.STONE -> listOf("adoration", "confession", "thanksgiving", "asking").getOrNull(tap.id.toIntOrNull() ?: -1)?.let { "Please lead us in the $it part of our prayer now." }
+    WorldTap.Kind.BOOK -> "Please pray from today's devotional now."
+    else -> null
 }
 
 /** Slow light moving behind everything, warmer when the companion speaks, cooler when it listens. */

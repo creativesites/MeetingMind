@@ -68,13 +68,28 @@ import java.util.Calendar
 @Composable
 fun WorkSettingsScreen(viewModel: WorkViewModel, onNavigateBack: () -> Unit) {
     val s by viewModel.settings.collectAsState()
-    WorkSettingsContent(s, onNavigateBack) { change -> viewModel.updateSettings(change) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var asTown by remember { mutableStateOf(!com.craftflowtechnologies.meetingmind.feature.work.town.TownPreference.asList(context)) }
+    WorkSettingsContent(
+        s, onNavigateBack,
+        asTown = asTown,
+        setAsTown = {
+            asTown = it
+            com.craftflowtechnologies.meetingmind.feature.work.town.TownPreference.setAsList(context, !it)
+        }
+    ) { change -> viewModel.updateSettings(change) }
 }
 
 /** The settings page without its data: [s] is what it shows, [set] changes it. Stateless, so it can be shot in tests. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun WorkSettingsContent(s: WorkSettings, onNavigateBack: () -> Unit, set: (change: (WorkSettings) -> WorkSettings) -> Unit) {
+internal fun WorkSettingsContent(
+    s: WorkSettings,
+    onNavigateBack: () -> Unit,
+    asTown: Boolean = true,
+    setAsTown: (Boolean) -> Unit = {},
+    set: (change: (WorkSettings) -> WorkSettings) -> Unit
+) {
     val days = listOf(2 to "Mon", 3 to "Tue", 4 to "Wed", 5 to "Thu", 6 to "Fri", 7 to "Sat", 1 to "Sun")
     Scaffold(containerColor = MM.colors.background) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = MM.space.xxl)) {
@@ -107,6 +122,18 @@ internal fun WorkSettingsContent(s: WorkSettings, onNavigateBack: () -> Unit, se
                                 Text(label, color = WorkAliveColors.OnScene, style = MM.type.caption.copy(fontWeight = FontWeight.SemiBold))
                             }
                         }
+                    }
+                }
+            }
+
+            item {
+                AliveCard(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), contentPadding = PaddingValues(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Open Work as your town", style = MM.type.body, color = MM.colors.ink)
+                            Text("Off opens the list instead.", style = MM.type.caption, color = MM.colors.inkMuted)
+                        }
+                        Switch(checked = asTown, onCheckedChange = setAsTown)
                     }
                 }
             }

@@ -66,8 +66,10 @@ sealed interface StudyKitResult {
  * - near-identical questions are dropped, and the lecture is capped at [MAX_CONCEPTS] concepts and
  *   [MAX_ACTIVITIES] activities.
  *
- * Long lectures are cut into chunks that fit [contextLengthTokens]. The summary is written last,
- * from the merged sections.
+ * Lectures are cut into chunks that fit [contextLengthTokens]. A model with a large context (the cloud)
+ * reads a long lecture in parts of about twenty minutes, all of them, so a two hour lecture makes a two hour
+ * lesson. The summary is written last, from the merged sections. When the calls stop part way (the allowance
+ * ran out), [StudyKit.coveredUntilMs] says how far the lesson got.
  *
  * The subject ([domain], through its [SubjectStyle]) shapes what is asked for: a quantitative lecture gets
  * worked problems and charts, a humanities lecture gets timelines, cards and arguments. Every block and
@@ -141,19 +143,30 @@ class StudyKitGenerator(
         val lecture = Lecture(lines, lectureEnd, hardToHearRanges(input.segments))
         val chunks = chunk(lines, budgetChars())
 
-        // Call budget per lecture: at most MAX_READING_CALLS reading calls, MAX_ACTIVITY_CALLS quick-check calls,
-        // MAX_STUDIO_CALLS study-content calls and one summary call, so at most 6 model calls however long the lecture. A longer lecture is read from evenly
-        // spaced chunks, not every chunk. Once a call says the allowance is used up or AI is missing, no further
-        // calls are made, and what was made before that point is kept.
+        // Call budget per lecture. A large context reads the whole lecture in at most MAX_LONG_READING_CALLS parts,
+        // plus at most 2 quick-check calls, 2 study-content calls and 1 summary: 11 however long the lecture.
+        // A small (on-phone) context samples evenly spaced chunks, at most 6 calls. Once a call says the allowance
+        // is used up or AI is missing, no further calls are made, and what was made before that point is kept.
         var stop: LearningAiStatus? = null
+        val large = contextLengthTokens >= LARGE_CONTEXT_TOKENS
+        val parts = if (large) longParts(lines) else sampleChunks(chunks, MAX_READING_CALLS)
+        val long = large && parts.size > 1
+        val readingTokens = if (large) maxOf(maxOutputTokens, LONG_OUTPUT_TOKENS) else maxOutputTokens
+        var coveredUntilMs: Long? = null
 
         // 1. Reading: concepts and sections, from the sampled chunks.
         onProgress(CAPTION_READING)
         val readings = mutableListOf<JSONObject>()
         var malformed = 0
-        for (chunkLines in sampleChunks(chunks, MAX_READING_CALLS)) {
-            when (val ask = askJson(readingPrompt(chunkLines))) {
-                is Ask.Stop -> { stop = ask.status; break }
+        for ((index, chunkLines) in parts.withIndex()) {
+            if (long) onProgress("$CAPTION_READING, part ${index + 1} of ${parts.size}")
+            when (val ask = askJson(readingPrompt(chunkLines, large), readingTokens)) {
+                is Ask.Stop -> {
+                    stop = ask.status
+                    // Say how far the lesson got: everything before the part that could not be read.
+                    if (long && readings.isNotEmpty()) coveredUntilMs = chunkLines.first().startMs
+                    break
+                }
                 is Ask.Malformed -> malformed++
                 is Ask.Json -> readings += ask.obj
             }
@@ -163,7 +176,10 @@ class StudyKitGenerator(
 
         // 2. Stressed moments and concept validation.
         onProgress(CAPTION_STRESSED)
-        val concepts = mergeConcepts(readings.flatMap { parseConcepts(it, lecture) })
+        val concepts = mergeConcepts(
+            interleave(readings.map { parseConcepts(it, lecture) }),
+            if (long) MAX_CONCEPTS_LONG else MAX_CONCEPTS
+        )
         val conceptIds = concepts.associate { it.name.lowercase() to it.id }
         val sections = mergeSections(readings.flatMap { parseSections(it, lecture) }, conceptIds)
         val stressed = readings.flatMap { parseStressed(it, lecture) }
@@ -183,8 +199,11 @@ class StudyKitGenerator(
         val conceptNames = concepts.map { it.name }
         val activityDrafts = mutableListOf<ActivityDraft>()
         if (stop == null) {
-            val activityChunks = sampleChunks(chunks, MAX_ACTIVITY_CALLS)
-            val perChunkCap = (MAX_ACTIVITIES / activityChunks.size.coerceAtLeast(1)).coerceAtLeast(2)
+            // A long lecture is asked about its two halves, so the questions come from all of it.
+            val activityChunks =
+                if (long) lines.chunked((lines.size + 1) / 2) else sampleChunks(chunks, MAX_ACTIVITY_CALLS)
+            val activityCap = if (long) MAX_ACTIVITIES_LONG else MAX_ACTIVITIES
+            val perChunkCap = (activityCap / activityChunks.size.coerceAtLeast(1)).coerceAtLeast(2)
             for (chunkLines in activityChunks) {
                 when (val ask = askJson(activityPrompt(chunkLines, conceptNames))) {
                     is Ask.Stop -> { stop = ask.status; break }
@@ -193,7 +212,7 @@ class StudyKitGenerator(
                 }
             }
         }
-        val activities = acceptActivities(activityDrafts, concepts, lecture)
+        val activities = acceptActivities(activityDrafts, concepts, lecture, if (long) MAX_ACTIVITIES_LONG else MAX_ACTIVITIES)
 
         // 3b. Study content: blocks (charts, formulas, timelines...) and exam-style checks for each section, shaped by
         // the subject's style. The model's sections are matched to the reading's sections by title; anything that
@@ -292,7 +311,8 @@ class StudyKitGenerator(
             },
             rightWhys = activities.filter { it.rightWhy.isNotBlank() }.associate { it.id to it.rightWhy },
             modelId = modelId,
-            createdAt = createdAt
+            createdAt = createdAt,
+            coveredUntilMs = coveredUntilMs
         )
         return StudyKitResult.Ready(GeneratedStudyContent(kit, conceptEntities, activityEntities))
     }
@@ -339,13 +359,17 @@ class StudyKitGenerator(
         }
     }
 
-    private fun mergeConcepts(drafts: List<ConceptDraft>): List<MergedConcept> {
+    /** One from each part in turn, so a cap on concepts never keeps only the opening of a long lecture. */
+    private fun <T> interleave(lists: List<List<T>>): List<T> =
+        (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
+
+    private fun mergeConcepts(drafts: List<ConceptDraft>, cap: Int): List<MergedConcept> {
         val seen = mutableSetOf<String>()
         val out = mutableListOf<MergedConcept>()
         for (d in drafts) {
             if (!seen.add(d.name.lowercase())) continue
             out += MergedConcept(newId(), d.name, d.definition, d.emphasis, d.relationships, d.evidence)
-            if (out.size == MAX_CONCEPTS) break
+            if (out.size == cap) break
         }
         return out
     }
@@ -477,10 +501,10 @@ class StudyKitGenerator(
     }
 
     /** Applies the activity rules that need the whole lecture: answer leakage, hard-to-hear, duplicates, caps. */
-    private fun acceptActivities(drafts: List<ActivityDraft>, concepts: List<MergedConcept>, lecture: Lecture): List<AcceptedActivity> {
+    private fun acceptActivities(drafts: List<ActivityDraft>, concepts: List<MergedConcept>, lecture: Lecture, cap: Int): List<AcceptedActivity> {
         val accepted = mutableListOf<AcceptedActivity>()
         for (d in drafts) {
-            if (accepted.size >= MAX_ACTIVITIES) break
+            if (accepted.size >= cap) break
             if (answerLeaks(d.prompt, d.expectedAnswer)) continue
             if (overlapsHardToHear(d.evidence, lecture.hardToHear)) continue
             val concept = concepts.firstOrNull { it.name.equals(d.conceptName, ignoreCase = true) } ?: continue
@@ -539,8 +563,12 @@ class StudyKitGenerator(
 
     // ---------------------------------------------------------------- prompts
 
-    private fun readingPrompt(chunk: List<Line>): String = buildString {
+    private fun readingPrompt(chunk: List<Line>, fullNotes: Boolean): String = buildString {
         appendLine("You are reading part of a lecture transcript to help a student study.")
+        if (fullNotes) {
+            appendLine("Write full study notes, not a summary. Make one section for each topic, in the order taught, and")
+            appendLine("in each body explain everything that was taught about it, in several paragraphs if it needs them.")
+        }
         appendLine("The lecture is ${domain.displayName}.")
         appendLine("Use only what the transcript says. Do not add facts it does not contain.")
         appendLine("Each line starts with its time in milliseconds. Copy those times exactly into startMs and endMs.")
@@ -639,6 +667,24 @@ class StudyKitGenerator(
         return chunks
     }
 
+    /**
+     * The whole lecture in order, in parts of about [PART_CHARS] each (about twenty minutes of speech), never more
+     * than [MAX_LONG_READING_CALLS] parts. Each part must still fit the context.
+     */
+    private fun longParts(lines: List<Line>): List<List<Line>> {
+        val total = lines.sumOf { it.text.length + LINE_OVERHEAD }
+        val wanted = ((total + PART_CHARS - 1) / PART_CHARS).coerceIn(1, MAX_LONG_READING_CALLS)
+        val fits = budgetChars(LONG_OUTPUT_TOKENS)
+        // A lecture too big even for that many full contexts is rare; it is sampled rather than refused.
+        val target = minOf((total + wanted - 1) / wanted + LINE_OVERHEAD * 4, fits)
+        val parts = chunk(lines, target)
+        if (parts.size <= MAX_LONG_READING_CALLS) return parts
+        // Line boundaries can leave a short tail: join it to the part before it when that still fits.
+        val tail = parts.drop(MAX_LONG_READING_CALLS - 1).flatten()
+        return if (tail.sumOf { it.text.length + LINE_OVERHEAD } <= fits) parts.take(MAX_LONG_READING_CALLS - 1) + listOf(tail)
+        else sampleChunks(parts, MAX_LONG_READING_CALLS)
+    }
+
     private fun sampleChunks(chunks: List<List<Line>>, max: Int): List<List<Line>> {
         if (chunks.size <= max) return chunks
         return List(max) { i -> chunks[i * chunks.size / max] }
@@ -649,6 +695,13 @@ class StudyKitGenerator(
         const val MAX_CONCEPTS = 12
         const val MAX_ACTIVITIES = 16
         private const val MAX_STUDIO_CALLS = 2
+        /** At or above this the model reads the whole of a long lecture (the cloud); below it, it samples. */
+        private const val LARGE_CONTEXT_TOKENS = 16_000
+        private const val MAX_LONG_READING_CALLS = 6
+        private const val PART_CHARS = 18_000
+        private const val LONG_OUTPUT_TOKENS = 4_096
+        const val MAX_CONCEPTS_LONG = 24
+        const val MAX_ACTIVITIES_LONG = 24
         /** Output room for the study-content call: blocks and checks are longer than quick checks. */
         private const val STUDIO_OUTPUT_TOKENS = 2560
         private const val MAX_BLOCKS_PER_SECTION = StudyStudioRules.MAX_BLOCKS_PER_SECTION

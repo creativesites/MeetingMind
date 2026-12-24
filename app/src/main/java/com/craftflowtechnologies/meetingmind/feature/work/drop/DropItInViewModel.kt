@@ -154,6 +154,8 @@ class DropItInDeps(
     val whyNoCloud: suspend () -> String? = { null },
     /** Brings the pages of these projects up to date after a paste is filed, making a first one when it helps. Returns how many. */
     val pages: suspend (projectIds: Set<String>) -> Int = { 0 },
+    /** Remembers these projects before filing; the returned step records what the filing changed. */
+    val watch: suspend (projectIds: Set<String>) -> suspend () -> Unit = { {} },
     /** Whether the plan allows "Handle safe things". */
     val mayHandle: () -> Boolean = { false }
 ) {
@@ -182,6 +184,7 @@ class DropItInDeps(
                     }
                 },
                 pages = { ids -> com.craftflowtechnologies.meetingmind.feature.work.pages.PageServices.afterPaste(app, ids) },
+                watch = { ids -> com.craftflowtechnologies.meetingmind.feature.work.town.TownWatch.watch(db, workModels, ids) },
                 unlimited = {
                     DropAllowance.unlimited(
                         canDeepSynthesis = FeatureGate.can(Capability.DEEP_SYNTHESIS),
@@ -308,7 +311,9 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
         var pagesAtOnce = 0
         if (atOnce.isNotEmpty()) {
             val validated = deps.validator.validate(ChangeSet("drop_${UUID.randomUUID()}", "Dropped text", atOnce, deps.clock()))
+            val after = runCatching { deps.watch(setOf(inHand!!.id)) }.getOrNull()
             val done = applier.apply(validated.kept)
+            if (done.applied.isNotEmpty()) runCatching { after?.invoke() }
             if (done.applied.isNotEmpty()) {
                 appliedSets += done
                 com.craftflowtechnologies.meetingmind.core.agent.ZuriUndo.remember(done)
@@ -368,7 +373,10 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
         val chosen = s.pieces.filter { it.id in s.selected }
         if (chosen.isEmpty()) return 0
         val validated = deps.validator.validate(ChangeSet("drop_${UUID.randomUUID()}", "Dropped text", chosen, deps.clock()))
+        val watched = (chosen.mapNotNull { DropRows.projectOf(it) } + listOfNotNull(s.inHand?.id)).toSet()
+        val after = runCatching { deps.watch(watched) }.getOrNull()
         val result = applier.apply(validated.kept)
+        if (result.applied.isNotEmpty()) runCatching { after?.invoke() }
         appliedSets += result
         com.craftflowtechnologies.meetingmind.core.agent.ZuriUndo.remember(result)
         val skipped = validated.dropped.map { SkippedChange(it.change, it.reason) } + result.skipped

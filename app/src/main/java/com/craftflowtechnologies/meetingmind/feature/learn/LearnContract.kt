@@ -82,7 +82,9 @@ data class StudyKit(
     /** How this lecture's subject is examined; null for kits made before 2026-12. */
     val style: SubjectStyle? = null,
     val modelId: String,
-    val createdAt: Long
+    val createdAt: Long,
+    /** Set when the lesson stopped part way through a long lecture: how far into the recording it got. */
+    val coveredUntilMs: Long? = null
 )
 
 // ---------------------------------------------------------------------------------------------
@@ -209,8 +211,12 @@ data class LessonState(
     val playheadMs: Long = 0L,
     /** Activities ready to practise for this lesson. */
     val practiceCount: Int = 0,
-    val isPlaying: Boolean = false
+    val isPlaying: Boolean = false,
+    /** What was said, line by line, for the reader's Transcript. */
+    val transcript: List<TranscriptLine> = emptyList()
 )
+
+data class TranscriptLine(val startMs: Long, val text: String)
 
 /** "Explain it another way" modes on the concept sheet. */
 enum class ExplainMode(val label: String) {

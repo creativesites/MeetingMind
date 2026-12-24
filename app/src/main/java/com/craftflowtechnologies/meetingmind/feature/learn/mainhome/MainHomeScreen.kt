@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -172,6 +173,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.morning(
         }
     }
     item(key = "add") { AddToLearningRow(cb.onRecord, cb.onVideoLink, cb.onSlides, cb.onBoard) }
+    item(key = "youtube") { com.craftflowtechnologies.meetingmind.core.ui.YouTubeNotesCard(onClick = cb.onVideoLink, modifier = Modifier.testTag("learn_youtube"), title = "Lecture from a YouTube video", benefit = "Paste a link: study notes you can walk through") }
     // Personal, one card away (it hides itself when Personal is off).
     item(key = "personal") { com.craftflowtechnologies.meetingmind.feature.personal.PersonalHomeCard() }
     item(key = "week") { WeekDots(state.studiedDays, state.todayIndex) }
@@ -321,6 +323,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.evening(
         }
     }
     item(key = "add") { AddToLearningRow(cb.onRecord, cb.onVideoLink, cb.onSlides, cb.onBoard) }
+    item(key = "youtube") { com.craftflowtechnologies.meetingmind.core.ui.YouTubeNotesCard(onClick = cb.onVideoLink, modifier = Modifier.testTag("learn_youtube"), title = "Lecture from a YouTube video", benefit = "Paste a link: study notes you can walk through") }
     // Personal, one card away (it hides itself when Personal is off).
     item(key = "personal") { com.craftflowtechnologies.meetingmind.feature.personal.PersonalHomeCard() }
     item(key = "week") { WeekDots(state.studiedDays, state.todayIndex) }
