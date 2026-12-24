@@ -659,7 +659,10 @@ fun CircleHomeContent(
         val pageInsets = if (showDock) Modifier else Modifier.navigationBarsPadding().imePadding()
         when (tab) {
             CircleTab.Home -> androidx.compose.runtime.CompositionLocalProvider(LocalCircleId provides (circle?.id ?: ""), LocalCircleName provides (circle?.name ?: "")) {
-                CircleHomeTab(state, now, feed, homeNav, Modifier.weight(1f).nestedScroll(fold.connection).then(pageInsets))
+                CircleHomeTab(
+                    state, now, feed, homeNav, Modifier.weight(1f).nestedScroll(fold.connection).then(pageInsets),
+                    talk = HomeTalk(chat.messages, chat.myUid, chat.unread) { idea -> idea?.let(chatActions.onDraft); onTab(CircleTab.Chat) }
+                )
             }
             CircleTab.Updates -> FeedTab(
                 state, now, feed, Modifier.weight(1f).then(pageInsets), savedDraft = savedDraft,
