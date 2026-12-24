@@ -69,6 +69,7 @@ object AppMenuModel {
                 go("faith.plans", "Reading plans", MenuIcon.PLANS, Routes.PLANS),
                 go("faith.testimonies", "Testimonies", MenuIcon.TESTIMONIES, Routes.TESTIMONIES),
                 go("faith.journal", "Study journal", MenuIcon.JOURNAL, Routes.BIBLE_JOURNAL),
+                go("faith.sermons", "Sermons", MenuIcon.NOTES, Routes.SERMONS, "Every one you have kept, by church"),
                 go("faith.record", "Record a sermon", MenuIcon.RECORD, Routes.recordTypeRoute(RecordingType.SERMON)),
                 MenuEntry("faith.youtube", "Sermon from a YouTube video", MenuIcon.VIDEO, MenuTarget.YouTube(NotebookSpace.FAITH), "Paste a link, get sermon notes"),
                 go("faith.settings", "Faith settings", MenuIcon.SETTINGS, Routes.settingsGroupRoute("faith"), "Bible translation, devotional, prayer reminders")

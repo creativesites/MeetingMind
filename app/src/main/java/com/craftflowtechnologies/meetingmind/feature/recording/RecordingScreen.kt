@@ -140,6 +140,27 @@ class RecordingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private val database = com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase.getInstance(application)
+
+    /** Sermons already kept, newest first: what the setup offers to fill in. */
+    suspend fun pastSermons(): List<com.craftflowtechnologies.meetingmind.core.faith.SermonEntry> =
+        runCatching { com.craftflowtechnologies.meetingmind.core.faith.SermonRepository(database).all().map { it.entry } }.getOrDefault(emptyList())
+
+    /** Writes where the sermon was heard onto the recording's note, as soon as the note exists. */
+    private suspend fun keepSermonDetails(meetingId: String, details: SermonDetails) {
+        val notes = com.craftflowtechnologies.meetingmind.core.repository.NoteRepository(getApplication(), database)
+        repeat(50) {
+            val noteId = database.meetingDao().getMeetingById(meetingId)?.noteId
+            if (noteId != null) {
+                val keys = com.craftflowtechnologies.meetingmind.core.faith.SermonKeys
+                listOf(keys.CHURCH to details.church, keys.GATHERING to details.gathering, keys.PREACHER to details.preacher)
+                    .filter { it.second.isNotBlank() }.forEach { (key, value) -> notes.setMetadata(noteId, key, value.trim()) }
+                return
+            }
+            kotlinx.coroutines.delay(100)
+        }
+    }
+
     private var currentMeetingId: String = UUID.randomUUID().toString()
     private var meetingTitle: String = "In-Person Discussion"
     private var recordingContext: com.craftflowtechnologies.meetingmind.core.model.RecordingContext = com.craftflowtechnologies.meetingmind.core.model.RecordingContext()
@@ -163,7 +184,7 @@ class RecordingViewModel(application: Application) : AndroidViewModel(applicatio
     /** The running recording's title, once bound. */
     fun liveTitle(): String? = _boundService.value?.liveTitle
 
-    fun startRecording(title: String, context: com.craftflowtechnologies.meetingmind.core.model.RecordingContext) {
+    fun startRecording(title: String, context: com.craftflowtechnologies.meetingmind.core.model.RecordingContext, sermon: SermonDetails = SermonDetails()) {
         meetingTitle = title
         this.recordingContext = context
         currentMeetingId = UUID.randomUUID().toString()
@@ -173,6 +194,9 @@ class RecordingViewModel(application: Application) : AndroidViewModel(applicatio
             val service = _boundService.filterNotNull().first()
             try {
                 service.startRecording(currentMeetingId, title, context)
+                if (context.recordingType == com.craftflowtechnologies.meetingmind.core.model.RecordingType.SERMON && !sermon.isEmpty) {
+                    keepSermonDetails(currentMeetingId, sermon)
+                }
             } catch (e: Exception) {
                 // service.state already reflects RecordingState.FAILED — the UI reads that
                 // directly rather than this call site needing its own error channel.
@@ -272,6 +296,13 @@ fun RecordingScreen(
     var selectedSpeakerCount by remember { mutableStateOf(initialSpeakers ?: (initialType ?: RecordingType.MEETING).suggestedSpeakerCount()) }
     var speakerCountTouched by remember { mutableStateOf(initialSpeakers != null) }
 
+    var sermon by remember { mutableStateOf(SermonDetails()) }
+    var pastSermons by remember { mutableStateOf(emptyList<com.craftflowtechnologies.meetingmind.core.faith.SermonEntry>()) }
+    LaunchedEffect(Unit) {
+        pastSermons = viewModel.pastSermons()
+        if (sermon.isEmpty) sermon = SermonDetails.from(pastSermons.firstOrNull())
+    }
+
     fun recordingContext() = com.craftflowtechnologies.meetingmind.core.model.RecordingContext(
         recordingType = selectedType,
         speakerCountPreference = selectedSpeakerCount,
@@ -285,7 +316,7 @@ fun RecordingScreen(
     ) { isGranted ->
         hasAudioPermission = isGranted
         if (isGranted) {
-            viewModel.startRecording(meetingTitle, recordingContext())
+            viewModel.startRecording(meetingTitle, recordingContext(), sermon)
         }
     }
 
@@ -308,7 +339,7 @@ fun RecordingScreen(
     LaunchedEffect(hasAudioPermission, typeChosen) {
         if (typeChosen && hasAudioPermission && !hasStarted) {
             hasStarted = true
-            viewModel.startRecording(meetingTitle, recordingContext())
+            viewModel.startRecording(meetingTitle, recordingContext(), sermon)
         }
     }
 
@@ -347,7 +378,8 @@ fun RecordingScreen(
                 typeChosen = true
             },
             onCancel = onNavigateBack,
-            setupNotice = setupNotice
+            setupNotice = setupNotice,
+            sermonSetup = { SermonSetup(sermon, pastSermons, { sermon = it }) }
         )
         return
     }
@@ -429,7 +461,8 @@ private fun RecordingTypePickerScreen(
     onStart: () -> Unit,
     onQuickRecord: () -> Unit,
     onCancel: () -> Unit,
-    setupNotice: @Composable () -> Unit = {}
+    setupNotice: @Composable () -> Unit = {},
+    sermonSetup: @Composable () -> Unit = {}
 ) {
     val c = MM.colors
     Scaffold(
@@ -486,6 +519,9 @@ private fun RecordingTypePickerScreen(
                 style = MM.type.secondary, color = c.inkSecondary, modifier = Modifier.padding(horizontal = MM.space.l)
             )
             androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = MM.space.l)) { com.craftflowtechnologies.meetingmind.core.ui.RecordingTypeGrid(selected = selected, onSelect = onSelect) }
+            if (selected == RecordingType.SERMON) {
+                androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = MM.space.l)) { sermonSetup() }
+            }
             if (selected == RecordingType.CUSTOM) {
                 OutlinedTextField(
                     value = customContext, onValueChange = onCustomContextChange,

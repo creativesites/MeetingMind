@@ -65,7 +65,10 @@ private fun faithShots(): List<Shot> = run {
         Shot("faith_pray_${it.name.lowercase()}", com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayScene(f.copy(place = it)), cardShare = .42f)
     }
     val levels = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayLevels().apply { companion = .8f }
-    places + pray + Shot("faith_map", com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithMapScene(com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithPlace.PRAYER), cardShare = .2f) +
+    val windows = listOf("Abide in me", "He was in the boat", "Good soil", "The narrow gate", "New every morning", "Faith that holds", "The potter's house", "Come and see")
+        .mapIndexed { i, t -> com.craftflowtechnologies.meetingmind.feature.world.scene.faith.ChurchWindow("$i", t, i * 37 + 3, listOf(0xd9a52b to .2f, 0x7b74d8 to .1f, 0x2f8f6b to .1f, 0x5b54a0 to .5f, 0x7b74d8 to .1f)) }
+    places + pray + Shot("faith_church", com.craftflowtechnologies.meetingmind.feature.world.scene.faith.ChurchScene(windows), cardShare = .3f) +
+        Shot("faith_church_empty", com.craftflowtechnologies.meetingmind.feature.world.scene.faith.ChurchScene(emptyList()), cardShare = .3f) + Shot("faith_map", com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithMapScene(com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithPlace.PRAYER), cardShare = .2f) +
         Shot("faith_pray_speaking", com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayScene(f.copy(light = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayLight.SPEAKING), levels), cardShare = .45f) +
         Shot("faith_pray_ended", com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayScene(f.copy(light = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.PrayLight.ENDED)), cardShare = .4f, frames = 200)
 }

@@ -133,7 +133,8 @@ internal fun faithCard(place: FaithPlace, data: FaithWorldData, onOpen: (FaithDo
         FaithPlace.REMEMBRANCE -> Triple("Wall of Remembrance",
             when (data.answered) { 0 -> "Answered prayers and testimonies are kept here."; 1 -> "1 answered prayer."; else -> "${data.answered} answered prayers." },
             listOf(action("Open the wall", FaithDoor.REMEMBRANCE)))
-        FaithPlace.SERMON -> Triple("Sermon", "Record it and keep the notes.", listOf(action("Record a sermon", FaithDoor.SERMON)))
+        FaithPlace.SERMON -> Triple("Sermon", "Record it, and keep every one.",
+            listOf(action("Go inside", FaithDoor.SERMONS), action("Record a sermon", FaithDoor.SERMON, false)))
         FaithPlace.CIRCLES -> Triple("Circles", "Pray, study and share.", listOf(action("Open Circles", FaithDoor.CIRCLES)))
     }
     return WorldCard(title, line, actions, everything = null, extra = extra)

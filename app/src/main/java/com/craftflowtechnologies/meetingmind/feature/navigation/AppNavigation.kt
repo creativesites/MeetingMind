@@ -122,6 +122,10 @@ object Routes {
     const val STORIES = "stories?start={start}"
     const val SHARE = "share"
     const val PLANS = "reading_plans"
+    /** Sermons as a church (feature/faith/sermons), and one sermon's page. */
+    const val SERMONS = "faith/sermons"
+    const val SERMON_PAGE = "faith/sermon/{noteId}"
+    fun sermonPageRoute(noteId: String) = "faith/sermon/$noteId"
     const val PRAYER_LIST = "prayer_list"
     const val TASKS = "tasks"
     /** Tasks opened straight onto one task or one list (Work, reminders, links). Back goes to Tasks home. */

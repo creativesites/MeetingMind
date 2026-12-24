@@ -1109,11 +1109,35 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                                     com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.PLANS -> Routes.PLANS
                                     com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.REMEMBRANCE -> Routes.TESTIMONIES
                                     com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.SERMON -> Routes.recordTypeRoute(RecordingType.SERMON)
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.SERMONS -> Routes.SERMONS
                                     else -> Routes.FELLOWSHIP
                                 }
                             )
                         }
                     }
+                )
+            }
+        }
+        composable(Routes.SERMONS) {
+            val vm: com.craftflowtechnologies.meetingmind.feature.faith.sermons.SermonsViewModel = viewModel()
+            com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.faith.sermons.SermonsScreen(
+                    viewModel = vm,
+                    onRecord = { navController.navigate(Routes.recordTypeRoute(RecordingType.SERMON)) },
+                    onOpen = { navController.navigate(Routes.sermonPageRoute(it)) },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+        }
+        composable(Routes.SERMON_PAGE) { entry ->
+            val vm: com.craftflowtechnologies.meetingmind.feature.faith.sermons.SermonsViewModel = viewModel()
+            com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.faith.sermons.SermonPageScreen(
+                    viewModel = vm,
+                    noteId = entry.arguments?.getString("noteId").orEmpty(),
+                    onReadNotes = { navController.navigate(Routes.noteRoute(it)) },
+                    onListen = { meetingId, atMs -> navController.navigate(Routes.meetingDetailRoute(meetingId, atMs)) },
+                    onBack = { navController.popBackStack() }
                 )
             }
         }

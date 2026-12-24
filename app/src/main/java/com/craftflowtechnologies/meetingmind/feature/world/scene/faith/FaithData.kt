@@ -15,7 +15,7 @@ enum class FaithPlace(val title: String, val line: String) {
 }
 
 /** Where a tap leads out of the world: one of the screens the app already has. */
-enum class FaithDoor { HOME, BIBLE, DEVOTIONAL, PRAY, PRAYER_LIST, PLANS, REMEMBRANCE, SERMON, CIRCLES }
+enum class FaithDoor { HOME, BIBLE, DEVOTIONAL, PRAY, PRAYER_LIST, PLANS, REMEMBRANCE, SERMON, CIRCLES, SERMONS }
 
 data class FaithWorldData(
     val verse: String? = null,
