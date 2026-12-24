@@ -175,6 +175,11 @@ data class ChatBubbleColors(
 @ReadOnlyComposable
 fun chatBubbleColors(mine: Boolean): ChatBubbleColors {
     val c = MM.colors
+    val island = com.craftflowtechnologies.meetingmind.ui.theme.LocalIslandColors.current
+    if (mine && island != null) return ChatBubbleColors(
+        container = island.mine, content = island.onMine, secondary = island.onMine.copy(alpha = 0.76f),
+        quoteFill = island.onMine.copy(alpha = 0.10f), quoteBar = island.onMine.copy(alpha = 0.6f), link = island.onMine
+    )
     return if (mine) {
         // Mine wear the accent in both themes (light text on indigo by day, dark text on periwinkle by night).
         ChatBubbleColors(

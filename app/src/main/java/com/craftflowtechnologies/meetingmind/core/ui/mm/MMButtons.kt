@@ -41,7 +41,8 @@ fun PrimaryButton(
         onClick = onClick, enabled = enabled, shape = MM.radius.pill,
         modifier = modifier.heightIn(min = MMSize.minTouch),
         colors = ButtonDefaults.buttonColors(
-            containerColor = c.accent, contentColor = c.onAccent,
+            containerColor = com.craftflowtechnologies.meetingmind.ui.theme.LocalIslandColors.current?.key ?: c.accent,
+            contentColor = com.craftflowtechnologies.meetingmind.ui.theme.LocalIslandColors.current?.onKey ?: c.onAccent,
             disabledContainerColor = c.track, disabledContentColor = c.inkMuted
         ),
         contentPadding = PaddingValues(horizontal = MM.space.xl, vertical = MM.space.s)

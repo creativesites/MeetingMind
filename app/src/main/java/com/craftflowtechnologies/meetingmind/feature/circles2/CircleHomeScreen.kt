@@ -92,6 +92,7 @@ import com.craftflowtechnologies.meetingmind.core.ui.mm.StatusLine
 import com.craftflowtechnologies.meetingmind.core.ui.mm.TextAction
 import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.rememberCompanionSettings
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
+import com.craftflowtechnologies.meetingmind.core.circles2.shareSpace
 import com.craftflowtechnologies.meetingmind.ui.theme.MMSize
 
 /** Entry point: wires the two view models and the sheets around [CircleHomeContent]. */
@@ -230,6 +231,8 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
     BackHandler(showSettings) { showSettings = false }
 
     val circle = state.circle
+    // The circle's pages and sheets wear its island's colours.
+    com.craftflowtechnologies.meetingmind.ui.theme.IslandTheme(circle?.shareSpace ?: "faith") {
     if (showSettings && circle != null) {
         val coverUi by home.cover.collectAsState()
         CircleSettingsContent(
@@ -417,7 +420,7 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
                 onExplanation = chat::setPollExplanation
             ),
             chat::closePollDraft,
-            space = circle?.settings?.space ?: "faith",
+            space = circle?.shareSpace ?: "faith",
             onClosesAt = chat::setPollClosesAt
         )
     }
@@ -533,6 +536,7 @@ fun CircleHomeScreen(circleId: String, onBack: () -> Unit, onOpenChurchPlans: ()
             confirmButton = { TextAction("Delete", { home.deleteComment(postId, c.id); deletingComment = null }) },
             dismissButton = { TextAction("Keep", { deletingComment = null }) }
         )
+    }
     }
 }
 
@@ -668,7 +672,7 @@ fun CircleHomeContent(
                 actions = chatActions,
                 modifier = Modifier.weight(1f).then(if (showDock) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier),
                 isFaith = circle?.let { !it.isWork && it.settings.space != "learning" } ?: true,
-                space = circle?.settings?.space ?: "faith",
+                space = circle?.shareSpace ?: "faith",
                 scrollToMessageId = targetChatMessageId,
                 onScrollHandled = onScrollHandled
             ) }
