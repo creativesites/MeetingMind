@@ -6,6 +6,10 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
+## Work: audit and master plan (2026-12-24, branch `claude/dreamy-goodall-ipauk3`)
+- Audit: `docs/planning/WORK_AUDIT_2026-12-24.md`. Plan, awaiting the founder's approval: `docs/planning/WORK_MASTER_PLAN_2026-12-24.md` (every Work feature with its state and stage). No app code changed.
+- Based on the code in `claude/admiring-heisenberg-daf60a`, which is not merged. The founder's decisions of 2026-12-24 are in `agents/PRODUCT.md`.
+
 ## Fixes after v64 (2026-12-10, for v65)
 - **Weekly letter showed raw JSON:** `GeminiLanguageModel.generate` always asks for JSON, so plain requests came back wrapped. `AiMarkdown.plainReply` unwraps them for Zuri's weekly letter, Ask your journal and Zuri's read; a letter already kept as JSON is cleaned when shown. Test: `AiMarkdownTest`.
 - **Sky themes picked dates:** day and month names (and short forms) are stop words in `ReflectionThemes`. Test: `ReflectionThemesTest`.

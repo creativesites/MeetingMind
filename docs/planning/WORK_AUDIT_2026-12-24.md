@@ -1,6 +1,6 @@
 # Work: audit, the ideal, and the way there
 
-2026-12-24. Status: **proposal, nothing here is approved or built.**
+2026-12-24. Status: **findings. The plan that follows from them is `WORK_MASTER_PLAN_2026-12-24.md`, which replaces sections 4 to 6 and 8.**
 
 Code audited: `claude/admiring-heisenberg-daf60a` at `a6381d24` (the newest Work, with the 3D rooms). It is 48 commits ahead of `main` and not merged. Paths below are under `app/src/main/java/com/craftflowtechnologies/meetingmind/` on that branch.
 
