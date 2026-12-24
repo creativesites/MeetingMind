@@ -71,6 +71,10 @@ enum class AssistantTool(val id: String, val kind: Kind, val signature: String, 
     MAKE_PAGE("make_page", Kind.WRITE, "{\"project_id\": string|null, \"request\": string}", "Make a new page from a project for someone to read, such as an update for a client or a page for the board. The request says who it is for and what to show."),
     ORGANISE_NOTE("organise_note", Kind.WRITE, "{\"note_id\": string, \"heading\": string|\"none\"|null, \"out_of_date\": boolean|null}", "Put a project's note under a heading on its Notes page, or mark it as possibly out of date so newer notes are used instead. The note's words do not change."),
 
+    FREE_TIMES("free_times", Kind.READ, "{\"day\": \"YYYY-MM-DD\"|null, \"minutes\": number|null, \"part\": \"morning\"|\"afternoon\"|null}", "Times the person is free, on one day or in the next seven days. Other people's calendars can't be seen."),
+    BOOK_MEETING("book_meeting", Kind.CONFIRM, "{\"title\": string, \"start\": \"YYYY-MM-DDTHH:MM\", \"minutes\": number|null, \"people\": [string], \"agenda\": string|null}", "Put a meeting in the person's calendar and invite the people with an email address. The person taps to book it."),
+    DRAFT_MESSAGE("draft_message", Kind.WRITE, "{\"to\": string|null, \"subject\": string|null, \"text\": string}", "Write a message for the person to send: a nudge, a follow-up, an update. It is shown with a Send button; you never send it."),
+
     // Work, from anywhere in Work: no project has to be open. Every line these return starts with
     // the id to cite or act on.
     LIST_PROJECTS("list_projects", Kind.READ, "{}", "Every Work project with its id, status, open and overdue task counts, and next deadline."),
@@ -213,6 +217,23 @@ enum class AssistantTool(val id: String, val kind: Kind, val signature: String, 
                     str("project_id", "Project id or name; omit for the project in view.")
                     str("request", "Who the page is for and what it should show, in the person's words.", req = true)
                 }
+                FREE_TIMES -> {
+                    str("day", "One day, YYYY-MM-DD; omit for the next seven days.")
+                    str("minutes", "How long, in minutes. 30 when not said.")
+                    str("part", "morning or afternoon, or omit.")
+                }
+                BOOK_MEETING -> {
+                    str("title", "The meeting's title.", req = true)
+                    str("start", "When it starts, YYYY-MM-DDTHH:MM.", req = true)
+                    str("minutes", "How long, in minutes. 30 when not said.")
+                    strArr("people", "Names from the people list.", req = false)
+                    str("agenda", "What to cover, one thing on each line.")
+                }
+                DRAFT_MESSAGE -> {
+                    str("to", "Who it is for, by name.")
+                    str("subject", "A subject, for an email.")
+                    str("text", "The message, ready to send, in the person's voice.", req = true)
+                }
                 ORGANISE_NOTE -> {
                     str("note_id", "The note's id.", req = true)
                     str("heading", "The heading to put it under, or none to take it out.")
@@ -347,6 +368,9 @@ data class AssistantScope(
     val work: Boolean get() = !faith && (projectId != null || space == AssistantSpace.WORK)
 }
 
+/** A message Zuri wrote for the person to send themselves. */
+data class MessageDraft(val subject: String, val body: String, val personId: String? = null)
+
 /** A change the assistant made or proposes, shown as a card under its reply. */
 data class AssistantAction(
     val id: String,
@@ -357,7 +381,9 @@ data class AssistantAction(
     val state: State = if (needsConfirmation) State.PENDING else State.APPLIED,
     /** Where it leads: a note or task id to open. */
     val openNoteId: String? = null,
-    val openTaskId: String? = null
+    val openTaskId: String? = null,
+    /** A message to send. Shown whole, with Send and Copy; nothing has been sent. */
+    val draft: MessageDraft? = null
 ) {
     enum class State { PENDING, APPLIED, UNDONE, DISCARDED }
 }
@@ -454,7 +480,8 @@ class AssistantEngine(
                 AssistantTool.LIST_PROJECTS, AssistantTool.FIND_PERSON, AssistantTool.LIST_MEETINGS, AssistantTool.LIST_WORK_ITEMS,
                 AssistantTool.SEARCH_WORK, AssistantTool.GET_BRIEF,
                 AssistantTool.DELETE_TASKS, AssistantTool.CREATE_PROJECT, AssistantTool.ADD_ITEM, AssistantTool.UPDATE_ITEM, AssistantTool.CHOOSE_FACT,
-                AssistantTool.CHANGE_PAGE, AssistantTool.MAKE_PAGE, AssistantTool.ORGANISE_NOTE -> scope.work
+                AssistantTool.CHANGE_PAGE, AssistantTool.MAKE_PAGE, AssistantTool.ORGANISE_NOTE,
+                AssistantTool.FREE_TIMES, AssistantTool.BOOK_MEETING, AssistantTool.DRAFT_MESSAGE -> scope.work
                 else -> true
             }
         }
@@ -1007,6 +1034,9 @@ class AssistantEngine(
         AssistantTool.CHANGE_PAGE -> "Changing the page…"
         AssistantTool.MAKE_PAGE -> "Making a page…"
         AssistantTool.ORGANISE_NOTE -> "Sorting the note…"
+        AssistantTool.FREE_TIMES -> "Looking at your calendar…"
+        AssistantTool.BOOK_MEETING -> "Getting the meeting ready…"
+        AssistantTool.DRAFT_MESSAGE -> "Writing the message…"
         AssistantTool.LIST_PROJECTS -> "Looking across projects…"
         AssistantTool.FIND_PERSON -> "Looking up ${call.str("name") ?: "a person"}…"
         AssistantTool.LIST_MEETINGS -> "Checking meetings…"

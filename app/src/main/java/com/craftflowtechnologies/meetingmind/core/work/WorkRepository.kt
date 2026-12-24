@@ -92,7 +92,7 @@ data class NoteIndicators(val hasRecording: Boolean, val transcript: String?, va
 const val SEARCH_MAX_RESULTS = 200
 private const val HIGH_ID = "\uFFFF"
 
-class WorkRepository(private val database: MeetMindDatabase) {
+class WorkRepository(internal val database: MeetMindDatabase) {
     private val work = database.workDao()
 
     fun isWork(type: String?): Boolean = type?.let { t -> runCatching { Workflows.space(RecordingType.valueOf(t)) == NotebookSpace.WORK }.getOrDefault(false) } ?: false

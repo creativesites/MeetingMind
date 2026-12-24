@@ -151,7 +151,7 @@ fun BriefScreen(
     var classic by remember(target) { mutableStateOf(false) }
     if (com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable() && !classic) {
         com.craftflowtechnologies.meetingmind.feature.work.room.BriefPage(
-            brief = brief, audience = options.audience, writing = writing,
+            brief = brief, audience = options.audience, writing = writing, options = options,
             actions = com.craftflowtechnologies.meetingmind.feature.work.room.BriefRoomActions(
                 back = onNavigateBack,
                 audience = { options = options.copy(audience = it) },
@@ -167,7 +167,11 @@ fun BriefScreen(
                 },
                 pdf = { brief?.let { pdf.launch(fileName(it, ExportFormat.PDF)) } },
                 copy = { brief?.let { copy(context, it, options) } },
-                more = { classic = true }
+                more = { classic = true },
+                word = { brief?.let { docx.launch(fileName(it, ExportFormat.DOCX)) } },
+                markdown = { brief?.let { markdown.launch(fileName(it, ExportFormat.MARKDOWN)) } },
+                again = { refresh++ },
+                options = { options = it }
             )
         )
         return

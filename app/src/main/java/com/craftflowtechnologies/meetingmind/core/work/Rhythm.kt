@@ -107,7 +107,7 @@ object WorkNotices {
      * and only if [WorkSettings.notifyPrep] is on. [override] is the person's switch for this one event (null: none).
      */
     fun prep(s: WorkSettings, now: LocalDateTime, event: PulseEvent, line: PulseDayLine?, zone: ZoneId = ZoneId.systemDefault(), override: Boolean? = null): WorkNotice? {
-        if (!WorkWindow.open(s, now)) return null
+        if (override != true && !WorkWindow.open(s, now)) return null
         val known = line != null && !line.firstMeeting
         if (!PrepReminders.shouldPrep(override, s.notifyPrep, known)) return null
         val begin = LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(event.begin), zone)
@@ -127,8 +127,9 @@ object WorkNotices {
     }
 
     /** "Starting now — record?", opt-in, for any event that starts within a few minutes either side. */
-    fun startNow(s: WorkSettings, now: LocalDateTime, event: PulseEvent, workflow: String, zone: ZoneId = ZoneId.systemDefault()): WorkNotice? {
-        if (!s.notifyStartNow || !WorkWindow.open(s, now)) return null
+    fun startNow(s: WorkSettings, now: LocalDateTime, event: PulseEvent, workflow: String, zone: ZoneId = ZoneId.systemDefault(), override: Boolean? = null): WorkNotice? {
+        // [override] is what the person chose when they booked this meeting; it holds outside working hours too.
+        if (!(override ?: s.notifyStartNow) || override != true && !WorkWindow.open(s, now)) return null
         val begin = LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(event.begin), zone)
         val minutes = java.time.Duration.between(now, begin).toMinutes()
         if (minutes !in -5..1) return null
@@ -160,7 +161,8 @@ object WorkRhythmScheduler {
     private const val TICK = "work-rhythm-tick"
 
     /** The 15-minute check runs while Prep or Starting now is on, or while any event has its own Prepare switch. */
-    private fun needsTick(context: Context, s: WorkSettings) = s.notifyPrep || s.notifyStartNow || PrepReminderStore(context).hasAny()
+    private fun needsTick(context: Context, s: WorkSettings) = s.notifyPrep || s.notifyStartNow || PrepReminderStore(context).hasAny() ||
+        com.craftflowtechnologies.meetingmind.core.calendar.MeetingOffers.record(context).hasAny()
 
     private fun enqueueTick(wm: WorkManager) {
         wm.enqueueUniquePeriodicWork(TICK, ExistingPeriodicWorkPolicy.UPDATE,
@@ -223,10 +225,11 @@ class WorkRhythmWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 if (soon.isEmpty()) emptyList() else {
                     val lines = pulse.today(soon).associateBy { it.event.key }
                     val switches = PrepReminderStore(ctx)
+                    val offers = com.craftflowtechnologies.meetingmind.core.calendar.MeetingOffers.record(ctx)
                     soon.flatMap { e ->
                         listOfNotNull(
                             WorkNotices.prep(s, now, e, lines[e.key], zone, switches.get(e.key)),
-                            WorkNotices.startNow(s, now, e, DEFAULT_WORKFLOW, zone)
+                            WorkNotices.startNow(s, now, e, DEFAULT_WORKFLOW, zone, offers.get(e.key))
                         )
                     }
                 }
@@ -248,9 +251,13 @@ class WorkRhythmWorker(context: Context, params: WorkerParameters) : CoroutineWo
     private suspend fun todayEvents(ctx: Context, prefs: UserPreferencesManager, nowMs: Long): List<PulseEvent> {
         val on = prefs.preferencesFlow.first().calendarEnabled
         val calendar = CalendarEvents(ctx)
-        if (!on || !calendar.hasPermission()) return emptyList()
+        if (!calendar.hasPermission()) return emptyList()
+        // With the calendar off, only the meetings the person booked here and asked about are looked at.
+        val switches = PrepReminderStore(ctx)
+        val offers = com.craftflowtechnologies.meetingmind.core.calendar.MeetingOffers.record(ctx)
+        if (!on && !switches.hasAny() && !offers.hasAny()) return emptyList()
         val end = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        return calendar.between(nowMs - 60 * 60_000L, end).filter { !it.allDay }
+        return calendar.between(nowMs - 60 * 60_000L, end).filter { !it.allDay && (on || switches.get(it.key) == true || offers.get(it.key) == true) }
             .map { PulseEvent(it.key, it.title, it.begin, it.end, it.otherPeople, it.attendees.filter { a -> !a.isSelf }.mapNotNull { a -> a.email }) }
     }
 

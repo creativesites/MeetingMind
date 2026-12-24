@@ -178,7 +178,10 @@ internal fun AddPage(state: DropItInState, actions: AddActions, nav: RoomNav) {
 
 // ------------------------------------------------------------------ inbox
 
-data class InboxRow(val id: String, val title: String, val sub: String, /** Zuri's guess, as a button: "File to Atlas". */ val guess: String? = null)
+data class InboxRow(
+    val id: String, val title: String, val sub: String, /** Zuri's guess, as a button: "File to Atlas". */ val guess: String? = null,
+    /** What search looks in. */ val words: String = "$title $sub"
+)
 
 class InboxRoomActions(
     val back: () -> Unit = {},
@@ -190,11 +193,18 @@ class InboxRoomActions(
     val add: () -> Unit = {},
     val full: () -> Unit = {},
     val openNote: (String) -> Unit = {},
-    val fileNote: (String) -> Unit = {}
+    val fileNote: (String) -> Unit = {},
+    val voice: () -> Unit = {},
+    val pickFile: () -> Unit = {},
+    /** Takes a filed or dismissed thing back into the inbox. */
+    val bringBack: (String) -> Unit = {}
 )
 
 @Composable
-internal fun InboxPage(rows: List<InboxRow>, actions: InboxRoomActions, nav: RoomNav, loose: List<InboxRow> = emptyList()) {
+internal fun InboxPage(rows: List<InboxRow>, actions: InboxRoomActions, nav: RoomNav, loose: List<InboxRow> = emptyList(), filed: List<InboxRow> = emptyList()) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val all = rows
+    fun List<InboxRow>.found() = if (query.isBlank()) this else filter { r -> query.trim() in r.words || r.words.contains(query.trim(), true) }
     val scene = remember(rows.size) { InboxWorld(rows.size) }
     val guessed = rows.count { it.guess != null }
     RoomPage("Inbox", "room_inbox", scene, null, nav, actions.back, windowShare = .3f) {
@@ -207,7 +217,13 @@ internal fun InboxPage(rows: List<InboxRow>, actions: InboxRoomActions, nav: Roo
             if (guessed > 1) RoomButton("File all $guessed", actions.fileAll, Modifier.testTag("room_file_all"))
             RoomButton(if (rows.isEmpty()) "Add something" else "Add", actions.add, kind = if (guessed > 1) Button.QUIET else Button.PRIMARY)
         }
-        rows.forEach { r ->
+        Cta {
+            RoomButton("Say it", actions.voice, Modifier.testTag("room_inbox_voice"), kind = Button.QUIET, icon = androidx.compose.material.icons.Icons.Outlined.Mic)
+            RoomButton("A file", actions.pickFile, kind = Button.QUIET)
+        }
+        if (all.size + loose.size + filed.size > 5) RoomField(query, { query = it }, "Search the inbox", Modifier.padding(top = 8.dp).testTag("room_inbox_search"))
+        if (query.isNotBlank() && (all.found() + loose.found() + filed.found()).isEmpty()) Quiet("Nothing here matches that.")
+        rows.found().forEach { r ->
             RoomCard(Modifier.padding(top = 10.dp).testTag("room_inbox_item"), padding = 14.dp) {
                 LineRow(r.title, r.sub, onClick = { actions.open(r.id) })
                 Cta {
@@ -217,10 +233,12 @@ internal fun InboxPage(rows: List<InboxRow>, actions: InboxRoomActions, nav: Roo
                 }
             }
         }
-        if (loose.isNotEmpty()) Section("Notes with no project") {
-            RowList(loose) { r -> LineRow(r.title, r.sub, Modifier.testTag("room_loose_note"), onClick = { actions.openNote(r.id) }, trailing = { RoomLink("File", { actions.fileNote(r.id) }) }) }
+        if (loose.found().isNotEmpty()) Section("Notes with no project") {
+            RowList(loose.found()) { r -> LineRow(r.title, r.sub, Modifier.testTag("room_loose_note"), onClick = { actions.openNote(r.id) }, trailing = { RoomLink("File", { actions.fileNote(r.id) }) }) }
         }
-        Cta(Modifier.padding(top = 16.dp)) { RoomButton("Voice notes, filed items and search", actions.full, kind = Button.TEXT) }
+        if (filed.found().isNotEmpty()) Section("Filed") {
+            RowList(filed.found().take(if (query.isBlank()) 6 else 30)) { r -> LineRow(r.title, r.sub, Modifier.testTag("room_filed"), onClick = { actions.open(r.id) }, trailing = { RoomLink("Take back", { actions.bringBack(r.id) }) }) }
+        }
     }
 }
 
@@ -229,13 +247,22 @@ internal fun InboxPage(rows: List<InboxRow>, actions: InboxRoomActions, nav: Roo
 data class PersonLine(val person: WorkPerson, val youOwe: Int, val owesYou: Int)
 
 @Composable
-internal fun PeoplePage(people: List<PersonLine>, organisations: List<WorkPerson>, open: (String) -> Unit, add: (String) -> Unit, back: () -> Unit, nav: RoomNav) {
+internal fun PeoplePage(
+    people: List<PersonLine>, organisations: List<WorkPerson>, open: (String) -> Unit, add: (String) -> Unit, back: () -> Unit, nav: RoomNav,
+    /** Something is open with them and nobody has met: id, name and how long. */
+    quiet: List<Triple<String, String, String>> = emptyList(),
+    addOrganisation: (String) -> Unit = {}
+) {
+    var addingOrg by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
     val scene = remember(people) { PeopleWorld(people.take(4).map { personSpot(it.person.id, it.person.name, it.youOwe + it.owesYou) }) }
     RoomPage("People", "room_people", scene, null, nav, back, onSceneTap = { if (it.startsWith("person:")) open(it.substringAfter(':')) }) {
         Lead(RoomRules.count(people.size, "person", "people"), "Who you work with.", "What you owe them, and what they owe you.")
         Cta { RoomButton("Add a person", { adding = true }, Modifier.testTag("room_add_person")) }
+        if (quiet.isNotEmpty()) Section("Gone quiet") {
+            RowList(quiet) { (id, who, why) -> LineRow(who, why, Modifier.testTag("room_quiet_person"), onClick = { open(id) }) }
+        }
         if (people.isEmpty()) Quiet("People appear as you record and write about them.")
         else Section("People") {
             RowList(people) { p ->
@@ -251,9 +278,14 @@ internal fun PeoplePage(people: List<PersonLine>, organisations: List<WorkPerson
                 )
             }
         }
-        if (organisations.isNotEmpty()) Section("Organisations") {
-            RowList(organisations) { o -> LineRow(o.name, face = o.name to faceColour(o.id), onClick = { open(o.id) }) }
+        Section("Organisations and clients", action = "Add", onAction = { addingOrg = true }) {
+            if (organisations.isEmpty()) Quiet("Add a client or a company to see its people, projects and history in one place.")
+            else RowList(organisations) { o -> LineRow(o.name, face = o.name to faceColour(o.id), onClick = { open(o.id) }) }
         }
+    }
+    if (addingOrg) RoomSheet("Add an organisation", { addingOrg = false }) {
+        RoomField(name, { name = it }, "Name")
+        Cta(Modifier.padding(top = 10.dp)) { RoomButton("Add", { addOrganisation(name.trim()); name = ""; addingOrg = false }, enabled = name.isNotBlank()) }
     }
     if (adding) RoomSheet("Add a person", { adding = false }) {
         RoomField(name, { name = it }, "Name")
@@ -268,10 +300,12 @@ data class PersonState(
     val owesYou: List<WorkTask> = emptyList(),
     /** Conversations with them: note id, title and when. */
     val notes: List<Triple<String, String, String>> = emptyList(),
-    val meeting: RoomMeeting? = null
+    val meeting: RoomMeeting? = null,
+    val more: PersonMore = PersonMore()
 )
 
 class PersonActions(
+    val more: PersonMoreActions = PersonMoreActions(),
     val back: () -> Unit = {},
     val tick: (WorkTask) -> Unit = {},
     val openTask: (WorkTask) -> Unit = {},
@@ -320,7 +354,7 @@ internal fun PersonPage(state: PersonState, actions: PersonActions, nav: RoomNav
             if (state.notes.isEmpty()) Quiet("Nothing written with them yet.")
             else RowList(state.notes) { (id, title, whenWords) -> LineRow(title, whenWords, onClick = { actions.openNote(id) }) }
         }
-        Cta(Modifier.padding(top = 16.dp)) { RoomButton("Contact details, history and more", actions.everything, kind = Button.TEXT) }
+        PersonDetails(p, state.more, state.now, actions.more)
     }
 }
 
@@ -336,7 +370,7 @@ internal fun DecisionsPage(
     confirm: (String) -> Unit,
     notDecided: (String) -> Unit,
     open: (String) -> Unit,
-    replace: (String) -> Unit,
+    why: (String) -> Unit,
     everything: () -> Unit,
     back: () -> Unit,
     nav: RoomNav
@@ -363,9 +397,9 @@ internal fun DecisionsPage(
         }
         Section("In force") {
             if (inForce.isEmpty()) Quiet("Nothing confirmed yet.")
-            else RowList(inForce) { d -> LineRow(d.text, d.source, onClick = { open(d.id) }, trailing = { RoomLink("Replace", { replace(d.id) }) }) }
+            else RowList(inForce) { d -> LineRow(d.text, d.source, Modifier.testTag("room_decision"), onClick = { why(d.id) }, trailing = { RoomLink("Why", { why(d.id) }) }) }
         }
-        if (replaced.isNotEmpty()) Section("Replaced") { RowList(replaced) { d -> LineRow(d.text, d.source, done = true, onClick = { open(d.id) }) } }
+        if (replaced.isNotEmpty()) Section("Replaced") { RowList(replaced) { d -> LineRow(d.text, d.source, done = true, onClick = { why(d.id) }) } }
         Cta(Modifier.padding(top = 16.dp)) { RoomButton("Open questions", everything, kind = Button.TEXT) }
     }
 }
@@ -398,7 +432,10 @@ class AskActions(
     val source: (AskSource) -> Unit = {},
     val note: (String) -> Unit = {},
     val voice: () -> Unit = {},
-    val back: () -> Unit = {}
+    val back: () -> Unit = {},
+    /** Hands a draft to the app that sends it. */
+    val send: (com.craftflowtechnologies.meetingmind.ai.assistant.MessageDraft) -> Unit = {},
+    val copy: (String) -> Unit = {}
 )
 
 /** Zuri, on every Work page: it answers, keeps the conversation, and makes changes the person can take back. */
@@ -454,6 +491,19 @@ private fun Answer(m: AssistantMessage, busy: Set<String>, actions: AskActions) 
         )
     }
     m.actions.forEach { a ->
+        a.draft?.let { d ->
+            RoomCard(Modifier.padding(top = 8.dp).testTag("room_draft"), padding = 14.dp) {
+                Text(a.label, style = inter(12, FontWeight.SemiBold), color = room.soft)
+                if (d.subject.isNotBlank()) Text(d.subject, style = outfit(15), color = room.ink, modifier = Modifier.padding(top = 4.dp))
+                Text(d.body, style = inter(15), color = room.ink, modifier = Modifier.padding(top = 6.dp))
+                Cta(Modifier.padding(top = 8.dp)) {
+                    RoomButton("Send…", { actions.send(d) }, Modifier.testTag("room_draft_send"))
+                    RoomButton("Copy", { actions.copy(d.body) }, kind = Button.QUIET)
+                }
+                Text("Nothing has been sent.", style = inter(13), color = room.soft)
+            }
+            return@forEach
+        }
         RoomCard(Modifier.padding(top = 8.dp).testTag("room_action"), padding = 12.dp) {
             val state = when (a.state) {
                 AssistantAction.State.PENDING -> "Waiting for your yes"

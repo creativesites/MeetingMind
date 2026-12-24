@@ -39,11 +39,20 @@ class BriefRoomActions(
     val share: () -> Unit = {},
     val pdf: () -> Unit = {},
     val copy: () -> Unit = {},
-    val more: () -> Unit = {}
+    val more: () -> Unit = {},
+    val word: () -> Unit = {},
+    val markdown: () -> Unit = {},
+    val again: () -> Unit = {},
+    val options: (com.craftflowtechnologies.meetingmind.core.work.BriefOptions) -> Unit = {}
 )
 
 @Composable
-internal fun BriefPage(brief: Brief?, audience: BriefAudience, writing: Boolean, actions: BriefRoomActions) {
+internal fun BriefPage(
+    brief: Brief?, audience: BriefAudience, writing: Boolean, actions: BriefRoomActions,
+    options: com.craftflowtechnologies.meetingmind.core.work.BriefOptions = com.craftflowtechnologies.meetingmind.core.work.BriefOptions(audience = audience)
+) {
+    var shaping by remember { mutableStateOf(false) }
+    if (shaping) BriefOptionsSheet(options, actions.options) { shaping = false }
     val scene = remember(brief?.title) { BriefWorld(brief?.title.orEmpty()) }
     RoomPage(brief?.title ?: "Brief", "room_brief", scene, onBack = actions.back, windowShare = .28f) {
         Lead(
@@ -85,7 +94,13 @@ internal fun BriefPage(brief: Brief?, audience: BriefAudience, writing: Boolean,
             RoomButton("Share", actions.share, Modifier.testTag("room_brief_share"), enabled = brief != null)
             RoomButton("PDF", actions.pdf, kind = Button.QUIET, enabled = brief != null)
             RoomButton("Copy", actions.copy, kind = Button.TEXT, enabled = brief != null)
-            RoomButton("Tone, language, Word and Markdown", actions.more, kind = Button.TEXT)
+            RoomButton("Word", actions.word, Modifier.testTag("room_brief_word"), kind = Button.TEXT, enabled = brief != null)
+            RoomButton("Markdown", actions.markdown, kind = Button.TEXT, enabled = brief != null)
+        }
+        Cta {
+            RoomButton("Tone, length and language", { shaping = true }, Modifier.testTag("room_brief_shape"), kind = Button.QUIET)
+            RoomButton("Write it again", actions.again, kind = Button.TEXT, enabled = !writing)
+            RoomButton("Where each line came from", actions.more, kind = Button.TEXT)
         }
     }
 }
@@ -96,6 +111,8 @@ class WeekActions(
     val back: () -> Unit = {},
     val summary: () -> Unit = {},
     val friday: () -> Unit = {},
+    /** Zuri looks through one project for what is finished, doubled or out of date, and asks. */
+    val tidy: (String) -> Unit = {},
     val choose: (String, PlanChoice) -> Unit = { _, _ -> },
     val save: () -> Unit = {},
     val project: (String) -> Unit = {},
@@ -129,7 +146,7 @@ internal fun WeekPage(
         )
         Cta {
             RoomButton("Send the team a summary", actions.summary, Modifier.testTag("room_week_summary"))
-            RoomButton("Friday wrap", actions.friday, kind = Button.QUIET)
+            RoomButton("Your week in numbers", actions.friday, kind = Button.QUIET)
         }
         if (saved != null) RoomCard(Modifier.padding(top = 12.dp)) { Text(saved, style = inter(14), color = room.ok) }
         if (carries.isNotEmpty()) Section("Carries over") {
@@ -157,6 +174,10 @@ internal fun WeekPage(
                     late = p.overdue > 0, onClick = { actions.project(p.projectId) }
                 )
             }
+        }
+        if (review.projects.isNotEmpty()) Section("Tidy up before next week") {
+            Quiet("Zuri looks for what is finished, doubled or out of date, and asks before changing anything.")
+            RowList(review.projects) { p -> LineRow(p.name, trailing = { RoomLink("Tidy", { actions.tidy(p.projectId) }) }) }
         }
         Section("Prepare my week’s end") {
             RoomCard {
@@ -239,7 +260,7 @@ internal fun SchedulePage(s: SchedulerState, actions: ScheduleActions) {
                 else Text(s.agenda.numbered(), style = inter(14), color = room.ink)
                 SwitchLine("Send the agenda with the invite", s.sendAgenda, actions.agenda)
                 SwitchLine("Offer to record when it starts", s.recordWhenStarts, actions.record)
-                SwitchLine("Brief me before", s.briefBefore, actions.brief)
+                SwitchLine("Brief me before, so I walk in ready", s.briefBefore, actions.brief)
             }
         }
         s.message?.let { Quiet(it) }

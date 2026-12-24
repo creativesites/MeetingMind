@@ -135,7 +135,16 @@ fun WeeklyReviewScreen(
         decisions[itemId] = PlanDecision(itemId, choice, dueAt, null)
     }
 
+    var tidying by remember { mutableStateOf<String?>(null) }
     if (com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable()) {
+        tidying?.let { id ->
+            val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+            TidySheet(
+                projectId = id, projectName = review?.projects?.firstOrNull { it.projectId == id }?.name.orEmpty(),
+                fullAccess = remember { com.craftflowtechnologies.meetingmind.ai.synthesis.DeepSynthesisWorkspace.hasPaidAccess(app) }, viewModel = viewModel,
+                onOpenPaywall = { tidying = null; onOpenPro() }, onDismiss = { tidying = null; viewModel.loadReview() }
+            )
+        }
         val settings by viewModel.settings.collectAsState()
         val day = java.time.DayOfWeek.of(((settings.weeklyReviewDay + 5) % 7) + 1).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
         val time = "%02d:%02d".format(settings.weeklyReviewMinute / 60, settings.weeklyReviewMinute % 60)
@@ -150,6 +159,7 @@ fun WeeklyReviewScreen(
                 back = onNavigateBack,
                 summary = { onOpenBrief(BriefTarget.weekly) },
                 friday = onOpenFriday,
+                tidy = { tidying = it },
                 choose = { id, choice ->
                     decide(id, choice, if (choice == PlanChoice.RESCHEDULE) com.craftflowtechnologies.meetingmind.core.work.DueDates.startOfDay(System.currentTimeMillis()) + 7 * 86_400_000L else null)
                 },

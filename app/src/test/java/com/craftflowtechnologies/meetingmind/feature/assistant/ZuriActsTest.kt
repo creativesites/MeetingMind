@@ -193,4 +193,37 @@ class ZuriActsTest {
         done.undo!!()
         assertEquals("1 March", pictures.fact("cafe", "Opening day")!!.current.value)
     }
+
+    private class Diary : com.craftflowtechnologies.meetingmind.core.calendar.MeetingBooker {
+        val booked = mutableMapOf<Long, com.craftflowtechnologies.meetingmind.core.calendar.BookingDraft>()
+        override suspend fun free(from: Long, until: Long, minutes: Int, preference: com.craftflowtechnologies.meetingmind.core.calendar.TimePreference) =
+            listOf(com.craftflowtechnologies.meetingmind.core.calendar.Slot(from, from + minutes * 60_000L, "Free"))
+        override fun canBook() = true
+        override suspend fun book(draft: com.craftflowtechnologies.meetingmind.core.calendar.BookingDraft) = 9L.also { booked[it] = draft }
+        override suspend fun cancel(eventId: Long) = booked.remove(eventId) != null
+    }
+
+    @Test fun `a meeting is booked only after a yes, and Undo takes it out of the calendar`() = runBlocking {
+        val diary = Diary()
+        zuri = ZuriWorkTools(db, notes, clock = { now }, zone = ZoneOffset.UTC, booker = diary)
+        val asked = write(AssistantTool.BOOK_MEETING, """{"title":"Site visit","start":"2027-02-01T10:00","minutes":45,"people":["Sam"]}""")
+        assertTrue(asked.result.text, asked.result.ok)
+        assertTrue(asked.action.needsConfirmation)
+        assertTrue("nothing is booked before the yes", diary.booked.isEmpty())
+        assertTrue("it says nobody will be invited", "No email for Sam" in asked.action.preview!!)
+        assertTrue(asked.confirm!!())
+        assertEquals("Site visit", diary.booked[9L]!!.title)
+        assertEquals(45 * 60_000L, diary.booked[9L]!!.let { it.endMs - it.startMs })
+        asked.undo!!()
+        assertTrue(diary.booked.isEmpty())
+        assertTrue(!write(AssistantTool.BOOK_MEETING, """{"title":"Late","start":"2020-01-01T10:00"}""").result.ok)
+        assertTrue(!write(AssistantTool.BOOK_MEETING, """{"title":"When","start":"Tuesday"}""").result.ok)
+    }
+
+    @Test fun `a message is written, never sent`() = runBlocking {
+        val done = write(AssistantTool.DRAFT_MESSAGE, """{"to":"Sam","subject":"Quote","text":"Hi Sam, any news on the quote?"}""")
+        assertEquals("Hi Sam, any news on the quote?", done.action.draft!!.body)
+        assertEquals("A message for Sam", done.action.label)
+        assertTrue("nothing has been sent" in done.result.text)
+    }
 }

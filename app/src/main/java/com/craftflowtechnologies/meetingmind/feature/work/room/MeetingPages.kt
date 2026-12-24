@@ -242,6 +242,15 @@ internal fun RoomWrapUp(
                     },
                     page.eyebrow
                 )
+                page.usually?.let { (id, name) ->
+                    RoomCard(Modifier.padding(bottom = 14.dp).testTag("room_usually")) {
+                        Text("The last ones went in $name. This one too?", style = inter(15), color = room.ink)
+                        Cta(Modifier.padding(top = 6.dp)) {
+                            RoomButton("Put it in $name", { actions.onFile(id) }, Modifier.testTag("room_file_usual"))
+                            RoomButton("Somewhere else", actions.onChooseProject, kind = Button.QUIET)
+                        }
+                    }
+                }
                 if (total > 0) Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     repeat(total.coerceAtMost(30)) { i ->
                         Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(if (i < total - queue.size) room.ok else room.line))

@@ -296,6 +296,7 @@ fun InboxScreen(
         when (start) {
             "voice" -> onVoiceTap()
             "file" -> filePicker.launch(arrayOf("*/*"))
+            else -> if (start.startsWith("item:")) inspectingId = start.substringAfter(':')
         }
     }
 

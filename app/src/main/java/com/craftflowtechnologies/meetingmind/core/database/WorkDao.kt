@@ -239,6 +239,14 @@ interface WorkDao {
     @Query("SELECT t.* FROM tasks t WHERE t.deletedAt IS NULL AND $TASK_PROJECT = :notebookId ORDER BY t.doneAt IS NOT NULL, t.dueAt IS NULL, t.dueAt")
     suspend fun tasksIn(notebookId: String): List<TaskEntity>
 
+    /** Work tasks by when they last changed, for search. */
+    @Query("SELECT * FROM tasks WHERE deletedAt IS NULL AND (space = 'WORK' OR listId IN (SELECT id FROM notebooks WHERE kind = 'PROJECT')) ORDER BY updatedAt DESC LIMIT 5000")
+    suspend fun searchableTasks(): List<TaskEntity>
+
+    /** Meetings with the project their note is in, newest first. */
+    @Query("SELECT m.id AS meetingId, m.title AS title, b.id AS projectId FROM meetings m JOIN notes n ON n.id = m.noteId LEFT JOIN notebooks b ON b.id = n.notebookId AND b.kind = 'PROJECT' AND b.deletedAt IS NULL WHERE n.deletedAt IS NULL ORDER BY m.createdAt DESC LIMIT :limit")
+    suspend fun filedMeetings(limit: Int): List<com.craftflowtechnologies.meetingmind.core.work.FiledMeeting>
+
     /** Every task ever in the project, the Trash included: what was deleted must not be added again. */
     @Query("SELECT t.* FROM tasks t WHERE $TASK_PROJECT = :notebookId")
     suspend fun tasksEverIn(notebookId: String): List<TaskEntity>

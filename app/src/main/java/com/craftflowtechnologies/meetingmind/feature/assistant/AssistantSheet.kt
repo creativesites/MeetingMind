@@ -596,7 +596,12 @@ private fun ActionCard(
                         }
                     }
                 }
-                AssistantAction.State.APPLIED -> {
+                AssistantAction.State.APPLIED -> if (a.draft != null) {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    TextButton(onClick = {
+                        com.craftflowtechnologies.meetingmind.core.work.Send.send(context, com.craftflowtechnologies.meetingmind.core.work.Channel.SHARE, com.craftflowtechnologies.meetingmind.core.work.OutgoingMessage(a.draft.subject, a.draft.body), emptyList())
+                    }) { Text("Send…", color = Accent) }
+                } else {
                     a.openNoteId?.let { id -> TextButton(onClick = { onOpenNote(id) }) { Text("Open", color = Accent); Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Accent, modifier = Modifier.size(14.dp)) } }
                     a.openTaskId?.let { TextButton(onClick = onOpenTasks) { Text("Tasks", color = Accent) } }
                     TextButton(onClick = { session.undo(a) }, enabled = !busy) { Text(if (busy) "Undoing…" else "Undo", color = if (busy) InkFaint else InkSecondary) }

@@ -412,23 +412,49 @@ private fun PictureLine(row: PictureRow, now: Long, actions: ProjectActions) {
 
 // ------------------------------------------------------------------ the library and one note
 
-data class LibraryEntry(val noteId: String, val projectId: String?, val project: String, val title: String, val sub: String, val words: String = "")
+data class LibraryEntry(val noteId: String, val projectId: String?, val project: String, val title: String, val sub: String, val words: String = "", val at: Long = 0, val meeting: Boolean = false, val recorded: Boolean = false, val openTasks: Boolean = false)
+
+/** How the library is ordered, and what of it shows. */
+internal enum class LibrarySort(val label: String) { PROJECT("By project"), NEWEST("Newest"), TITLE("A to Z") }
+internal enum class LibraryShow(val label: String) { ALL("Everything"), MEETINGS("Meetings"), NOTES("My notes"), OPEN("With open tasks"), RECORDED("Recorded"), LOOSE("No project") }
+
+internal fun libraryRows(entries: List<LibraryEntry>, query: String, show: LibraryShow, sort: LibrarySort): List<Pair<String, List<LibraryEntry>>> {
+    val words = com.craftflowtechnologies.meetingmind.core.work.WorkSearch.words(query)
+    val shown = entries.filter { e ->
+        words.all { it in e.title.lowercase() || it in e.words.lowercase() || it in e.project.lowercase() } && when (show) {
+            LibraryShow.ALL -> true
+            LibraryShow.MEETINGS -> e.meeting
+            LibraryShow.NOTES -> !e.meeting
+            LibraryShow.OPEN -> e.openTasks
+            LibraryShow.RECORDED -> e.recorded
+            LibraryShow.LOOSE -> e.projectId == null
+        }
+    }
+    return when (sort) {
+        LibrarySort.PROJECT -> shown.groupBy { it.project }.toList()
+        LibrarySort.NEWEST -> shown.sortedByDescending { it.at }.groupBy { RoomRules.format("MMMM yyyy", it.at) }.toList()
+        LibrarySort.TITLE -> shown.sortedBy { it.title.lowercase() }.groupBy { it.title.trim().take(1).uppercase().ifBlank { "#" } }.toList()
+    }
+}
 
 @Composable
 internal fun LibraryPage(entries: List<LibraryEntry>, open: (String) -> Unit, write: () -> Unit, back: () -> Unit, nav: RoomNav) {
     var query by rememberSaveable { mutableStateOf("") }
-    val shown = remember(entries, query) {
-        if (query.isBlank()) entries else entries.filter { it.title.contains(query.trim(), true) || it.words.contains(query.trim(), true) }
-    }
-    val grouped = remember(shown) { shown.groupBy { it.project }.toList() }
+    var show by rememberSaveable { mutableStateOf(LibraryShow.ALL) }
+    var sort by rememberSaveable { mutableStateOf(LibrarySort.PROJECT) }
+    val grouped = remember(entries, query, show, sort) { libraryRows(entries, query, show, sort) }
     val scene = remember(entries) { LibraryWorld(entries.groupBy { it.project }.map { it.key to it.value.size }.take(4)) }
     RoomPage("Library", "room_library", scene, null, nav, back) {
         Lead("Library", "${RoomRules.count(entries.size, "note")}, kept whole.", "Everything you wrote, pasted or recorded for work.")
         RoomField(query, { query = it }, "Search your work", Modifier.testTag("room_library_search"))
         Cta(Modifier.padding(top = 10.dp)) { RoomButton("Write a note", write, kind = Button.QUIET) }
-        if (shown.isEmpty()) Quiet(if (entries.isEmpty()) "No work notes yet." else "Nothing matches that.")
+        if (entries.size > 3) {
+            Chips(LibraryShow.entries.map { it to it.label }, show, { show = it }, Modifier.padding(top = 10.dp), tag = "room_library_show")
+            Chips(LibrarySort.entries.map { it to it.label }, sort, { sort = it }, tag = "room_library_sort")
+        }
+        if (grouped.isEmpty()) Quiet(if (entries.isEmpty()) "No work notes yet." else "Nothing matches that.")
         grouped.forEach { (project, rows) ->
-            Section(project) { RowList(rows) { e -> LineRow(e.title, e.sub, onClick = { open(e.noteId) }) } }
+            Section(project) { RowList(rows) { e -> LineRow(e.title, if (sort == LibrarySort.PROJECT) e.sub else "${e.project} · ${e.sub}", onClick = { open(e.noteId) }) } }
         }
     }
 }

@@ -73,7 +73,8 @@ class AppAssistantHost(
             services.composer.compose(projectId, com.craftflowtechnologies.meetingmind.core.work.pages.PageWords.audienceOf(request), fullAccess = true, request = request)
                 ?.takeIf { it.usedCloud }?.let { services.repository.save(it.page) }?.let { it.id to it.title }
         },
-        onApplied = { com.craftflowtechnologies.meetingmind.core.tasks.TaskReminders.sync(context) }
+        onApplied = { com.craftflowtechnologies.meetingmind.core.tasks.TaskReminders.sync(context) },
+        booker = com.craftflowtechnologies.meetingmind.core.calendar.PhoneBooker(context)
     )
 
     /** True for a turn that goes to the cloud model; confidential project data is kept out of those. */

@@ -70,7 +70,9 @@ internal class ZuriWorkTools(
     /** Writes and saves a page about a project from a request, and returns its id and title. Null when it can't. */
     private val pageMaker: (suspend (projectId: String, request: String) -> Pair<String, String>?)? = null,
     /** Runs after Zuri writes: reminders are set again. */
-    private val onApplied: suspend () -> Unit = {}
+    private val onApplied: suspend () -> Unit = {},
+    /** The phone's calendar, to find free times and to book. */
+    private val booker: com.craftflowtechnologies.meetingmind.core.calendar.MeetingBooker? = null
 ) {
     private val applier = ChangeApplier(db, notes, clock, onApplied = onApplied)
     private val stats = WorkStatsRepository(db, zone, clock)
@@ -81,6 +83,7 @@ internal class ZuriWorkTools(
     suspend fun read(call: ToolCall, scope: AssistantScope, cloud: Boolean): ToolResult? = when (call.tool) {
         // A project named in the call wins over the one in view, so these work from Work home too.
         AssistantTool.READ_PROJECT -> readProject(call.str("project") ?: scope.projectId, cloud)
+        AssistantTool.FREE_TIMES -> freeTimes(call)
         AssistantTool.LIST_PROJECT_ITEMS -> listProjectItems(call.str("project") ?: scope.projectId, call.str("kind")?.uppercase(), cloud)
         AssistantTool.SEARCH_PROJECT -> searchProject(call.str("project") ?: scope.projectId, call.str("query").orEmpty(), cloud)
         AssistantTool.LIST_TASKS -> listTasks(call, scope, cloud)
@@ -499,6 +502,8 @@ internal class ZuriWorkTools(
             AssistantTool.CHANGE_PAGE -> changePage(actionId, call, scope)
             AssistantTool.MAKE_PAGE -> makePage(actionId, call, scope)
             AssistantTool.ORGANISE_NOTE -> organiseNote(actionId, call)
+            AssistantTool.BOOK_MEETING -> bookMeeting(actionId, call)
+            AssistantTool.DRAFT_MESSAGE -> draftMessage(actionId, call)
             else -> null
         }
     }
@@ -710,6 +715,66 @@ internal class ZuriWorkTools(
         if (inLockedJournal(noteId)) return fail(actionId, com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.LOCKED_LINE)
         val change = Change.AppendToNote(actionId, "Add to note", source(scope), noteId = noteId, markdown = markdown)
         return applyNow(actionId, change, "Added to the note", "appended to note $noteId", "Added to a note", openNoteId = noteId)
+    }
+
+    private suspend fun freeTimes(call: ToolCall): ToolResult {
+        val none = ToolResult("No calendar", "error: the calendar can't be read; the person can allow it on the Book a meeting page", ok = false)
+        val minutes = call.str("minutes")?.toDoubleOrNull()?.toInt()?.takeIf { it in 5..480 } ?: 30
+        val day = call.str("day")?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() ?: return ToolResult("Couldn't look", "error: day must be YYYY-MM-DD", ok = false) }
+        val from = maxOf(clock(), day?.atStartOfDay(zone)?.toInstant()?.toEpochMilli() ?: 0L)
+        val until = day?.plusDays(1)?.atStartOfDay(zone)?.toInstant()?.toEpochMilli() ?: (from + 7 * 86_400_000L)
+        val part = when (call.str("part")?.lowercase()) {
+            "morning" -> com.craftflowtechnologies.meetingmind.core.calendar.TimePreference.MORNING
+            "afternoon" -> com.craftflowtechnologies.meetingmind.core.calendar.TimePreference.AFTERNOON
+            else -> com.craftflowtechnologies.meetingmind.core.calendar.TimePreference.ANY
+        }
+        val slots = booker?.free(from, until, minutes, part) ?: return none
+        if (slots.isEmpty()) return ToolResult("No free time", "no free time of $minutes minutes then")
+        val format = java.time.format.DateTimeFormatter.ofPattern("EEE yyyy-MM-dd'T'HH:mm", java.util.Locale.ENGLISH)
+        return ToolResult("Looked at your calendar", "free for $minutes minutes from:\n" + slots.joinToString("\n") { "- " + java.time.Instant.ofEpochMilli(it.startMs).atZone(zone).format(format) })
+    }
+
+    /** Only a proposal: the calendar is written, and anyone invited, when the person taps Yes. */
+    private suspend fun bookMeeting(actionId: String, call: ToolCall): ZuriWrite {
+        val title = call.str("title") ?: return fail(actionId, "book_meeting needs a title")
+        val start = call.str("start")?.takeIf { 'T' in it }?.let { parseMoment(it) } ?: return fail(actionId, "start must be YYYY-MM-DDTHH:MM; use free_times to offer some")
+        if (start <= clock()) return fail(actionId, "that time has already passed")
+        val calendar = booker?.takeIf { it.canBook() } ?: return fail(actionId, "the calendar can't be written to; the person can allow it on the Book a meeting page")
+        val minutes = call.str("minutes")?.toDoubleOrNull()?.toInt()?.takeIf { it in 5..480 } ?: 30
+        val names = call.list("people").distinct()
+        val known = names.map { n -> n to db.peopleDao().findByName(n)?.takeIf { it.deletedAt == null } }
+        val guests = known.map { (n, p) -> com.craftflowtechnologies.meetingmind.core.calendar.BookingAttendee(p?.name ?: n, p?.let { com.craftflowtechnologies.meetingmind.feature.calendar.SchedulerViewModel.emailOf(it) }) }
+        val whenWords = java.time.Instant.ofEpochMilli(start).atZone(zone).format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM, HH:mm", java.util.Locale.getDefault()))
+        val invited = guests.filter { it.email != null }
+        val busy = calendar.free(start, start + minutes * 60_000L, minutes, com.craftflowtechnologies.meetingmind.core.calendar.TimePreference.ANY)
+        val preview = listOfNotNull(
+            "$whenWords, $minutes minutes",
+            invited.takeIf { it.isNotEmpty() }?.let { "Invites go to " + it.joinToString { g -> g.name } },
+            guests.filter { it.email == null }.takeIf { it.isNotEmpty() }?.let { "No email for " + it.joinToString { g -> g.name } + ", so no invite" },
+            "You may already have something then".takeIf { busy != null && busy.none { it.startMs == start } },
+            call.str("agenda")
+        ).joinToString("\n")
+        var event: Long? = null
+        return ZuriWrite(
+            result = ToolResult("Ready to book: $title", "waiting for the person to confirm; nothing is booked and nobody is invited yet"),
+            action = AssistantAction(actionId, "Book “$title”?", preview = preview, needsConfirmation = true),
+            undo = { event?.let { calendar.cancel(it) } },
+            confirm = {
+                event = calendar.book(com.craftflowtechnologies.meetingmind.core.calendar.BookingDraft(title, call.str("agenda").orEmpty(), start, start + minutes * 60_000L, attendees = guests))
+                event != null
+            }
+        )
+    }
+
+    private suspend fun draftMessage(actionId: String, call: ToolCall): ZuriWrite {
+        val text = call.str("text") ?: return fail(actionId, "draft_message needs text")
+        val to = call.str("to")
+        val person = to?.let { db.peopleDao().findByName(it)?.takeIf { p -> p.deletedAt == null } }
+        return ZuriWrite(
+            result = ToolResult("Wrote a message", "the message is on screen with a Send button; nothing has been sent. Do not repeat its words"),
+            action = AssistantAction(actionId, if (to == null) "A message to send" else "A message for ${person?.name ?: to}", preview = text,
+                draft = com.craftflowtechnologies.meetingmind.ai.assistant.MessageDraft(call.str("subject").orEmpty(), text, person?.id))
+        )
     }
 
     private suspend fun closeTasks(actionId: String, call: ToolCall, scope: AssistantScope): ZuriWrite {
