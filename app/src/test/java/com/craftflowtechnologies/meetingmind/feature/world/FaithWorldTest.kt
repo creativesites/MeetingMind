@@ -102,6 +102,13 @@ class FaithWorldTest {
         assertEquals(window.map { it.toString() }.toSet(), tapped)
     }
 
+    @Test fun `every station still ahead on the devotional walk can be tapped`() {
+        val stops = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.WalkStop.entries.toList()
+        val tapped = reached(com.craftflowtechnologies.meetingmind.feature.world.scene.faith.WalkScene(stops, 2))
+            .filter { it.kind == WorldTap.Kind.PAGE }.map { it.id }.toSet()
+        assertEquals(setOf("2", "3", "4"), tapped)
+    }
+
     @Test fun `the map reaches every place`() {
         val places = reached(FaithMapScene(FaithPlace.FAITH)).filter { it.kind == WorldTap.Kind.FAITH_PLACE }.map { it.id }.toSet()
         assertEquals(FaithPlace.entries.map { it.name }.toSet(), places)

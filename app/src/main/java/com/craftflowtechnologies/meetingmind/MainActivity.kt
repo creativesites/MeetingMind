@@ -1361,18 +1361,29 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             val vm: com.craftflowtechnologies.meetingmind.feature.devotional.DevotionalViewModel = viewModel()
             val past = entry.arguments?.getString("note")
             com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = { navController.popBackStack() }) {
-                com.craftflowtechnologies.meetingmind.feature.devotional.DevotionalScreen(
-                    viewModel = vm,
-                    pastNoteId = past,
-                    onArchive = { navController.navigate(Routes.DEVOTIONAL_ARCHIVE) },
-                    onNavigateBack = { navController.popBackStack() },
-                    onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
-                    onReadPassage = { navController.navigate(Routes.bibleRoute(it.passageId())) },
-                    onShare = { req -> com.craftflowtechnologies.meetingmind.feature.share.ShareRequests.pending = req; navController.navigate(Routes.SHARE) },
-                    playOnOpen = entry.arguments?.getString("play"),
-                    onLive = { mode -> navController.navigate(Routes.prayRoute(mode.name)) },
-                    onCreateCircle = { navController.navigate(Routes.circleCreateRoute("faith")) }
-                )
+                val page: @Composable () -> Unit = {
+    com.craftflowtechnologies.meetingmind.feature.devotional.DevotionalScreen(
+                        viewModel = vm,
+                        pastNoteId = past,
+                        onArchive = { navController.navigate(Routes.DEVOTIONAL_ARCHIVE) },
+                        onNavigateBack = { navController.popBackStack() },
+                        onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                        onReadPassage = { navController.navigate(Routes.bibleRoute(it.passageId())) },
+                        onShare = { req -> com.craftflowtechnologies.meetingmind.feature.share.ShareRequests.pending = req; navController.navigate(Routes.SHARE) },
+                        playOnOpen = entry.arguments?.getString("play"),
+                        onLive = { mode -> navController.navigate(Routes.prayRoute(mode.name)) },
+                        onCreateCircle = { navController.navigate(Routes.circleCreateRoute("faith")) }
+                    )
+                }
+                val playOnOpen = entry.arguments?.getString("play")
+                // Today's, opened plainly, is walked; an old one, or one asked to play, opens as the page.
+                if (past != null || playOnOpen != null) page() else {
+                    val state by vm.state.collectAsState()
+                    com.craftflowtechnologies.meetingmind.feature.devotional.DevotionalWalk(
+                        vm, state, onBack = { navController.popBackStack() },
+                        onReadPassage = { navController.navigate(Routes.bibleRoute(it.passageId())) }, classic = page
+                    )
+                }
             }
         }
         composable(
