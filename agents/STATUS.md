@@ -6,6 +6,10 @@ Updated: 2026-12-23. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
+## Personal polish: design waiting for review (2026-12-24, branch `claude/affectionate-knuth-mumo09`)
+- Playable design and build plan in `design/playable-world/personal-next/`: toys in every place, Zuri's face and hands, tea with Zuri (best-friend talk), The Tea newspaper. **No app code yet.**
+- **Founder to decide:** how chat counts against the allowance, Zuri's default voice, paper or letter, whether poured flowers stay, and go or no-go.
+
 ## Work, redesigned: built (approved and built 2026-12-24, branch `claude/admiring-heisenberg-daf60a`, not merged)
 - **In the app:** the Work home and every inner page from `design/work-next/`, each with its own small world (`feature/world/scene/work`, pages in `feature/work/room`). The WebView town is removed. Phones that cannot draw the worlds keep the older screens where one exists. What differs from the design is listed in its README.
 - **Merged into this branch first:** `claude/serene-goodall-pco2g2` (dev build v65).
