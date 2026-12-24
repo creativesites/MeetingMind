@@ -85,4 +85,12 @@ class SermonScreensTest {
         rule.onNodeWithText("Read it").performClick()
         assertEquals("Psalm 46:10", read)
     }
+
+    @Test fun `the verse board covers words and shows them again`() {
+        val words = verseWords("Be still, and know that I am God.")
+        val once = coverMore(words, emptySet(), 2)
+        assertEquals(2, once.size)
+        assertTrue(words.indexOf("still,") in once)
+        assertEquals(words.indices.toSet(), coverMore(words, once, 100))
+    }
 }

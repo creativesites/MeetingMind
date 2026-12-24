@@ -29,6 +29,7 @@ internal data class FaithMenuItem(val section: String, val title: String, val li
 
 /** Everything in Faith, by what a person came to do. One list, so search finds anything. */
 internal val FAITH_MENU = listOf(
+    FaithMenuItem("Read", "Verse of the day", "Cover the words and keep it", FaithDoor.VERSE),
     FaithMenuItem("Read", "Bible", "Read, study and guided sessions", FaithDoor.BIBLE),
     FaithMenuItem("Read", "Today’s devotional", "A few quiet minutes", FaithDoor.DEVOTIONAL),
     FaithMenuItem("Read", "Reading plans", "One day at a time", FaithDoor.PLANS),

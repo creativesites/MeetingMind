@@ -1113,6 +1113,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                                     com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.JOURNAL -> Routes.BIBLE_JOURNAL
                                     com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.SETTINGS -> Routes.settingsGroupRoute("faith")
                                     com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.STILL -> Routes.STILL
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.VERSE -> Routes.VERSE
                                     else -> Routes.FELLOWSHIP
                                 }
                             )
@@ -1120,6 +1121,14 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                     }
                 )
             }
+        }
+        composable(Routes.VERSE) {
+            val vm: com.craftflowtechnologies.meetingmind.feature.faith.FaithViewModel = viewModel()
+            val verse by vm.verseOfTheDay.collectAsState()
+            com.craftflowtechnologies.meetingmind.feature.faith.VerseBoardScreen(
+                verse, onRead = { navController.navigate(Routes.bibleRoute(it.passageId())) },
+                onPray = { navController.navigate(Routes.prayRoute()) }, onBack = { navController.popBackStack() }
+            )
         }
         composable(Routes.STILL) {
             com.craftflowtechnologies.meetingmind.feature.faith.StillScreen(

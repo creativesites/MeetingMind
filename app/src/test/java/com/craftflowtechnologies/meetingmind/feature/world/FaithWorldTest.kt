@@ -80,7 +80,9 @@ class FaithWorldTest {
             FaithPlace.SERMON to FaithDoor.SERMON, FaithPlace.CIRCLES to FaithDoor.CIRCLES
         )
         for ((place, door) in doors) {
-            assertTrue("$place", opens(door) in reached(faithScene(place, data)))
+            // With a verse on the sign, the first place's sign opens the verse board; Faith home is on its card.
+            val withData = if (place == FaithPlace.FAITH && data.verse != null) FaithDoor.VERSE else door
+            assertTrue("$place", opens(withData) in reached(faithScene(place, data)))
             assertTrue("$place, empty", opens(door) in reached(faithScene(place, FaithWorldData())))
         }
     }

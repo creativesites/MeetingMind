@@ -99,7 +99,7 @@ class FaithGateScene(data: FaithWorldData) : FaithScene(FaithPlace.FAITH, data) 
 
     private class Landmark(val title: String, val door: FaithDoor, val x: Float, val z: Float)
 
-    override fun hits(s: Stage) = listOf(open(0f, 1.1f, -1.35f, FaithDoor.HOME, "verse", 70f)) +
+    override fun hits(s: Stage) = listOf(open(0f, 1.1f, -1.35f, if (data.verse != null) FaithDoor.VERSE else FaithDoor.HOME, "verse", 70f)) +
         LANDMARKS.map { open(it.x, .56f, it.z, it.door, "mark_${it.title}", 34f) } +
         (0 until 7).map { i ->
             val side = if (i < 4) -1f else 1f; val step = if (i < 4) i else i - 4

@@ -16,8 +16,8 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 
 ## Sermons and Faith v5/v6 on Android (2026-12-24, branch `claude/jolly-wright-q0iuzx`, not merged)
 - **Approved by the founder 2026-12-24**: build v5 and v6. Circles stays in the Faith world; only its redesign is elsewhere.
-- **Built:** sermon pipeline (language per part, testimony and offering parts, five preaching shapes, marks, a whole-sermon pass), sermon library by church with per-church hints and kept corrections, the church world and sermon page, setup before recording, landmarks at Faith home, a searchable Faith menu, Be still, Plans as a road of lanterns, and the devotional walk.
-- **Not built:** ask across sermons, a dim mode while recording, and the v5 Bible study, Create, Write, redone Pray With Me and verse board.
+- **Built:** sermon pipeline (language per part, testimony and offering parts, five preaching shapes, marks, a whole-sermon pass), sermon library by church with per-church hints and kept corrections, the church world and sermon page, setup before recording, landmarks at Faith home, a searchable Faith menu, Be still, Plans as a road of lanterns, the devotional walk and the verse board.
+- **Not built:** ask across sermons, a dim mode while recording, and the v5 Bible study, Create, Write, and redone Pray With Me.
 - **Tests:** 6,080 run, 10 failed; the same 10 fail on `origin/main` (4cfc97ba). Debug APKs build.
 - **Not verified:** nothing tried on a phone; no accuracy figures on real church audio; Shona and Nyanja samples need a speaker.
 
