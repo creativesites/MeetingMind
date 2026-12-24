@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 /** A project hub's figures, for its card. */
@@ -165,11 +166,16 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---------------------------------------------------------------- tasks
 
-    fun toggle(t: WorkTask) = viewModelScope.launch { work.toggle(t.id) }
+    fun toggle(t: WorkTask) = viewModelScope.launch { work.toggle(t.id); syncReminders() }
+    /** A task ticked, moved or put back changes which reminders are due. */
+    private suspend fun syncReminders() { runCatching { com.craftflowtechnologies.meetingmind.core.tasks.TaskReminders.sync(getApplication()) } }
     fun snooze(t: WorkTask, days: Int = 1) = viewModelScope.launch { work.snooze(t.id, days) }
-    fun addTask(title: String, waitingOnPersonId: String? = null, noteId: String? = null) = viewModelScope.launch {
-        if (title.isNotBlank()) work.addTask(title, waitingOnPersonId, noteId)
+    fun addTask(title: String, waitingOnPersonId: String? = null, noteId: String? = null, forPersonId: String? = null) = viewModelScope.launch {
+        if (title.isNotBlank()) work.addTask(title, waitingOnPersonId, noteId, forPersonId = forPersonId)
     }
+    /** "Send the draft Friday 3pm #Atlas !1": read as it is on the Tasks page. */
+    fun quickAdd(line: String, projectId: String? = null) = viewModelScope.launch { work.quickAdd(line, projectId) }
+    fun setDoing(t: WorkTask, doing: Boolean) = viewModelScope.launch { work.setDoing(t.id, doing) }
     fun resolveQuestion(q: FindingRow, answer: String?) = viewModelScope.launch { work.resolveQuestion(q.id, q.meetingId, answer) }
 
     // ---------------------------------------------------------------- notes and projects
@@ -215,6 +221,22 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
         confidential?.let { props.put("confidential", it) }
         dial?.let { props.put(com.craftflowtechnologies.meetingmind.core.work.ZuriDials.KEY, it.key) }
         notes.updateNotebook(nb.copy(name = name?.trim()?.ifEmpty { null } ?: nb.name, isProject = true, propertiesJson = props.toString()))
+    }
+
+    /** Projects that were put away, newest first: archived ones, then the ones in the Trash. */
+    val putAwayProjects: StateFlow<List<com.craftflowtechnologies.meetingmind.core.database.NotebookEntity>> =
+        database.workDao().observePutAwayProjects().state(emptyList())
+
+    /** Finished with, but kept: it leaves the lists and can be brought back. */
+    fun archiveProject(id: String) = viewModelScope.launch { notes.archiveNotebook(id) }
+
+    /** To the Trash. Its notes and tasks are kept, and come back with it. */
+    fun trashProject(id: String) = viewModelScope.launch { notes.trashNotebook(id) }
+
+    /** Back in the lists, from the archive or the Trash. */
+    fun bringBackProject(id: String) = viewModelScope.launch {
+        notes.restoreNotebook(id)
+        notes.unarchiveNotebook(id)
     }
 
     fun project(id: String): Flow<Notebook?> = database.workDao().observeProjects().map { l -> l.firstOrNull { it.id == id }?.let { with(NoteCodec) { it.toDomain() } } }
@@ -276,7 +298,7 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
         models = workModels,
         onModelFinished = { com.craftflowtechnologies.meetingmind.ai.modelmanagement.LlmEngineManager.release() }
     )
-    val changeApplier = com.craftflowtechnologies.meetingmind.core.agent.ChangeApplier(database, notes)
+    val changeApplier = com.craftflowtechnologies.meetingmind.core.agent.ChangeApplier(database, notes, onApplied = { com.craftflowtechnologies.meetingmind.core.tasks.TaskReminders.sync(application) })
     /** Project pages (S8): saved specs, the live bindings and the composer. */
     val pages = com.craftflowtechnologies.meetingmind.feature.work.pages.ProjectPageServices(database, workModels) {
         com.craftflowtechnologies.meetingmind.ai.modelmanagement.LlmEngineManager.release()
@@ -348,23 +370,61 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
     /** Whether Inbox reading and summaries stay on this phone (the Keep work on this phone setting). */
     fun inboxRunsOnDevice(): Boolean = settings.value.keepOnDevice
     private fun proposer() = com.craftflowtechnologies.meetingmind.core.work.InboxProposer(database, workModels, settings.value.keepOnDevice)
+    /** One filing at a time, so an item two screens are looking at is never filed twice. */
+    private val filingOne = kotlinx.coroutines.sync.Mutex()
     suspend fun inboxCandidates() = proposer().candidates()
     /** Proposes one filing for an item. Nothing is filed until [fileInbox]. */
-    suspend fun proposeInbox(item: com.craftflowtechnologies.meetingmind.core.database.InboxItemEntity) = proposer().propose(item)
+    suspend fun proposeInbox(item: com.craftflowtechnologies.meetingmind.core.database.InboxItemEntity): com.craftflowtechnologies.meetingmind.core.work.Filing? {
+        val proposed = proposer().propose(item) ?: return null
+        // Added from a project: once it has been read it is filed there as a note. A recording waits for its write-up.
+        val recording = item.kind == com.craftflowtechnologies.meetingmind.core.work.InboxKind.AUDIO.name || item.kind == com.craftflowtechnologies.meetingmind.core.work.InboxKind.VIDEO.name
+        if (proposed.home && !recording) fileInbox(item, proposed.copy(action = com.craftflowtechnologies.meetingmind.core.work.FilingAction.NOTE))
+        return proposed
+    }
     suspend fun fileInbox(item: com.craftflowtechnologies.meetingmind.core.database.InboxItemEntity, filing: com.craftflowtechnologies.meetingmind.core.work.Filing) =
-        com.craftflowtechnologies.meetingmind.core.work.InboxFiler(getApplication(), database).file(item.id, filing)
+        filingOne.withLock { com.craftflowtechnologies.meetingmind.core.work.InboxFiler(getApplication(), database).file(item.id, filing) }
     fun dismissInbox(item: com.craftflowtechnologies.meetingmind.core.database.InboxItemEntity) = viewModelScope.launch { inbox.dismiss(item.id) }
     /** Adds what a document scan or a picker returned, the same way a share does. */
-    fun addToInbox(parts: List<com.craftflowtechnologies.meetingmind.core.work.SharedPart>) = viewModelScope.launch {
-        val added = runCatching { inbox.add(parts) { com.craftflowtechnologies.meetingmind.core.work.ShareIn.copy(getApplication(), it) } }.getOrDefault(emptyList())
-        added.forEach { runCatching { proposeInbox(it) } }
+    fun addToInbox(parts: List<com.craftflowtechnologies.meetingmind.core.work.SharedPart>, projectId: String? = null) = viewModelScope.launch {
+        val added = runCatching { inbox.add(parts, home(projectId)) { com.craftflowtechnologies.meetingmind.core.work.ShareIn.copy(getApplication(), it) } }.getOrDefault(emptyList())
+        added.forEach { settle(it) }
+    }
+
+    /** The filing that keeps something in the project it was added from (A5–A7). */
+    private suspend fun home(projectId: String?): com.craftflowtechnologies.meetingmind.core.work.Filing? {
+        val project = projectId?.let { database.notebookDao().getById(it) }?.takeIf { it.kind == "PROJECT" && it.deletedAt == null } ?: return null
+        return com.craftflowtechnologies.meetingmind.core.work.Filing(
+            com.craftflowtechnologies.meetingmind.core.work.FilingAction.NOTE, com.craftflowtechnologies.meetingmind.core.work.FilingTarget.PROJECT,
+            project.id, project.name, reason = "Added from ${project.name}", home = true
+        )
+    }
+
+    /**
+     * What was added from inside a project is filed there without another tap: text at once, a document when it has been
+     * read, a recording when it starts to be written up. Everything else gets its one guess and waits.
+     */
+    private suspend fun settle(item: com.craftflowtechnologies.meetingmind.core.database.InboxItemEntity) {
+        val home = com.craftflowtechnologies.meetingmind.core.work.Filing.fromJson(item.proposedJson)?.takeIf { it.home }
+        if (home == null) { runCatching { proposeInbox(item) }; return }
+        when (com.craftflowtechnologies.meetingmind.core.work.InboxKind.valueOf(item.kind)) {
+            com.craftflowtechnologies.meetingmind.core.work.InboxKind.AUDIO, com.craftflowtechnologies.meetingmind.core.work.InboxKind.VIDEO -> transcribeInboxItem(item)
+            com.craftflowtechnologies.meetingmind.core.work.InboxKind.PDF, com.craftflowtechnologies.meetingmind.core.work.InboxKind.IMAGE -> Unit
+            else -> runCatching { proposeInbox(item) }
+        }
+    }
+
+    /** A recording added from a project: its note moves in as soon as it has one. */
+    private suspend fun keepHome(itemId: String) {
+        val item = inbox.get(itemId) ?: return
+        val home = com.craftflowtechnologies.meetingmind.core.work.Filing.fromJson(item.proposedJson)?.takeIf { it.home } ?: return
+        runCatching { fileInbox(item, home.copy(title = item.title)) }
     }
     /**
      * Adds a voice note the inbox recorder saved. It takes the same path as an audio file imported from the picker: an
      * AUDIO item, then one proposal. The clip is already in the inbox folder, so it is not copied again. [onAdded] gets
      * the new item's id, or null when it could not be added.
      */
-    fun addVoiceNoteToInbox(clip: com.craftflowtechnologies.meetingmind.core.audio.VoiceClip, onAdded: (String?) -> Unit = {}) = viewModelScope.launch {
+    fun addVoiceNoteToInbox(clip: com.craftflowtechnologies.meetingmind.core.audio.VoiceClip, projectId: String? = null, onAdded: (String?) -> Unit = {}) = viewModelScope.launch {
         val part = com.craftflowtechnologies.meetingmind.core.work.SharedPart(
             kind = com.craftflowtechnologies.meetingmind.core.work.InboxKind.AUDIO,
             uri = android.net.Uri.fromFile(clip.file).toString(),
@@ -374,24 +434,24 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
             durationMs = clip.durationMs
         )
         val added = runCatching {
-            inbox.add(listOf(part)) {
+            inbox.add(listOf(part), home(projectId)) {
                 com.craftflowtechnologies.meetingmind.core.work.CopiedFile(clip.file.absolutePath, clip.file.name, durationMs = clip.durationMs)
             }
         }.getOrDefault(emptyList())
-        added.forEach { runCatching { proposeInbox(it) } }
+        added.forEach { settle(it) }
         onAdded(added.firstOrNull()?.id)
     }
     /** Undoes [addVoiceNoteToInbox]: removes the item and its file. */
     fun undoVoiceNote(itemId: String) = viewModelScope.launch { inbox.removeAdded(itemId) }
     /** Imports a single file URI (e.g. a WhatsApp voice note, video, or PDF) directly into the Work Inbox. */
-    fun importUriToInbox(uri: android.net.Uri, sourceHint: String? = null, onAdded: (Int) -> Unit = {}) = viewModelScope.launch {
+    fun importUriToInbox(uri: android.net.Uri, sourceHint: String? = null, projectId: String? = null, onAdded: (Int) -> Unit = {}) = viewModelScope.launch {
         // A file the picker handed over can become unreadable (permission revoked, provider gone): add nothing, don't crash.
-        val added = runCatching { com.craftflowtechnologies.meetingmind.core.work.ShareIn.importUriToInbox(getApplication(), uri, sourceHint) }.getOrDefault(emptyList())
-        added.forEach { runCatching { proposeInbox(it) } }
+        val added = runCatching { com.craftflowtechnologies.meetingmind.core.work.ShareIn.importUriToInbox(getApplication(), uri, sourceHint, home(projectId)) }.getOrDefault(emptyList())
+        added.forEach { settle(it) }
         onAdded(added.size)
     }
     /** Adds pasted text or a link directly into the Work Inbox. */
-    fun addTextToInbox(text: String, title: String? = null, source: String = "Quick Capture") = viewModelScope.launch {
+    fun addTextToInbox(text: String, title: String? = null, source: String = "Quick Capture", projectId: String? = null) = viewModelScope.launch {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return@launch
         val isUrl = trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)
@@ -402,8 +462,8 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
             title = title?.trim()?.ifBlank { null } ?: host ?: trimmed.lineSequence().first().take(60),
             source = host ?: source
         )
-        val added = inbox.add(listOf(part))
-        added.forEach { proposeInbox(it) }
+        val added = inbox.add(listOf(part), home(projectId))
+        added.forEach { settle(it) }
     }
     /** Starts 1-tap background transcription for an audio, video, or YouTube URL item right inside the Inbox. */
     fun transcribeInboxItem(
@@ -433,6 +493,7 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
                     status = "TRANSCRIBING",
                     meetingId = meeting.id
                 )
+                keepHome(item.id)
                 com.craftflowtechnologies.meetingmind.ai.pipeline.ProcessingScheduler.enqueue(
                     context = app,
                     meetingId = meeting.id,
@@ -481,6 +542,7 @@ class WorkViewModel(application: Application) : AndroidViewModel(application) {
                 meetingId = meeting.id,
                 durationMs = info.durationMs.takeIf { it > 0L }
             )
+            keepHome(item.id)
             com.craftflowtechnologies.meetingmind.ai.pipeline.ProcessingScheduler.enqueue(
                 context = app,
                 meetingId = meeting.id,

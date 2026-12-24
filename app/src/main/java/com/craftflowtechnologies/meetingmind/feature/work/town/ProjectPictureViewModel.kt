@@ -21,6 +21,10 @@ import com.craftflowtechnologies.meetingmind.core.work.picture.ReadOutcome
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -40,11 +44,17 @@ class ProjectPictureViewModel(
     private val projectId: String,
     private val repository: ProjectPictureRepository,
     private val model: suspend () -> LanguageModel?,
-    private val toggle: suspend (PictureRow) -> Unit
+    private val toggle: suspend (PictureRow) -> Unit,
+    private val changes: Flow<String>? = null
 ) : AndroidViewModel(application) {
 
     private val _state = MutableStateFlow(PictureUiState())
     val state: StateFlow<PictureUiState> = _state.asStateFlow()
+
+    init {
+        // A task ticked or filed anywhere else changes this page while it is open (D5).
+        changes?.let { flow -> viewModelScope.launch { runCatching { flow.distinctUntilChanged().drop(1).collectLatest { kotlinx.coroutines.delay(80); repository.state(projectId)?.let { p -> _state.update { it.copy(project = p) } } } } } }
+    }
 
     fun refresh() = viewModelScope.launch {
         show()
@@ -108,7 +118,8 @@ class ProjectPictureViewModel(
                     app, projectId, ProjectPictureRepository(database),
                     // Cloud first: the notes are read by the cloud model or not at all.
                     model = { models.route(sensitive = false).takeIf { it.cloud }?.model },
-                    toggle = { row -> work.toggle(row.id) }
+                    toggle = { row -> work.toggle(row.id) },
+                    changes = database.workDao().observeWorkVersion()
                 ) as T
             }
         }

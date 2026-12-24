@@ -17,9 +17,14 @@ export default {
     if (!/^[0-9a-f-]{36}$/i.test(install)) return json({ error: { message: "Missing install id" } }, 400);
 
     const month = new Date().toISOString().slice(0, 7);
-    const usageKey = `usage:${month}:${install}`;
+    // Reading typed notes has its own count and fair-use limit; it never uses the monthly allowance.
+    const reading = request.headers.get("X-Purpose") === "note-read";
+    const usageKey = `${reading ? "reads" : "usage"}:${month}:${install}`;
     const used = parseInt((await env.USAGE.get(usageKey)) || "0", 10);
-    const limit = parseInt(env.MONTHLY_TOKENS || "6000000", 10);
+    const limit = reading ? parseInt(env.MONTHLY_READ_TOKENS || "8000000", 10) : parseInt(env.MONTHLY_TOKENS || "6000000", 10);
+    if (used >= limit && reading) {
+      return json({ error: { message: "Zuri has read a great many notes this month. Reading starts again on the 1st." } }, 429);
+    }
     if (used >= limit) {
       return json({ error: { message: "This month's built-in AI allowance is used up. It resets on the 1st." } }, 429);
     }

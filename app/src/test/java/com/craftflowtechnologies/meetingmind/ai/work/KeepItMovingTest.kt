@@ -55,6 +55,14 @@ class KeepItMovingTest {
         assertFalse(KeepItMovingRules.isConfidentialProject(null))
     }
 
+    @Test fun `a long meeting is cut into parts and no line is lost`() {
+        val long = (0 until 900).map { TranscriptLine(it * 1000L, "Sam", "Line number $it of a meeting that goes on") }
+        val parts = KeepItMovingRules.parts(long)
+        assertTrue(parts.size > 3)
+        assertEquals(long, parts.flatten())
+        parts.forEach { part -> assertEquals(part.size, KeepItMovingRules.excerpt(part).lines().size) }
+    }
+
     @Test fun `the excerpt keeps each line's start time and stops at the budget`() {
         val text = KeepItMovingRules.excerpt(lines)
         assertTrue(text.startsWith("[4000] Sam: Ship moved to Monday"))

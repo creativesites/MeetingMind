@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.craftflowtechnologies.meetingmind.core.work.DueDates
 import com.craftflowtechnologies.meetingmind.core.work.WorkTask
 import com.craftflowtechnologies.meetingmind.feature.world.scene.work.PromiseWorld
 import com.craftflowtechnologies.meetingmind.feature.world.scene.work.PromisesWorld
@@ -47,7 +46,12 @@ class PromisesActions(
     val newTask: () -> Unit = {},
     val board: () -> Unit = {},
     val settle: (String, Boolean?) -> Unit = { _, _ -> },
-    val all: () -> Unit = {}
+    val all: () -> Unit = {},
+    /** Moves a card between To do and Doing. */
+    val doing: (WorkTask, Boolean) -> Unit = { _, _ -> },
+    /** Lists, sections, labels, steps and changing several at once. */
+    val organise: () -> Unit = {},
+    val plan: () -> Unit = {}
 )
 
 private fun parcels(tasks: List<WorkTask>, now: Long) = tasks.filter { !it.done }.sortedByDescending { RoomRules.isLate(it, now) }.map { parcelOf(it, now) }
@@ -77,6 +81,7 @@ internal fun PromisesPage(state: PromisesState, actions: PromisesActions, nav: R
         Cta {
             RoomButton("New task", actions.newTask, Modifier.testTag("room_new_task"))
             RoomButton("Board", actions.board, kind = Button.QUIET)
+            RoomButton("Plan my day", actions.plan, Modifier.testTag("room_plan"), kind = Button.TEXT)
         }
         Chips(listOf(false to "You owe · $mineOpen", true to "Owed to you · $theirsOpen"), theirs, { theirs = it }, tag = "room_promise_side")
         if (list.isEmpty()) Quiet(if (theirs) "Nobody owes you anything that is written down." else "Nothing here yet.")
@@ -106,26 +111,29 @@ internal fun PromisesPage(state: PromisesState, actions: PromisesActions, nav: R
                 }
             }
         }
-        Cta(Modifier.padding(top = 18.dp)) { RoomButton("Every task, with filters", actions.all, kind = Button.TEXT) }
+        Cta(Modifier.padding(top = 18.dp)) {
+            RoomButton("Every task, with filters", actions.all, kind = Button.TEXT)
+            RoomButton("Lists, labels and several at once", actions.organise, Modifier.testTag("room_organise"), kind = Button.TEXT)
+        }
     }
 }
 
-/** Three columns you swipe between. The app records a task as open or done, so the middle one is the week. */
+/** Three columns you swipe between: To do, soonest first, then what was started, then what is done. */
 internal fun boardColumns(tasks: List<WorkTask>, now: Long): List<Pair<String, List<WorkTask>>> {
-    val soon = DueDates.startOfDay(now) + 7 * 86_400_000L
     val open = tasks.filter { !it.done }
     return listOf(
-        "This week" to open.filter { it.dueAt != null && it.dueAt < soon }.sortedBy { it.dueAt },
-        "To do" to open.filter { it.dueAt == null || it.dueAt >= soon }.sortedWith(compareBy(nullsLast()) { it.dueAt }),
+        "To do" to open.filter { !it.doing }.sortedWith(compareByDescending<WorkTask> { RoomRules.isLate(it, now) }.thenBy(nullsLast()) { it.dueAt }),
+        "Doing" to open.filter { it.doing }.sortedByDescending { it.startedAt },
         "Done" to tasks.filter { it.done }.sortedByDescending { it.doneAt }.take(30)
     )
 }
 
 @Composable
-internal fun BoardPage(state: PromisesState, actions: PromisesActions, nav: RoomNav) {
+internal fun BoardPage(state: PromisesState, actions: PromisesActions, nav: RoomNav, project: String? = null) {
     val columns = remember(state.mine, state.theirs) { boardColumns(state.mine + state.theirs, state.now) }
     RoomPage("Board", "room_board", tab = RoomTab.PROMISES, nav = nav, onBack = actions.back) {
-        Lead("Board", "What is moving.", "Swipe for the next column. Tick a card and it moves to Done.")
+        Lead(project ?: "Board", "What is moving.", "Swipe for the next column. Start a card to move it to Doing.")
+        Cta(Modifier.padding(bottom = 10.dp)) { RoomButton("New task", actions.newTask, kind = Button.QUIET) }
         Row(Modifier.horizontalScroll(rememberScrollState()).testTag("room_columns"), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             columns.forEach { (title, rows) ->
                 Column(Modifier.width(270.dp)) {
@@ -140,6 +148,7 @@ internal fun BoardPage(state: PromisesState, actions: PromisesActions, nav: Room
                             )
                             Spacer(Modifier.height(6.dp))
                             Cta {
+                                if (!t.done && !t.id.startsWith("item_")) RoomButton(if (t.doing) "Back to To do" else "Start", { actions.doing(t, !t.doing) }, Modifier.testTag("room_doing"), kind = if (t.doing) Button.TEXT else Button.QUIET)
                                 RoomButton(if (t.done) "Not done" else "Done", { actions.tick(t) }, kind = Button.QUIET, icon = if (t.done) null else Icons.Outlined.Check)
                                 RoomButton("Open", { actions.open(t) }, kind = Button.TEXT)
                             }
@@ -168,10 +177,13 @@ class PromiseActions(
     val tick: () -> Unit = {},
     val nudge: () -> Unit = {},
     val move: (Int) -> Unit = {},
+    val doing: (Boolean) -> Unit = {},
     val play: (() -> Unit)? = null,
     val person: (String) -> Unit = {},
     val project: (String) -> Unit = {},
-    val note: (() -> Unit)? = null
+    val note: (() -> Unit)? = null,
+    /** The full task page: any date and time, reminders, repeats, steps and notes. Null for a promise with no task. */
+    val full: (() -> Unit)? = null
 )
 
 @Composable
@@ -191,6 +203,7 @@ internal fun PromisePage(state: PromiseState, actions: PromiseActions, nav: Room
     RoomPage("Promise", "room_promise_page", scene, RoomTab.PROMISES, nav, actions.back) {
         val kicker = when {
             t.done -> "Done"
+            t.doing -> "Doing · ${RoomRules.dueWords(t.dueAt, state.now)}"
             t.waitingOn -> "${who ?: "Someone"} owes you · ${RoomRules.dueWords(t.dueAt, state.now)}"
             else -> "You owe" + (who?.let { " $it" } ?: "") + " · ${RoomRules.dueWords(t.dueAt, state.now)}"
         }
@@ -199,6 +212,7 @@ internal fun PromisePage(state: PromiseState, actions: PromiseActions, nav: Room
             RoomButton(if (t.done) "Not done after all" else "Done", actions.tick, Modifier.testTag("room_promise_done"), icon = if (t.done) null else Icons.Outlined.Check)
             if (!t.done) {
                 if (t.waitingOn) RoomButton("Write a nudge", actions.nudge, kind = Button.QUIET)
+                if (!t.waitingOn && actions.full != null) RoomButton(if (t.doing) "Back to To do" else "Start", { actions.doing(!t.doing) }, Modifier.testTag("room_promise_start"), kind = Button.QUIET)
                 RoomButton("Move it", { moving = true }, Modifier.testTag("room_move"), kind = Button.QUIET)
             }
         }
@@ -214,6 +228,7 @@ internal fun PromisePage(state: PromiseState, actions: PromiseActions, nav: Room
                 LineRow("Due", RoomRules.dueWords(t.dueAt, state.now), Modifier.padding(horizontal = 8.dp), trailing = { if (!t.done) RoomLink("Change", { moving = true }) })
                 if (who != null) LineRow(who, if (t.waitingOn) "Owes this" else "You owe them", Modifier.padding(horizontal = 8.dp), onClick = state.personId?.let { id -> { actions.person(id) } })
                 if (state.project != null) LineRow(state.project, "Project", Modifier.padding(horizontal = 8.dp), onClick = state.projectId?.let { id -> { actions.project(id) } })
+                actions.full?.let { LineRow("Reminder, repeat, steps and notes", "Open the full task", Modifier.padding(horizontal = 8.dp).testTag("room_full_task"), onClick = it) }
             }
         }
     }
@@ -221,5 +236,6 @@ internal fun PromisePage(state: PromiseState, actions: PromiseActions, nav: Room
         RowList(listOf("Today" to 0, "Tomorrow" to 1, "In three days" to 3, "Next week" to 7, "In two weeks" to 14)) { (label, days) ->
             LineRow(label, RoomRules.format("EEE d MMM", state.now + days * 86_400_000L), onClick = { moving = false; actions.move(days) })
         }
+        actions.full?.let { full -> LineRow("Another day or time", "Opens the task", Modifier.testTag("room_any_date"), onClick = { moving = false; full() }) }
     }
 }

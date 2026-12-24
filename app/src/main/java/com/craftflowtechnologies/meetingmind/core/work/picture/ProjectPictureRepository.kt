@@ -8,6 +8,10 @@ import com.craftflowtechnologies.meetingmind.core.database.NoteKnowledgeEntity
 import com.craftflowtechnologies.meetingmind.core.database.NotebookEntity
 import com.craftflowtechnologies.meetingmind.core.work.ItemKind
 import com.craftflowtechnologies.meetingmind.core.work.itemKind
+import com.craftflowtechnologies.meetingmind.core.work.itemDirection
+import com.craftflowtechnologies.meetingmind.core.work.Direction
+import com.craftflowtechnologies.meetingmind.core.work.ItemStatus
+import com.craftflowtechnologies.meetingmind.core.work.picture.KnowledgeJson.norm
 import com.craftflowtechnologies.meetingmind.core.work.itemStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -50,7 +54,7 @@ class ProjectPictureRepository(
             .sortedBy { it.createdAt }
         val stored = database.noteKnowledgeDao().forNotes(notes.map { it.id }).associateBy { it.noteId }
         val sources = notes.mapNotNull { n -> stored[n.id]?.let { SourceNote(n.id, title(n), n.createdAt, KnowledgeJson.decode(it.json)) } }
-        val rows = rows(projectId, notes.map { it.id }.toSet())
+        val rows = rows(projectId)
         val news = ProjectNews.fromJson(props.optJSONObject(NEWS)?.toString())?.takeIf { n -> notes.any { it.id == n.noteId } }
         val picks = props.optJSONObject(PICKS)?.let { o -> o.keys().asSequence().associateWith { o.optString(it) } }.orEmpty()
         ProjectState(
@@ -76,7 +80,7 @@ class ProjectPictureRepository(
             var read = 0
             var missed = 0
             for (note in state.notes.filter { readable(it) && stored[it.id]?.contentHash != hash(it) }.takeLast(MAX_PER_REFRESH)) {
-                val result = KnowledgeReader.read(title(note), note.plainText, model)
+                val result = KnowledgeReader.read(title(note), note.plainText, model, state.picture.facts.map { it.label }.take(40))
                 if (result == null) { missed++; continue }
                 // A reading with a part missing is kept, and tried again next time.
                 val hash = if (result.complete || note.plainText.length > KnowledgeReader.PART_CHARS * KnowledgeReader.MAX_PARTS) hash(note) else ""
@@ -126,6 +130,36 @@ class ProjectPictureRepository(
         }
     }
 
+    /** The project's fact called [label], however it is written. */
+    suspend fun fact(projectId: String, label: String): FactGroup? {
+        val facts = state(projectId)?.picture?.facts ?: return null
+        val wanted = ProjectPicture.factKey(label)
+        return facts.firstOrNull { it.key == wanted } ?: facts.filter { wanted in it.key || it.key in wanted }.singleOrNull()
+    }
+
+    /** Chooses the value that reads like [value]. False when the notes hold no such value. */
+    suspend fun pickValue(projectId: String, fact: FactGroup, value: String): Boolean {
+        val wanted = norm(value)
+        val match = fact.values.firstOrNull { norm(it.value) == wanted }
+            ?: fact.values.filter { norm(it.value).let { v -> v in wanted || wanted in v } }.singleOrNull() ?: return false
+        pick(projectId, fact, match.value)
+        return true
+    }
+
+    suspend fun pickOf(projectId: String, key: String): String? = withContext(Dispatchers.IO) {
+        database.notebookDao().getById(projectId)?.let { props(it.propertiesJson).optJSONObject(PICKS)?.optString(key) }?.takeIf { it.isNotBlank() }
+    }
+
+    /** Puts a choice back to what it was; null clears it. */
+    suspend fun setPick(projectId: String, key: String, value: String?) = withContext(Dispatchers.IO) {
+        edit(projectId) { props ->
+            val picks = props.optJSONObject(PICKS) ?: JSONObject()
+            picks.remove(ProjectPicture.seenKey(key))
+            if (value == null) picks.remove(key) else picks.put(key, value)
+            props.put(PICKS, picks)
+        }
+    }
+
     private suspend fun edit(projectId: String, change: (JSONObject) -> Unit) {
         val project = database.notebookDao().getById(projectId) ?: return
         val props = props(project.propertiesJson)
@@ -133,14 +167,16 @@ class ProjectPictureRepository(
         database.notebookDao().upsert(project.copy(propertiesJson = props.toString()))
     }
 
-    private suspend fun rows(projectId: String, noteIds: Set<String>): List<PictureRow> {
+    private suspend fun rows(projectId: String): List<PictureRow> {
         val people = database.workDao().allPeople().associate { it.id to it.name }
-        val tasks = database.taskDao().exportAll().filter { it.deletedAt == null && (it.listId == projectId || (it.noteId != null && it.noteId in noteIds)) }
+        val tasks = database.workDao().tasksIn(projectId)
         val taskIds = tasks.map { it.id }.toSet()
         val fromTasks = tasks.map { t ->
             PictureRow(t.id, RowKind.TASK, t.title, done = t.doneAt != null, dueAt = t.dueAt, owner = if (t.waitingOn) t.personId?.let { people[it] } ?: "someone" else null, isTask = true)
         }
         val fromItems = database.itemDao().allLive()
+            // "Not decided" leaves the page; its record stays so it is not offered again.
+            .filter { !(it.itemKind == ItemKind.DECISION && it.itemStatus == ItemStatus.REVERSED) }
             .filter { it.projectId == projectId && it.taskId !in taskIds.map<String, String?> { id -> id } }
             .mapNotNull { item ->
                 val kind = when (item.itemKind) {
@@ -150,7 +186,8 @@ class ProjectPictureRepository(
                     ItemKind.RISK, ItemKind.CONSTRAINT, ItemKind.DEPENDENCY, ItemKind.OBJECTION -> RowKind.RISK
                     ItemKind.REQUIREMENT, ItemKind.ASSUMPTION, ItemKind.METRIC -> return@mapNotNull null
                 }
-                PictureRow(item.id, kind, item.text, done = item.itemStatus.isEnd, dueAt = item.dueAt, owner = item.ownerPersonId?.let { people[it] })
+                PictureRow(item.id, kind, item.text, done = item.itemStatus.isEnd, dueAt = item.dueAt, owner = item.ownerPersonId?.let { people[it] }.takeIf { item.itemDirection != Direction.MINE },
+                    toConfirm = kind == RowKind.DECISION && item.itemStatus == ItemStatus.PROPOSED)
             }
         return fromTasks + fromItems
     }
@@ -191,7 +228,7 @@ object News {
         added.forEach {
             val what = when (it.kind) {
                 RowKind.TASK, RowKind.PROMISE -> if (it.owner == null) "New to do" else "Waiting on ${it.owner}"
-                RowKind.DECISION -> "Decided"
+                RowKind.DECISION -> if (it.toConfirm) "To confirm" else "Decided"
                 RowKind.RISK -> "Watch out"
                 RowKind.QUESTION -> "New question"
             }

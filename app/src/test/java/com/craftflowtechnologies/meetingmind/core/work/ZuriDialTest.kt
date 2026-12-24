@@ -23,12 +23,12 @@ class ZuriDialTest {
     private val append = Change.AppendToNote("c5", "Add to note", src, noteId = "n1", markdown = "More")
 
     @Test
-    fun aProjectWithNoDialProposes() {
-        assertEquals(ZuriDial.PROPOSE, ZuriDials.of(null))
-        assertEquals(ZuriDial.PROPOSE, ZuriDials.of(""))
-        assertEquals(ZuriDial.PROPOSE, ZuriDials.of("""{"status":"Active"}"""))
-        assertEquals(ZuriDial.PROPOSE, ZuriDials.of("not json"))
-        assertEquals(ZuriDial.PROPOSE, ZuriDials.of("""{"zuri":"everything"}"""))
+    fun aProjectWithNoDialAddsNewThingsByItself() {
+        assertEquals(ZuriDial.HANDLE, ZuriDials.of(null))
+        assertEquals(ZuriDial.HANDLE, ZuriDials.of(""))
+        assertEquals(ZuriDial.HANDLE, ZuriDials.of("""{"status":"Active"}"""))
+        assertEquals(ZuriDial.HANDLE, ZuriDials.of("not json"))
+        assertEquals(ZuriDial.HANDLE, ZuriDials.of("""{"zuri":"everything"}"""))
     }
 
     @Test

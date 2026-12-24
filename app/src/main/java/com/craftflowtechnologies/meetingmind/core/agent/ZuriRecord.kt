@@ -2,16 +2,16 @@ package com.craftflowtechnologies.meetingmind.core.agent
 
 import com.craftflowtechnologies.meetingmind.core.database.ItemEventEntity
 import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
+import com.craftflowtechnologies.meetingmind.core.repository.NoteRepository
 import com.craftflowtechnologies.meetingmind.core.work.ItemEventType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * One thing Zuri did, as the record shows it. [what] is a plain sentence, [source] the line or
  * request it came from. [undone] is true once it was put back. [changeId] ties it to the batch it
- * was part of, which is what Undo takes.
+ * was part of. [batchId] is what Undo takes, and [canUndo] says whether it can still be put back.
  */
 data class ZuriDeed(
     val id: String,
@@ -22,7 +22,9 @@ data class ZuriDeed(
     val entityId: String,
     val projectId: String?,
     val changeId: String?,
-    val undone: Boolean
+    val undone: Boolean,
+    val batchId: String? = null,
+    val canUndo: Boolean = false
 )
 
 /**
@@ -37,16 +39,21 @@ object ZuriRecord {
         val events = database.itemDao().eventsSince(since).filter { byZuri(it) }.sortedBy { it.at }
         // An undo is logged against the same row after the write it reverses.
         val undoneAt = events.filter { isUndo(it) }.groupBy { it.entityType to it.entityId }.mapValues { (_, list) -> list.maxOf { it.at } }
+        val undoneBatches = events.filter { isUndo(it) }.mapNotNull { json(it.afterJson).optString("batch").takeIf { b -> b.isNotBlank() } }.toSet()
         val deeds = mutableListOf<ZuriDeed>()
         for (e in events) {
             if (isUndo(e)) continue
             val after = json(e.afterJson)
             val row = describe(database, e, after) ?: continue
             if (projectId != null && row.projectId != projectId) continue
-            val undone = undoneAt[e.entityType to e.entityId]?.let { it >= e.at } == true
-            deeds += ZuriDeed(e.id, e.at, row.what, after.optString("source").takeIf { it.isNotBlank() }, e.entityType, e.entityId, row.projectId, after.optString("changeId").takeIf { it.isNotBlank() }, undone)
+            val batchId = after.optString("batch").takeIf { it.isNotBlank() }
+            // A batch put back is known by its id; older rows, written before batches were kept, by the row alone.
+            val undone = if (batchId != null) batchId in undoneBatches else undoneAt[e.entityType to e.entityId]?.let { it >= e.at } == true
+            deeds += ZuriDeed(e.id, e.at, row.what, after.optString("source").takeIf { it.isNotBlank() }, e.entityType, e.entityId, row.projectId, after.optString("changeId").takeIf { it.isNotBlank() }, undone, batchId)
         }
-        deeds.sortedByDescending { it.at }.take(limit)
+        val shown = deeds.sortedByDescending { it.at }.take(limit)
+        val standing = database.zuriDao().undoable(shown.mapNotNull { it.batchId }.distinct()).toSet()
+        shown.map { if (!it.undone && it.batchId in standing) it.copy(canUndo = true) else it }
     }
 
     /** "Zuri did 4 things since you were last here", or null when she did nothing that still stands. */
@@ -74,11 +81,21 @@ object ZuriRecord {
                         ItemEventType.OWNER_CHANGED -> "Changed who owns $title"
                         ItemEventType.TEXT_CHANGED -> "Renamed a task to $title"
                         ItemEventType.PROJECT_CHANGED -> "Moved $title to another project"
-                        ItemEventType.STATUS -> "Marked $title done"
+                        ItemEventType.STATUS -> when {
+                            after.optBoolean("deleted") -> "Deleted the task $title"
+                            after.has("startedAt") -> if (after.isNull("startedAt")) "Moved $title back to To do" else "Started $title"
+                            else -> "Marked $title done"
+                        }
+                        ItemEventType.LINKED -> when {
+                            after.has("remindAt") -> if (after.isNull("remindAt")) "Took the reminder off $title" else "Set a reminder for $title"
+                            after.has("priority") -> "Changed the priority of $title"
+                            after.has("repeatRule") -> if (after.isNull("repeatRule")) "Stopped $title repeating" else "Made $title repeat"
+                            else -> "Added notes to $title"
+                        }
                         ItemEventType.SUPERSEDED -> "Merged the duplicate task $title into another"
                         else -> "Changed the task $title"
                     },
-                    task.listId
+                    database.workDao().projectOfTask(task.id)
                 )
             }
             "NOTE" -> {
@@ -102,11 +119,14 @@ object ZuriRecord {
                         ItemEventType.CREATED -> "Recorded a $kind: $text"
                         ItemEventType.SUPERSEDED -> "Marked a $kind replaced: $text"
                         ItemEventType.ANSWERED -> "Marked a question answered: $text"
+                        ItemEventType.TEXT_CHANGED -> "Changed a $kind: $text"
+                        ItemEventType.OWNER_CHANGED -> "Changed who holds a $kind: $text"
                         else -> "Set a $kind to ${item.status.lowercase()}: $text"
                     },
                     item.projectId
                 )
             }
+            "FACT" -> Row("Set ${after.optString("fact").lowercase()} to ${quote(after.optString("value"))}", e.entityId)
             // A person Zuri added while making a task is part of that task's line.
             else -> null
         }
@@ -121,36 +141,9 @@ object ZuriRecord {
     private fun json(raw: String?): JSONObject = runCatching { JSONObject(raw ?: "{}") }.getOrDefault(JSONObject())
 }
 
-/**
- * The batches Zuri applied in this run of the app, so the record can put one back. A batch is
- * forgotten when the app is closed: after that the record still shows it, with the row to open.
- */
+/** Puts back what Zuri did, from the record. It works after the app was closed: the steps are stored. */
 object ZuriUndo {
-    private const val KEEP = 60
-    private val applied = ConcurrentHashMap<String, AppliedChangeSet>()
-    private val order = java.util.concurrent.ConcurrentLinkedDeque<String>()
-
-    /** Remembers [set] under each of its changes' ids. */
-    fun remember(set: AppliedChangeSet) {
-        if (set.applied.isEmpty()) return
-        set.applied.forEach { change ->
-            applied[change.change.id] = set
-            order.addLast(change.change.id)
-        }
-        while (order.size > KEEP) order.pollFirst()?.let { applied.remove(it) }
-    }
-
-    fun canUndo(changeId: String?): Boolean = changeId != null && applied[changeId]?.isUndone == false
-
-    /** Puts back the whole batch [changeId] was part of. Returns the number of steps undone. */
-    suspend fun undo(changeId: String?): Int {
-        val set = changeId?.let { applied[it] } ?: return 0
-        return set.undoAll()
-    }
-
-    /** For tests. */
-    fun clear() {
-        applied.clear()
-        order.clear()
-    }
+    /** Puts back the whole batch. Returns the number of steps undone; 0 when there is nothing to put back. */
+    suspend fun undo(database: MeetMindDatabase, notes: NoteRepository, batchId: String?, onApplied: suspend () -> Unit = {}): Int =
+        if (batchId == null) 0 else ChangeApplier(database, notes, onApplied = onApplied).undoBatch(batchId)
 }

@@ -1,5 +1,10 @@
 package com.craftflowtechnologies.meetingmind.feature.work.room
 
+import androidx.compose.ui.Alignment
+import com.craftflowtechnologies.meetingmind.ai.assistant.AskSource
+import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantAction
+import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantMessage
+import com.craftflowtechnologies.meetingmind.core.agent.ZuriDeed
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,13 +63,16 @@ class AddActions(
     val file: () -> Unit = {},
     val oneNote: () -> Unit = {},
     val startOver: () -> Unit = {},
-    val undo: () -> Unit = {}
+    val undo: () -> Unit = {},
+    /** Chooses the project the paste is read against. Null when the page was opened from one. */
+    val project: ((String?) -> Unit)? = null
 )
 
 @Composable
 internal fun AddPage(state: DropItInState, actions: AddActions, nav: RoomNav) {
     val scene = remember(state.step, state.selected.size) { AddWorld(state.step == DropStep.READING, state.selected.size) }
     var moving by remember { mutableStateOf<Change?>(null) }
+    var choosing by remember { mutableStateOf(false) }
     val names = state.projects.associate { it.id to it.name }
     val words = state.text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
     RoomPage(if (state.inHand != null) "Hand it to Zuri" else "Add", "room_add", scene, RoomTab.ADD, nav, actions.back, windowShare = .3f) {
@@ -72,6 +80,8 @@ internal fun AddPage(state: DropItInState, actions: AddActions, nav: RoomNav) {
             DropStep.IDLE -> {
                 Lead("Anything long is fine", "Paste a chat, an email thread or your notes.", DropCopy.lead(state.inHand?.name))
                 state.notice?.let { Quiet(it) }
+                if (state.home == null && state.projects.isNotEmpty()) RoomLink("Which project is it for? Tap to choose", { choosing = true }, Modifier.testTag("room_choose_project"))
+                else if (state.home != null && actions.project != null) RoomLink("For ${state.home.name} · Change", { choosing = true }, Modifier.testTag("room_choose_project"))
                 RoomField(state.text, actions.text, "Paste it here. It is kept word for word.", Modifier.testTag("room_paste_field"), minLines = 7)
                 Cta(Modifier.padding(top = 10.dp)) {
                     RoomButton("Read it", actions.read, Modifier.testTag("room_read"), enabled = state.text.isNotBlank())
@@ -150,10 +160,13 @@ internal fun AddPage(state: DropItInState, actions: AddActions, nav: RoomNav) {
                 }
             }
             DropStep.UNDONE -> {
-                Lead("Undone", "Everything from that paste is removed.", "Your projects are as they were.")
+                Lead("Undone", "Everything Zuri made from that paste is taken back.", "The paste itself is still kept, as a note.")
                 Cta { RoomButton("Done", actions.back); RoomButton("Start again", actions.startOver, kind = Button.QUIET) }
             }
         }
+    }
+    if (choosing) RoomSheet("Which project?", { choosing = false }) {
+        RowList(state.projects.map { it.id as String? to it.name } + (null to "Let Zuri work it out")) { (id, name) -> LineRow(name, onClick = { choosing = false; actions.project?.invoke(id) }) }
     }
     moving?.let { change ->
         RoomSheet("Where does it go?", { moving = null }) {
@@ -175,11 +188,13 @@ class InboxRoomActions(
     val open: (String) -> Unit = {},
     val fileAll: () -> Unit = {},
     val add: () -> Unit = {},
-    val full: () -> Unit = {}
+    val full: () -> Unit = {},
+    val openNote: (String) -> Unit = {},
+    val fileNote: (String) -> Unit = {}
 )
 
 @Composable
-internal fun InboxPage(rows: List<InboxRow>, actions: InboxRoomActions, nav: RoomNav) {
+internal fun InboxPage(rows: List<InboxRow>, actions: InboxRoomActions, nav: RoomNav, loose: List<InboxRow> = emptyList()) {
     val scene = remember(rows.size) { InboxWorld(rows.size) }
     val guessed = rows.count { it.guess != null }
     RoomPage("Inbox", "room_inbox", scene, null, nav, actions.back, windowShare = .3f) {
@@ -201,6 +216,9 @@ internal fun InboxPage(rows: List<InboxRow>, actions: InboxRoomActions, nav: Roo
                     RoomButton("Dismiss", { actions.dismiss(r.id) }, kind = Button.TEXT)
                 }
             }
+        }
+        if (loose.isNotEmpty()) Section("Notes with no project") {
+            RowList(loose) { r -> LineRow(r.title, r.sub, Modifier.testTag("room_loose_note"), onClick = { actions.openNote(r.id) }, trailing = { RoomLink("File", { actions.fileNote(r.id) }) }) }
         }
         Cta(Modifier.padding(top = 16.dp)) { RoomButton("Voice notes, filed items and search", actions.full, kind = Button.TEXT) }
     }
@@ -316,15 +334,14 @@ internal fun DecisionsPage(
     inForce: List<DecisionLine>,
     replaced: List<DecisionLine>,
     confirm: (String) -> Unit,
+    notDecided: (String) -> Unit,
     open: (String) -> Unit,
     replace: (String) -> Unit,
     everything: () -> Unit,
     back: () -> Unit,
     nav: RoomNav
 ) {
-    // "Not decided" keeps it out of the list for this visit and changes nothing about it.
-    var set by remember { mutableStateOf(emptySet<String>()) }
-    val waiting = proposed.filter { it.id !in set }
+    val waiting = proposed
     val scene = remember(inForce.size, waiting.size) { DecisionsWorld(List(inForce.size.coerceAtMost(6)) { true } + List(waiting.size.coerceAtMost(4)) { false }) }
     RoomPage("Decisions", "room_decisions", scene, null, nav, back, windowShare = .3f) {
         Lead(
@@ -340,7 +357,7 @@ internal fun DecisionsPage(
                 if (d.quote != null) Text(d.text, style = outfit(17), color = room.ink, modifier = Modifier.padding(top = 8.dp))
                 Cta(Modifier.padding(top = 8.dp)) {
                     RoomButton("Confirm", { confirm(d.id) }, Modifier.testTag("room_confirm"))
-                    RoomButton("Not decided", { set = set + d.id }, kind = Button.QUIET)
+                    RoomButton("Not decided", { notDecided(d.id) }, Modifier.testTag("room_not_decided"), kind = Button.QUIET)
                 }
             }
         }
@@ -349,7 +366,7 @@ internal fun DecisionsPage(
             else RowList(inForce) { d -> LineRow(d.text, d.source, onClick = { open(d.id) }, trailing = { RoomLink("Replace", { replace(d.id) }) }) }
         }
         if (replaced.isNotEmpty()) Section("Replaced") { RowList(replaced) { d -> LineRow(d.text, d.source, done = true, onClick = { open(d.id) }) } }
-        Cta(Modifier.padding(top = 16.dp)) { RoomButton("Questions, risks and requirements", everything, kind = Button.TEXT) }
+        Cta(Modifier.padding(top = 16.dp)) { RoomButton("Open questions", everything, kind = Button.TEXT) }
     }
 }
 
@@ -357,34 +374,183 @@ internal fun DecisionsPage(
 
 data class AskRoomState(
     val scope: String = "My work",
-    val question: String = "",
-    val answer: String = "",
-    val thinking: Boolean = false,
-    val answered: Boolean = false,
-    /** Label and target of each source the answer stands on. */
-    val sources: List<String> = emptyList()
+    val turns: List<AssistantMessage> = emptyList(),
+    /** What Zuri is doing right now, or null when it is not working. */
+    val working: String? = null,
+    /** Changes being applied or undone this moment. */
+    val busy: Set<String> = emptySet(),
+    /** Listening and speaking. */
+    val voice: Boolean = false,
+    val heard: String = "",
+    /** Why Zuri can't answer, when it can't. */
+    val off: String? = null,
+    val suggestions: List<Pair<String, String>> = emptyList()
 )
 
+class AskActions(
+    val ask: (String) -> Unit = {},
+    val stop: () -> Unit = {},
+    val retry: () -> Unit = {},
+    val clear: () -> Unit = {},
+    val confirm: (AssistantAction) -> Unit = {},
+    val keep: (AssistantAction) -> Unit = {},
+    val undo: (AssistantAction) -> Unit = {},
+    val source: (AskSource) -> Unit = {},
+    val note: (String) -> Unit = {},
+    val voice: () -> Unit = {},
+    val back: () -> Unit = {}
+)
+
+/** Zuri, on every Work page: it answers, keeps the conversation, and makes changes the person can take back. */
 @Composable
-internal fun AskPage(state: AskRoomState, ask: (String) -> Unit, open: (Int) -> Unit, back: () -> Unit, nav: RoomNav) {
+internal fun AskPage(state: AskRoomState, actions: AskActions, nav: RoomNav) {
     var q by rememberSaveable { mutableStateOf("") }
-    val scene = remember(state.thinking) { AskWorld(state.thinking) }
-    RoomPage("Ask", "room_ask_page", scene, null, nav, back, windowShare = .3f, askLabel = "Ask ${state.scope}") {
-        if (state.question.isBlank()) Lead("Ask Zuri", "What do you want to know?", "Answers come only from your own work, with the moment they came from.")
-        else Lead(if (state.scope == "My work") "Only from your recordings and notes" else "Only from ${state.scope}", state.question)
-        RoomField(q, { q = it }, "Ask about your work", Modifier.testTag("room_ask_field"), maxLines = 3)
+    val scene = remember(state.working != null) { AskWorld(state.working != null) }
+    fun send(text: String) { val t = text.trim(); if (t.isNotEmpty()) { q = ""; actions.ask(t) } }
+    RoomPage("Zuri", "room_ask_page", scene, null, nav, actions.back, windowShare = .3f, askLabel = "Ask ${state.scope}") {
+        if (state.turns.isEmpty()) Lead("Zuri · ${state.scope}", "What do you need?", "Ask, or say what to change. Answers show where they came from, and changes can be undone.")
+        else Lead("Zuri · ${state.scope}", state.turns.last { it.fromUser || it === state.turns.first() }.text)
+        state.off?.let { RoomCard(Modifier.padding(top = 10.dp).testTag("room_ai_off"), tone = CardTone.ALERT) { Text(it, style = inter(14), color = room.ink) } }
+        // The latest answer sits under its question; what came before is below, newest first.
+        val asked = state.turns.indexOfLast { it.fromUser }
+        if (asked >= 0) state.turns.drop(asked + 1).forEach { Answer(it, state.busy, actions) }
+        if (state.working != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            Quiet("${state.working}…", Modifier.weight(1f).testTag("room_ask_working"))
+            RoomLink("Stop", actions.stop)
+        }
+        RoomField(q, { q = it }, if (state.turns.isEmpty()) "Ask or tell Zuri" else "Ask something else", Modifier.padding(top = 14.dp).testTag("room_ask_field"), maxLines = 5)
         Cta(Modifier.padding(top = 10.dp)) {
-            RoomButton("Ask", { val text = q.trim(); if (text.isNotEmpty()) { q = ""; ask(text) } }, Modifier.testTag("room_ask_go"), enabled = q.isNotBlank() && !state.thinking)
+            RoomButton("Send", { send(q) }, Modifier.testTag("room_ask_go"), enabled = q.isNotBlank() && state.working == null)
+            RoomButton(if (state.voice) "Stop talking" else "Talk", actions.voice, Modifier.testTag("room_ask_voice"), kind = Button.QUIET)
         }
-        if (state.thinking && state.answer.isBlank()) Quiet("Looking through your work…")
-        if (state.answer.isNotBlank()) RoomCard(Modifier.padding(top = 14.dp).testTag("room_answer")) {
-            Text(state.answer, style = inter(16), color = room.ink)
+        if (state.voice) Quiet(state.heard.ifBlank { "Listening…" })
+        if (state.turns.isEmpty() && state.suggestions.isNotEmpty()) Section("Try") {
+            // A suggestion that needs the person's own words goes in the box; the rest are asked at once.
+            RowList(state.suggestions) { (label, prompt) -> LineRow(label, onClick = { if (label.endsWith("…")) q = prompt else send(prompt) }) }
         }
-        if (state.sources.isNotEmpty()) Section("Where this came from") {
-            RowList(state.sources.mapIndexed { i, s -> i to s }) { (i, label) -> LineRow("${i + 1}. $label", onClick = { open(i) }) }
+        val earlier = state.turns.take(asked.coerceAtLeast(0))
+        if (earlier.isNotEmpty()) Section("Earlier", action = "Clear", onAction = actions.clear) {
+            earlier.indices.filter { earlier[it].fromUser }.asReversed().forEach { i ->
+                Text(earlier[i].text, style = outfit(15), color = room.ink, modifier = Modifier.padding(top = 10.dp))
+                earlier.drop(i + 1).takeWhile { !it.fromUser }.forEach { Answer(it, state.busy, actions) }
+            }
         }
-        if (state.question.isBlank()) Section("Try") {
-            RowList(listOf("What did we decide last week?", "What do I owe, and to whom?", "What is still not settled?")) { s -> LineRow(s, onClick = { ask(s) }) }
+    }
+}
+
+@Composable
+private fun Answer(m: AssistantMessage, busy: Set<String>, actions: AskActions) {
+    if (m.text.isNotBlank()) RoomCard(Modifier.padding(top = 10.dp).testTag("room_answer"), tone = if (m.error) CardTone.ALERT else CardTone.PLAIN) {
+        Text(com.craftflowtechnologies.meetingmind.feature.assistant.markdown(m.text), style = inter(16), color = room.ink)
+        m.notice?.let { Text(it, style = inter(13), color = room.soft, modifier = Modifier.padding(top = 8.dp)) }
+        if (m.error && m.retryable) RoomLink("Try again", actions.retry)
+        if (!m.error && !m.streaming) com.craftflowtechnologies.meetingmind.core.aireport.ReportAiAction(
+            source = {
+                com.craftflowtechnologies.meetingmind.core.aireport.AiReportSource(
+                    com.craftflowtechnologies.meetingmind.core.aireport.AiFeature.ASSISTANT, m.text, modelId = m.provider
+                )
+            },
+            onHide = {}
+        )
+    }
+    m.actions.forEach { a ->
+        RoomCard(Modifier.padding(top = 8.dp).testTag("room_action"), padding = 12.dp) {
+            val state = when (a.state) {
+                AssistantAction.State.PENDING -> "Waiting for your yes"
+                AssistantAction.State.APPLIED -> "Done"
+                AssistantAction.State.UNDONE -> "Undone"
+                AssistantAction.State.DISCARDED -> "Left as it was"
+            }
+            Text(state, style = inter(12, FontWeight.SemiBold), color = if (a.state == AssistantAction.State.APPLIED) room.ok else room.soft)
+            Text(a.label, style = outfit(15), color = room.ink)
+            if (a.state == AssistantAction.State.PENDING) a.preview?.let { Text(it, style = inter(14), color = room.soft, modifier = Modifier.padding(top = 4.dp)) }
+            when (a.state) {
+                AssistantAction.State.PENDING -> Cta(Modifier.padding(top = 6.dp)) {
+                    RoomButton("Yes, do it", { actions.confirm(a) }, Modifier.testTag("room_action_yes"), enabled = a.id !in busy)
+                    RoomButton("No", { actions.keep(a) }, Modifier.testTag("room_action_no"), kind = Button.QUIET, enabled = a.id !in busy)
+                }
+                AssistantAction.State.APPLIED -> Row {
+                    RoomLink("Undo", { if (a.id !in busy) actions.undo(a) }, Modifier.testTag("room_action_undo"))
+                    a.openNoteId?.let { id -> RoomLink("Open the note", { actions.note(id) }) }
+                }
+                else -> Unit
+            }
+        }
+    }
+    if (m.sources.isNotEmpty()) Section("Where this came from") {
+        RowList(m.sources) { s -> LineRow(s.title.ifBlank { "Untitled" }, s.kind.label, Modifier.testTag("room_source_row"), onClick = { actions.source(s) }) }
+    }
+}
+
+// ------------------------------------------------------------------ open questions
+
+/** An open question as the pages show it. */
+data class QuestionLine(val id: String, val text: String, val sub: String)
+
+@Composable
+internal fun QuestionsPage(
+    open: List<QuestionLine>, answered: List<QuestionLine>, act: (QuestionLine) -> Unit, source: (String) -> Unit, everything: () -> Unit, back: () -> Unit, nav: RoomNav
+) {
+    RoomPage("Questions", "room_questions", null, null, nav, back) {
+        Lead(
+            RoomRules.count(open.size, "open question"),
+            if (open.isEmpty()) "Nothing is waiting for an answer." else "These still need an answer.",
+            "Across all your projects. Tap one to answer it, give it to someone, or let it go."
+        )
+        if (open.isNotEmpty()) Section("Open") { RowList(open) { q -> LineRow(q.text, q.sub, Modifier.testTag("room_question"), onClick = { act(q) }) } }
+        if (answered.isNotEmpty()) Section("Answered") { RowList(answered) { q -> LineRow(q.text, q.sub, done = true, onClick = { source(q.id) }) } }
+        Cta(Modifier.padding(top = 16.dp)) { RoomButton("Risks and requirements", everything, kind = Button.TEXT) }
+    }
+}
+
+/** What can be done with one open question. The same sheet on a project's page and on the Questions page. */
+@Composable
+internal fun QuestionSheet(text: String, people: List<String>, answer: (String) -> Unit, give: (String) -> Unit, drop: () -> Unit, source: () -> Unit, onDismiss: () -> Unit) {
+    var words by rememberSaveable { mutableStateOf("") }
+    var giving by rememberSaveable { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf("") }
+    RoomTheme {
+        RoomSheet(if (giving) "Who should answer?" else "Answer it", onDismiss) {
+            Text(text, style = outfit(17), color = room.ink, modifier = Modifier.padding(bottom = 10.dp))
+            if (giving) {
+                RoomField(name, { name = it }, "Their name", Modifier.testTag("room_question_name"))
+                RowList(people.filter { name.isBlank() || it.contains(name.trim(), true) }.take(6)) { p -> LineRow(p, onClick = { give(p) }) }
+                Cta(Modifier.padding(top = 10.dp)) { RoomButton("Give it to them", { give(name.trim()) }, enabled = name.isNotBlank()) }
+            } else {
+                RoomField(words, { words = it }, "The answer", Modifier.testTag("room_question_answer"), maxLines = 4)
+                Cta(Modifier.padding(top = 10.dp)) {
+                    RoomButton("Save the answer", { answer(words.trim()) }, Modifier.testTag("room_question_save"), enabled = words.isNotBlank())
+                    RoomButton("Someone else should", { giving = true }, Modifier.testTag("room_question_give"), kind = Button.QUIET)
+                }
+                Row {
+                    RoomLink("It doesn't matter any more", drop, Modifier.testTag("room_question_drop"))
+                    RoomLink("Where it came from", source)
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ what Zuri did, everywhere
+
+@Composable
+internal fun DidPage(deeds: List<ZuriDeed>, projects: Map<String, String>, now: Long, loading: Boolean, undo: (ZuriDeed) -> Unit, open: (ZuriDeed) -> Unit, back: () -> Unit, nav: RoomNav) {
+    RoomPage("What Zuri did", "room_did", null, null, nav, back) {
+        val standing = deeds.count { !it.undone }
+        Lead(
+            "Last two weeks", if (loading) "Looking…" else if (standing == 0) "Nothing yet." else "Zuri did ${RoomRules.count(standing, "thing")}.",
+            "Across all your projects. Anything here can be undone, even after the app was closed."
+        )
+        deeds.groupBy { RoomRules.format("EEEE d MMMM", it.at) }.forEach { (day, rows) ->
+            Section(day) {
+                RowList(rows) { d ->
+                    LineRow(
+                        d.what, listOfNotNull(d.projectId?.let { projects[it] }, d.source, if (d.undone) "Undone" else null).joinToString(" · ").ifBlank { null },
+                        Modifier.testTag("room_deed"), done = d.undone, onClick = { open(d) },
+                        trailing = { if (d.canUndo) RoomLink("Undo", { undo(d) }, Modifier.testTag("room_did_undo")) }
+                    )
+                }
+            }
         }
     }
 }

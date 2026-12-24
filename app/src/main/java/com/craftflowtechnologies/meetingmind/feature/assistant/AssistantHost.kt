@@ -67,7 +67,8 @@ class AppAssistantHost(
                 UpcomingMeeting(e.title, e.begin, e.end, e.allDay, people)
             }
         },
-        staysOnPhone = { meetingId -> com.craftflowtechnologies.meetingmind.core.work.WorkPrivacy.mustStayOnDevice(context, meetingId = meetingId) }
+        staysOnPhone = { meetingId -> com.craftflowtechnologies.meetingmind.core.work.WorkPrivacy.mustStayOnDevice(context, meetingId = meetingId) },
+        onApplied = { com.craftflowtechnologies.meetingmind.core.tasks.TaskReminders.sync(context) }
     )
 
     /** True for a turn that goes to the cloud model; confidential project data is kept out of those. */

@@ -66,9 +66,11 @@ internal class ZuriWorkTools(
     /** Calendar events in a stretch of time, soonest first. Null when the person has not let the app read the calendar. */
     private val calendar: (suspend (from: Long, to: Long) -> List<UpcomingMeeting>?)? = null,
     /** True for a recording that must stay on this phone. Its words are kept out of cloud turns. */
-    private val staysOnPhone: suspend (meetingId: String) -> Boolean = { false }
+    private val staysOnPhone: suspend (meetingId: String) -> Boolean = { false },
+    /** Runs after Zuri writes: reminders are set again. */
+    private val onApplied: suspend () -> Unit = {}
 ) {
-    private val applier = ChangeApplier(db, notes, clock)
+    private val applier = ChangeApplier(db, notes, clock, onApplied = onApplied)
     private val stats = WorkStatsRepository(db, zone, clock)
 
     // ------------------------------------------------------------------ reads
@@ -99,7 +101,8 @@ internal class ZuriWorkTools(
         val body = blocks.joinToString("\n") { b -> "${b.id} | ${b.type.name.lowercase()} | ${b.content.text.take(400)}" }
         return ToolResult(
             "Read \"${note.title.ifBlank { "Untitled" }}\"",
-            ("title: ${note.title}\n" + body.ifBlank { "(empty)" }).take(6000)
+            ("title: ${note.title}\n" + body.ifBlank { "(empty)" }).take(6000),
+            sources = listOf(source(note))
         )
     }
 
@@ -194,12 +197,13 @@ internal class ZuriWorkTools(
         }.filter { it.deletedAt == null }
         val projects = db.notebookDao().getAll().filter { it.kind == PROJECT && it.deletedAt == null }.associateBy { it.id }
         val people = db.peopleDao().getAll().associateBy { it.id }
+        val inProject = db.workDao().taskProjects().associate { it.taskId to it.projectId }
         val facts = pool.map { t ->
-            val p = t.listId?.let { projects[it] }
+            val p = inProject[t.id]?.let { projects[it] }
             TaskFacts(
                 id = t.id,
                 title = t.title,
-                projectId = t.listId,
+                projectId = p?.id,
                 space = t.space ?: p?.space,
                 personId = t.personId,
                 dueAt = t.dueAt,
@@ -272,7 +276,7 @@ internal class ZuriWorkTools(
         val today = DueDates.startOfDay(now)
         val projects = db.notebookDao().getAll().associateBy { it.id }
         val items = db.itemDao().allLive().filter { (it.ownerPersonId == person.id || it.counterpartyPersonId == person.id) && !it.itemStatus.isEnd && !hidden(it, cloud) }
-        val tasks = db.taskDao().getOpen().filter { it.deletedAt == null && it.personId == person.id && visible(it.listId, cloud) }
+        val tasks = db.taskDao().getOpen().filter { it.deletedAt == null && it.personId == person.id && visible(db.workDao().projectOfTask(it.id), cloud) }
         val meetings = db.workDao().noteIdsFor(person.id).mapNotNull { noteId -> db.noteDao().getMeetingsForNote(noteId).firstOrNull() }
             .filter { !(cloud && staysOnPhone(it.id)) }.sortedByDescending { it.createdAt }.take(5)
         val body = buildString {
@@ -379,6 +383,7 @@ internal class ZuriWorkTools(
         val askScope = if (project != null) AskScope(ContextType.PROJECT, project.id, label = project.name) else AskScope()
         val projects = db.notebookDao().getAll().associateBy { it.id }
         val lines = mutableListOf<String>()
+        val found = mutableListOf<com.craftflowtechnologies.meetingmind.ai.assistant.AskSource>()
         // Notes and recordings come from the same scoped search Ask uses.
         ScopedAsk(db, null, clock = clock).gather(query, askScope).filter { it.kind != SourceKind.ITEM }.forEach { src ->
             val note = src.noteId?.let { db.noteDao().getById(it) }
@@ -389,6 +394,7 @@ internal class ZuriWorkTools(
                 src.meetingId != null -> "recording ${src.meetingId} \"${src.title}\"" + (src.startMs?.let { " at ${clockTime(it)}" }.orEmpty())
                 else -> src.title
             }
+            found += src
             lines += "$where${src.date?.let { " (${day(it)})" }.orEmpty()}: ${src.text.trim().take(400)}"
         }
         val terms = com.craftflowtechnologies.meetingmind.ai.assistant.AskEverything.terms(query).ifEmpty { listOf(query) }
@@ -398,7 +404,7 @@ internal class ZuriWorkTools(
             .sortedByDescending { it.updatedAt }.take(10)
             .forEach { lines += "item " + itemLine(it, projects, today) }
         val scopeName = project?.name ?: "Work"
-        return ToolResult("Searched $scopeName · ${lines.size}", lines.take(24).joinToString("\n").ifBlank { "nothing in $scopeName matches \"$query\"" })
+        return ToolResult("Searched $scopeName · ${lines.size}", lines.take(24).joinToString("\n").ifBlank { "nothing in $scopeName matches \"$query\"" }, sources = found)
     }
 
     /** What matters now for a project or a person: the context pack, then the project's latest notes. */
@@ -434,7 +440,10 @@ internal class ZuriWorkTools(
             }
             if (rendered.isBlank() && latestNotes.isEmpty()) append("nothing is recorded in this project yet\n")
         }
-        return ToolResult("Read the brief for ${project.name}", body.take(7000))
+        val read = latestNotes.map { source(it) } + kept.meetings.map { m ->
+            com.craftflowtechnologies.meetingmind.ai.assistant.AskSource(0, SourceKind.RECORDING, m.title, "", m.at, meetingId = m.id)
+        }
+        return ToolResult("Read the brief for ${project.name}", body.take(7000), sources = read)
     }
 
     /** `id | KIND STATUS | text | project, owner, due`. */
@@ -480,6 +489,11 @@ internal class ZuriWorkTools(
             AssistantTool.CLOSE_TASKS -> closeTasks(actionId, call, scope)
             AssistantTool.SET_ITEM_STATUS -> setItemStatus(actionId, call, scope)
             AssistantTool.MERGE_TASKS -> mergeTasks(actionId, call, scope)
+            AssistantTool.DELETE_TASKS -> deleteTasks(actionId, call, scope)
+            AssistantTool.CREATE_PROJECT -> createProject(actionId, call)
+            AssistantTool.ADD_ITEM -> addItem(actionId, call, scope)
+            AssistantTool.UPDATE_ITEM -> updateItem(actionId, call, scope)
+            AssistantTool.CHOOSE_FACT -> chooseFact(actionId, call, scope)
             else -> null
         }
     }
@@ -516,9 +530,18 @@ internal class ZuriWorkTools(
     private suspend fun updateTask(actionId: String, call: ToolCall, scope: AssistantScope): ZuriWrite {
         val taskId = call.str("task_id") ?: return fail(actionId, "update_task needs task_id")
         val dueArg = call.str("due")
-        val due = if (dueArg == null) null else (parseDate(dueArg) ?: return fail(actionId, "due must be a date, YYYY-MM-DD"))
+        val clearDue = dueArg.isNone()
+        val dueAt = if (dueArg == null || clearDue) null else (parseMoment(dueArg) ?: return fail(actionId, "due must be a date, YYYY-MM-DD"))
+        val remindArg = call.str("remind_at")
+        val clearReminder = remindArg.isNone()
+        val remindAt = if (remindArg == null || clearReminder) null else (parseMoment(remindArg) ?: return fail(actionId, "remind_at must be YYYY-MM-DDTHH:MM"))
+        if (remindAt != null && remindAt <= clock()) return fail(actionId, "that reminder time has already passed; ask for a later one")
+        val repeat = call.str("repeat")?.let { REPEATS[it.trim().lowercase()] ?: return fail(actionId, "repeat must be daily, weekdays, weekly, monthly or none") }
+        val priority = call.str("priority")?.let { it.toDoubleOrNull()?.toInt()?.takeIf { p -> p in 1..4 } ?: return fail(actionId, "priority must be 1 to 4") }
+        val doing = when (call.str("state")?.lowercase()) { null -> null; "doing" -> true; "to_do", "todo", "to do" -> false; else -> return fail(actionId, "state must be doing or to_do") }
         val ownerName = call.str("owner")
-        val ownerId = if (ownerName == null) null else {
+        val mine = ownerName?.trim()?.lowercase() in ME
+        val ownerId = if (ownerName == null || mine) null else {
             db.peopleDao().findByName(ownerName)?.takeIf { it.deletedAt == null }?.id
                 ?: return fail(actionId, "no person called $ownerName in the people list")
         }
@@ -527,13 +550,77 @@ internal class ZuriWorkTools(
             label = "Updated task",
             source = source(scope),
             taskId = taskId,
-            dueAt = due?.let { atNine(it) },
+            dueAt = dueAt,
             ownerPersonId = ownerId,
             title = call.str("title"),
-            projectId = call.str("project_id")
+            projectId = call.str("project_id")?.let { ref -> resolveProject(ref)?.id ?: return fail(actionId, "no project called $ref") },
+            mine = mine,
+            clearDue = clearDue,
+            remindAt = remindAt,
+            clearReminder = clearReminder,
+            priority = priority,
+            repeatRule = repeat,
+            notes = call.str("notes"),
+            doing = doing
         )
-        return applyNow(actionId, change, "Updated a task", "updated task $taskId", "Updated task")
+        if (change.isEmpty) return fail(actionId, "update_task needs something to change")
+        val title = db.taskDao().getById(taskId)?.title?.take(60)
+        return applyNow(actionId, change, "Updated a task", "updated task $taskId", title?.let { "Updated “$it”" } ?: "Updated task")
     }
+
+    private suspend fun deleteTasks(actionId: String, call: ToolCall, scope: AssistantScope): ZuriWrite {
+        val ids = call.list("task_ids").distinct()
+        if (ids.isEmpty()) return fail(actionId, "delete_tasks needs task_ids")
+        val preview = ids.map { "• ${db.taskDao().getById(it)?.title ?: return fail(actionId, "no task with id $it")}" }.joinToString("\n")
+        val change = Change.DeleteTasks(actionId, "Delete tasks", source(scope), taskIds = ids)
+        return proposal(actionId, change, "Delete ${ids.size} task${if (ids.size == 1) "" else "s"}?", preview)
+    }
+
+    private suspend fun createProject(actionId: String, call: ToolCall): ZuriWrite {
+        val name = call.str("name")?.trim()?.take(80) ?: return fail(actionId, "create_project needs a name")
+        resolveProject(name)?.let { return fail(actionId, "there is already a project called ${it.name} (${it.id})") }
+        val project = notes.createNotebook(name, com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK, isProject = true, propertiesJson = JSONObject().put("status", "Active").toString())
+        return ZuriWrite(
+            result = ToolResult("Made the project $name", "created project '$name' with id ${project.id}"),
+            action = AssistantAction(actionId, "New project: $name"),
+            // To the Trash rather than gone: anything put in it since stays safe.
+            undo = { notes.trashNotebook(project.id) }
+        )
+    }
+
+    private suspend fun addItem(actionId: String, call: ToolCall, scope: AssistantScope): ZuriWrite {
+        val kind = ItemKind.entries.firstOrNull { it.name == call.str("kind")?.uppercase() } ?: return fail(actionId, "kind must be DECISION, QUESTION, RISK, REQUIREMENT or COMMITMENT")
+        val text = call.str("text") ?: return fail(actionId, "add_item needs text")
+        val ref = call.str("project_id") ?: scope.projectId ?: return fail(actionId, "add_item needs a project; ask which one")
+        val project = resolveProject(ref) ?: return fail(actionId, "no project called $ref")
+        val word = when (kind) { ItemKind.DECISION -> "decision"; ItemKind.QUESTION -> "question"; ItemKind.RISK -> "risk"; ItemKind.COMMITMENT -> "promise"; else -> kind.name.lowercase() }
+        val change = Change.CreateItem(
+            actionId, "New $word", source(scope), kind = kind, text = text, projectId = project.id,
+            severity = severity(call), ownerName = call.str("owner"), reason = call.str("reason")
+        )
+        return applyNow(actionId, change, "Added a $word", "recorded the $word in ${project.name}", "New $word: ${text.take(80)}")
+    }
+
+    private suspend fun updateItem(actionId: String, call: ToolCall, scope: AssistantScope): ZuriWrite {
+        val itemId = call.str("item_id") ?: return fail(actionId, "update_item needs item_id")
+        val item = db.itemDao().getById(itemId)?.takeIf { it.deletedAt == null } ?: return fail(actionId, "no item with id $itemId")
+        val due = call.str("due")?.let { parseDate(it) ?: return fail(actionId, "due must be a date, YYYY-MM-DD") }
+        val change = Change.UpdateItem(
+            actionId, "Updated", source(scope), itemId = itemId, text = call.str("text"), severity = severity(call),
+            ownerName = call.str("owner"), reason = call.str("reason"), dueAt = due?.let { atNine(it) }
+        )
+        return applyNow(actionId, change, "Updated it", "updated item $itemId", "Updated “${(call.str("text") ?: item.text).take(60)}”")
+    }
+
+    private suspend fun chooseFact(actionId: String, call: ToolCall, scope: AssistantScope): ZuriWrite {
+        val fact = call.str("fact") ?: return fail(actionId, "choose_fact needs a fact")
+        val value = call.str("value") ?: return fail(actionId, "choose_fact needs a value")
+        val project = resolveProject(call.str("project_id") ?: scope.projectId) ?: return fail(actionId, "choose_fact needs a project; ask which one")
+        val change = Change.PickFact(actionId, "Settled $fact", source(scope), projectId = project.id, fact = fact, value = value)
+        return applyNow(actionId, change, "Settled $fact", "$fact is now $value", "$fact: $value")
+    }
+
+    private fun severity(call: ToolCall): String? = call.str("severity")?.uppercase()?.takeIf { it in setOf("LOW", "MEDIUM", "HIGH") }
 
     private suspend fun fileNote(actionId: String, call: ToolCall, scope: AssistantScope): ZuriWrite {
         val noteId = call.str("note_id") ?: return fail(actionId, "file_note needs note_id")
@@ -596,7 +683,6 @@ internal class ZuriWorkTools(
         if (watching(change)) return proposal(actionId, change, label, text)
         val applied: AppliedChangeSet = applier.apply(ChangeSet(actionId, label, listOf(change), clock()))
         if (applied.applied.isEmpty()) return fail(actionId, applied.skipped.firstOrNull()?.reason ?: "nothing to change")
-        com.craftflowtechnologies.meetingmind.core.agent.ZuriUndo.remember(applied)
         return ZuriWrite(
             result = ToolResult(chip, text),
             action = AssistantAction(actionId, label, openNoteId = openNoteId),
@@ -615,7 +701,6 @@ internal class ZuriWorkTools(
             confirm = {
                 val result = applier.apply(set)
                 applied = result
-                com.craftflowtechnologies.meetingmind.core.agent.ZuriUndo.remember(result)
                 result.applied.isNotEmpty()
             }
         )
@@ -636,6 +721,9 @@ internal class ZuriWorkTools(
             is Change.CreateNote -> change.projectId
             is Change.CreateItem -> change.projectId
             is Change.FileNote -> change.projectId
+            is Change.PickFact -> change.projectId
+            is Change.UpdateItem -> db.itemDao().getById(change.itemId)?.projectId
+            is Change.UpdateTask -> db.workDao().projectOfTask(change.taskId)
             else -> null
         } ?: projectInView ?: return false
         val props = db.notebookDao().getById(projectId)?.propertiesJson
@@ -664,6 +752,16 @@ internal class ZuriWorkTools(
         ok = false
     )
 
+    private fun source(note: com.craftflowtechnologies.meetingmind.core.database.NoteEntity) =
+        com.craftflowtechnologies.meetingmind.ai.assistant.AskSource(0, SourceKind.NOTE, note.title, note.plainText.take(200), note.updatedAt, noteId = note.id)
+
+    private fun String?.isNone(): Boolean = this?.trim()?.lowercase() in setOf("none", "never", "clear")
+
+    /** A day (nine in the morning) or a day and a time. */
+    private fun parseMoment(text: String): Long? =
+        runCatching { java.time.LocalDateTime.parse(text.trim().take(16)).atZone(zone).toInstant().toEpochMilli() }.getOrNull()
+            ?: parseDate(text)?.let { atNine(it) }
+
     private fun parseDate(text: String): LocalDate? = runCatching { LocalDate.parse(text.take(10)) }.getOrNull()
 
     private fun atNine(date: LocalDate): Long = date.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
@@ -672,6 +770,11 @@ internal class ZuriWorkTools(
         const val PROJECT = "PROJECT"
         const val WORK = "WORK"
         const val DAY = 86_400_000L
+        val ME = setOf("me", "myself", "i", "mine")
+        val REPEATS = mapOf(
+            "daily" to "FREQ=DAILY", "weekdays" to "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+            "weekly" to "FREQ=WEEKLY", "monthly" to "FREQ=MONTHLY", "none" to ""
+        )
 
         fun confidentialJson(json: String): Boolean = runCatching { JSONObject(json).optBoolean("confidential") }.getOrDefault(false)
     }

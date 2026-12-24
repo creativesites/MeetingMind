@@ -99,7 +99,7 @@ object WorkNotices {
         }
         if (f.needYou > 0) parts += plural(f.needYou, "thing") + " need" + (if (f.needYou == 1) "s" else "") + " you"
         if (f.inbox > 0) parts += "${f.inbox} to file"
-        return WorkNotice(WorkNoticeKind.MORNING, WorkNoticeKind.MORNING.id, "Your day", parts.joinToString(" · "), DeepLink.Home)
+        return WorkNotice(WorkNoticeKind.MORNING, WorkNoticeKind.MORNING.id, "Your day", parts.joinToString(" · "), DeepLink.WorkSpace)
     }
 
     /**
@@ -207,7 +207,7 @@ class WorkRhythmWorker(context: Context, params: WorkerParameters) : CoroutineWo
         val notices = when (inputData.getString(KIND)) {
             MORNING -> {
                 val lines = pulse.today(events)
-                val attention = pulse.attention(nowMs, limit = 50, quietDays = s.quietDays).size
+                val attention = com.craftflowtechnologies.meetingmind.feature.work.room.TodayNeeds.load(ctx, nowMs).size
                 val inbox = db.inboxDao().open().size
                 val first = events.filter { it.begin >= nowMs - 15 * 60_000L }.minByOrNull { it.begin }
                 val at = first?.let { java.text.SimpleDateFormat("H:mm", java.util.Locale.getDefault()).format(java.util.Date(it.begin)) }

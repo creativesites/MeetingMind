@@ -56,12 +56,17 @@ enum class AssistantTool(val id: String, val kind: Kind, val signature: String, 
     READ_PROJECT("read_project", Kind.READ, "{\"project\": string|null}", "A project (the one in view when project is null): name, status, counts, open and overdue tasks, owners and next deadline."),
     LIST_PROJECT_ITEMS("list_project_items", Kind.READ, "{\"kind\": \"DECISION\"|\"RISK\"|\"QUESTION\"|\"REQUIREMENT\"|\"COMMITMENT\"|null, \"project\": string|null}", "Decisions, risks, questions and requirements of the project, each with an id, status and source."),
     SEARCH_PROJECT("search_project", Kind.READ, "{\"query\": string, \"project\": string|null}", "Notes and items in the project that match the query, with ids and excerpts."),
-    UPDATE_TASK("update_task", Kind.WRITE, "{\"task_id\": string, \"due\": \"YYYY-MM-DD\"|null, \"owner\": string|null, \"title\": string|null, \"project_id\": string|null}", "Reschedule, reassign, rename or move a task. Only the fields given change."),
+    UPDATE_TASK("update_task", Kind.WRITE, "{\"task_id\": string, \"due\": \"YYYY-MM-DD\"|\"YYYY-MM-DDTHH:MM\"|\"none\"|null, \"remind_at\": \"YYYY-MM-DDTHH:MM\"|\"none\"|null, \"owner\": string|\"me\"|null, \"title\": string|null, \"notes\": string|null, \"priority\": 1|2|3|4|null, \"repeat\": \"daily\"|\"weekdays\"|\"weekly\"|\"monthly\"|\"none\"|null, \"state\": \"doing\"|\"to_do\"|null, \"project_id\": string|null}", "Change a task: its date and time, reminder, owner, title, notes, priority (1 is most urgent), repeat, whether it is being done, or its project. Only the fields given change."),
     FILE_NOTE("file_note", Kind.WRITE, "{\"note_id\": string, \"project_id\": string}", "File an existing note into a project."),
     APPEND_TO_NOTE("append_to_note", Kind.WRITE, "{\"note_id\": string, \"markdown\": string}", "Add Markdown to the end of any note."),
     CLOSE_TASKS("close_tasks", Kind.CONFIRM, "{\"task_ids\": [string], \"reason\": string}", "Mark tasks done. The person taps to apply."),
     SET_ITEM_STATUS("set_item_status", Kind.CONFIRM, "{\"item_id\": string, \"status\": \"ACTIVE\"|\"SUPERSEDED\"|\"REVERSED\"|\"ANSWERED\"|\"DROPPED\"|\"COMPLETED\"|\"CANCELLED\"|\"CLOSED\", \"reason\": string}", "Set a decision, risk, question or commitment to a new status. The person taps to apply."),
     MERGE_TASKS("merge_tasks", Kind.CONFIRM, "{\"keep_id\": string, \"merge_ids\": [string]}", "Merge duplicate tasks into one. The person taps to apply."),
+    DELETE_TASKS("delete_tasks", Kind.CONFIRM, "{\"task_ids\": [string]}", "Move tasks to the Trash. The person taps to apply."),
+    CREATE_PROJECT("create_project", Kind.WRITE, "{\"name\": string}", "Make a new Work project. Returns its id, to add things to."),
+    ADD_ITEM("add_item", Kind.WRITE, "{\"kind\": \"DECISION\"|\"QUESTION\"|\"RISK\"|\"REQUIREMENT\"|\"COMMITMENT\", \"text\": string, \"project_id\": string|null, \"owner\": string|null, \"reason\": string|null, \"severity\": \"LOW\"|\"MEDIUM\"|\"HIGH\"|null}", "Record a decision, open question, risk, requirement or promise in a project."),
+    UPDATE_ITEM("update_item", Kind.WRITE, "{\"item_id\": string, \"text\": string|null, \"owner\": string|null, \"reason\": string|null, \"severity\": \"LOW\"|\"MEDIUM\"|\"HIGH\"|null, \"due\": \"YYYY-MM-DD\"|null}", "Change the words, owner, reason, severity or date of a recorded decision, question, risk, requirement or promise."),
+    CHOOSE_FACT("choose_fact", Kind.WRITE, "{\"project_id\": string|null, \"fact\": string, \"value\": string}", "When the notes give two values for one fact, record which one the person says is right."),
 
     // Work, from anywhere in Work: no project has to be open. Every line these return starts with
     // the id to cite or act on.
@@ -142,9 +147,14 @@ enum class AssistantTool(val id: String, val kind: Kind, val signature: String, 
                 }
                 UPDATE_TASK -> {
                     str("task_id", "Id returned by list_tasks.", req = true)
-                    str("due", "New due date YYYY-MM-DD.")
-                    str("owner", "New owner's name, a person already in the app.")
+                    str("due", "New due date YYYY-MM-DD, with a time as YYYY-MM-DDTHH:MM, or none to take the date off.")
+                    str("remind_at", "When to remind, YYYY-MM-DDTHH:MM, or none to take the reminder off.")
+                    str("owner", "New owner's name, or me when it is the person's own.")
                     str("title", "New task title.")
+                    str("notes", "Details to keep on the task.")
+                    str("priority", "1 (most urgent) to 4 (none).")
+                    str("repeat", "daily, weekdays, weekly, monthly, or none.")
+                    str("state", "doing, or to_do.")
                     str("project_id", "Project to move the task into.")
                 }
                 FILE_NOTE -> {
@@ -167,6 +177,29 @@ enum class AssistantTool(val id: String, val kind: Kind, val signature: String, 
                 MERGE_TASKS -> {
                     str("keep_id", "Id of the task to keep.", req = true)
                     strArr("merge_ids", "Ids of the duplicate tasks to merge into it.", req = true)
+                }
+                DELETE_TASKS -> strArr("task_ids", "Ids of the tasks to move to the Trash.", req = true)
+                CREATE_PROJECT -> str("name", "The project's name, in the person's words.", req = true)
+                ADD_ITEM -> {
+                    str("kind", "DECISION, QUESTION, RISK, REQUIREMENT or COMMITMENT.", req = true)
+                    str("text", "What was decided, asked, feared, needed or promised, in one sentence.", req = true)
+                    str("project_id", "Project id or name; omit for the project in view.")
+                    str("owner", "Who holds it, when that is known.")
+                    str("reason", "Why, when the person said why.")
+                    str("severity", "For a risk: LOW, MEDIUM or HIGH.")
+                }
+                UPDATE_ITEM -> {
+                    str("item_id", "Id from list_project_items or list_work_items.", req = true)
+                    str("text", "The new words.")
+                    str("owner", "The new owner's name, or me.")
+                    str("reason", "Why it was decided.")
+                    str("severity", "LOW, MEDIUM or HIGH.")
+                    str("due", "New date YYYY-MM-DD.")
+                }
+                CHOOSE_FACT -> {
+                    str("project_id", "Project id or name; omit for the project in view.")
+                    str("fact", "The fact's name as the project shows it, such as Launch date.", req = true)
+                    str("value", "The value that is right, one the notes already give.", req = true)
                 }
                 SEARCH_NOTES -> str("query", "Keywords to search in the user's other notes.", req = true)
                 READ_TRANSCRIPT -> str("query", "Topic or question to focus on, or omit for an overview.")
@@ -289,7 +322,9 @@ data class AssistantScope(
     /** A confidential project: its turns never reach the cloud model. */
     val projectConfidential: Boolean = false,
     /** The space chip: which part of Work, Personal, Faith or Learning Zuri reads and changes. */
-    val space: AssistantSpace = AssistantSpace.EVERYTHING
+    val space: AssistantSpace = AssistantSpace.EVERYTHING,
+    /** What is on screen where Zuri was opened, so "this" means the right note, task or person. */
+    val focus: String? = null
 ) {
     /** Zuri is working in Work: a project is open, or the space chip says Work. Never true in Faith. */
     val work: Boolean get() = !faith && (projectId != null || space == AssistantSpace.WORK)
@@ -322,7 +357,13 @@ interface AssistantHost {
 }
 
 /** [chip] is what the person sees ("Read John 15:1–8"); [text] is what the model gets back. */
-data class ToolResult(val chip: String, val text: String, val ok: Boolean = true)
+data class ToolResult(
+    val chip: String,
+    val text: String,
+    val ok: Boolean = true,
+    /** The notes, recordings and tasks [text] was read from, so the answer can link to them. */
+    val sources: List<AskSource> = emptyList()
+)
 
 /** Live execution telemetry for a single tool invocation shown as a status pill. */
 data class AssistantToolStep(
@@ -351,7 +392,9 @@ data class AssistantMessage(
     /** True while SSE response tokens are still arriving. */
     val streaming: Boolean = false,
     /** Set when the phone's model answered instead of the cloud one: what happened and what to do about it. */
-    val notice: String? = null
+    val notice: String? = null,
+    /** Where the answer came from. Those it names come first; see [ZuriRules.shownSources]. */
+    val sources: List<AskSource> = emptyList()
 )
 
 /** Live UI snapshot emitted by [AssistantEngine.replyStream]. */
@@ -380,7 +423,8 @@ class AssistantEngine(
          */
         fun toolsFor(scope: AssistantScope): List<AssistantTool> = AssistantTool.entries.filter { t ->
             when (t) {
-                AssistantTool.READ_NOTE, AssistantTool.INSERT_BLOCKS, AssistantTool.REPLACE_BLOCKS, AssistantTool.DELETE_BLOCKS -> scope.noteId != null
+                AssistantTool.READ_NOTE -> scope.noteId != null || scope.work
+                AssistantTool.INSERT_BLOCKS, AssistantTool.REPLACE_BLOCKS, AssistantTool.DELETE_BLOCKS -> scope.noteId != null
                 AssistantTool.INSERT_SCRIPTURE -> scope.noteId != null && !scope.learning && !scope.work
                 AssistantTool.READ_TRANSCRIPT -> scope.meetingId != null
                 AssistantTool.LIST_PRAYER_REQUESTS, AssistantTool.CREATE_PRAYER_REQUEST, AssistantTool.MARK_PRAYER_ANSWERED -> scope.faith
@@ -391,7 +435,8 @@ class AssistantEngine(
                 // In Work a task is closed with close_tasks, which the person taps to apply.
                 AssistantTool.COMPLETE_TASK -> !scope.work
                 AssistantTool.LIST_PROJECTS, AssistantTool.FIND_PERSON, AssistantTool.LIST_MEETINGS, AssistantTool.LIST_WORK_ITEMS,
-                AssistantTool.SEARCH_WORK, AssistantTool.GET_BRIEF -> scope.work
+                AssistantTool.SEARCH_WORK, AssistantTool.GET_BRIEF,
+                AssistantTool.DELETE_TASKS, AssistantTool.CREATE_PROJECT, AssistantTool.ADD_ITEM, AssistantTool.UPDATE_ITEM, AssistantTool.CHOOSE_FACT -> scope.work
                 else -> true
             }
         }
@@ -456,6 +501,7 @@ class AssistantEngine(
         val legacyContext = buildString {
             append("Today: ${scope.today}\n")
             append("Scope: ${scope.kindLabel} — \"${scope.title}\"\n")
+            scope.focus?.let { append("On screen: $it\n") }
             if (scope.noteId != null) append("Note outline:\n$outline\n")
             if (history.isNotEmpty()) {
                 append("\nConversation so far:\n")
@@ -475,6 +521,7 @@ class AssistantEngine(
         val initialUserText = buildString {
             append("Today: ${scope.today}\n")
             append("Scope: ${scope.kindLabel} — \"${scope.title}\"\n")
+            scope.focus?.let { append("On screen: $it\n") }
             if (scope.noteId != null) append("Note outline:\n$outline\n\n")
             append(message)
         }
@@ -485,6 +532,7 @@ class AssistantEngine(
         val toolSteps = mutableListOf<AssistantToolStep>()
         val thinkingAccum = StringBuilder()
         val results = StringBuilder()
+        val sources = mutableListOf<AskSource>()
         var finalSay = ""
         var currentStatus = "Thinking"
         var phoneWhy: ZuriRules.PhoneWhy? = null
@@ -513,7 +561,8 @@ class AssistantEngine(
                     thinking = thinkingAccum.toString().takeIf { it.isNotBlank() },
                     toolSteps = toolSteps.toList(),
                     streaming = streaming,
-                    notice = if (error) null else ZuriRules.phoneNotice(phoneWhy)
+                    notice = if (error) null else ZuriRules.phoneNotice(phoneWhy),
+                    sources = if (done && !error) ZuriRules.shownSources(shownText, sources) else emptyList()
                 ),
                 statusLabel = currentStatus,
                 done = done
@@ -563,6 +612,7 @@ class AssistantEngine(
                 actions = actions,
                 toolSteps = toolSteps,
                 results = results,
+                sources = sources,
                 onStatus = { currentStatus = it },
                 onSay = { finalSay = it },
                 emitSnapshot = { text, streaming, done, err ->
@@ -643,6 +693,7 @@ class AssistantEngine(
                         actions = actions,
                         toolSteps = toolSteps,
                         results = results,
+                sources = sources,
                         onStatus = { currentStatus = it },
                         onSay = { finalSay = it },
                         emitSnapshot = { text, streaming, done, errFlag ->
@@ -742,6 +793,7 @@ class AssistantEngine(
                 }
 
                 if (action != null && resTool.ok) actions += action
+                sources += resTool.sources
                 activity += resTool.chip
                 currentStatus = resTool.chip
                 val sIdx = toolSteps.indexOfFirst { it.id == stepId }
@@ -778,6 +830,7 @@ class AssistantEngine(
         actions: MutableList<AssistantAction>,
         toolSteps: MutableList<AssistantToolStep>,
         results: StringBuilder,
+        sources: MutableList<AskSource>,
         onStatus: (String) -> Unit,
         onSay: (String) -> Unit,
         emitSnapshot: suspend (text: String, streaming: Boolean, done: Boolean, error: Boolean) -> Unit
@@ -810,6 +863,7 @@ class AssistantEngine(
                     appendLine(systemPrompt)
                     appendLine("\nToday: ${scope.today}")
                     appendLine("Scope: ${scope.kindLabel} — \"${scope.title}\"")
+                    scope.focus?.let { appendLine("On screen: $it") }
                     if (scope.noteId != null && compactOutline.isNotBlank()) {
                         appendLine("Note outline:\n$compactOutline")
                     }
@@ -874,6 +928,7 @@ class AssistantEngine(
                         pair
                     }
                     if (action != null && resTool.ok) actions += action
+                    sources += resTool.sources
                     activity += resTool.chip
                     onStatus(resTool.chip)
                     val sIdx = toolSteps.indexOfFirst { it.id == stepId }
@@ -926,6 +981,11 @@ class AssistantEngine(
         AssistantTool.CLOSE_TASKS -> "Preparing task closes…"
         AssistantTool.SET_ITEM_STATUS -> "Preparing status change…"
         AssistantTool.MERGE_TASKS -> "Preparing merge…"
+        AssistantTool.DELETE_TASKS -> "Preparing to delete…"
+        AssistantTool.CREATE_PROJECT -> "Making the project…"
+        AssistantTool.ADD_ITEM -> "Adding to the project…"
+        AssistantTool.UPDATE_ITEM -> "Updating…"
+        AssistantTool.CHOOSE_FACT -> "Settling which is right…"
         AssistantTool.LIST_PROJECTS -> "Looking across projects…"
         AssistantTool.FIND_PERSON -> "Looking up ${call.str("name") ?: "a person"}…"
         AssistantTool.LIST_MEETINGS -> "Checking meetings…"

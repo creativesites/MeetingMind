@@ -135,6 +135,8 @@ object Routes {
     const val TASKS_OPEN = "tasks/open?task={task}&list={list}"
     fun tasksOpenRoute(taskId: String? = null, listId: String? = null) =
         "tasks/open" + listOfNotNull(taskId?.let { "task=$it" }, listId?.let { "list=$it" }).joinToString("&", prefix = "?").takeIf { taskId != null || listId != null }.orEmpty()
+    /** Plan my day, straight away. */
+    const val TASKS_PLAN = "tasks/plan"
     const val APPEARANCE = "appearance"
     const val LANGUAGE = "language"
     const val PRAY = "pray?mode={mode}"
@@ -159,6 +161,10 @@ object Routes {
     fun schedulerRoute(projectId: String? = null) = "scheduler" + (projectId?.let { "?project=" + android.net.Uri.encode(it) } ?: "")
     /** The Work Inbox: things shared into the app, waiting to be filed. */
     const val WORK_INBOX = "work_inbox"
+    /** The Inbox opened from the Add page: [projectId] keeps what is added in that project; [start] is "voice" or "file". */
+    const val WORK_INBOX_ADD = "work_inbox/add?project={project}&start={start}"
+    fun workInboxAdd(projectId: String?, start: String) =
+        "work_inbox/add?start=$start" + (projectId?.let { "&project=" + android.net.Uri.encode(it) } ?: "")
     /** Drop it in: split pasted or shared text into pieces, review, file. */
     const val DROP_IT_IN = "work_drop?project={project}"
 

@@ -25,14 +25,24 @@ data class PictureRow(
     val done: Boolean,
     val dueAt: Long? = null,
     val owner: String? = null,
-    val isTask: Boolean = false
+    val isTask: Boolean = false,
+    /** A decision nobody has confirmed yet. It is never shown as decided. */
+    val toConfirm: Boolean = false
 )
 
-data class FactValue(val value: String, val ref: SourceRef)
+/** [at] is when the note was written. [replaces] is true when that note says the value took over from an earlier one. */
+data class FactValue(val value: String, val ref: SourceRef, val at: Long = 0L, val replaces: Boolean = false)
 
-/** One thing the notes state. More than one distinct value and no pick means the notes disagree. */
+/**
+ * One thing the notes state. A later note that says the value moved on is an update: the page shows "changed from".
+ * The notes disagree only when it isn't clear which value is right, and the person has not said.
+ */
 data class FactGroup(val key: String, val label: String, val values: List<FactValue>, val picked: Int?) {
-    val disagrees: Boolean get() = values.size > 1 && picked == null
+    /** The last value is known to have taken over from the ones before it. */
+    val updated: Boolean get() = values.size > 1 && picked == null && values.last().replaces && values.dropLast(1).none { it.ref.noteId == values.last().ref.noteId && !values.last().replaces }
+    val disagrees: Boolean get() = values.size > 1 && picked == null && !updated
+    /** What it was before, when it changed. */
+    val changedFrom: FactValue? get() = if (updated) values[values.lastIndex - 1] else null
     val current: FactValue get() = values.getOrElse(picked ?: values.lastIndex) { values.last() }
 }
 
@@ -93,7 +103,22 @@ data class ProjectPicture(val facts: List<FactGroup>, val parts: List<PagePart>)
     val disagreements: Int get() = facts.count { it.disagrees }
 
     companion object {
-        fun factKey(label: String): String = norm(label)
+        /**
+         * One name for a fact however a note puts it: "Launch", "Release date" and "Go live" are the same day. Only
+         * words that always mean the same thing in a project are joined; price and cost, say, are not.
+         */
+        fun factKey(label: String): String {
+            val words = norm(label).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+            val plain = words.split(' ').filter { it !in setOf("the", "our", "project", "planned", "target", "expected", "current", "new", "final") }.joinToString(" ").ifBlank { words }
+            return when {
+                LAUNCH.matches(plain) -> "launch date"
+                DEADLINE.matches(plain) -> "deadline"
+                else -> plain
+            }
+        }
+
+        private val LAUNCH = Regex("(launch|release|go live|golive|going live|ship|shipping)( date| day)?")
+        private val DEADLINE = Regex("(deadline|due|due date|due by)")
 
         /**
          * [picks] is which value the person chose for a fact, by fact key and the chosen value
@@ -111,7 +136,12 @@ data class ProjectPicture(val facts: List<FactGroup>, val parts: List<PagePart>)
             val values = LinkedHashMap<String, Pair<String, MutableList<FactValue>>>()
             for (n in ordered) for (f in n.knowledge.facts) {
                 val (_, list) = values.getOrPut(factKey(f.label)) { f.label to mutableListOf() }
-                if (list.none { norm(it.value) == norm(f.value) }) list += FactValue(f.value, ref(n, f.quote))
+                // Said again later, a value is the newest word on it once more.
+                val again = list.indexOfFirst { norm(it.value) == norm(f.value) }
+                when {
+                    again < 0 -> list += FactValue(f.value, ref(n, f.quote), n.at, f.replaces)
+                    again < list.lastIndex && f.replaces -> { list.removeAt(again); list += FactValue(f.value, ref(n, f.quote), n.at, true) }
+                }
             }
             val facts = values.map { (key, pair) ->
                 val (label, list) = pair

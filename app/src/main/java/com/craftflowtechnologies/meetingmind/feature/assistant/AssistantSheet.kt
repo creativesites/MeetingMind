@@ -609,7 +609,7 @@ private fun ActionCard(
 
 /** Bold, italics, inline code, fenced code blocks, blockquotes, lists, headings and citation markers. */
 @Composable
-private fun markdown(text: String): AnnotatedString {
+internal fun markdown(text: String): AnnotatedString {
     val accent = Accent
     val codeBg = SurfaceSunk
     val quoteColor = InkSecondary

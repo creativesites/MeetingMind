@@ -61,6 +61,8 @@ class MeetingMindApp : Application() {
             else -> DisabledBillingGateway
         }
         if (isMainProcess()) observeEntitlements()
+        // Zuri reads what is written into a project a little after the person leaves it (Work plan, F3).
+        if (isMainProcess()) com.craftflowtechnologies.meetingmind.ai.work.ZuriReading.watch(this, CoroutineScope(SupervisorJob() + Dispatchers.IO))
     }
 
     /**

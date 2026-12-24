@@ -76,9 +76,9 @@ android {
     // The code stays in the tree; these flags only control what is shown. Default off.
     val recipesEnabled = (System.getenv("FEATURE_RECIPES") ?: "false").toBoolean()
     buildConfigField("Boolean", "FEATURE_RECIPES", "$recipesEnabled")
-    val projectViewsEnabled = (System.getenv("FEATURE_PROJECT_VIEWS") ?: "false").toBoolean()
+    val projectViewsEnabled = (System.getenv("FEATURE_PROJECT_VIEWS") ?: "true").toBoolean()
     buildConfigField("Boolean", "FEATURE_PROJECT_VIEWS", "$projectViewsEnabled")
-    val savedViewsEnabled = (System.getenv("FEATURE_SAVED_VIEWS") ?: "false").toBoolean()
+    val savedViewsEnabled = (System.getenv("FEATURE_SAVED_VIEWS") ?: "true").toBoolean()
     buildConfigField("Boolean", "FEATURE_SAVED_VIEWS", "$savedViewsEnabled")
     val stubIntegrationsEnabled = (System.getenv("FEATURE_STUB_INTEGRATIONS") ?: "false").toBoolean()
     buildConfigField("Boolean", "FEATURE_STUB_INTEGRATIONS", "$stubIntegrationsEnabled")

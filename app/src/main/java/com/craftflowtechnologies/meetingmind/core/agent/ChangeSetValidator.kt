@@ -50,8 +50,7 @@ class ChangeSetValidator(private val database: MeetMindDatabase) {
         }
         is Change.UpdateTask -> when {
             !taskLive(change.taskId) -> missing("task", change.taskId)
-            change.dueAt == null && change.ownerPersonId == null && change.title == null && change.projectId == null ->
-                "Nothing would change."
+            change.isEmpty -> "Nothing would change."
             change.title != null && change.title.isBlank() -> "The new title is empty."
             change.ownerPersonId != null && !personLive(change.ownerPersonId) -> missing("person", change.ownerPersonId)
             else -> projectProblem(change.projectId)
@@ -75,6 +74,18 @@ class ChangeSetValidator(private val database: MeetMindDatabase) {
         }
         is Change.CreateItem -> when {
             change.text.isBlank() -> "The item has no text."
+            projectOf(change.projectId) == null -> missing("project", change.projectId)
+            else -> null
+        }
+        is Change.UpdateItem -> when {
+            database.itemDao().getById(change.itemId)?.takeIf { it.deletedAt == null } == null -> missing("item", change.itemId)
+            change.text == null && change.severity == null && change.ownerName == null && change.reason == null && change.dueAt == null -> "Nothing would change."
+            else -> null
+        }
+        is Change.DeleteTasks -> change.taskIds.filterNot { taskLive(it) }.takeIf { it.isNotEmpty() }?.let { missing("task", it.joinToString()) }
+            ?: if (change.taskIds.isEmpty()) "No tasks to delete." else null
+        is Change.PickFact -> when {
+            change.fact.isBlank() || change.value.isBlank() -> "No value was chosen."
             projectOf(change.projectId) == null -> missing("project", change.projectId)
             else -> null
         }
@@ -124,7 +135,10 @@ class ChangeSetValidator(private val database: MeetMindDatabase) {
     private fun actionKey(change: Change): String = when (change) {
         is Change.CloseTasks -> "close:${change.taskIds.sorted()}"
         is Change.MergeTasks -> "merge:${change.keepId}:${change.mergeIds.sorted()}"
-        is Change.UpdateTask -> "update:${change.taskId}:${change.dueAt}:${change.ownerPersonId}:${change.title}:${change.projectId}"
+        is Change.UpdateTask -> "update:${change.copy(id = "", label = "", source = ChangeSource(""))}"
+        is Change.UpdateItem -> "edititem:${change.copy(id = "", label = "", source = ChangeSource(""))}"
+        is Change.DeleteTasks -> "delete:${change.taskIds.sorted()}"
+        is Change.PickFact -> "pick:${change.projectId}:${change.fact}:${change.value}"
         is Change.SetItemStatus -> "item:${change.itemId}:${change.status}"
         is Change.FileNote -> "file:${change.noteId}:${change.projectId}"
         is Change.AppendToNote -> "append:${change.noteId}:${change.markdown}"

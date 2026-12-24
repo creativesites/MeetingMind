@@ -23,7 +23,7 @@ class ItemPromotion(
      * upgrade path, for recordings that never had one) keeps the items out of the lists until
      * they're confirmed. [ownerPerson] resolves who owns a finding.
      */
-    suspend fun promote(meetingId: String, findings: List<Finding>, reviewed: Boolean, ownerPerson: suspend (Finding) -> String?): List<ItemEntity> {
+    suspend fun promote(meetingId: String, findings: List<Finding>, reviewed: Boolean, first: Boolean = false, ownerPerson: suspend (Finding) -> String?): List<ItemEntity> {
         val meeting = database.meetingDao().getMeetingById(meetingId) ?: return emptyList()
         val note = meeting.noteId?.let { database.noteDao().getById(it) }
         val notebook = note?.notebookId?.let { database.notebookDao().getById(it) }
@@ -69,7 +69,7 @@ class ItemPromotion(
                     else -> Triple(ItemKind.COMMITMENT, if (task?.doneAt != null) ItemStatus.COMPLETED else ItemStatus.OPEN, if (f.isMine) Direction.MINE else Direction.THEIRS)
                 }
                 if (existing != null) {
-                    out += refresh(existing, f, task, owner, status, reviewed)
+                    out += refresh(existing, f, task, owner, status, reviewed, first)
                     continue
                 }
                 val askerPerson = if (f.kind == FindingKind.QUESTION) f.ownerSpeakerId?.let { speakers[it]?.personId }?.takeIf { it != selfId } else null
@@ -103,15 +103,15 @@ class ItemPromotion(
                 out += created
             }
             // A finding the person removed in the Wrap-up shouldn't linger from an earlier, unconfirmed promotion.
-            if (reviewed) dao.forMeeting(meetingId).filter { !it.reviewed && it.sourceFindingId != null && it.sourceFindingId !in promoted }.forEach { items.delete(it.id) }
+            if (reviewed) dao.forMeeting(meetingId).filter { (!it.reviewed || first) && it.sourceFindingId != null && it.sourceFindingId !in promoted }.forEach { items.delete(it.id) }
         }
         return out
     }
 
     /** An item promoted earlier, now confirmed: brings in the person's edits and marks it reviewed. */
-    private suspend fun refresh(existing: ItemEntity, f: Finding, task: TaskEntity?, owner: String?, status: ItemStatus, reviewed: Boolean): ItemEntity {
+    private suspend fun refresh(existing: ItemEntity, f: Finding, task: TaskEntity?, owner: String?, status: ItemStatus, reviewed: Boolean, first: Boolean): ItemEntity {
         if (existing.deletedAt != null) return existing
-        if (!existing.reviewed && reviewed) {
+        if ((!existing.reviewed || first) && reviewed) {
             if (existing.text != f.text) items.setText(existing.id, f.text)
             if (existing.dueAt != f.dueAt || existing.dueText != f.dueText) items.setDue(existing.id, f.dueAt, f.dueText)
             if (existing.direction == Direction.THEIRS.name && existing.ownerPersonId != owner && owner != null) items.setOwner(existing.id, owner, null)

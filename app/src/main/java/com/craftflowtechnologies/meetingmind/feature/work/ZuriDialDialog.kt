@@ -75,8 +75,8 @@ internal fun ZuriDialDialog(
     )
 }
 
-/** Who may set "Handle safe things": every paid plan, closed testing, or when there is nothing to buy. */
+/** Who may set "Handle safe things": everyone (founder decision, 2026-12-24). Kept as one place to change it. */
 object ZuriDialGate {
-    fun mayHandle(context: android.content.Context): Boolean =
-        com.craftflowtechnologies.meetingmind.ai.automation.AutopilotWorkspace.isUnlocked(context)
+    @Suppress("UNUSED_PARAMETER")
+    fun mayHandle(context: android.content.Context): Boolean = true
 }

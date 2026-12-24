@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.work.drop
 
+import com.craftflowtechnologies.meetingmind.ai.work.ZuriReader
 import com.craftflowtechnologies.meetingmind.core.work.ZuriDial
 import com.craftflowtechnologies.meetingmind.core.work.ZuriDials
 import android.app.Application
@@ -24,6 +25,7 @@ import com.craftflowtechnologies.meetingmind.core.agent.ChangeSetValidator
 import com.craftflowtechnologies.meetingmind.core.agent.ChangeSource
 import com.craftflowtechnologies.meetingmind.core.agent.DroppedChange
 import com.craftflowtechnologies.meetingmind.core.agent.SkippedChange
+import com.craftflowtechnologies.meetingmind.core.agent.withSource
 import com.craftflowtechnologies.meetingmind.core.billing.Capability
 import com.craftflowtechnologies.meetingmind.core.billing.FeatureGate
 import com.craftflowtechnologies.meetingmind.core.billing.TieringMode
@@ -63,6 +65,12 @@ data class DropItInState(
     val freeLeft: Int? = null,
     /** The project the paste is read against, when the screen was opened from one. Never a confidential project. */
     val inHand: DropProject? = null,
+    /** The project the paste was started from, locked or not. What is kept stays here (A3). */
+    val home: DropProject? = null,
+    /** The note that holds the whole paste, saved before anything read it. */
+    val originalId: String? = null,
+    /** True when nothing read the paste, so the pieces are only its headings and lines. */
+    val plainSplit: Boolean = false,
     /** Zuri's one sentence on what the paste was. */
     val summary: String? = null,
     /** The one thing Zuri could not place. */
@@ -129,12 +137,12 @@ object DropRows {
     }
 
     /** "Keep it as one note": the whole paste as one note, titled by its first heading or line. */
-    fun oneNote(text: String, id: String): Change.CreateNote {
+    fun oneNote(text: String, id: String, projectId: String? = null): Change.CreateNote {
         val first = text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
         val title = first.replace(Regex("^#+\\s*"), "").take(DropSplitter.TITLE_MAX).ifBlank { "Dropped text" }
         return Change.CreateNote(
             id = id, label = "Keep it as one note", source = ChangeSource(label = first.ifBlank { title }),
-            title = title, markdown = text.trim(), projectId = null
+            title = title, markdown = text.trim(), projectId = projectId
         )
     }
 }
@@ -157,7 +165,11 @@ class DropItInDeps(
     /** Remembers these projects before filing; the returned step records what the filing changed. */
     val watch: suspend (projectIds: Set<String>) -> suspend () -> Unit = { {} },
     /** Whether the plan allows "Handle safe things". */
-    val mayHandle: () -> Boolean = { false }
+    val mayHandle: () -> Boolean = { false },
+    /** Runs after a paste is filed or put back: reminders are set again. */
+    val onApplied: suspend () -> Unit = {},
+    /** Text typed or pasted but not handed over yet, so closing the app does not lose it. */
+    val draft: DropDraftStore = DropDraftStore.None
 ) {
     companion object {
         fun forApp(app: Application): DropItInDeps {
@@ -193,9 +205,28 @@ class DropItInDeps(
                 },
                 tally = PrefsDropTallyStore(app),
                 mayHandle = { com.craftflowtechnologies.meetingmind.feature.work.ZuriDialGate.mayHandle(app) },
+                onApplied = { com.craftflowtechnologies.meetingmind.core.tasks.TaskReminders.sync(app) },
+                draft = PrefsDropDraftStore(app)
             )
         }
     }
+}
+
+/** Keeps what is in the paste box while the app is closed. */
+interface DropDraftStore {
+    fun read(): String
+    fun write(text: String)
+
+    object None : DropDraftStore {
+        override fun read() = ""
+        override fun write(text: String) = Unit
+    }
+}
+
+private class PrefsDropDraftStore(context: android.content.Context) : DropDraftStore {
+    private val prefs = context.applicationContext.getSharedPreferences("drop_draft", android.content.Context.MODE_PRIVATE)
+    override fun read(): String = prefs.getString("text", "").orEmpty()
+    override fun write(text: String) { if (text.isBlank()) prefs.edit().remove("text").apply() else prefs.edit().putString("text", text).apply() }
 }
 
 /** Text handed from the share sheet ("Split it into pieces") to the Drop it in screen. */
@@ -233,12 +264,13 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
     private val _state = MutableStateFlow(DropItInState())
     val state: StateFlow<DropItInState> = _state.asStateFlow()
 
-    private val applier = ChangeApplier(deps.database, deps.notes, deps.clock)
+    private val applier = ChangeApplier(deps.database, deps.notes, deps.clock, onApplied = deps.onApplied)
     /** Every batch this screen wrote, oldest first. Undo puts all of them back. */
     private val appliedSets = mutableListOf<AppliedChangeSet>()
 
     init {
-        DropItInHandoff.takeText()?.let { text -> _state.update { it.copy(text = text) } }
+        val text = DropItInHandoff.takeText() ?: deps.draft.read()
+        if (text.isNotBlank()) _state.update { it.copy(text = text) }
         viewModelScope.launch {
             val (safe, _) = projectsNow()
             _state.update { it.copy(projects = safe) }
@@ -251,14 +283,44 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
             DropItInViewModel(app, DropItInDeps.forApp(app)) as T
     }
 
-    fun setText(text: String) = _state.update { it.copy(text = text) }
+    private var draftJob: kotlinx.coroutines.Job? = null
+
+    fun setText(text: String) {
+        _state.update { it.copy(text = text) }
+        draftJob?.cancel()
+        draftJob = viewModelScope.launch { kotlinx.coroutines.delay(400); deps.draft.write(text) }
+    }
+
+    /**
+     * Saves the whole paste as a note, in the project it was started from, before anything reads it.
+     * Reading the same text again keeps the same note.
+     */
+    private suspend fun keepOriginal(text: String): String? {
+        val s = _state.value
+        val had = s.originalId?.let { id -> deps.database.noteDao().getById(id)?.takeIf { it.deletedAt == null } }
+        if (had != null && savedText == text) return had.id
+        // The paste was changed before anything was filed from it: the note follows.
+        if (had != null && appliedSets.isEmpty()) deps.notes.moveToTrash(had.id)
+        val one = DropRows.oneNote(text, "original")
+        val note = deps.notes.createNote(
+            title = one.title, notebookId = s.home?.id, useTemplate = false,
+            initialBlocks = com.craftflowtechnologies.meetingmind.core.notes.MarkdownImport.parse(one.markdown, "")
+        )
+        savedText = text
+        draftJob?.cancel()
+        deps.draft.write("")
+        _state.update { it.copy(originalId = note.id) }
+        return note.id
+    }
+
+    private var savedText: String? = null
 
     /**
      * Reads the paste against one project: what is already in it is shown to Zuri, so she adds to
      * it instead of filing duplicates. A project the person locked is never read against.
      */
     fun readAgainst(projectId: String?) {
-        if (projectId == null) return
+        if (projectId == null) { _state.update { it.copy(inHand = null, home = null, dial = ZuriDial.PROPOSE) }; return }
         viewModelScope.launch { readAgainstNow(projectId) }
     }
 
@@ -268,9 +330,11 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
         val stored = if (project == null) ZuriDials.DEFAULT else withContext(Dispatchers.IO) {
             ZuriDials.of(deps.database.workDao().observeProjects().first().firstOrNull { it.id == projectId }?.propertiesJson)
         }
+        val home = withContext(Dispatchers.IO) { deps.database.notebookDao().getById(projectId) }?.takeIf { it.deletedAt == null }?.let { DropProject(it.id, it.name) }
         _state.update {
             it.copy(
                 inHand = project,
+                home = home,
                 dial = ZuriDials.inForce(stored, mayHandle = deps.mayHandle(), locked = project == null),
                 projects = safe,
                 notice = if (projectId in confidential) LOCKED_PROJECT else it.notice
@@ -288,17 +352,25 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
         if (text.isBlank()) return
         _state.update { it.copy(step = DropStep.READING, notice = null) }
         val (safe, confidential) = projectsNow()
+        val original = keepOriginal(text)
+        // Words put into a locked project never leave the phone.
+        val locked = _state.value.home?.id in confidential
         val now = deps.clock()
         val month = DropAllowance.monthOf(now, deps.zone)
         val unlimited = deps.unlimited()
         val stored = deps.tally.read()
         val allowed = DropAllowance.mayUseCloud(unlimited, stored, month)
-        val model = if (allowed) deps.models() else null
+        val model = if (allowed && !locked) deps.models() else null
         val inHand = _state.value.inHand?.takeIf { p -> safe.any { it.id == p.id } }
         val context = if (model != null && inHand != null) DropContexts.forProject(deps.database, inHand, deps.zone) else null
-        val result = deps.splitter.split(text, safe, confidential, model, context, noModelNotice = if (allowed && model == null) deps.whyNoCloud() else null)
+        val result = deps.splitter.split(text, safe, confidential, model, context, noModelNotice = if (allowed && model == null && !locked) deps.whyNoCloud() else null).let { r ->
+            r.copy(set = r.set.copy(changes = r.set.changes.map { c -> traced(c, original, _state.value.home?.id.takeIf { !r.usedModel }) }))
+        }
+        // Zuri has read these words here: the background reader need not. When nothing read them, it will later.
+        if (result.usedModel && result.unreadParts == 0 && inHand != null && original != null) ZuriReader.markRead(deps.database, original)
         if (result.usedModel && !unlimited) deps.tally.write(DropAllowance.spend(stored, month, unlimited))
         val notice = when {
+            locked -> LOCKED_PROJECT
             !allowed && !unlimited -> ALLOWANCE_USED
             else -> result.notice
         }
@@ -312,11 +384,10 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
         if (atOnce.isNotEmpty()) {
             val validated = deps.validator.validate(ChangeSet("drop_${UUID.randomUUID()}", "Dropped text", atOnce, deps.clock()))
             val after = runCatching { deps.watch(setOf(inHand!!.id)) }.getOrNull()
-            val done = applier.apply(validated.kept)
+            val done = applier.apply(validated.kept, unasked = true)
             if (done.applied.isNotEmpty()) runCatching { after?.invoke() }
             if (done.applied.isNotEmpty()) {
                 appliedSets += done
-                com.craftflowtechnologies.meetingmind.core.agent.ZuriUndo.remember(done)
                 filedAtOnce = done.applied.size
                 pagesAtOnce = runCatching { deps.pages(setOf(inHand!!.id)) }.getOrDefault(0)
             }
@@ -328,6 +399,7 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
             it.copy(
                 step = if (nothingLeft) DropStep.DONE else DropStep.REVIEW,
                 pieces = waiting,
+                plainSplit = !result.usedModel,
                 selected = waiting.map { c -> c.id }.toSet(),
                 filedAtOnce = filedAtOnce,
                 pagesUpdated = pagesAtOnce,
@@ -353,11 +425,17 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
         s.copy(pieces = s.pieces.map { c -> if (c.id == changeId) DropRows.withProject(c, projectId) ?: c else c })
     }
 
-    /** "Keep it as one note instead": the whole paste becomes a single note, nothing filed to a project. */
+    /** Ties a piece to the saved paste, and files a piece with no project of its own where the paste was started. */
+    private fun traced(change: Change, originalId: String?, homeId: String?): Change {
+        val c = if (homeId != null && DropRows.projectOf(change) == null) DropRows.withProject(change, homeId) ?: change else change
+        return if (originalId == null) c else c.withSource(c.source.copy(noteId = originalId))
+    }
+
+    /** "Keep it as one note instead": the whole paste stays a single note, in the project it was started from. */
     fun keepAsOneNote() {
         val text = _state.value.text
         if (text.isBlank()) return
-        val note = DropRows.oneNote(text, "chg_one_${UUID.randomUUID()}")
+        val note = DropRows.oneNote(text, "$ONE_NOTE${UUID.randomUUID()}", _state.value.home?.id)
         _state.update {
             it.copy(step = DropStep.REVIEW, pieces = listOf(note), selected = setOf(note.id), dropped = emptyList(), notice = null)
         }
@@ -372,14 +450,19 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
         val s = _state.value
         val chosen = s.pieces.filter { it.id in s.selected }
         if (chosen.isEmpty()) return 0
+        keepOneNote(s, chosen)?.let { return it }
         val validated = deps.validator.validate(ChangeSet("drop_${UUID.randomUUID()}", "Dropped text", chosen, deps.clock()))
         val watched = (chosen.mapNotNull { DropRows.projectOf(it) } + listOfNotNull(s.inHand?.id)).toSet()
         val after = runCatching { deps.watch(watched) }.getOrNull()
         val result = applier.apply(validated.kept)
         if (result.applied.isNotEmpty()) runCatching { after?.invoke() }
         appliedSets += result
-        com.craftflowtechnologies.meetingmind.core.agent.ZuriUndo.remember(result)
         val skipped = validated.dropped.map { SkippedChange(it.change, it.reason) } + result.skipped
+        // The headings and lines of a paste nothing read are the paste: filed apart, the whole is not kept twice.
+        if (s.plainSplit && s.originalId != null && result.applied.size == s.pieces.size) {
+            deps.notes.moveToTrash(s.originalId)
+            originalInTrash = s.originalId
+        }
         _state.update { it.copy(step = DropStep.DONE, filed = result.applied.size + s.filedAtOnce, skipped = skipped) }
         // The project's pages are one more place the paste lands: bring them up to date now.
         val touched = (chosen.mapNotNull { DropRows.projectOf(it) } + listOfNotNull(s.inHand?.id.takeIf { chosen.any(DropRows::isUpdate) })).toSet()
@@ -391,6 +474,18 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
         return result.applied.size
     }
 
+    /** The one note is the paste as it was saved: it only moves to where the person wants it. Null when there is nothing saved yet. */
+    private suspend fun keepOneNote(s: DropItInState, chosen: List<Change>): Int? {
+        val one = chosen.singleOrNull() as? Change.CreateNote ?: return null
+        val id = s.originalId?.takeIf { one.id.startsWith(ONE_NOTE) && savedText == s.text } ?: return null
+        val note = deps.database.noteDao().getById(id)?.takeIf { it.deletedAt == null } ?: return null
+        if (one.projectId != null && note.notebookId != one.projectId) deps.notes.moveToNotebook(id, one.projectId)
+        _state.update { it.copy(step = DropStep.DONE, filed = 1 + s.filedAtOnce, skipped = emptyList()) }
+        return 1
+    }
+
+    private var originalInTrash: String? = null
+
     fun undo() {
         viewModelScope.launch { undoNow() }
     }
@@ -400,6 +495,8 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
         if (appliedSets.isEmpty()) return 0
         val count = appliedSets.asReversed().sumOf { it.undoAll() }
         appliedSets.clear()
+        originalInTrash?.let { deps.notes.restoreFromTrash(it) }
+        originalInTrash = null
         _state.update { it.copy(step = DropStep.UNDONE, undone = count) }
         return count
     }
@@ -418,11 +515,12 @@ class DropItInViewModel(application: Application, private val deps: DropItInDeps
         runCatching { JSONObject(propertiesJson ?: "{}").optBoolean("confidential") }.getOrDefault(false)
 
     companion object {
+        private const val ONE_NOTE = "chg_one_"
         const val ALLOWANCE_USED = "This month's ${DropAllowance.FREE_PER_MONTH} pastes are used, so this is split by headings and bullets. See plans for unlimited pastes."
         const val OFFLINE_CHOSEN = "You are in on-device mode, so this is split by headings and bullets. Turn on Internet mode in Settings → AI Engine and Zuri will read it properly."
         const val CLOUD_NOT_READY = "Zuri could not reach the cloud, so this is split by headings and bullets. Nothing was lost. Try again when you are online."
         const val HANDLED = "This project is set to Handle safe things, so Zuri filed the new things at once. Undo puts them all back."
         const val HANDLED_REST = "The rest changes what is already there, so it waits for you."
-        const val LOCKED_PROJECT = "You locked this project, so Zuri does not read pastes against it. Unlock it on the project page, or file the pieces yourself."
+        const val LOCKED_PROJECT = "You locked this project, so Zuri does not read this. It is kept in the project, on this phone."
     }
 }

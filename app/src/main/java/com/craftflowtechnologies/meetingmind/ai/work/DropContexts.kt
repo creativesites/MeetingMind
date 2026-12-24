@@ -28,8 +28,8 @@ object DropContexts {
             .sortedByDescending { it.updatedAt }.take(MAX_ITEMS)
             .map { DropItem(it.id, it.kind, it.status, it.text.take(240)) }
         val people = database.workDao().allPeople().associate { it.id to it.name }
-        val tasks = database.taskDao().getOpen()
-            .filter { it.deletedAt == null && it.listId == project.id }.take(MAX_TASKS)
+        val tasks = database.workDao().tasksIn(project.id)
+            .filter { it.doneAt == null }.take(MAX_TASKS)
             .map { t -> DropTask(t.id, t.title.take(160), t.personId?.let { people[it] }, t.dueAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString() }) }
         DropContext(project.id, project.name, notes, items, tasks)
     }

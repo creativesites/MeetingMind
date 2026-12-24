@@ -42,6 +42,8 @@ class AssistantSession(
     private val faithLibrary: Boolean = false,
     /** Set when Zuri is opened from a project page: its tools and scope are that project's. */
     private val projectId: String? = null,
+    /** What is on screen where it was opened: "the task …", "the person …". Work pages only. */
+    private val focus: String? = null,
     /** Added to the spoken conversation's instructions: who is speaking, and how (the companion's stage). */
     private val voicePersona: (() -> String?)? = null
 ) {
@@ -120,11 +122,12 @@ class AssistantSession(
                 today = today,
                 projectId = projectId,
                 projectConfidential = confidential,
-                space = AssistantSpace.WORK
+                space = AssistantSpace.WORK,
+                focus = focus
             )
         }
         if (noteId == null) {
-            return AssistantScope(libraryLabel, faithLibrary, libraryLabel, today = today, learning = isLearningLibrary, space = librarySpace)
+            return AssistantScope(libraryLabel, faithLibrary, libraryLabel, today = today, learning = isLearningLibrary, space = librarySpace, focus = focus)
         }
         val db = MeetMindDatabase.getInstance(app)
         val directSession = db.learningSessionDao().getById(noteId)
@@ -485,6 +488,24 @@ class WorkZuriViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun forProject(projectId: String): AssistantSession = projectSessions.getOrPut(projectId) {
         AssistantSession(app, viewModelScope, noteId = null, bridge = null, libraryLabel = "Project", projectId = projectId)
+    }
+
+    /**
+     * Zuri as opened from one page: [type] is PROJECT, PERSON, NOTE, TASK or blank for all of Work. The conversation is
+     * kept per page, and what is on screen is named, so "move this to Friday" needs no explaining.
+     */
+    fun forPage(type: String, id: String, label: String, projectId: String?): AssistantSession = when {
+        id.isBlank() || type.isBlank() -> work
+        type == "PROJECT" -> forProject(id)
+        else -> projectSessions.getOrPut("$type:$id") {
+            val focus = when (type) {
+                "NOTE" -> "the note \"$label\" (note_id $id). \"This note\" means that one; read it with read_note."
+                "TASK" -> "the task \"$label\" (task_id $id). \"This\" means that task."
+                "PERSON" -> "the person $label. \"They\" means $label; find_person reads what is open with them."
+                else -> label
+            }
+            AssistantSession(app, viewModelScope, noteId = null, bridge = null, libraryLabel = AssistantSession.WORK_LABEL, projectId = projectId, focus = focus)
+        }
     }
 }
 

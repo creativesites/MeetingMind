@@ -23,7 +23,7 @@ class RoomRulesTest {
             RoomProject("s", "Secret", locked = true) to listOf("Budget: 1 or 2")
         )
         val needs = RoomRules.needs(projects, listOf(task("mine", at(12)), task("today", at(14, 9))), listOf(task("theirs", at(10), theirs = true)), listOf(RoomWrapUp("m", "Kickoff", at(13))), now)
-        assertEquals(listOf(Need.Kind.CLASH, Need.Kind.LATE_MINE, Need.Kind.WRAP_UP, Need.Kind.LATE_THEIRS), needs.map { it.kind })
+        assertEquals(listOf(Need.Kind.CLASH, Need.Kind.LATE_MINE, Need.Kind.TODAY, Need.Kind.WRAP_UP, Need.Kind.LATE_THEIRS), needs.map { it.kind })
         // A locked project says nothing about what is inside it.
         assertTrue(needs.none { "Secret" in it.title || "Budget" in it.sub })
     }
@@ -54,5 +54,12 @@ class RoomRulesTest {
         assertEquals(0, RoomRules.streak(emptySet(), today))
         assertEquals("What moved, what carries", RoomRules.weekLine(0, 0))
         assertEquals("3 finished · 2 days in a row", RoomRules.weekLine(3, 2))
+    }
+
+    @Test fun theBoardIsToDoDoingAndDone() {
+        val started = task("started", at(20)).copy(startedAt = at(13))
+        val board = boardColumns(listOf(task("later", at(30)), task("late", at(1)), started, task("done", at(1), done = at(13)).copy(startedAt = at(12))), now)
+        assertEquals(listOf("To do", "Doing", "Done"), board.map { it.first })
+        assertEquals(listOf(listOf("late", "later"), listOf("started"), listOf("done")), board.map { c -> c.second.map { it.id } })
     }
 }

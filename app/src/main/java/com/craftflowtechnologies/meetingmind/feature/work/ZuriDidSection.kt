@@ -26,7 +26,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import com.craftflowtechnologies.meetingmind.core.agent.ZuriDeed
 import com.craftflowtechnologies.meetingmind.core.agent.ZuriRecord
-import com.craftflowtechnologies.meetingmind.core.agent.ZuriUndo
+import com.craftflowtechnologies.meetingmind.core.agent.WorkAppliers
 import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 import kotlinx.coroutines.launch
@@ -72,7 +72,7 @@ object ZuriDidRows {
 
 /**
  * "What Zuri did" on a project: every change Zuri made here in the last two weeks, in plain
- * sentences, with Undo while the app still holds the batch. Shown only when there is something.
+ * sentences, with Undo. Shown only when there is something.
  */
 internal fun LazyListScope.zuriDidItems(projectId: String, changeKey: Any?) {
     item(key = "ov-zuri-did") { ZuriDidBlock(projectId, changeKey) }
@@ -116,9 +116,9 @@ private fun ZuriDidBlock(projectId: String, changeKey: Any?) {
                         )
                         Text(ZuriDidRows.meta(deed, now), style = MM.type.caption, color = MM.colors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    if (!deed.undone && ZuriUndo.canUndo(deed.changeId)) {
+                    if (deed.canUndo) {
                         TextButton(
-                            onClick = { scope.launch { ZuriUndo.undo(deed.changeId); tick++ } },
+                            onClick = { scope.launch { deed.batchId?.let { WorkAppliers.of(context).undoBatch(it) }; tick++ } },
                             modifier = Modifier.testTag("zuri_deed_undo")
                         ) { Text("Undo", style = MM.type.bodyStrong, color = MM.colors.accent) }
                     }

@@ -1,5 +1,11 @@
 package com.craftflowtechnologies.meetingmind.feature.work.room
 
+import com.craftflowtechnologies.meetingmind.core.work.WorkAiStatus
+import com.craftflowtechnologies.meetingmind.core.agent.ZuriDeed
+import com.craftflowtechnologies.meetingmind.ai.assistant.SourceKind
+import com.craftflowtechnologies.meetingmind.ai.assistant.AskSource
+import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantAction
+import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantMessage
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -183,12 +189,50 @@ class WorkRoomScreenshotTest {
         DecisionsPage(
             listOf(DecisionLine("1", "Move the launch to 21 October", "Call with the client · yesterday 15:00")),
             listOf(DecisionLine("2", "Deposits are paid up front", "Kickoff · 7 Oct, 10:00")),
-            listOf(DecisionLine("3", "Deposits are paid on the day", "Kickoff · 1 Oct, 10:00")), {}, {}, {}, {}, {}, nav
+            listOf(DecisionLine("3", "Deposits are paid on the day", "Kickoff · 1 Oct, 10:00")), {}, {}, {}, {}, {}, {}, nav
         )
     }
 
     @Test fun ask() = shoot("ask") {
-        AskPage(AskRoomState("My work", "What did we agree about deposits?", "Deposits are paid up front, half on booking.", false, true, listOf("Call with the client · yesterday 15:00")), {}, {}, {}, nav)
+        AskPage(
+            AskRoomState(
+                "My work",
+                listOf(
+                    AssistantMessage(true, "What is late?"),
+                    AssistantMessage(false, "Nothing is late."),
+                    AssistantMessage(true, "What did we agree about deposits? Move the quote to Friday."),
+                    AssistantMessage(
+                        false, "Deposits are paid up front, half on booking (\"Call with the client\"). The quote is now due on Friday.",
+                        actions = listOf(
+                            AssistantAction("a", "Updated “Send the quote”"),
+                            AssistantAction("b", "Mark 1 task done?", preview = "• Book the room", needsConfirmation = true)
+                        ),
+                        sources = listOf(AskSource(1, SourceKind.RECORDING, "Call with the client", "", meetingId = "m"))
+                    )
+                )
+            ), AskActions(), nav
+        )
+    }
+
+    @Test fun askEmpty() = shoot("ask_empty") {
+        AskPage(AskRoomState("The café", off = WorkAiStatus.NO_INTERNET.line, suggestions = listOf("Where are we?" to "x", "Add a task…" to "Add a task: ")), AskActions(), nav)
+    }
+
+    @Test fun questions() = shoot("questions") {
+        QuestionsPage(
+            listOf(QuestionLine("1", "Who holds the keys?", "The café · Asked Ann · yesterday 15:00"), QuestionLine("2", "Is the deposit refundable?", "The café")),
+            listOf(QuestionLine("3", "Which colour for the sign?", "Answer: dark green")), {}, {}, {}, {}, nav
+        )
+    }
+
+    @Test fun zuriDid() = shoot("zuri_did") {
+        DidPage(
+            listOf(
+                ZuriDeed("1", now, "Added the task “Send the quote”", "Pasted notes", "TASK", "t", "p", null, undone = false, batchId = "b", canUndo = true),
+                ZuriDeed("2", now, "Set a reminder for “Book the room”", null, "TASK", "u", "p", null, undone = true)
+            ),
+            mapOf("p" to "The café"), now, false, {}, {}, {}, nav
+        )
     }
 
     @Test fun brief() = shoot("brief") {

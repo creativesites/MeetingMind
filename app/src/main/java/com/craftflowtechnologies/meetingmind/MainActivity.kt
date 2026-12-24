@@ -1297,6 +1297,15 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 initialListId = entry.arguments?.getString("list")
             )
         }
+        composable(Routes.TASKS_PLAN) {
+            val vm: com.craftflowtechnologies.meetingmind.feature.tasks.TasksViewModel = viewModel()
+            com.craftflowtechnologies.meetingmind.feature.tasks.TasksScreen(
+                vm, onNavigateBack = { navController.popBackStack() },
+                onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                onOpenRecording = { id, at -> navController.navigate(Routes.meetingDetailRoute(id, at)) },
+                plan = true
+            )
+        }
         composable(Routes.TASKS) {
             val vm: com.craftflowtechnologies.meetingmind.feature.tasks.TasksViewModel = viewModel()
             com.craftflowtechnologies.meetingmind.feature.tasks.TasksScreen(
@@ -1599,6 +1608,21 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onNavigateBack = { navController.popBackStack() },
                 onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
                 onOpenPaywall = { navController.navigate(Routes.paywallRoute("PREMIUM_ACTION")) }
+            )
+        }
+        composable(Routes.WORK_INBOX_ADD, arguments = listOf(
+            navArgument("project") { type = NavType.StringType; nullable = true; defaultValue = null },
+            navArgument("start") { type = NavType.StringType; nullable = true; defaultValue = null }
+        )) { entry ->
+            com.craftflowtechnologies.meetingmind.feature.work.InboxScreen(
+                viewModel = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController), onNavigateBack = { navController.popBackStack() },
+                onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                onImportAudio = { path -> navController.navigate(Routes.importFileRoute(path)) },
+                onOpenMeeting = { id, at -> navController.navigate(Routes.meetingDetailRoute(id, at)) },
+                onOpenProcessing = openProcessing,
+                onOpenDocument = { id, page -> navController.navigate(Routes.documentRoute(id, page)) },
+                onOpenProject = { navController.navigate(Routes.projectPictureRoute(it)) },
+                projectId = entry.arguments?.getString("project"), start = entry.arguments?.getString("start")
             )
         }
         composable(Routes.WORK_INBOX) {

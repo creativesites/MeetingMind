@@ -21,6 +21,19 @@ private const val WORK_NOTE_FILTERS = """AND (:kindMode = 0 OR (:kindMode = 1 AN
 private const val WORK_OPEN_TASK_SCOPE = """t.deletedAt IS NULL AND t.doneAt IS NULL
     AND (t.space = 'WORK' OR t.meetingId IN (SELECT id FROM meetings WHERE recordingType IN (:types)))"""
 
+/**
+ * The one answer to "which project is this task in?" (D1): the project it is filed in, else the project of the
+ * note it came from, else the project of the recording it was said in. Every count and list of a project's
+ * tasks goes through this, so Zuri, the project page and the board can never disagree.
+ */
+private const val TASK_PROJECT = """COALESCE(
+    (SELECT pl.id FROM notebooks pl WHERE pl.id = t.listId AND pl.kind = 'PROJECT'),
+    (SELECT tn.notebookId FROM notes tn WHERE tn.id = t.noteId),
+    (SELECT mn.notebookId FROM meetings tm JOIN notes mn ON mn.id = tm.noteId WHERE tm.id = t.meetingId))"""
+
+/** A task and the project it is in. */
+data class TaskInProject(val taskId: String, val projectId: String)
+
 /** What one project needs follow-through on: the counts behind its status line (Work › Projects). */
 data class ProjectItemCounts(val projectId: String, val pastDuePromises: Int, val openRisks: Int, val pendingDecisions: Int)
 
@@ -220,8 +233,30 @@ interface WorkDao {
     @Query("SELECT * FROM tasks WHERE deletedAt IS NULL AND meetingId = :meetingId")
     suspend fun tasksForMeeting(meetingId: String): List<TaskEntity>
 
-    @Query("SELECT * FROM tasks WHERE deletedAt IS NULL AND noteId IN (SELECT id FROM notes WHERE notebookId = :notebookId) ORDER BY doneAt IS NOT NULL, dueAt IS NULL, dueAt")
+    @Query("SELECT t.* FROM tasks t WHERE t.deletedAt IS NULL AND $TASK_PROJECT = :notebookId ORDER BY t.doneAt IS NOT NULL, t.dueAt IS NULL, t.dueAt")
     fun observeTasksIn(notebookId: String): Flow<List<TaskEntity>>
+
+    @Query("SELECT t.* FROM tasks t WHERE t.deletedAt IS NULL AND $TASK_PROJECT = :notebookId ORDER BY t.doneAt IS NOT NULL, t.dueAt IS NULL, t.dueAt")
+    suspend fun tasksIn(notebookId: String): List<TaskEntity>
+
+    /** Every task ever in the project, the Trash included: what was deleted must not be added again. */
+    @Query("SELECT t.* FROM tasks t WHERE $TASK_PROJECT = :notebookId")
+    suspend fun tasksEverIn(notebookId: String): List<TaskEntity>
+
+    /** The project of every live task that is in one. */
+    @Query("SELECT t.id AS taskId, $TASK_PROJECT AS projectId FROM tasks t WHERE t.deletedAt IS NULL AND $TASK_PROJECT IN (SELECT id FROM notebooks WHERE kind = 'PROJECT' AND deletedAt IS NULL)")
+    suspend fun taskProjects(): List<TaskInProject>
+
+    @Query("SELECT $TASK_PROJECT FROM tasks t WHERE t.id = :taskId")
+    suspend fun projectOfTask(taskId: String): String?
+
+    /** Changes whenever a task, an item, a note or a project does, so pages built on them can refresh (D5). */
+    @Query("""SELECT (SELECT COUNT(*) FROM tasks WHERE deletedAt IS NULL) || ':' || (SELECT IFNULL(MAX(updatedAt), 0) FROM tasks)
+        || ':' || (SELECT COUNT(*) FROM tasks WHERE doneAt IS NOT NULL) || ':' || (SELECT COUNT(*) FROM item_events)
+        || ':' || (SELECT IFNULL(MAX(updatedAt), 0) FROM items) || ':' || (SELECT COUNT(*) FROM notes WHERE deletedAt IS NULL)
+        || ':' || (SELECT IFNULL(MAX(updatedAt), 0) FROM notes) || ':' || (SELECT IFNULL(SUM(LENGTH(propertiesJson)), 0) + COUNT(*) FROM notebooks WHERE deletedAt IS NULL AND archivedAt IS NULL)
+        || ':' || (SELECT IFNULL(MAX(updatedAt), 0) FROM note_knowledge) || ':' || (SELECT COUNT(*) FROM zuri_batches WHERE state = 'ASKING') || ':' || (SELECT COUNT(*) FROM zuri_new)""")
+    fun observeWorkVersion(): Flow<String>
 
     @Query("SELECT * FROM tasks WHERE deletedAt IS NULL AND (personId = :personId OR personId IN (SELECT id FROM people WHERE orgId = :personId)) ORDER BY doneAt IS NOT NULL, dueAt IS NULL, dueAt")
     fun observeTasksWith(personId: String): Flow<List<TaskEntity>>
@@ -245,6 +280,10 @@ interface WorkDao {
     @Query("SELECT * FROM notebooks WHERE deletedAt IS NULL AND archivedAt IS NULL AND (kind = 'PROJECT' OR space = 'WORK') ORDER BY kind = 'PROJECT' DESC, updatedAt DESC")
     fun observeProjects(): Flow<List<NotebookEntity>>
 
+    /** Projects out of the lists: archived, or in the Trash. */
+    @Query("SELECT * FROM notebooks WHERE kind = 'PROJECT' AND (deletedAt IS NOT NULL OR archivedAt IS NOT NULL) ORDER BY deletedAt IS NOT NULL, COALESCE(deletedAt, archivedAt) DESC")
+    fun observePutAwayProjects(): Flow<List<NotebookEntity>>
+
     @Query("SELECT * FROM notes WHERE deletedAt IS NULL AND isDraft = 0 AND archivedAt IS NULL AND (workflow IN (:types) OR notebookId IN (SELECT id FROM notebooks WHERE kind = 'PROJECT' OR space = 'WORK')) ORDER BY COALESCE(eventDate, updatedAt) DESC LIMIT :limit")
     fun observeWorkNotes(types: List<String>, limit: Int): Flow<List<NoteEntity>>
 
@@ -261,8 +300,8 @@ interface WorkDao {
     @Query("SELECT notebookId AS notebookId, COUNT(*) AS count FROM notes WHERE deletedAt IS NULL AND notebookId IS NOT NULL GROUP BY notebookId")
     fun observeNoteCountsByNotebook(): Flow<List<NotebookNoteCount>>
 
-    /** Open tasks per project (tasks on notes filed in it), for the Work page's project cards. */
-    @Query("SELECT n.notebookId AS notebookId, COUNT(*) AS count FROM tasks t JOIN notes n ON n.id = t.noteId WHERE t.deletedAt IS NULL AND t.doneAt IS NULL AND n.notebookId IS NOT NULL GROUP BY n.notebookId")
+    /** Open tasks per project, for the Work page's project cards. */
+    @Query("SELECT x.projectId AS notebookId, COUNT(*) AS count FROM (SELECT $TASK_PROJECT AS projectId FROM tasks t WHERE t.deletedAt IS NULL AND t.doneAt IS NULL) x WHERE x.projectId IS NOT NULL GROUP BY x.projectId")
     fun observeOpenTaskCountsByNotebook(): Flow<List<NotebookNoteCount>>
 
     /** Last edit per notebook, in one grouped query. */

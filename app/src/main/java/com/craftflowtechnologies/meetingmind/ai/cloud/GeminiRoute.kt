@@ -65,6 +65,7 @@ object GeminiRoutes {
         managedBase(managedUrl)?.let { base ->
             val headers = mutableMapOf("X-Install-Id" to InstallId.get(credentials.appContext))
             Billing.gateway.appUserId()?.let { headers["X-RC-User"] = it }
+            AiPurpose.current()?.let { headers[AiPurpose.HEADER] = it.header }
             return GeminiRoute(base, null, headers)
         }
         GeminiCredentialStore.systemKey?.let { return GeminiRoute(ownBaseUrl, it, emptyMap()) }

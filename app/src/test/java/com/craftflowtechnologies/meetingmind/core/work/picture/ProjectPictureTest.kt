@@ -3,6 +3,8 @@ package com.craftflowtechnologies.meetingmind.core.work.picture
 import com.craftflowtechnologies.meetingmind.ai.work.LongText
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -94,5 +96,32 @@ class ProjectPictureTest {
         assertTrue(parts.all { it.length <= 2_000 })
         val joined = parts.joinToString("\n\n")
         assertTrue(paragraphs.all { it.trim() in joined })
+    }
+
+    @Test fun aLaterNoteThatSaysTheValueMovedIsAnUpdateNotADisagreement() {
+        val facts = ProjectPicture.build(
+            listOf(
+                SourceNote("a", "Kickoff", 1, NoteKnowledge(facts = listOf(Fact("Launch date", "14 October", "Launch date is 14 October")))),
+                SourceNote("b", "Call", 2, NoteKnowledge(facts = listOf(Fact("Go live", "21 October", "Go live moved to 21 October", replaces = true))))
+            ),
+            emptyList()
+        ).facts
+        val launch = facts.single()
+        assertEquals("21 October", launch.current.value)
+        assertEquals("14 October", launch.changedFrom?.value)
+        assertFalse(launch.disagrees)
+    }
+
+    @Test fun twoValuesWithNothingSayingWhichIsRightStillDisagree() {
+        val fact = ProjectPicture.build(
+            listOf(
+                SourceNote("a", "Kickoff", 1, NoteKnowledge(facts = listOf(Fact("Launch", "14 October", "Launch: 14 October")))),
+                SourceNote("b", "Call", 2, NoteKnowledge(facts = listOf(Fact("Release date", "21 October", "Release date 21 October"))))
+            ),
+            emptyList()
+        ).facts.single()
+        assertTrue(fact.disagrees)
+        assertNull(fact.changedFrom)
+        assertNotEquals(ProjectPicture.factKey("Price"), ProjectPicture.factKey("Cost"))
     }
 }

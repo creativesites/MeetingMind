@@ -82,7 +82,8 @@ object ShareIn {
     suspend fun importUriToInbox(
         context: Context,
         uri: Uri,
-        sourceHint: String? = null
+        sourceHint: String? = null,
+        home: Filing? = null
     ): List<InboxItemEntity> = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         val mime = resolver.getType(uri)
@@ -94,7 +95,7 @@ object ShareIn {
             source = sourceHint
         )
         InboxRepository(MeetMindDatabase.getInstance(context), enqueueRead = { DocumentReading.enqueue(context, it) })
-            .add(listOf(part)) { copy(context, it, mime) }
+            .add(listOf(part), home) { copy(context, it, mime) }
     }
 
     /** Fire and forget from an activity, with a confirmation toast. */

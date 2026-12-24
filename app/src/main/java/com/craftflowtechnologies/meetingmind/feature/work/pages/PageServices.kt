@@ -94,7 +94,7 @@ object PageServices {
             composer = services.composer,
             mayRefreshWords = com.craftflowtechnologies.meetingmind.core.work.pages.PageGate.mayRefreshWords(unlimited),
             tasksAndItems = { id ->
-                db.taskDao().getOpen().count { it.listId == id } + db.itemDao().allLive().count { it.projectId == id }
+                db.workDao().tasksIn(id).count { it.doneAt == null } + db.itemDao().allLive().count { it.projectId == id }
             }
         )
     }

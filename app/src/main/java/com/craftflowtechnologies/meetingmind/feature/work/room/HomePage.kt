@@ -23,6 +23,8 @@ import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.QuestionAnswer
+import androidx.compose.material.icons.outlined.QuestionMark
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Lock
@@ -78,6 +80,9 @@ class HomeActions(
     val write: () -> Unit = {},
     val add: () -> Unit = {},
     val settings: () -> Unit = {},
+    val plan: () -> Unit = {},
+    val newTask: () -> Unit = {},
+    val done: (Need) -> Unit = {},
     val search: () -> Unit = {}
 )
 
@@ -144,16 +149,22 @@ internal fun HomePage(state: HomeState, actions: HomeActions, nav: RoomNav) {
             RoomRules.needsTitle(state.needs.size), Modifier.testTag("home_needs"),
             action = if (state.needs.size > 3) (if (all) "Show less" else "Show all") else null, onAction = { all = !all }
         ) {
-            if (shown.isEmpty()) Quiet("Nothing is late and nothing is waiting on you.")
+            if (shown.isEmpty()) Quiet("Nothing is late, due today or waiting on you.")
             else RowList(shown) { need ->
                 LineRow(
                     need.title, need.sub,
-                    dot = when (need.kind) { Need.Kind.CLASH -> room.warn; Need.Kind.WRAP_UP -> room.accent; else -> room.bad },
+                    dot = when (need.kind) { Need.Kind.CLASH, Need.Kind.ASK -> room.warn; Need.Kind.WRAP_UP, Need.Kind.TODAY, Need.Kind.QUESTION -> room.accent; else -> room.bad },
                     late = need.kind == Need.Kind.LATE_MINE,
+                    onTick = if (need.kind == Need.Kind.LATE_MINE || need.kind == Need.Kind.TODAY) ({ actions.done(need) }) else null,
                     onClick = { actions.need(need) },
                     modifier = Modifier.testTag("need_${need.kind.name.lowercase()}")
                 )
             }
+        }
+
+        Cta(Modifier.padding(top = 10.dp)) {
+            RoomButton("Add a task", actions.newTask, Modifier.testTag("home_new_task"), kind = Button.QUIET)
+            RoomButton("Plan my day", actions.plan, Modifier.testTag("home_plan"), kind = Button.TEXT)
         }
 
         Section("Projects", action = if (state.projects.isNotEmpty()) "All" else "New", onAction = if (state.projects.isNotEmpty()) actions.projects else actions.newProject) {
@@ -191,7 +202,9 @@ private fun HomeTiles(state: HomeState, actions: HomeActions) {
             Tile("week", "This week", RoomRules.weekLine(state.finished, state.streak), Icons.Outlined.CalendarMonth),
             Tile("decisions", "Decisions", if (state.decisionsToConfirm > 0) "${state.decisionsToConfirm} to confirm" else "What was agreed", Icons.Outlined.Gavel),
             Tile("library", "Library", "Every note, kept whole", Icons.Outlined.AutoStories),
-            Tile("ask", "Ask", "From your own work", Icons.Outlined.QuestionAnswer)
+            Tile("questions", "Questions", "What still needs an answer", Icons.Outlined.QuestionMark),
+            Tile("did", "What Zuri did", "With Undo", Icons.Outlined.History),
+            Tile("ask", "Zuri", "Ask, or say what to change", Icons.Outlined.QuestionAnswer)
         ),
         actions.tile
     )

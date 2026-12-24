@@ -91,8 +91,7 @@ class ProjectTidier(
             ?: return@withContext null
         val props = runCatching { JSONObject(nb.propertiesJson) }.getOrNull()
         val people = database.peopleDao().getAll().associateBy { it.id }
-        val tasks = database.taskDao().exportAll()
-            .filter { it.deletedAt == null && it.listId == projectId }
+        val tasks = database.workDao().tasksIn(projectId)
             .map { t ->
                 TidyTask(
                     id = t.id,
@@ -101,7 +100,7 @@ class ProjectTidier(
                     dueAt = t.dueAt,
                     doneAt = t.doneAt,
                     createdAt = t.createdAt,
-                    projectId = t.listId
+                    projectId = projectId
                 )
             }
         val meetingTitles = mutableMapOf<String, String?>()

@@ -14,7 +14,7 @@ import java.util.UUID
  * that whole change (never half of it), and the rest of the reply is kept.
  *
  * Kinds are the enum-style names: CREATE_NOTE, CREATE_TASK, UPDATE_TASK, CLOSE_TASKS, MERGE_TASKS,
- * CREATE_ITEM, SET_ITEM_STATUS, FILE_NOTE, APPEND_TO_NOTE. The key may be "kind" or "type".
+ * CREATE_ITEM, UPDATE_ITEM, DELETE_TASKS, PICK_FACT, SET_ITEM_STATUS, FILE_NOTE, APPEND_TO_NOTE. The key may be "kind" or "type".
  * Dates are epoch milliseconds or "yyyy-MM-dd" (start of that day, local time).
  */
 object ChangeSetJson {
@@ -54,7 +54,7 @@ object ChangeSetJson {
         val label = o.text("label") ?: return null
         val source = parseSource(o.optJSONObject("source"), label)
         val id = o.text("id") ?: newId()
-        if ((kind == "CREATE_TASK" || kind == "UPDATE_TASK") && !dueReadable(o)) return null
+        if ((kind == "CREATE_TASK" || kind == "UPDATE_TASK" || kind == "UPDATE_ITEM") && !dueReadable(o)) return null
         return try {
             when (kind) {
                 "CREATE_NOTE" -> Change.CreateNote(
@@ -77,7 +77,15 @@ object ChangeSetJson {
                     dueAt = dueAt(o),
                     ownerPersonId = o.text("ownerPersonId"),
                     title = o.text("title"),
-                    projectId = o.text("projectId")
+                    projectId = o.text("projectId"),
+                    mine = o.optBoolean("mine", false),
+                    clearDue = o.optBoolean("clearDue", false),
+                    remindAt = o.optLong("remindAt", 0L).takeIf { it > 0 },
+                    clearReminder = o.optBoolean("clearReminder", false),
+                    priority = o.optInt("priority", 0).takeIf { it in 1..4 },
+                    repeatRule = if (o.has("repeatRule") && !o.isNull("repeatRule")) o.optString("repeatRule") else null,
+                    notes = o.text("notes"),
+                    doing = if (o.has("doing") && !o.isNull("doing")) o.optBoolean("doing") else null
                 )
                 "CLOSE_TASKS" -> Change.CloseTasks(
                     id, label, source,
@@ -94,7 +102,28 @@ object ChangeSetJson {
                     kind = enumNamed<ItemKind>(o.text("itemKind") ?: return null) ?: return null,
                     text = o.text("text") ?: return null,
                     projectId = o.text("projectId") ?: return null,
-                    severity = o.text("severity")
+                    severity = o.text("severity"),
+                    ownerName = o.text("ownerName"),
+                    reason = o.text("reason")
+                )
+                "UPDATE_ITEM" -> Change.UpdateItem(
+                    id, label, source,
+                    itemId = o.text("itemId") ?: return null,
+                    text = o.text("text"),
+                    severity = o.text("severity"),
+                    ownerName = o.text("ownerName"),
+                    reason = o.text("reason"),
+                    dueAt = dueAt(o)
+                )
+                "DELETE_TASKS" -> Change.DeleteTasks(
+                    id, label, source,
+                    taskIds = strings(o.optJSONArray("taskIds")).ifEmpty { return null }
+                )
+                "PICK_FACT" -> Change.PickFact(
+                    id, label, source,
+                    projectId = o.text("projectId") ?: return null,
+                    fact = o.text("fact") ?: return null,
+                    value = o.text("value") ?: return null
                 )
                 "SET_ITEM_STATUS" -> Change.SetItemStatus(
                     id, label, source,
@@ -128,10 +157,21 @@ object ChangeSetJson {
                 .putOpt("ownerPersonId", c.ownerPersonId).putOpt("ownerName", c.ownerName).putOpt("projectId", c.projectId)
             is Change.UpdateTask -> o.put("kind", "UPDATE_TASK").put("taskId", c.taskId).putDue(c.dueAt)
                 .putOpt("ownerPersonId", c.ownerPersonId).putOpt("title", c.title).putOpt("projectId", c.projectId)
+                .also { j ->
+                    if (c.mine) j.put("mine", true)
+                    if (c.clearDue) j.put("clearDue", true)
+                    if (c.clearReminder) j.put("clearReminder", true)
+                }
+                .putOpt("remindAt", c.remindAt).putOpt("priority", c.priority).putOpt("repeatRule", c.repeatRule)
+                .putOpt("notes", c.notes).putOpt("doing", c.doing)
             is Change.CloseTasks -> o.put("kind", "CLOSE_TASKS").put("taskIds", JSONArray(c.taskIds)).put("reason", c.reason)
             is Change.MergeTasks -> o.put("kind", "MERGE_TASKS").put("keepId", c.keepId).put("mergeIds", JSONArray(c.mergeIds))
             is Change.CreateItem -> o.put("kind", "CREATE_ITEM").put("itemKind", c.kind.name).put("text", c.text)
-                .put("projectId", c.projectId).putOpt("severity", c.severity)
+                .put("projectId", c.projectId).putOpt("severity", c.severity).putOpt("ownerName", c.ownerName).putOpt("reason", c.reason)
+            is Change.UpdateItem -> o.put("kind", "UPDATE_ITEM").put("itemId", c.itemId).putOpt("text", c.text).putOpt("severity", c.severity)
+                .putOpt("ownerName", c.ownerName).putOpt("reason", c.reason).putDue(c.dueAt)
+            is Change.DeleteTasks -> o.put("kind", "DELETE_TASKS").put("taskIds", JSONArray(c.taskIds))
+            is Change.PickFact -> o.put("kind", "PICK_FACT").put("projectId", c.projectId).put("fact", c.fact).put("value", c.value)
             is Change.SetItemStatus -> o.put("kind", "SET_ITEM_STATUS").put("itemId", c.itemId).put("status", c.status.name)
                 .put("reason", c.reason).putOpt("supersededById", c.supersededById)
             is Change.FileNote -> o.put("kind", "FILE_NOTE").put("noteId", c.noteId).put("projectId", c.projectId)

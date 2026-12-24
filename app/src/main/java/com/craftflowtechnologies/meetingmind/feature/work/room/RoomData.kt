@@ -37,10 +37,12 @@ data class RoomWrapUp(val meetingId: String, val title: String, val at: Long)
 
 /** Something on the home that is waiting for the person. */
 data class Need(val kind: Kind, val id: String, val title: String, val sub: String) {
-    enum class Kind { CLASH, LATE_MINE, WRAP_UP, LATE_THEIRS }
+    enum class Kind { ASK, CLASH, LATE_MINE, TODAY, FAILED, WRAP_UP, QUESTION, LATE_THEIRS }
 }
 
 internal object RoomRules {
+    /** The rest are on the Questions page. */
+    private const val MAX_QUESTIONS = 3
 
     fun lineOf(s: ProjectState, now: Long, colour: Int = 0): RoomProject {
         val name = s.project.name
@@ -129,15 +131,28 @@ internal object RoomRules {
         mine: List<WorkTask>,
         theirs: List<WorkTask>,
         wrapUps: List<RoomWrapUp>,
-        now: Long
+        now: Long,
+        asks: List<com.craftflowtechnologies.meetingmind.core.agent.ZuriAsk> = emptyList(),
+        failed: List<RoomWrapUp> = emptyList(),
+        /** Open questions nobody else was given: id and words. */
+        questions: List<Pair<String, String>> = emptyList()
     ): List<Need> {
         val out = mutableListOf<Need>()
+        val names = projects.associate { (p, _) -> p.id to p.name }
+        asks.groupBy { it.projectId }.forEach { (id, list) ->
+            if (id != null && id in names) out += Need(Need.Kind.ASK, id, list.first().title, listOfNotNull(names[id], if (list.size > 1) "and ${list.size - 1} more from Zuri" else "Zuri asks").joinToString(" · "))
+        }
         projects.forEach { (p, clashes) ->
             if (!p.locked) clashes.firstOrNull()?.let { out += Need(Need.Kind.CLASH, p.id, "${p.name}: your notes disagree", it) }
         }
         mine.filter { isLate(it, now) }.sortedBy { it.dueAt }.forEach {
             out += Need(Need.Kind.LATE_MINE, it.id, it.title, "You owe this · ${dueWords(it.dueAt, now)}")
         }
+        mine.filter { !it.done && it.dueAt != null && days(now, it.dueAt) == 0 }.sortedBy { it.dueAt }.forEach {
+            out += Need(Need.Kind.TODAY, it.id, it.title, "Due today" + if (it.doing) " · started" else "")
+        }
+        failed.forEach { out += Need(Need.Kind.FAILED, it.meetingId, "${it.title} needs another try", "The recording is safe · ${timeWords(it.at, now)}") }
+        questions.take(MAX_QUESTIONS).forEach { (id, text) -> out += Need(Need.Kind.QUESTION, id, text, "Needs an answer") }
         wrapUps.forEach { out += Need(Need.Kind.WRAP_UP, it.meetingId, "Sort what came out of ${it.title}", "Recorded ${timeWords(it.at, now)}") }
         theirs.filter { isLate(it, now) }.sortedBy { it.dueAt }.forEach {
             out += Need(Need.Kind.LATE_THEIRS, it.id, it.title, "${it.ownerName ?: "Someone"} owes you · ${dueWords(it.dueAt, now)}")
