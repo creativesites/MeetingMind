@@ -30,7 +30,12 @@ data class JournalEntry(
     val byZuri: Boolean = false,
     val day: JournalDay? = null,
     val wonder: String? = null,
-    val marginQuestion: String? = null,
+    /** The questions answered on this page, as they stand among its paragraphs. */
+    val asked: List<String> = emptyList(),
+    /** The one line the person chose to hold on to. */
+    val keptLine: String? = null,
+    /** The words the [wonder] question is about. */
+    val wonderQuote: String? = null,
     val bloom: String? = null,
     val hand: Boolean = false,
     val audio: JournalAudio? = null,
@@ -47,6 +52,8 @@ data class JournalEntry(
 ) {
     fun isSealed(today: LocalDate): Boolean = sealedUntil?.isAfter(today) == true
     val pictures: List<PageMedia> get() = media.filter { it.isPicture }
+
+    val marginQuestion: String? get() = asked.firstOrNull()
 
     val text: String get() = paragraphs.joinToString("\n\n")
     val wordCount: Int get() = paragraphs.sumOf { p -> p.split(Regex("\\s+")).count { it.isNotBlank() } }
@@ -102,7 +109,9 @@ object JournalEntries {
             byZuri = m[SpokenKeys.BY_ZURI] == "1",
             day = JournalDay.fromJson(m[SpokenKeys.DAY]),
             wonder = m[SpokenKeys.WONDER],
-            marginQuestion = m[JournalKeys.MARGIN],
+            asked = m[JournalKeys.MARGIN].orEmpty().split('\n').map { it.trim() }.filter { it.isNotEmpty() },
+            keptLine = m[JournalKeys.LINE]?.trim()?.takeIf { it.isNotEmpty() },
+            wonderQuote = m[SpokenKeys.WONDER_QUOTE]?.trim()?.takeIf { it.isNotEmpty() },
             bloom = m[JournalKeys.BLOOM]?.takeIf { it.isNotBlank() },
             hand = m[JournalKeys.HAND] == "1",
             audio = audio,

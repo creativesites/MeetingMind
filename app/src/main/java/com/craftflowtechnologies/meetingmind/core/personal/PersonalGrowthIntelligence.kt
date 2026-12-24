@@ -78,38 +78,6 @@ data class IdeaCollision(
     val score: Float
 )
 
-/** Custom challenge configuration stored in [GrowthEnrollment.customConfigJson]. */
-data class CustomChallengeConfig(
-    val dailyAction: String,
-    val minEffortAction: String,
-    val reflectionPrompt: String,
-    val sourceNoteId: String? = null,
-    val sourceNoteTitle: String? = null
-) {
-    fun toJson(): String = JSONObject().apply {
-        put("dailyAction", dailyAction)
-        put("minEffortAction", minEffortAction)
-        put("reflectionPrompt", reflectionPrompt)
-        sourceNoteId?.let { put("sourceNoteId", it) }
-        sourceNoteTitle?.let { put("sourceNoteTitle", it) }
-    }.toString()
-
-    companion object {
-        fun fromJson(raw: String?): CustomChallengeConfig? {
-            if (raw.isNullOrBlank() || raw == "{}") return null
-            val o = runCatching { JSONObject(raw) }.getOrNull() ?: return null
-            val daily = o.optString("dailyAction").ifBlank { return null }
-            return CustomChallengeConfig(
-                dailyAction = daily,
-                minEffortAction = o.optString("minEffortAction").ifBlank { "Take 2 minutes on a small version of this" },
-                reflectionPrompt = o.optString("reflectionPrompt").ifBlank { "What did you notice today?" },
-                sourceNoteId = o.optString("sourceNoteId").ifBlank { null },
-                sourceNoteTitle = o.optString("sourceNoteTitle").ifBlank { null }
-            )
-        }
-    }
-}
-
 object PersonalGrowthIntelligence {
 
     private val STOP_WORDS = setOf(
@@ -160,28 +128,6 @@ object PersonalGrowthIntelligence {
             }
         }
         return best
-    }
-
-    /**
-     * Extracts a grounded 7-day Challenge definition directly from an imported `MOTIVATION` or
-     * `LIFE_SKILLS` YouTube/Audio note using its real lines (never inventing external claims).
-     */
-    fun deriveChallengeFromPlaybook(playbook: Note, durationDays: Int = 7): Pair<String, CustomChallengeConfig> {
-        val cleanTitle = playbook.title.trim().ifBlank { "Personal Playbook" }
-        val lines = playbook.plainText.lineSequence()
-            .map { it.trim().removePrefix("-").removePrefix("*").removePrefix("•").trim() }
-            .filter { it.length in 12..140 && !it.endsWith(":") }
-            .toList()
-        val firstAction = lines.firstOrNull() ?: "Apply one takeaway from \"$cleanTitle\""
-        val challengeTitle = "${durationDays} Days: ${cleanTitle.take(44)}"
-        val config = CustomChallengeConfig(
-            dailyAction = firstAction,
-            minEffortAction = "Review 1 key byte from \"$cleanTitle\" (2 min)",
-            reflectionPrompt = "How did practicing \"$cleanTitle\" show up in your day?",
-            sourceNoteId = playbook.id,
-            sourceNoteTitle = cleanTitle
-        )
-        return challengeTitle to config
     }
 
     internal fun extractTokens(text: String): Map<String, Int> {

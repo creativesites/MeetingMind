@@ -45,6 +45,13 @@ object JournalColors {
     val SealInk = Color(0xFF5A3F0E)
     val PhotoBack = Color(0xFFFFFFFF)
 
+    // The reading board in the world: its wooden frame, and its paper once the glade is dark.
+    val BoardWood = Color(0xFFA9794C)
+    val BoardNight = Color(0xFF232748)
+    val BoardNightInk = Color(0xFFF1ECFF)
+    val BoardNightSoft = Color(0xFFB3ACD8)
+    val BoardNightAccent = Color(0xFFF2BC55)
+
     fun desk(dark: Boolean): JournalDesk = if (dark) JournalDesk(
         top = Color(0xFF2B1F18), bottom = Color(0xFF17110C), lamp = Color(0x59F5C86B), mote = Color(0xFFF7E3B5),
         ink = Color(0xFFF4ECE0), inkSoft = Color(0xFFCDBFAE), line = Color(0x33FFFFFF)

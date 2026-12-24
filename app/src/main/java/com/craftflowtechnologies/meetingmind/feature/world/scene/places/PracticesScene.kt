@@ -154,7 +154,7 @@ class PracticesScene(private val data: PracticesData) : PlaceScene(PlaceId.PRACT
         }
         return beds + listOf(
             Hit(v(2.75f, .8f, -.35f), id = "pump", says = listOf("Splash! Cold and sweet.")),
-            Hit(v(-3.5f, 1f, -1.6f), id = "cow", says = listOf("Mooo.", "She approves of your routine.")),
+            Hit(v(-3.5f, 1f, -1.6f), id = "cow", says = listOf("Mooo.", "She approves of your patience.")),
             Hit(v(-.1f, 1f, -3.2f), id = "mama", says = listOf("Little by little.", "Thank you for coming."))
         )
     }

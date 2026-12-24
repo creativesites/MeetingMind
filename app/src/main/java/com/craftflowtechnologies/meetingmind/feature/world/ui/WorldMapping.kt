@@ -1,8 +1,5 @@
 package com.craftflowtechnologies.meetingmind.feature.world.ui
 
-import com.craftflowtechnologies.meetingmind.core.personal.GrowthEnrollment
-import com.craftflowtechnologies.meetingmind.core.personal.PersonalRoutine
-import com.craftflowtechnologies.meetingmind.core.personal.RoutineCompletion
 import com.craftflowtechnologies.meetingmind.feature.personal.GardenPlantUi
 import com.craftflowtechnologies.meetingmind.feature.personal.PersonalUiState
 import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalEntry
@@ -12,13 +9,10 @@ import com.craftflowtechnologies.meetingmind.feature.personal.sky.SkyUiState
 import com.craftflowtechnologies.meetingmind.feature.world.scene.BookItem
 import com.craftflowtechnologies.meetingmind.feature.world.scene.CapsuleItem
 import com.craftflowtechnologies.meetingmind.feature.world.scene.GardenData
-import com.craftflowtechnologies.meetingmind.feature.world.scene.JourneyData
 import com.craftflowtechnologies.meetingmind.feature.world.scene.KeepsakesData
 import com.craftflowtechnologies.meetingmind.feature.world.scene.PageItem
 import com.craftflowtechnologies.meetingmind.feature.world.scene.PlantItem
 import com.craftflowtechnologies.meetingmind.feature.world.scene.PracticesData
-import com.craftflowtechnologies.meetingmind.feature.world.scene.RitualItem
-import com.craftflowtechnologies.meetingmind.feature.world.scene.RitualsData
 import com.craftflowtechnologies.meetingmind.feature.world.scene.SeedItem
 import com.craftflowtechnologies.meetingmind.feature.world.scene.SeedsData
 import com.craftflowtechnologies.meetingmind.feature.world.scene.SkyData
@@ -45,15 +39,6 @@ fun gardenData(state: PersonalUiState) = GardenData(state.plants.map { it.toItem
 fun practicesData(state: PersonalUiState, selectedId: String?) = PracticesData(state.plants.map { it.toItem() }, selectedId)
 
 fun seedsData(ideas: List<SeedIdeaUi>, selectedId: String?) = SeedsData(ideas.map { SeedItem(it.id, it.title, it.waters) }, selectedId)
-
-fun ritualsData(routines: List<PersonalRoutine>, today: Map<String, RoutineCompletion>) = RitualsData(
-    routines.filterNot { it.isArchived }.map { RitualItem(it.id, it.title, today[it.id]?.status?.isDone == true) }
-)
-
-/** The journey under way, else the challenge under way. */
-fun journeyData(journeys: List<GrowthEnrollment>, challenges: List<GrowthEnrollment>): JourneyData =
-    (journeys.firstOrNull() ?: challenges.firstOrNull())?.let { JourneyData(it.id, it.title, it.currentStepOrDay, it.targetStepsOrDays) }
-        ?: JourneyData.NONE
 
 /** A capsule before its day shows only that it is waiting: never its name. */
 fun keepsakesData(capsules: List<Triple<String, String, Long>>, now: Long) = KeepsakesData(

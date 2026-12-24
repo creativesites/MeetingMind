@@ -62,14 +62,16 @@ From `agents/PRODUCT.md`, in the world too:
 | Card | Title, one line, two or three actions, "Everything here" | The day's question, Answer aloud, Write, Plant |
 | Classic screen | The screen the space had before, unchanged | `PersonalHomeScreen` |
 | Full page | A long-form screen with a 3D scene set into it | Journal page, seed card |
+| Reading board | Long words read without leaving the world: scroll, autoplay, read aloud | `ReadingBoard` over `ReadScene`, built by `ReadingDocs` |
 | Vignette | A small 3D scene inside a scrolling page | The page's words standing up |
 
 Personal's small in-page scenes: the top of a journal page and between its paragraphs, the page
-being written, a seed, a practice, a journey and an opened capsule. A small scene only decorates:
+being written, a seed, a practice and an opened capsule. A small scene only decorates:
 everything on the page is there without it.
 
 Personal's places: Garden, Journal (glade, pop-up book, inside a page, days, photo line, shelf),
-Seeds, Practices, Sky, Rituals, Journeys, Keepsakes, Privacy. The living journal garden page keeps
+Seeds, Practices, Sky, Keepsakes, Privacy (Rituals and Journeys were removed from the app on 2026-12-23;
+the prototype beside this file still shows them). The living journal garden page keeps
 its classic screen.
 
 ## 5. How the code is split
@@ -165,7 +167,12 @@ Rules:
 - A journal-backed place sits behind the same lock as its classic screen, checked **before** the
   scene is composed (`JournalLockGate` at the route, or `journalItemLocked` in the host). The
   Sanctuary lock keeps its places on the classic gate until unlocked.
-- The journal's glade shows no titles or words; they appear once the book is opened.
+- The journal's glade shows no titles or words; they appear once the book is opened or a page is
+  put on the reading board.
+- The reading board holds only the person's own words. A sealed page or unready letter hands it
+  none; hidden pages stay out of threads, starters and kept lines. Journal words on the board
+  outside the journal route sit in a `JournalLockGate`.
+- Board text is real Compose text, never a texture: screen readers read it and it is not cached.
 - The app's screen shield covers the world like any other screen.
 
 ## 11. Testing

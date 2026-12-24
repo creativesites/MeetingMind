@@ -103,7 +103,7 @@ enum class AutopilotRecipe(
         id = "weekly_life_letter",
         label = "Weekly Life Letter",
         badge = "Personal · Pro",
-        subtitle = "Warm Sunday narrative of your week's journals, routines & milestones",
+        subtitle = "Warm Sunday narrative of your week's journals and ideas",
         deliverableLabel = "Weekly Personal Letter",
         preferredTaskKind = TaskKind.TASK
     );

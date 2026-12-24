@@ -51,8 +51,12 @@ object Routes {
     const val PERSONAL_SEED = "personal/seed/{noteId}"
     fun seedRoute(noteId: String) = "personal/seed/" + android.net.Uri.encode(noteId)
     /** The lantern: answering the day's question out loud. No question means today's. */
-    const val PERSONAL_JOURNAL = "personal/journal?q={q}"
-    fun journalRoute(question: String? = null) = "personal/journal" + (question?.let { "?q=" + android.net.Uri.encode(it) } ?: "")
+    const val PERSONAL_JOURNAL = "personal/journal?q={q}&write={write}"
+    /** [write] goes straight to a blank page; without it, or a question, the book opens first. */
+    fun journalRoute(question: String? = null, write: Boolean = false): String {
+        val args = listOfNotNull(question?.let { "q=" + android.net.Uri.encode(it) }, "write=true".takeIf { write })
+        return "personal/journal" + if (args.isEmpty()) "" else "?" + args.joinToString("&")
+    }
     const val PERSONAL_JOURNAL_PAGES = "personal/journal_pages"
     // The journal: home, speak a page, one page, the whole book, ask it, and its helpers.
     const val PERSONAL_JOURNAL_HOME = "personal/journal_home"
@@ -145,9 +149,6 @@ object Routes {
     /** One Personal page per capability (feature/personal/garden/GardenPlace.kt), opened from the garden and the menu. */
     const val GARDEN_PLACE = "garden/{place}"
     fun gardenPlaceRoute(place: String) = "garden/$place"
-    const val PERSONAL_ROUTINE_PLAYER = "personal/routine/{routineId}?minEffort={minEffort}"
-    fun personalRoutinePlayerRoute(routineId: String, minEffort: Boolean = false) =
-        "personal/routine/$routineId?minEffort=$minEffort"
     const val WORK_ALL = "work_all?tab={tab}"
     const val WORK_PERSON = "work_person/{personId}"
     const val PROJECT = "project/{projectId}"

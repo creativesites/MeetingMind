@@ -15,18 +15,6 @@ enum class GardenPlace(
     val tab: PersonalTab?,
     val menuId: String,
 ) {
-    RITUALS(
-        title = "Rituals",
-        line = "Morning and evening routines, played aloud",
-        tab = PersonalTab.SANCTUARY,
-        menuId = "personal.rituals",
-    ),
-    JOURNEYS(
-        title = "Journeys & challenges",
-        line = "Seed packets to plant, one day at a time",
-        tab = PersonalTab.GROWTH,
-        menuId = "personal.journeys",
-    ),
     JOURNAL(
         title = "Living journal",
         line = "Day pages, volumes and the calendar",

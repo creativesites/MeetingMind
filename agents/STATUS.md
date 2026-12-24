@@ -26,11 +26,19 @@ Updated: 2026-12-23. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 - **To check on a phone:** frame rate and battery with the page over the island; typing in Chat (the sheet opens fully with the keyboard); dragging the handle; TalkBack; a long member list.
 
 ## Personal's playable world (2026-12-23, branch `claude/admiring-heisenberg-daf60a`, not merged)
-- **Built:** Personal's places are 3D worlds (OpenGL ES 2 in Kotlin, no game engine), each with a card over it and "Everything here" to the unchanged classic screen. A map (`personal/world`), a journal world (glade, pop-up book, days, photos, shelf) and small scenes on journal, writing, seed, practice, journey and capsule pages. Code in `feature/world/`; how to do the next space: `design/playable-world/SPEC.md`; approved web prototype beside it.
+- **Built:** Personal's places are 3D worlds (OpenGL ES 2 in Kotlin, no game engine), each with a card over it and "Everything here" to the unchanged classic screen. A map (`personal/world`), a journal world (glade, pop-up book, days, photos, shelf) and small scenes on journal, writing, seed, practice and capsule pages. Code in `feature/world/`; how to do the next space: `design/playable-world/SPEC.md`; approved web prototype beside it.
 - **Checked:** drawn on desktop OpenGL (`tools/worldpreview`) and unit tested. **Not yet run on a phone or emulator.**
 - **To check on the S20+:** it draws at all; frame rate and battery; scroll and drag on pages with small scenes; writing with the keyboard up; background and return; reduced motion; the journal lock.
 - **Not in the app:** the prototype's sounds, its wipe between places, and the scene on a person's page.
+- **Journal-next built (founder approved 2026-12-23):** design and words in `design/playable-world/journal-next/`.
+  - **Reading board** (`ReadingBoard` over `ReadScene`): a whole page, a thread across pages, a seed's story, a ready letter, a constellation or the kept lines; scrolls, autoplays, reads aloud (phone voice).
+  - **Writing:** no daily question. "Zuri reads along" (off by default) and "Ask me"; a question is dropped unless it quotes the page (`JournalQuestions`). The question after a spoken page follows the same rule.
+  - **One line to hold on to:** chosen after keeping or on the page; shown on the page, in Keepsakes, and offered on the same date in later years.
+  - **Open:** reading along makes one AI call per pause after 40+ new characters, also when Zuri stays quiet, so a long page can make many calls against the monthly allowance. Founder to say whether to cap it.
+  - **Checked (2026-12-23):** personal, world and guard tests pass; `assembleDebug` builds. Full suite: 6,006 tests. 21 failures also happen at `5123704`, before this work (Circles, integrations, import, processing and others), and `ImportViewModelTest` "no audio track" is flaky. Not run on a device; lint not re-run.
+  - **To check on the S20+:** board scrolling and autoplay, Listen following the paragraph, question timing with a real model, the board with the journal lock on.
 - **Found while linting, app-wide and older than this work:** `minSdk` is 24 but `java.time` (API 26) is used widely without core library desugaring (about 1,700 `NewApi` lint errors), so Android 7 phones are likely to crash. Needs desugaring turned on, or `minSdk` 26.
+- **Rituals and Journeys removed** (founder, 2026-12-23; `PRODUCT.md`): seven places now. Affected tests: 671 passed.
 - The world is off unless `LocalWorldEnabled` is provided (`MainActivity` does), so existing screen tests are unchanged.
 
 ## Faith's playable world (2026-12-23, branch `claude/jolly-wright-q0iuzx`, not merged)

@@ -161,7 +161,7 @@ class ParagraphVignette(private val found: List<FoundMotif>, id: String, private
 class SeedVignette(private val id: String, private val title: String, private val waters: Int, private val words: String = "") :
     Vignette(wide = 1.75f, tall = 1.35f, lift = .95f, tiltDown = .26f) {
     override val key = "vignette-seed-$id"
-    override val description = "$title in its pot, " + when (waters) { 0 -> "not watered yet"; 1 -> "watered once"; else -> "watered $waters times" }
+    override val description = "$title in its pot, " + when (waters) { 0 -> "planted, waiting for a first thought"; 1 -> "watered once"; else -> "watered $waters times" }
     override val prop = Prop.CAN
     override val companionScale = .5f
     override val start = .78f to .55f

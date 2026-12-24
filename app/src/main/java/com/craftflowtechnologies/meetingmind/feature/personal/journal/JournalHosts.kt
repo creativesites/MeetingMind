@@ -28,6 +28,8 @@ data class JournalNav(
     val onSpeak: (question: String?) -> Unit,
     /** Write a page by hand (the opening book). */
     val onWrite: (question: String?) -> Unit,
+    /** Straight to a blank page, without the book opening first. */
+    val onWritePage: () -> Unit,
     val onOpenPage: (noteId: String) -> Unit,
     val onBook: () -> Unit,
     val onAsk: () -> Unit,
@@ -51,9 +53,9 @@ fun JournalHomeHost(journal: JournalViewModel, nav: JournalNav) {
     var month by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
     var day by rememberSaveable { mutableStateOf<String?>(null) }
     var leaf by rememberSaveable { mutableStateOf(0) }
-    // A new page from here goes into the main journal, on today's question.
-    val speak = { JournalShelfStore.writingInto = null; nav.onSpeak(JournalPrompts.forDay(today)) }
-    val write = { JournalShelfStore.writingInto = null; nav.onWrite(JournalPrompts.forDay(today)) }
+    // A new page from here goes into the main journal, with no question put to it.
+    val speak = { JournalShelfStore.writingInto = null; nav.onSpeak(null) }
+    val write = { JournalShelfStore.writingInto = null; nav.onWritePage() }
     JournalWorld(
         entries = state.entries,
         shelf = state.shelf,

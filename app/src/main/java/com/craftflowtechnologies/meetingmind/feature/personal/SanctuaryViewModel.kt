@@ -8,36 +8,20 @@ import com.craftflowtechnologies.meetingmind.ai.automation.AutopilotPreview
 import com.craftflowtechnologies.meetingmind.ai.automation.AutopilotRecipe
 import com.craftflowtechnologies.meetingmind.ai.automation.AutopilotWorkspace
 import com.craftflowtechnologies.meetingmind.ai.common.AiResult
-import com.craftflowtechnologies.meetingmind.core.companion.MilestoneKind
 import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
 import com.craftflowtechnologies.meetingmind.core.database.PersonEntity
 import com.craftflowtechnologies.meetingmind.core.model.Note
 import com.craftflowtechnologies.meetingmind.core.model.NotebookSpace
 import com.craftflowtechnologies.meetingmind.core.model.RecordingType
-import com.craftflowtechnologies.meetingmind.core.personal.ChallengeDefinition
-import com.craftflowtechnologies.meetingmind.core.personal.CustomChallengeConfig
-import com.craftflowtechnologies.meetingmind.core.personal.GrowthEnrollment
-import com.craftflowtechnologies.meetingmind.core.personal.GrowthEnrollmentKind
-import com.craftflowtechnologies.meetingmind.core.personal.GrowthEnrollmentStatus
-import com.craftflowtechnologies.meetingmind.core.personal.GrowthStepProgress
-import com.craftflowtechnologies.meetingmind.core.personal.GuidedActivityDefinition
 import com.craftflowtechnologies.meetingmind.core.personal.IdeaCollision
 import com.craftflowtechnologies.meetingmind.core.personal.IdeaStage
-import com.craftflowtechnologies.meetingmind.core.personal.JournalMoodVibe
-import com.craftflowtechnologies.meetingmind.core.personal.JourneyDefinition
 import com.craftflowtechnologies.meetingmind.core.personal.LifeChapter
 import com.craftflowtechnologies.meetingmind.core.personal.PersonalDailyPlan
-import com.craftflowtechnologies.meetingmind.core.personal.PersonalGrowthCatalog
 import com.craftflowtechnologies.meetingmind.core.personal.PersonalGrowthIntelligence
 import com.craftflowtechnologies.meetingmind.core.personal.PersonalNoteMeta
 import com.craftflowtechnologies.meetingmind.core.personal.PersonalRepository
 import com.craftflowtechnologies.meetingmind.core.personal.PersonalRhythmScheduler
-import com.craftflowtechnologies.meetingmind.core.personal.PersonalRoutine
-import com.craftflowtechnologies.meetingmind.core.personal.PersonalSoundscape
 import com.craftflowtechnologies.meetingmind.core.personal.PersonalVaultIntegrations
-import com.craftflowtechnologies.meetingmind.core.personal.RoutineCompletion
-import com.craftflowtechnologies.meetingmind.core.personal.RoutineStep
-import com.craftflowtechnologies.meetingmind.core.personal.RoutineTimeWindow
 import com.craftflowtechnologies.meetingmind.core.repository.NoteRepository
 import com.craftflowtechnologies.meetingmind.core.tasks.Task
 import com.craftflowtechnologies.meetingmind.core.tasks.TaskRepository
@@ -52,13 +36,10 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.Calendar
 
 enum class PersonalTab(val label: String) {
-    SANCTUARY("Sanctuary"),
     JOURNAL("Journal"),
     IDEAS("Ideas"),
-    GROWTH("Growth"),
     VAULT("Vault")
 }
 
@@ -68,26 +49,9 @@ enum class JournalViewMode(val label: String) {
     MOSAIC("Calendar")
 }
 
-enum class GrowthSubTab(val label: String) {
-    JOURNEYS("Journeys"),
-    ROUTINES("Routines"),
-    CHALLENGES("Challenges"),
-    COACHING("Coaching"),
-    PLAYBOOKS("Playbooks"),
-    CHAPTERS("Life & People")
-}
-
 data class SanctuaryUiState(
     val todayEpochDay: Long = 0L,
-    val currentWindow: RoutineTimeWindow = RoutineTimeWindow.MORNING,
     val dailyPlan: PersonalDailyPlan = PersonalDailyPlan(0L),
-    val routines: List<PersonalRoutine> = emptyList(),
-    val todayCompletions: Map<String, RoutineCompletion> = emptyMap(),
-    val inProgressCompletion: RoutineCompletion? = null,
-    val activeJourneys: List<GrowthEnrollment> = emptyList(),
-    val activeChallenges: List<GrowthEnrollment> = emptyList(),
-    val pausedEnrollments: List<GrowthEnrollment> = emptyList(),
-    val completedEnrollments: List<GrowthEnrollment> = emptyList(),
     val journalNotes: List<Note> = emptyList(),
     val ideaNotes: List<Note> = emptyList(),
     val ideaCollision: IdeaCollision? = null,
@@ -97,9 +61,6 @@ data class SanctuaryUiState(
     val mentionsByPersonId: Map<String, List<Pair<Note, String>>> = emptyMap(),
     val personalTasks: List<Task> = emptyList(),
     val timeCapsules: List<Note> = emptyList(),
-    val onThisDayMemory: Note? = null,
-    val calmRhythmDaysThisWeek: Int = 0,
-    val suggestedActivity: GuidedActivityDefinition = PersonalGrowthCatalog.guidedActivities.first(),
     val obsidianVaultLabel: String? = null,
     val lastObsidianSyncMs: Long = 0L,
     val isAutopilotRunning: Boolean = false,
@@ -114,20 +75,14 @@ class SanctuaryViewModel(application: Application) : AndroidViewModel(applicatio
     private val repo = PersonalRepository(application)
     private val taskRepo = TaskRepository(db.taskDao(), db.peopleDao())
 
-    private val _selectedTab = MutableStateFlow(PersonalTab.SANCTUARY)
+    private val _selectedTab = MutableStateFlow(PersonalTab.JOURNAL)
     val selectedTab: StateFlow<PersonalTab> = _selectedTab.asStateFlow()
 
     private val _journalViewMode = MutableStateFlow(JournalViewMode.STREAM)
     val journalViewMode: StateFlow<JournalViewMode> = _journalViewMode.asStateFlow()
 
-    private val _growthSubTab = MutableStateFlow(GrowthSubTab.JOURNEYS)
-    val growthSubTab: StateFlow<GrowthSubTab> = _growthSubTab.asStateFlow()
-
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
-
-    private val _pendingMilestone = MutableStateFlow<MilestoneKind?>(null)
-    val pendingMilestone: StateFlow<MilestoneKind?> = _pendingMilestone.asStateFlow()
 
     private val _obsidianMeta = MutableStateFlow(
         if (PersonalVaultIntegrations.getPinnedObsidianUri(application) != null) {
@@ -147,12 +102,11 @@ class SanctuaryViewModel(application: Application) : AndroidViewModel(applicatio
 
     init {
         viewModelScope.launch {
-            runCatching { repo.ensureStarterRoutinesSeeded() }
             runCatching { _excludedCollisionPairs.value = repo.getStoryThreadLinkedPairs() }
         }
     }
 
-    /** Call when the screen resumes or becomes visible so midnight rollover updates Today's Plan. */
+    /** Call when the screen resumes or becomes visible so midnight rollover updates today's intention. */
     fun refreshTodayIfNeeded() {
         val current = repo.todayEpochDay()
         if (_todayDay.value != current) {
@@ -160,29 +114,14 @@ class SanctuaryViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private val coreGrowthFlow = _todayDay.flatMapLatest { day ->
-        combine(
-            repo.observeActiveRoutines(),
-            repo.observeCompletionsForDay(day),
-            repo.observeInProgressCompletion(),
-            repo.observeAllEnrollments(),
-            repo.observeDailyPlan(day)
-        ) { routines, completions, inProgress, enrollments, plan ->
-            GrowthBundle(day, routines, completions, inProgress, enrollments, plan)
-        }
-    }
+    private val planFlow = _todayDay.flatMapLatest { day -> repo.observeDailyPlan(day).map { day to it } }
 
-    private val notesFlow = _todayDay.flatMapLatest { day ->
-        combine(
-            repo.observeJournalNotes(),
-            repo.observeIdeaNotes(),
-            repo.observeGrowthPlaybooks(),
-            repo.observeCompletionsSince(day - 14L),
-            repo.observeLifeChapters()
-        ) { journals, ideas, playbooks, recentCompletions, chapters ->
-            NotesBundle(journals, ideas, playbooks, recentCompletions, chapters)
-        }
-    }
+    private val notesFlow = combine(
+        repo.observeJournalNotes(),
+        repo.observeIdeaNotes(),
+        repo.observeGrowthPlaybooks(),
+        repo.observeLifeChapters()
+    ) { journals, ideas, playbooks, chapters -> NotesBundle(journals, ideas, playbooks, chapters) }
 
     private val lifeToolsFlow = combine(
         repo.observeInnerCirclePeople(),
@@ -194,51 +133,13 @@ class SanctuaryViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     val uiState: StateFlow<SanctuaryUiState> = combine(
-        coreGrowthFlow,
+        planFlow,
         notesFlow,
         lifeToolsFlow,
         _excludedCollisionPairs
-    ) { g, n, lt, excludedPairs ->
-        val nowMs = System.currentTimeMillis()
-        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        val window = RoutineTimeWindow.forHourOfDay(hour)
-        val todayDay = g.todayDay
-
-        val completionByRoutine = g.completions.associateBy { it.routineId }
-        val activeJourneys = g.enrollments.filter { it.kind == GrowthEnrollmentKind.JOURNEY && it.status == GrowthEnrollmentStatus.ACTIVE }
-        val activeChallenges = g.enrollments.filter { it.kind == GrowthEnrollmentKind.CHALLENGE && it.status == GrowthEnrollmentStatus.ACTIVE }
-        val pausedEnrollments = g.enrollments.filter { it.status == GrowthEnrollmentStatus.PAUSED }
-        val completedEnrollments = g.enrollments.filter { it.status == GrowthEnrollmentStatus.COMPLETED }
-
+    ) { (todayDay, plan), n, lt, excludedPairs ->
         val capsules = n.journals.filter { !it.metadata[PersonalNoteMeta.CAPSULE_UNLOCK_AT_MS].isNullOrBlank() }
         val regularJournals = n.journals.filter { it.metadata[PersonalNoteMeta.CAPSULE_UNLOCK_AT_MS].isNullOrBlank() }
-
-        // "On This Day" or meaningful past memory (at least 3 days old so it feels reflective)
-        val memoryCutoffMs = nowMs - 3L * 86_400_000L
-        val memory = regularJournals.firstOrNull { it.createdAt < memoryCutoffMs && it.plainText.isNotBlank() }
-
-        // Calm weekly rhythm: distinct days this calendar week with a completed routine or journal note.
-        val weekStartDay = todayDay - repo.dayOfWeekIndex(nowMs)
-        val routineDaysThisWeek = n.recentCompletions
-            .filter { it.status.isDone && it.epochDay >= weekStartDay }
-            .map { it.epochDay }
-            .toSet()
-        if (routineDaysThisWeek.size >= 5 && _pendingMilestone.value == null) {
-            _pendingMilestone.value = MilestoneKind.FIRST_ROUTINE_WEEK
-        }
-        val activeDaysThisWeek = buildSet {
-            addAll(routineDaysThisWeek)
-            regularJournals.forEach { note ->
-                val d = PersonalRepository.epochDayOf(note.createdAt)
-                if (d >= weekStartDay) add(d)
-            }
-        }.size
-
-        val suggested = when (window) {
-            RoutineTimeWindow.MORNING -> PersonalGrowthCatalog.activityById("act_morning_breath")
-            RoutineTimeWindow.AFTERNOON -> PersonalGrowthCatalog.activityById("act_focus_prep")
-            else -> PersonalGrowthCatalog.activityById("act_evening_exhale")
-        } ?: PersonalGrowthCatalog.guidedActivities.first()
 
         val collision = PersonalGrowthIntelligence.findBestIdeaCollision(
             ideas = n.ideas,
@@ -252,15 +153,7 @@ class SanctuaryViewModel(application: Application) : AndroidViewModel(applicatio
 
         SanctuaryUiState(
             todayEpochDay = todayDay,
-            currentWindow = window,
-            dailyPlan = g.plan,
-            routines = g.routines,
-            todayCompletions = completionByRoutine,
-            inProgressCompletion = g.inProgress,
-            activeJourneys = activeJourneys,
-            activeChallenges = activeChallenges,
-            pausedEnrollments = pausedEnrollments,
-            completedEnrollments = completedEnrollments,
+            dailyPlan = plan,
             journalNotes = regularJournals,
             ideaNotes = n.ideas,
             ideaCollision = collision,
@@ -270,9 +163,6 @@ class SanctuaryViewModel(application: Application) : AndroidViewModel(applicatio
             mentionsByPersonId = mentionsByPerson,
             personalTasks = lt.personalTasks,
             timeCapsules = capsules,
-            onThisDayMemory = memory,
-            calmRhythmDaysThisWeek = activeDaysThisWeek,
-            suggestedActivity = suggested,
             obsidianVaultLabel = lt.obsidianVaultLabel,
             lastObsidianSyncMs = lt.lastObsidianSyncMs,
             isAutopilotRunning = lt.isAutopilotRunning,
@@ -283,7 +173,6 @@ class SanctuaryViewModel(application: Application) : AndroidViewModel(applicatio
     fun selectTab(tab: PersonalTab) { _selectedTab.value = tab }
 
     fun selectJournalViewMode(mode: JournalViewMode) { _journalViewMode.value = mode }
-    fun selectGrowthSubTab(tab: GrowthSubTab) { _growthSubTab.value = tab }
     fun dismissBanner() { _statusBanner.value = null }
     fun showInfoBanner(message: String) { _statusBanner.value = message }
 
@@ -294,135 +183,6 @@ class SanctuaryViewModel(application: Application) : AndroidViewModel(applicatio
             _statusBanner.value = "Today's intention saved to your Journal."
         }
     }
-
-    fun toggleMinEffortDay(enabled: Boolean) {
-        val day = _todayDay.value
-        viewModelScope.launch {
-            repo.setMinEffortDay(enabled, epochDay = day)
-            _statusBanner.value = if (enabled) "Low-energy day mode on — every routine scaled to its gentle version." else "Standard routine pace restored."
-        }
-    }
-
-    fun setMoodVibe(vibe: JournalMoodVibe) {
-        val day = _todayDay.value
-        viewModelScope.launch {
-            repo.setMoodVibe(vibe, epochDay = day)
-        }
-    }
-
-    fun skipRoutineToday(routineId: String) {
-        val day = _todayDay.value
-        viewModelScope.launch {
-            repo.skipRoutineForToday(routineId, day)
-            _statusBanner.value = "Rested for today — ready whenever you want it tomorrow."
-        }
-    }
-
-    fun addRoutineFromTemplate(templateId: String) {
-        viewModelScope.launch {
-            val added = repo.addRoutineFromTemplate(templateId)
-            if (added != null) {
-                PersonalRhythmScheduler.sync(app, hasPersonal = true)
-                _statusBanner.value = "Added \"${added.title}\" to your routines."
-            }
-        }
-    }
-
-    fun saveCustomRoutine(
-        title: String,
-        whyDescription: String,
-        timeWindow: RoutineTimeWindow,
-        anchorCue: String,
-        soundscape: PersonalSoundscape,
-        steps: List<RoutineStep>,
-        reminderEnabled: Boolean,
-        scheduledMinuteOfDay: Int?,
-        existingId: String? = null,
-        daysOfWeekMask: Int = PersonalRoutine.ALL_DAYS_MASK
-    ) {
-        viewModelScope.launch {
-            val saved = repo.saveCustomRoutine(
-                title = title,
-                whyDescription = whyDescription,
-                timeWindow = timeWindow,
-                anchorCue = anchorCue,
-                soundscape = soundscape,
-                steps = steps,
-                existingId = existingId,
-                scheduledMinuteOfDay = scheduledMinuteOfDay,
-                daysOfWeekMask = daysOfWeekMask,
-                reminderEnabled = reminderEnabled
-            )
-            PersonalRhythmScheduler.sync(app, hasPersonal = true)
-            _statusBanner.value = if (existingId != null) "Updated \"${saved.title}\"." else "Saved \"${saved.title}\"."
-        }
-    }
-
-    fun archiveRoutine(routineId: String, title: String) {
-        viewModelScope.launch {
-            repo.archiveRoutine(routineId)
-            PersonalRhythmScheduler.sync(app, hasPersonal = true)
-            _statusBanner.value = "Archived \"$title\"."
-        }
-    }
-
-    fun addGuidedActivityToRoutine(routineId: String, activity: GuidedActivityDefinition) {
-        viewModelScope.launch {
-            if (repo.appendGuidedActivityToRoutine(routineId, activity)) {
-                _statusBanner.value = "Added \"${activity.title}\" to your routine."
-            }
-        }
-    }
-
-    fun startJourney(journey: JourneyDefinition, whyText: String) {
-        val day = _todayDay.value
-        viewModelScope.launch {
-            repo.startJourney(journey, userWhyText = whyText, epochDay = day)
-            _statusBanner.value = "Started \"${journey.title}\". Your first step is ready on Sanctuary."
-        }
-    }
-
-    fun startChallenge(challenge: ChallengeDefinition) {
-        val day = _todayDay.value
-        viewModelScope.launch {
-            repo.startChallenge(challenge, epochDay = day)
-            _statusBanner.value = "Started \"${challenge.title}\"."
-        }
-    }
-
-    fun completeEnrollmentStep(enrollmentId: String, usedMinEffort: Boolean, reflectionText: String) {
-        val day = _todayDay.value
-        viewModelScope.launch {
-            val updated = repo.completeNextEnrollmentStep(enrollmentId, usedMinEffort, reflectionText, day)
-            if (updated != null) {
-                if (updated.status == GrowthEnrollmentStatus.COMPLETED) {
-                    _statusBanner.value = "Completed \"${updated.title}\"!"
-                    _pendingMilestone.value = if (updated.kind == GrowthEnrollmentKind.JOURNEY) {
-                        MilestoneKind.PERSONAL_JOURNEY_DONE
-                    } else {
-                        MilestoneKind.PERSONAL_CHALLENGE_DONE
-                    }
-                } else {
-                    _statusBanner.value = "Step logged for \"${updated.title}\"."
-                }
-            }
-        }
-    }
-
-    fun updateEnrollmentStatus(enrollmentId: String, title: String, status: GrowthEnrollmentStatus) {
-        viewModelScope.launch {
-            repo.updateEnrollmentStatus(enrollmentId, status)
-            _statusBanner.value = when (status) {
-                GrowthEnrollmentStatus.PAUSED -> "Paused \"$title\". Pick it back up whenever you're ready."
-                GrowthEnrollmentStatus.ACTIVE -> "Resumed \"$title\"."
-                GrowthEnrollmentStatus.ABANDONED -> "Set \"$title\" aside."
-                GrowthEnrollmentStatus.COMPLETED -> "Completed \"$title\"."
-            }
-        }
-    }
-
-    suspend fun getStepProgress(enrollmentId: String): List<GrowthStepProgress> =
-        repo.getStepProgress(enrollmentId)
 
     suspend fun getNote(noteId: String): Note? = repo.getNote(noteId)
 
@@ -461,35 +221,6 @@ class SanctuaryViewModel(application: Application) : AndroidViewModel(applicatio
             val created = repo.sealTimeCapsule(title, body, unlockAt, label)
             PersonalRhythmScheduler.scheduleTimeCapsuleUnlock(app, created.id, created.title, unlockAt)
             _statusBanner.value = "Time capsule sealed until $label."
-        }
-    }
-
-    fun startCustomChallenge(title: String, durationDays: Int, dailyAction: String, minEffortAction: String) {
-        val day = _todayDay.value
-        viewModelScope.launch {
-            val config = CustomChallengeConfig(
-                dailyAction = dailyAction.trim().ifBlank { title.trim() },
-                minEffortAction = minEffortAction.trim().ifBlank { "Take 2 minutes on a small version" },
-                reflectionPrompt = "How did \"$title\" feel today?"
-            )
-            repo.startCustomChallenge(title, durationDays, config, day)
-            _statusBanner.value = "Started custom $durationDays-day challenge: \"$title\"."
-        }
-    }
-
-    fun startChallengeFromPlaybook(playbook: Note) {
-        val day = _todayDay.value
-        viewModelScope.launch {
-            repo.startChallengeFromPlaybook(playbook, durationDays = 7, epochDay = day)
-            _statusBanner.value = "Created 7-day challenge from \"${playbook.title.ifBlank { "playbook" }}\"."
-        }
-    }
-
-    fun restartAsRefresher(completed: GrowthEnrollment) {
-        val day = _todayDay.value
-        viewModelScope.launch {
-            repo.restartAsSevenDayRefresher(completed, epochDay = day)
-            _statusBanner.value = "Started a 7-day refresher for \"${completed.title}\"."
         }
     }
 
@@ -707,20 +438,10 @@ class SanctuaryViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private data class GrowthBundle(
-        val todayDay: Long,
-        val routines: List<PersonalRoutine>,
-        val completions: List<RoutineCompletion>,
-        val inProgress: RoutineCompletion?,
-        val enrollments: List<GrowthEnrollment>,
-        val plan: PersonalDailyPlan
-    )
-
     private data class NotesBundle(
         val journals: List<Note>,
         val ideas: List<Note>,
         val playbooks: List<Note>,
-        val recentCompletions: List<RoutineCompletion>,
         val chapters: List<LifeChapter>
     )
 

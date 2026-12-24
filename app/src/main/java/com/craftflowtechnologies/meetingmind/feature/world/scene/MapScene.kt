@@ -65,9 +65,8 @@ class MapScene(private val data: MapData) : WorldScene() {
             }
         }
         D(Shapes.disc, M(null, .1f, .475f, 4.35f, sx = 1.05f, sy = 1f, sz = .62f), water, em = .35f, gloss = 1f, noCast = true)
-        val places = PlaceId.entries
-        for (i in places.indices) {
-            val (ax, az) = SPOT.getValue(places[i]); val (bx, bz) = SPOT.getValue(places[(i + 1) % places.size])
+        for (i in WALK.indices) {
+            val (ax, az) = SPOT.getValue(WALK[i]); val (bx, bz) = SPOT.getValue(WALK[(i + 1) % WALK.size])
             val n = maxOf(2, (hypot(bx - ax, bz - az) / .2f).toInt())
             for (k in 1 until n)
                 D(Shapes.pebble, M(null, lerp(ax, bx, k.toFloat() / n) + sin(k.toFloat()) * .04f, .47f, lerp(az, bz, k.toFloat() / n) + cos(k * 2f) * .04f, 0f, k.toFloat(), 0f, .075f, .02f, .065f), 0xf1dfb4, em = .2f, noCast = true)
@@ -112,16 +111,6 @@ class MapScene(private val data: MapData) : WorldScene() {
                 D(Shapes.box, M(null, x + a, .5f, z + b, sx = .24f, sy = .06f, sz = .16f), 0xa9744a)
                 floatArrayOf(-.12f, .02f, .14f).forEachIndexed { i, c -> ball(null, x + a + c, .6f, z + b, .065f, .065f, .065f, crops[i]) }
             }
-        }
-        at(PlaceId.RITUALS) { x, z ->
-            for (i in 0 until 6) { val a = i / 6f * TAU; D(Shapes.pebble, M(null, x + cos(a) * .2f, .49f, z - .1f + sin(a) * .2f, sx = .08f), 0xa9a49a) }
-            D(Shapes.cone, M(null, x, .47f, z - .1f, sx = .14f, sy = .42f, sz = .14f), 0xff9a3c, em = 1f)
-            D(Shapes.cone, M(null, x - .6f, .45f, z - .2f, 0f, .4f, 0f, .34f, .5f, .34f), 0xe0785f)
-        }
-        at(PlaceId.JOURNEYS) { x, z ->
-            D(Shapes.sphere, M(null, x + .1f, .55f, z + .15f, 0f, .5f, 0f, .52f, .11f, .17f), 0xa0522d)
-            rod(null, v(x + .1f, .6f, z + .15f), v(x + .1f, 1.25f, z + .15f), .025f, 0x70492c)
-            D(Shapes.box, M(null, x + .28f, .98f, z + .15f, sx = .17f, sy = .2f, sz = .012f), 0xfff4dc, em = .3f)
         }
         at(PlaceId.SKY) { x, z ->
             D(Shapes.pebble, M(null, x, .75f, z - .35f, 0f, .3f, 0f, .85f, .75f, .55f), 0x8d8490)
@@ -191,9 +180,13 @@ class MapScene(private val data: MapData) : WorldScene() {
     companion object {
         /** Where each place stands on the island. */
         val SPOT = mapOf(
-            PlaceId.GARDEN to (0f to .9f), PlaceId.JOURNAL to (-2.45f to -.35f), PlaceId.SEEDS to (2.55f to -.2f),
-            PlaceId.PRACTICES to (2.25f to 2.75f), PlaceId.RITUALS to (-.05f to 3.95f), PlaceId.JOURNEYS to (-2.5f to 2.35f),
-            PlaceId.SKY to (-1.6f to -3.15f), PlaceId.KEEPSAKES to (2f to -2.75f), PlaceId.PRIVACY to (.25f to -1.6f)
+            PlaceId.GARDEN to (0f to .9f), PlaceId.JOURNAL to (-2.5f to 1.3f), PlaceId.SEEDS to (2.55f to .1f),
+            PlaceId.PRACTICES to (1.5f to 3.1f), PlaceId.SKY to (-1.6f to -3.15f), PlaceId.KEEPSAKES to (2f to -2.75f),
+            PlaceId.PRIVACY to (.25f to -1.6f)
+        )
+        /** The stepping stones go round the places in this order, so no stretch crosses the island. */
+        private val WALK = listOf(
+            PlaceId.GARDEN, PlaceId.JOURNAL, PlaceId.SKY, PlaceId.PRIVACY, PlaceId.KEEPSAKES, PlaceId.SEEDS, PlaceId.PRACTICES
         )
         private val ISLE = Shapes.lathe(listOf(.02f to -1f, .34f to -.8f, .55f to -.5f, .86f to -.3f, .97f to -.1f, 1f to 0f), 44)
         private val RIVER = listOf(-1.6f to -2.5f, -1.1f to -1.5f, -1.35f to -.3f, -.95f to .7f, -1.6f to 1.7f, -2.5f to 2.6f, -3.7f to 3f)

@@ -86,7 +86,6 @@ import com.craftflowtechnologies.meetingmind.feature.today.home.FaithSection
 import com.craftflowtechnologies.meetingmind.feature.today.home.HomeCircles
 import com.craftflowtechnologies.meetingmind.feature.today.home.StoryCards
 import com.craftflowtechnologies.meetingmind.feature.today.home.faithBentoData
-import com.craftflowtechnologies.meetingmind.feature.today.home.rememberPersonalGlanceLine
 import com.craftflowtechnologies.meetingmind.feature.today.home.rememberSpaceCounts
 import com.craftflowtechnologies.meetingmind.feature.today.timeFormat
 import com.craftflowtechnologies.meetingmind.feature.today.timeLabel
@@ -175,7 +174,6 @@ fun HorizonHome(
     val tasksVm: TasksViewModel = viewModel()
     val tasks by tasksVm.tasks.collectAsState()
     val (tasksDue, learnDue) = rememberSpaceCounts()
-    val personalLine = rememberPersonalGlanceLine()
     val appearance = LocalAppearance.current
     val look = LocalAppLook.current
     val colors = MM.colors
@@ -433,7 +431,7 @@ fun HorizonHome(
         if (NotebookSpace.FAITH in spaces) add(HorizonPortal(NotebookSpace.FAITH, "Faith",
             devotional?.devotional?.title ?: "Today's reading", onOpenFaith))
         if (NotebookSpace.PERSONAL in spaces) add(HorizonPortal(NotebookSpace.PERSONAL, "Personal",
-            personalLine ?: "Your garden", onOpenPersonal))
+            "Your garden", onOpenPersonal))
         add(HorizonPortal(null, "Tasks", if (tasksDue > 0) "$tasksDue due today" else "All caught up", onOpenTasks))
     }
 

@@ -101,7 +101,7 @@ object JournalAsk {
     }
 
     suspend fun ask(question: String, entries: List<JournalEntry>, today: LocalDate, source: JournalModelSource): AiResult<JournalAnswer> {
-        val (model, tokens) = source.resolve() ?: return AiResult.Failed("Zuri has no model to read with yet. Choose one in Setup, or let Zuri think over the internet in Journal helpers.", retryable = false)
+        val (model, tokens) = source.resolve() ?: return AiResult.Failed("Zuri can’t read yet. Turn on cloud help in Journal helpers, or download a phone model in Setup.", retryable = false)
         val budget = ((tokens - REPLY_TOKENS - INSTRUCTION_TOKENS).coerceAtLeast(300) * 5) / 2
         val pages = choose(question, entries, today, budget)
         if (pages.isEmpty()) return AiResult.Success(JournalAnswer("There are no pages to look through yet.", emptyList()))

@@ -17,8 +17,6 @@ fun worldRoute(place: PlaceId): String = when (place) {
     PlaceId.PRACTICES -> Routes.PERSONAL_PRACTICES
     PlaceId.SKY -> Routes.PERSONAL_SKY
     PlaceId.JOURNAL -> Routes.PERSONAL_JOURNAL_HOME
-    PlaceId.RITUALS -> GardenPlace.RITUALS.route
-    PlaceId.JOURNEYS -> GardenPlace.JOURNEYS.route
     PlaceId.KEEPSAKES -> GardenPlace.KEEPSAKES.route
     PlaceId.PRIVACY -> GardenPlace.PRIVACY.route
 }
