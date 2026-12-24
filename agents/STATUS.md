@@ -6,6 +6,11 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
+## Work redesign: design awaits founder approval (2026-12-24, branch `claude/admiring-heisenberg-daf60a`)
+- **Design:** `design/work-next/` (clickable prototype; audit findings and old-to-new screen map in its README and `docs.js`). Nothing in the app changed.
+- **Audit of Work town (`claude/serene-goodall-pco2g2`), from code and renders, not on a phone:** no meeting or wrap-up reaches the town; 19:00–05:00 it says "Day's done" while items need you; "Write a note" opens the list; two homes and three project pages.
+- **If approved:** build on the app's engine (`feature/world`), not the WebView.
+
 ## Personal's playable world (2026-12-23, branch `claude/admiring-heisenberg-daf60a`, not merged)
 - **Built:** Personal's places are 3D worlds (OpenGL ES 2 in Kotlin, no game engine), each with a card over it and "Everything here" to the unchanged classic screen. A map (`personal/world`), a journal world (glade, pop-up book, days, photos, shelf) and small scenes on journal, writing, seed, practice and capsule pages. Code in `feature/world/`; how to do the next space: `design/playable-world/SPEC.md`; approved web prototype beside it.
 - **Checked:** drawn on desktop OpenGL (`tools/worldpreview`) and unit tested. **Not yet run on a phone or emulator.**
