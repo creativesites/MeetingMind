@@ -1,5 +1,10 @@
 package com.craftflowtechnologies.meetingmind.feature.world.scene.places
 
+import com.craftflowtechnologies.meetingmind.feature.world.kit.Feeling
+import com.craftflowtechnologies.meetingmind.feature.world.kit.sunflower
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Grab
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Toss
+import com.craftflowtechnologies.meetingmind.feature.world.engine.clamp
 import com.craftflowtechnologies.meetingmind.feature.world.engine.M
 import com.craftflowtechnologies.meetingmind.feature.world.engine.PI
 import com.craftflowtechnologies.meetingmind.feature.world.engine.Shapes
@@ -110,7 +115,81 @@ class SeedsScene(private val data: SeedsData) : PlaceScene(PlaceId.SEEDS) {
         bush(-3.5f, -1f, .5f); bush(3.5f, 2f, .45f); tree(Tree.FRUIT, -5.6f, -5f, 1.2f); tree(Tree.BAOBAB, -8f, -12f, 1.4f); tree(Tree.ACACIA, 8.5f, -13f, 1.9f)
     }
 
+    private class Seeds { var pull: Pair<Float, Float>? = null; val flying = ArrayList<Toss>(); val wild = ArrayList<Pair<Float, Float>>() }
+
+    private fun toys(s: Stage) = s.toy("seeds") { Seeds() }
+
+    override fun grab(s: Stage, x: Float, y: Float): Grab? {
+        if (!s.near(JAR + v(0f, .3f, 0f), x, y, 48f)) return null
+        return object : Grab {
+            val from = x to y
+            override fun move(s: Stage, x: Float, y: Float) {
+                toys(s).pull = ((x - from.first) / s.density).coerceIn(-90f, 90f) to ((y - from.second) / s.density).coerceIn(-20f, 130f)
+            }
+
+            override fun up(s: Stage) {
+                val (dx, dy) = toys(s).pull ?: return
+                toys(s).pull = null
+                // Pulled back and let go: it flies the other way.
+                if (dy > 12f) toss(s, Toss(JAR.x, .7f, JAR.z, -dx * .028f, 2.5f + dy * .022f, -dy * .036f))
+            }
+        }
+    }
+
+    private fun toss(s: Stage, seed: Toss) {
+        toys(s).flying.add(seed)
+        s.companion.feel(Feeling.WONDER, 2f)
+    }
+
+    private fun landed(s: Stage, x: Float, z: Float) {
+        val plot = plots.indexOfFirst { (px, pz) -> abs(x - px) < .95f && abs(z - pz) < .7f }
+        val seed = shown.getOrNull(plot)
+        s.burst(v(x, .35f, z), 0xc8f08a)
+        if (seed != null) {
+            s.kick("seed-${seed.id}", 4f)
+            s.companion.feel(Feeling.PROUD, 2.6f)
+            s.say("That one woke up “${seed.title.take(24)}”.", seconds = 2.8f)
+        } else if (plot >= 0) {
+            s.say("An empty plot. Tap it to plant something real.", seconds = 2.8f)
+        } else {
+            val wild = toys(s).wild
+            if (wild.size >= 12) wild.removeAt(0)
+            wild.add(clamp(x, -3.4f, 3.4f) to clamp(z, -3f, 3.4f))
+            s.say(if (wild.size % 2 == 1) "A sunflower. Unplanned. Love that." else "Another one!", seconds = 2.2f)
+        }
+    }
+
+    override fun busy(s: Stage): Boolean = s.findToy<Seeds>("seeds")?.flying?.isNotEmpty() == true
+
+    override fun update(s: Stage, dt: Float) {
+        val flying = s.findToy<Seeds>("seeds")?.flying ?: return
+        val done = flying.filter { it.step(dt, .2f) }
+        flying.removeAll(done)
+        done.forEach { landed(s, it.x, it.z) }
+    }
+
+    private fun Stage.jar() {
+        val pull = findToy<Seeds>("seeds")?.pull
+        val m = M(null, JAR.x, 0f, JAR.z)
+        D(Shapes.cylinder, M(m, sx = .2f, sy = .34f, sz = .2f), 0xbfe6ff, alpha = .55f, gloss = 1f)
+        D(Shapes.cylinder, M(m, 0f, .34f, 0f, sx = .22f, sy = .06f, sz = .22f), 0xb5563a, gloss = .4f)
+        for (i in 0 until 9) ball(m, cos(i * 2.4f) * .1f, .07f + i / 4 * .09f, sin(i * 2.4f) * .1f, .05f, .065f, .05f, 0xe0ab46, rim = .4f)
+        val cup = if (pull == null) v(0f, .55f, 0f) else v(pull.first * .007f, .55f - pull.second * .002f, pull.second * .007f)
+        rod(m, v(-.16f, .4f, 0f), cup, .012f, 0x6b4026); rod(m, v(.16f, .4f, 0f), cup, .012f, 0x6b4026)
+        ball(m, cup.x, cup.y, cup.z, .07f, .08f, .07f, 0xffd15c, em = .35f)
+        if (pull != null && pull.second > 12f) {
+            // where it will come down
+            var path = Toss(JAR.x, .7f, JAR.z, -pull.first * .028f, 2.5f + pull.second * .022f, -pull.second * .036f)
+            for (i in 1..30) { if (path.step(.05f, .2f)) break; if (i % 3 == 0) ball(null, path.x, path.y, path.z, .035f, .035f, .035f, 0xfff7df, em = .9f, noCast = true) }
+        }
+        findToy<Seeds>("seeds")?.let { t ->
+            t.flying.forEach { ball(null, it.x, it.y, it.z, .08f, .1f, .08f, 0xffd15c, em = .4f) }
+            t.wild.forEachIndexed { i, (x, z) -> sunflower(x, z, spring("wild-sun-$x-$z", .55f, from = .05f), .02f) }
+        }
+    }
+
     override fun draw(s: Stage) = with(s) {
+        jar()
         plots.forEachIndexed { i, (x, z) ->
             val seed = shown.getOrNull(i)
             if (selected == i) D(Shapes.ring, M(null, x, .29f, z, PI / 2, 0f, 0f, 1.15f, .9f, .3f), 0xffd15c, em = .8f, noCast = true)
@@ -144,6 +223,13 @@ class SeedsScene(private val data: SeedsData) : PlaceScene(PlaceId.SEEDS) {
     }
 
     override fun act(s: Stage, action: String) {
+        if (action == "toss") {
+            val n = s.toy("tosses") { IntArray(1) }
+            val i = selected ?: (n[0]++ % maxOf(1, shown.size))
+            val (x, z) = plots[i]
+            toss(s, Toss.at(JAR.x, .7f, JAR.z, x, z, .2f))
+            return
+        }
         val i = selected ?: return
         if (action != "water") return
         val (x, z) = plots[i]
@@ -162,5 +248,9 @@ class SeedsScene(private val data: SeedsData) : PlaceScene(PlaceId.SEEDS) {
             Hit(v(-3f, .6f, 2.2f), id = "goat", says = listOf("Meee! Not the maize!", "Meee.")),
             Hit(v(-2.55f, 1.3f, -1.7f), id = "crow", says = listOf("I have seen no birds. Honest."))
         )
+    }
+
+    private companion object {
+        val JAR = v(1.3f, 0f, 2.35f)
     }
 }

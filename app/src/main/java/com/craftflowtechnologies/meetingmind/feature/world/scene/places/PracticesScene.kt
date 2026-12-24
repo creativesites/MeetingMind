@@ -10,6 +10,7 @@ import com.craftflowtechnologies.meetingmind.feature.world.engine.sin
 import com.craftflowtechnologies.meetingmind.feature.world.engine.v
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Bloom
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Crop
+import com.craftflowtechnologies.meetingmind.feature.world.kit.Feeling
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Line
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Outfit
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Prop
@@ -43,7 +44,7 @@ class PracticesScene(private val data: PracticesData) : PlaceScene(PlaceId.PRACT
     override val start = 0f to 2.6f
     override val outfit = Outfit(hat = 0xe0bd6a)
     override val prop = Prop.CAN
-    override val greeting = "Little by little. It all counts."
+    override val greeting = "Little by little. Hold a bed to tend it."
     override val description = "Your practice beds: " + when (data.practices.size) {
         0 -> "nothing planted yet"
         1 -> "one practice"
@@ -90,7 +91,80 @@ class PracticesScene(private val data: PracticesData) : PlaceScene(PlaceId.PRACT
         tree(Tree.ACACIA, -5f, -6.5f, 1.6f); tree(Tree.OAK, 4.6f, -4.6f, 1.1f); tree(Tree.ACACIA, -9f, -14f, 2f); tree(Tree.BAOBAB, 9f, -16f, 1.4f)
     }
 
+    private class Hold(val bed: Int, val id: String) { var done = 0f; var tended = false }
+    private class Fly(val bed: Int, val since: Float)
+
+    /** A finger held on a bed that hasn't been tended today. */
+    override fun press(s: Stage, x: Float, y: Float): Boolean {
+        for ((i, p) in shown.withIndex()) {
+            val (bx, bz) = plots[i]
+            if (p.tendedToday || p.bloomed || !s.near(v(bx, .45f, bz + .2f), x, y, 46f)) continue
+            s.setToy("hold", Hold(i, p.id))
+            s.companion.prop = Prop.CAN
+            return true
+        }
+        return false
+    }
+
+    override fun unpress(s: Stage): Boolean {
+        val tended = s.findToy<Hold>("hold")?.tended == true
+        s.setToy("hold", null)
+        return tended
+    }
+
+    override fun busy(s: Stage): Boolean = s.findToy<Hold>("hold") != null || s.findToy<Fly>("fly")?.let { s.t - it.since < .8f } == true
+
+    override fun update(s: Stage, dt: Float) {
+        val h = s.findToy<Hold>("hold") ?: return
+        if (h.tended) return
+        h.done += dt / HOLD_SECONDS
+        val (x, z) = plots[h.bed]
+        s.kick("bed-${h.id}", dt * 3f)
+        s.emit(v(x + s.rnd(-.6f, .6f), 1.5f, z + s.rnd(-.4f, .4f)), v(0f, -.5f, 0f), -6f, .55f, 0x8fd3ff, .09f, 1)
+        if (h.done >= 1f) {
+            h.tended = true
+            s.companion.feel(Feeling.PROUD, 4f)
+            s.report(WorldTap(WorldTap.Kind.TEND, h.id))
+        }
+    }
+
+    /** A vegetable for each day kept this week. It counts what was done and never what wasn't. */
+    private fun Stage.basket() {
+        val b = M(null, BASKET.x, 0f, BASKET.z)
+        D(basketShape, b, 0xc9954f, rim = .3f)
+        for (r in 0 until 5) D(Shapes.ring, M(b, 0f, .04f + r * .065f, 0f, PI / 2, 0f, 0f, .305f + r * .022f, .305f + r * .022f, .55f), if (r % 2 != 0) 0xa8743a else 0xdcae68, noCast = true)
+        D(Shapes.arc, M(b, 0f, .3f, 0f, sx = .37f, sy = .4f, sz = .5f), 0xa8743a)
+        val picked = shown.flatMapIndexed { i, p -> List(p.keptThisWeek) { i } }.takeLast(11)
+        picked.forEachIndexed { n, kind ->
+            val a = n * 2.4f; val r = if (n == 0) 0f else .17f
+            vegetable(kind, M(b, cos(a) * r, .2f + n / 5 * .12f, sin(a) * r, .3f * sin(n * 3f), n.toFloat(), .3f * cos(n * 2f)))
+        }
+        findToy<Fly>("fly")?.let { f ->
+            val k = (t - f.since) / .8f
+            if (k < 1f) {
+                val (x, z) = plots[f.bed]
+                vegetable(f.bed, M(null, x + (BASKET.x - x) * k, .5f + sin(k * PI) * 1.7f, z + (BASKET.z - z) * k, k * 8, 0f, 0f, 1.7f, 1.7f, 1.7f))
+            }
+        }
+    }
+
+    private fun Stage.vegetable(kind: Int, m: com.craftflowtechnologies.meetingmind.feature.world.engine.Mat) = when (kind % 4) {
+        0 -> ball(m, 0f, .07f, 0f, .11f, .09f, .11f, 0x95d05f, rim = .4f)
+        1 -> ball(m, 0f, .08f, 0f, .1f, .085f, .1f, 0xef4634, gloss = .9f, rim = .5f)
+        2 -> ball(m, 0f, .09f, 0f, .075f, .13f, .075f, 0x7d3f96, gloss = .9f, rim = .5f)
+        else -> ball(m, 0f, .09f, 0f, .075f, .1f, .075f, 0xffd23c, gloss = .9f, rim = .5f)
+    }
+
     override fun draw(s: Stage) = with(s) {
+        basket()
+        findToy<Hold>("hold")?.let { h ->
+            val (x, z) = plots[h.bed]
+            val lit = kotlin.math.ceil(h.done.coerceIn(0f, 1f) * 28).toInt()
+            for (i in 0 until 28) {
+                val a = i / 28f * TAU - PI / 2
+                ball(null, x + cos(a) * 1.05f, 1.05f, z + sin(a) * .8f, .065f, .065f, .065f, if (i < lit) 0xffd15c else 0xfff7df, em = if (i < lit) 1f else .3f, noCast = true)
+            }
+        }
         plots.forEachIndexed { i, (x, z) ->
             val p = shown.getOrNull(i)
             if (selected == i) D(Shapes.ring, M(null, x, .34f, z, PI / 2, 0f, 0f, 1.15f, .9f, .3f), 0xffd15c, em = .8f, noCast = true)
@@ -135,6 +209,7 @@ class PracticesScene(private val data: PracticesData) : PlaceScene(PlaceId.PRACT
             if (p.tendedToday && before.data.practices.any { it.id == p.id && !it.tendedToday }) {
                 val (x, z) = plots[i]
                 s.burst(v(x, 1.1f, z))
+                if (!s.reduced) s.setToy("fly", Fly(i, s.t))
                 s.kick("bed-${p.id}", 3f)
             }
         }
@@ -157,5 +232,11 @@ class PracticesScene(private val data: PracticesData) : PlaceScene(PlaceId.PRACT
             Hit(v(-3.5f, 1f, -1.6f), id = "cow", says = listOf("Mooo.", "She approves of your patience.")),
             Hit(v(-.1f, 1f, -3.2f), id = "mama", says = listOf("Little by little.", "Thank you for coming."))
         )
+    }
+
+    private companion object {
+        const val HOLD_SECONDS = 1.05f
+        val BASKET = v(1.25f, 0f, 2.35f)
+        val basketShape by lazy { Shapes.lathe(listOf(.02f to 0f, .3f to 0f, .4f to .32f, .36f to .32f, .28f to .06f, .02f to .06f), 20) }
     }
 }

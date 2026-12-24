@@ -73,10 +73,16 @@ fun Draw.lotus(x: Float, y: Float, z: Float, ry: Float, s: Float) =
         D(Shapes.dot, M(null, 0f, .07f, 0f, sx = .05f), 0xffd54a, em = .4f)
     }, M(null, x, y, z, 0f, ry, 0f, s))
 
-fun Draw.koi(cx: Float, cz: Float, y: Float, i: Int) {
+/** [food] draws a fish off its round towards a spot; [pull] from 0 to 1 is how much. */
+fun Draw.koi(cx: Float, cz: Float, y: Float, i: Int, food: Pair<Float, Float>? = null, pull: Float = 0f) {
     val phase = (if (reduced) 0f else t * (.5f + i * .12f)) + i * 3.1f
-    val x = cx + cos(phase) * (.55f - i * .08f); val z = cz + sin(phase) * (.42f - i * .05f)
-    val heading = kotlin.math.atan2(-sin(phase), cos(phase) * .8f)
+    var x = cx + cos(phase) * (.55f - i * .08f); var z = cz + sin(phase) * (.42f - i * .05f)
+    var heading = kotlin.math.atan2(-sin(phase), cos(phase) * .8f)
+    if (food != null && pull > 0f) {
+        val a = i * 1.9f + tm * 1.6f
+        x += (food.first + cos(a) * .17f - x) * pull; z += (food.second + sin(a) * .17f - z) * pull
+        if (pull > .5f) heading = kotlin.math.atan2(-cos(a), -sin(a))
+    }
     val m = M(null, x, y, z, 0f, heading, 0f)
     val c = if (i % 2 != 0) 0xff7a2e else 0xfff3e6
     D(Shapes.dot, M(m, sx = .065f, sy = .025f, sz = .15f), c, em = .35f, noCast = true)

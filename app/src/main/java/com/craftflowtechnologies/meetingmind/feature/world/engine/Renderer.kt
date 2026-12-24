@@ -88,7 +88,7 @@ class Renderer(private val gl: Gl, private val platform: Platform) {
         gl.depthTest(true); gl.depthWrite(true); gl.blend(false)
         gl.bindFramebuffer(sh.framebuffer); gl.viewport(sh.width, sh.height); gl.clear(1f, 1f, 1f)
         gl.bindTexture(0, 0)
-        gl.useProgram(depth.id); gl.uniformMatrix4(depth["uLVP"], lightVp); gl.uniform1f(depth["uT"], f.time)
+        gl.useProgram(depth.id); gl.uniformMatrix4(depth["uLVP"], lightVp); gl.uniform1f(depth["uT"], f.time); gl.uniform3f(depth["uFoot"], f.foot.x, f.foot.y, f.foot.z)
         for (c in f.cmds) {
             if (c.noCast || c.alpha >= 0f) continue
             gl.uniformMatrix4(depth["uM"], c.model); gl.uniform1f(depth["uWind"], c.wind)
@@ -110,7 +110,7 @@ class Renderer(private val gl: Gl, private val platform: Platform) {
 
         // the lit world
         gl.useProgram(lit.id); gl.bindTexture(0, sh.texture); gl.uniform1i(lit["uSh"], 0); gl.uniform1f(lit["uTexel"], 1f / sh.width)
-        gl.uniformMatrix4(lit["uVP"], f.viewProjection); gl.uniformMatrix4(lit["uLVP"], lightVp); gl.uniform1f(lit["uT"], f.time)
+        gl.uniformMatrix4(lit["uVP"], f.viewProjection); gl.uniformMatrix4(lit["uLVP"], lightVp); gl.uniform1f(lit["uT"], f.time); set("uFoot", f.foot, lit)
         set("uEye", f.eye, lit); set("uSun", sun, lit); set("uSunC", env.lit, lit); set("uSky", env.sky, lit); set("uGnd", env.gnd, lit)
         set("uRimC", env.rim, lit); set("uFog", env.hor, lit); gl.uniform2f(lit["uFogR"], f.fogNear, f.fogFar)
         set("uLP", f.lightAt, lit); set("uLC", f.lightColor, lit)

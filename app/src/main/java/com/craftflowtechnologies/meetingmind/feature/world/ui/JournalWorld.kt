@@ -1,5 +1,8 @@
 package com.craftflowtechnologies.meetingmind.feature.world.ui
 
+import com.craftflowtechnologies.meetingmind.feature.personal.tea.TeaHere
+import com.craftflowtechnologies.meetingmind.feature.personal.tea.rememberTeaTable
+import androidx.compose.material.icons.rounded.Park
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoStories
@@ -95,9 +100,11 @@ fun JournalWorld(
     val books = remember(entries, shelf, today) { shelfBooks(entries, shelf, today) }
     val cover = books.firstOrNull { it.id == spine }?.cover ?: shelf.cover.ordinal
     val data = view?.let { JournalData(it, shelf.owner, pages, at, month, today.toString(), books, cover) }
-    val scene: WorldScene = remember(data) {
+    val glade = remember(entries, today) { gladeData(entries, today) }
+    val handle = rememberWorldHandle()
+    val scene: WorldScene = remember(data, glade) {
         when (data?.view) {
-            null -> JournalGladeScene()
+            null -> JournalGladeScene(glade)
             JournalView.BOOK -> BookScene(data)
             JournalView.INSIDE -> InsideScene(data)
             JournalView.DAYS -> DaysScene(data)
@@ -159,8 +166,10 @@ fun JournalWorld(
     val kept = remember(entries, today) { ReadingDocs.onThisDay(entries, today) }
 
     val tabs: @Composable () -> Unit = { JournalTabs(view) { view = it } }
+    val lookUp = lookUpAction()
     val card = when (view) {
         null -> WorldCard(
+            slim = true,
             title = "Your journal",
             line = when {
                 !loaded -> ""
@@ -170,10 +179,12 @@ fun JournalWorld(
             },
             actions = listOfNotNull(
                 WorldAction("Open the book", "world_book", Icons.Rounded.AutoStories, primary = true) { view = JournalView.BOOK },
-                kept?.let { e -> WorldAction("On this day", "world_on_this_day") { read(e.id) } },
-                latest?.let { e -> WorldAction("Read my last page here", "world_read_last") { read(e.id) } },
+                kept?.let { e -> WorldAction("On this day", "world_on_this_day", Icons.Rounded.History) { read(e.id) } },
+                latest?.let { e -> WorldAction("Read my last page here", "world_read_last", Icons.AutoMirrored.Rounded.MenuBook) { read(e.id) } },
                 WorldAction("Speak", "world_speak", Icons.Rounded.Mic, onClick = onSpeak),
-                WorldAction("Write", "world_write", Icons.Rounded.EditNote, onClick = onWrite)
+                WorldAction("Write", "world_write", Icons.Rounded.EditNote, onClick = onWrite),
+                if (glade.lines.isEmpty()) null else WorldAction("Shake the tree", "world_shake_tree", Icons.Rounded.Park) { handle.act("shake") },
+                lookUp
             )
         )
         JournalView.BOOK -> WorldCard(
@@ -235,8 +246,11 @@ fun JournalWorld(
         )
     }
 
+    // Zuri sits under the tree; inside the book the pages have the room to themselves.
+    val tea = rememberTeaTable(TeaHere(journal = true, holdsPages = true))
     WorldPlace(
-        name = "journal", scene = scene, card = card, state = place, onBack = onBack,
+        zuri = if (view == null) tea else null,
+        name = "journal", scene = scene, card = card, state = place, onBack = onBack, handle = handle,
         onTap = { tap ->
             when (tap.kind) {
                 WorldTap.Kind.BOOK -> view = JournalView.BOOK

@@ -86,6 +86,7 @@ class PersonalViewModel(app: Application) : AndroidViewModel(app) {
             questionLabel = GardenTime.questionLabel(now.toLocalTime()),
             question = GardenQuestions.forDay(today, now.toLocalTime()),
             lights = reflections.count { it.createdAt >= weekAgo },
+            answeredToday = reflections.any { it.createdAt >= today.atStartOfDay(zone).toInstant().toEpochMilli() },
             plants = garden.map { PlantMapping.toUi(it, today, zone) },
             ideas = ideas.size,
             letGo = letGo.map { PlantMapping.letGo(it) },

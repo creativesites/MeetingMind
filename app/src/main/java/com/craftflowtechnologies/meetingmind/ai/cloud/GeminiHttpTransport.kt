@@ -113,6 +113,7 @@ class GeminiHttpTransport(
             val body = buildGenerateBody(request, fileUri)
             val httpRequest = route.builder("/v1beta/models/${request.modelId}:streamGenerateContent?alt=sse", operation = true)
                 .addHeader("Accept", "text/event-stream")
+                .apply { if (route.managed) request.teaId?.let { header("X-Tea-Id", it) } }
                 .post(body.toString().toRequestBody(JSON_MIME))
                 .build()
 

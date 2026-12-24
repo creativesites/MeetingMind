@@ -37,6 +37,9 @@ not Google's upload endpoint, so it is not an open proxy.
   If RevenueCat cannot be reached the proxy answers **503 `entitlement_check_failed`** rather than treating a paying
   person as free.
 - `X-Operation-Id` (optional): the same id on a retry is charged once. A failed upstream call is never charged.
+- `X-Tea-Id` (optional): short chat replies sharing one id are charged one action per 20. Only for a streamed
+  text request to a `TEA_MODELS` model (default `gemini-3.5-flash-lite`) with `maxOutputTokens` of 400 or less and a
+  body under 24,000 characters; anything else is charged as usual.
 - A cancelled subscription keeps its plan until RevenueCat's `expires_date` (the paid-through date); a store billing
   grace period (`grace_period_expires_date`) extends it. The proxy never revokes a plan early because auto-renew is off.
 

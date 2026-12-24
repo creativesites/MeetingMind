@@ -12,8 +12,9 @@ precision mediump float;
 #endif
 """
 
-    private const val WIND = """uniform float uT,uWind;
-vec4 world(){vec4 w=uM*vec4(aP,1.);float g=sin(uT*1.7+w.x*1.3+w.z*.7)+.5*sin(uT*3.1+w.x*2.7);w.x+=g*uWind*aS;w.z+=g*uWind*aS*.4;return w;}
+    // uFoot: where the companion stands; grass leans away from it.
+    private const val WIND = """uniform float uT,uWind;uniform vec3 uFoot;
+vec4 world(){vec4 w=uM*vec4(aP,1.);if(uWind>0.&&abs(w.y-uFoot.y-.3)<.45){vec2 q=w.xz-uFoot.xz;float r=length(q);float k=smoothstep(.85,.12,r)*min(1.,uWind*aS*22.);w.xz+=q/(r+.02)*k*.3;w.y-=k*.13;}float g=sin(uT*1.7+w.x*1.3+w.z*.7)+.5*sin(uT*3.1+w.x*2.7);w.x+=g*uWind*aS;w.z+=g*uWind*aS*.4;return w;}
 """
 
     const val LIT_V = """attribute vec3 aP,aN,aC;attribute float aS;uniform mat4 uM,uVP,uLVP;uniform mat3 uNm;

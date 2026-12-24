@@ -62,7 +62,10 @@ class WorldTextureView(context: Context) : TextureView(context), TextureView.Sur
     }
 
     fun tap(x: Float, y: Float) = WorldThread.post { surface.controller.tap(x, y); surface.dirty = true }
+    fun grab(x: Float, y: Float) = WorldThread.post { surface.controller.grab(x, y); surface.dirty = true }
     fun drag(dx: Float, dy: Float) = WorldThread.post { surface.controller.drag(dx, dy); surface.dirty = true }
+    fun press(x: Float, y: Float) = WorldThread.post { surface.controller.press(x, y); surface.dirty = true }
+    fun unpress() = WorldThread.post { surface.controller.unpress(); surface.dirty = true }
     fun release() = WorldThread.post { surface.controller.release(); surface.dirty = true }
     fun lift(x: Float, y: Float) = WorldThread.post { surface.controller.lift(x, y); surface.dirty = true }
     fun carry(x: Float, y: Float) = WorldThread.post { surface.controller.carry(x, y); surface.dirty = true }

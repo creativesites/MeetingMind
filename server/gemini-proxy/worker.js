@@ -26,11 +26,21 @@ export class UsageLedger {
       const s = await this.snapshot(body.period);
       // The same operation id is charged once, so a retried request is never billed twice.
       if (body.opId && s.ops.includes(body.opId)) return json({ ...s, duplicate: true });
-      if (body.meter === 'audio') s.audioSeconds += body.amount;
+      // A tea is charged on its first reply; the rest of its pot costs nothing.
+      let amount = body.amount;
+      if (body.teaId) {
+        const teas = s.teas ?? {};
+        const poured = teas[body.teaId] ?? 0;
+        if (poured % L.TEA_REPLIES !== 0) amount = 0;
+        delete teas[body.teaId];
+        teas[body.teaId] = poured + 1;
+        s.teas = Object.fromEntries(Object.entries(teas).slice(-40));
+      }
+      if (body.meter === 'audio') s.audioSeconds += amount;
       else if (body.meter === 'read') {
         const r = s.reads ?? { month: 0, day: '', today: 0 };
-        s.reads = { month: r.month + body.amount, day: body.day, today: (r.day === body.day ? r.today : 0) + body.amount };
-      } else s.actions += body.amount;
+        s.reads = { month: r.month + amount, day: body.day, today: (r.day === body.day ? r.today : 0) + amount };
+      } else s.actions += amount;
       if (body.opId) s.ops = [...s.ops, body.opId].slice(-200);
       await this.state.storage.put('usage', s);
       return json({ ...s, duplicate: false });
@@ -119,12 +129,15 @@ export async function handle(request, env, deps = {}) {
   }
 
   // What a generate call carries decides which meter it draws on.
-  let bodyText = null, kind = 'action';
+  let bodyText = null, kind = 'action', teaId = null;
   if (route.name === 'generate') {
     if (!L.modelAllowed(route.model, env.ALLOWED_MODELS)) return json({ error: 'model_not_allowed' }, 403, headers());
     bodyText = await request.text();
     if (bodyText.length > MAX_BODY) return json({ error: 'too_large' }, 413, headers());
-    try { kind = L.classifyRequest(JSON.parse(bodyText)); } catch { return json({ error: 'bad_request' }, 400, headers()); }
+    let parsed;
+    try { parsed = JSON.parse(bodyText); kind = L.classifyRequest(parsed); } catch { return json({ error: 'bad_request' }, 400, headers()); }
+    const tea = request.headers.get('X-Tea-Id') ?? '';
+    if (route.stream && kind === 'action' && OP_ID.test(tea) && L.teaAllowed(route.model, parsed, bodyText.length, env.TEA_MODELS)) teaId = tea;
   }
   if (route.name === 'interactions') {
     bodyText = await request.text();
@@ -142,7 +155,9 @@ export async function handle(request, env, deps = {}) {
   const day = new Date(now).toISOString().slice(0, 10);
   const reading = L.isNoteRead(route, kind, request.headers.get('X-Purpose'));
   const meter = reading ? 'read' : L.meterFor(route, kind);
-  const refused = reading ? L.readRefusal(L.readLimits(env.READ_LIMITS), usage, day) : L.refusal(meter, limits, usage);
+  // A pot already paid for can be finished even if it was the last action.
+  const paid = !reading && teaId !== null && (usage.teas?.[teaId] ?? 0) % L.TEA_REPLIES !== 0;
+  const refused = paid ? null : reading ? L.readRefusal(L.readLimits(env.READ_LIMITS), usage, day) : L.refusal(meter, limits, usage);
   // Reaching the reading limit says nothing about the monthly allowance, so it is not reported as that.
   if (refused) return json({ error: refused.error }, refused.status, reading ? { ...headers(), 'Retry-After': '21600' } : { ...headers(), 'X-Allowance': 'exhausted' });
 
@@ -225,7 +240,7 @@ export async function handle(request, env, deps = {}) {
       return new Response(await up.text(), { status: up.status, headers: { 'content-type': up.headers.get('content-type') ?? 'application/json', ...headers() } });
     }
     const opId = OP_ID.test(request.headers.get('X-Operation-Id') ?? '') ? request.headers.get('X-Operation-Id') : null;
-    usage = await call(env.LEDGER, subject, '/commit', { period: period.id, meter, amount: 1, opId });
+    usage = await call(env.LEDGER, subject, '/commit', { period: period.id, meter, amount: 1, opId, teaId });
     return new Response(up.body, {
       status: up.status,
       headers: { 'content-type': up.headers.get('content-type') ?? 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache', ...headers() }

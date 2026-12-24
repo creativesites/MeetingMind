@@ -1,5 +1,9 @@
 package preview
 
+import com.craftflowtechnologies.meetingmind.feature.world.engine.v
+import com.craftflowtechnologies.meetingmind.feature.world.kit.Feeling
+import com.craftflowtechnologies.meetingmind.feature.world.scene.WildFlower
+import com.craftflowtechnologies.meetingmind.feature.world.kit.Prop
 import com.craftflowtechnologies.meetingmind.feature.world.kit.motifsIn
 import com.craftflowtechnologies.meetingmind.feature.world.scene.*
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.*
@@ -72,7 +76,61 @@ private fun isles(n: Int) = SeaData(
         .take(n).mapIndexed { i, (name, kind) -> IsleItem("$i", name, kind, unread = if (i % 3 == 0) 4 else 0) }
 )
 
-fun allShots(): List<Shot> = shots() + workShots()
+/** The companion close up, once for each face it can pull. */
+private fun zuriShots(): List<Shot> {
+    fun shot(name: String, set: (WorldController) -> Unit) = Shot("zuri-$name", GardenScene(GardenData(plants)), height = 780, cardShare = 0f, then = { w ->
+        val c = w.stage.companion
+        w.stage.camera.closer(c.x, c.z, 4.2f)
+        repeat(120) { w.advance(1f / 30); w.frame() }
+        set(w)
+        repeat(3) { w.advance(1f / 30); w.frame() }
+    })
+    return Feeling.entries.map { f -> shot(f.name.lowercase()) { it.stage.companion.feel(f, 3f) } } + listOf(
+        shot("talk") { it.stage.companion.talkFor = 2f },
+        shot("tea") { it.stage.companion.cup = true },
+        shot("umbrella") { it.stage.companion.prop = Prop.UMBRELLA },
+        shot("held") { w -> w.stage.companion.lift(); w.stage.companion.carry(w.stage.companion.x, .9f, w.stage.companion.z, .2f) }
+    )
+}
+
+private fun toyShots(): List<Shot> = listOf(
+    Shot("toy-seeds", SeedsScene(SeedsData()), then = { w ->
+        w.act("toss"); repeat(14) { w.advance(1f / 30); w.frame() }
+    }),
+    Shot("toy-shake", KeepsakesScene(KeepsakesData(listOf(CapsuleItem("a", "To me in spring", true)))), then = { w ->
+        val (x, y) = w.stage.camera.project(v(.05f, .45f, 1.55f), 780f, 1560f)!!
+        w.grab(x, y)
+        for (i in 1..9) { w.drag(if (i % 2 == 0) 40f else -40f, 0f); w.advance(1f / 30); w.frame() }
+    }),
+    Shot("toy-fetch", PrivacyScene(PrivacyData()), then = { w ->
+        w.act("throw"); repeat(22) { w.advance(1f / 30); w.frame() }
+    }),
+    Shot("toy-stars", SkyScene(SkyData(listOf(ThemeStars("rest", 4))), true), then = { w ->
+        repeat(60) { w.advance(1f / 30); w.frame() }
+        w.act("draw"); repeat(5) { w.act("star") }
+        repeat(60) { w.advance(1f / 30); w.frame() }
+    }),
+    Shot("toy-leaf", JournalGladeScene(GladeData(listOf(3, 2, 0, 1, 3), listOf(GladeLine("The long way home was worth it.", "Tue 3 Mar")))), then = { w ->
+        w.act("shake"); repeat(18) { w.advance(1f / 30); w.frame() }
+    }),
+    Shot("toy-pour", GardenScene(GardenData(plants, wild = List(18) { WildFlower(-2.4f + it % 6 * .95f, 2.2f + it / 6 * .6f, it) })), then = { w ->
+        w.act("pour")
+        w.grab(420f, 1000f)
+        for (i in 1..12) { w.drag(i * 12f, 0f); w.advance(1f / 30); w.frame() }
+    }),
+    Shot("toy-hold", PracticesScene(PracticesData(plants.mapIndexed { i, p -> p.copy(tendedToday = false, resting = false, keptThisWeek = i + 1) })), then = { w ->
+        val (x, y) = w.stage.camera.project(v(1.15f, .45f, -1.15f), 780f, 1560f)!!
+        w.press(x, y)
+        repeat(20) { w.advance(1f / 30); w.frame() }
+    }),
+    Shot("toy-koi", GardenScene(GardenData(plants)), then = { w ->
+        val (x, y) = w.stage.camera.project(v(1.75f, .05f, 1.35f), 780f, 1560f)!!
+        w.tap(x, y)
+        repeat(45) { w.advance(1f / 30); w.frame() }
+    })
+)
+
+fun allShots(): List<Shot> = shots() + toyShots() + zuriShots() + workShots()
 
 private fun circleShots(): List<Shot> = CircleKind.entries.flatMap { kind ->
     CircleSpot.entries.map { spot -> Shot("circle-${kind.name.lowercase()}-${spot.name.lowercase()}", CircleScene(circle(kind, spot), look(spot)), cardShare = .36f, frames = 150) }
@@ -119,6 +177,9 @@ private fun faithShots(): List<Shot> = run {
 fun shots(): List<Shot> = listOf(
     Shot("garden", GardenScene(GardenData(plants, lights = 3, ideas = 2))),
     Shot("garden-empty-night", GardenScene(GardenData()), minute = 22 * 60),
+    Shot("garden-paper", GardenScene(GardenData(plants, paperWaiting = true), answeredToday = true), minute = 19 * 60),
+    Shot("garden-rain", GardenScene(GardenData(plants)), then = { w -> w.act("weather:rain"); repeat(90) { w.advance(1f / 30); w.frame() } }),
+    Shot("garden-tea-pour", GardenScene(GardenData(plants)), then = { w -> w.act("tea-pour"); repeat(20) { w.advance(1f / 30); w.frame() } }),
     Shot("seeds", SeedsScene(SeedsData(ideas)), frames = 150),
     Shot("seeds-chosen", SeedsScene(SeedsData(ideas, "bike")), frames = 150),
     Shot("practices", PracticesScene(PracticesData(plants)), frames = 150),

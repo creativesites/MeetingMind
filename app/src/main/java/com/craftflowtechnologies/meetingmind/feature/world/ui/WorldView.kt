@@ -110,6 +110,8 @@ fun WorldView(
     cardShare: Float = 0f,
     gestures: WorldGestures = WorldGestures.PLACE,
     handle: WorldHandle? = null,
+    /** A heavy day: it rains in the world. */
+    rain: Boolean = false,
     onTap: (WorldTap) -> Unit = {}
 ) {
     val reduced = LocalCompanionReducedMotion.current ?: (MM.motion.reduced || rememberSystemAnimationScale() == 0f)
@@ -122,6 +124,7 @@ fun WorldView(
     LaunchedEffect(view, reduced, saver, cardShare, minute) { view?.configure(reduced, saver, cardShare, minute) }
     // After the settings, so the first picture is already framed for the card.
     LaunchedEffect(view, scene) { view?.show(scene) }
+    LaunchedEffect(view, rain) { view?.act(if (rain) "weather:rain" else "weather:clear") }
 
     Box(
         modifier
@@ -144,11 +147,23 @@ fun WorldView(
         )
         Box(
             Modifier.fillMaxSize()
-                .pointerInput(Unit) { detectTapGestures(onLongPress = {}) { view?.tap(it.x, it.y) } }
+                .pointerInput(gestures) {
+                    detectTapGestures(
+                        onPress = {
+                            if (gestures == WorldGestures.PLACE) view?.press(it.x, it.y)
+                            tryAwaitRelease()
+                            view?.unpress()
+                        },
+                        onLongPress = {},
+                        onTap = { view?.tap(it.x, it.y) }
+                    )
+                }
                 .pointerInput(gestures) {
                     var moved = Offset.Zero
                     val end = { moved = Offset.Zero; view?.release(); Unit }
-                    if (gestures == WorldGestures.PLACE) detectDragGestures(onDragEnd = end, onDragCancel = end) { change, amount ->
+                    if (gestures == WorldGestures.PLACE) detectDragGestures(
+                        onDragStart = { view?.grab(it.x, it.y) }, onDragEnd = end, onDragCancel = end
+                    ) { change, amount ->
                         change.consume(); moved += amount; view?.drag(moved.x, moved.y)
                     } else detectHorizontalDragGestures(onDragEnd = end, onDragCancel = end) { change, amount ->
                         change.consume(); moved += Offset(amount, 0f); view?.drag(moved.x, 0f)

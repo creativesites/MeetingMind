@@ -112,7 +112,18 @@ remove it, before shipping a build where the Data Safety form claims anything ab
 Until then, this file's "not wired to any UI" note must stay accurate.
 
 ## Personal ("Your garden") — what leaves the phone
-- **Nothing new.** Answers to the day's question are private Journal recordings and follow the same transcription and processing rules as any other recording. Practices, kept days, the seed jar and the sky's themes are computed and stored on the phone.
+- **Tea with Zuri (the garden).** A chat with the companion. It uses the cloud only in Internet mode, and not when Journal helpers are set to phone only. It goes to Google (Gemini) only, never DeepSeek, directly with the person's own key or through the managed service.
+  - What is sent: what the person types or says at tea, and the names of their practices. Journal pages are sent **only after the person says yes** to "Can I read your journal?" (changeable under "What Zuri knows"). Never sealed pages, pages held back from resurfacing, pages that mention something marked off limits, or anything while the journal is locked (then only the chat is sent).
+  - After a yes, up to once a day, recent open pages are also sent to write a few conversation openers ahead of time. Every quoted line is checked against the person's own words on the phone before it is shown.
+  - "Your week": only when asked for, the last seven days of the same open pages are sent to write a paper or a letter. It becomes a journal page only if the person keeps it.
+  - Tea can be opened from every place in the garden, under the same rules.
+  - With "Bring it each week" turned on (off by default), that week's paper is written on the first visit of the week, while the person is in the app and the journal is unlocked. Nothing reads the journal in the background.
+  - Worked out on the phone with nothing sent: Zuri's remarks on arriving and after a page is kept, and rain after a page circled heavy. A remark quotes or names from a page only after the yes, and never while the journal is locked.
+  - The printed paper or letter (with the quoted lines) is kept on the phone for that week; taking the yes back removes it.
+  - Stored on the phone only: the yes or no, the voice, the off-limits list and the written openers. The chat itself is not saved; "Keep what I said" makes a private journal page of the person's words alone.
+  - Speaking uses the phone's own speech screen (`RecognizerIntent`), which is the phone maker's or Google's service with its own privacy terms; the app receives only the words.
+  - The managed service also receives a random id per tea, to charge 20 short replies as one AI action. It stores the id and a count, not the words.
+- **Nothing else new.** Answers to the day's question are private Journal recordings and follow the same transcription and processing rules as any other recording. Practices, kept days, the seed jar and the sky's themes are computed and stored on the phone.
 - **Under review (2026-12-10, cloud first; see `agents/PRODUCT.md`). Still true of the shipped app, so not struck out:** **Zuri's read** (Your sky, a paid feature) runs only on the phone's own language model. Reflections are private notes, so this read has no cloud route; without an on-device model it is not available.
 
 ## Read to Me (text to speech) — what leaves the phone

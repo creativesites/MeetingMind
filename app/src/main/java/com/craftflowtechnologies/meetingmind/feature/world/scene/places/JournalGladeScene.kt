@@ -1,5 +1,10 @@
 package com.craftflowtechnologies.meetingmind.feature.world.scene.places
 
+import com.craftflowtechnologies.meetingmind.feature.world.scene.GladeData
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Grab
+import com.craftflowtechnologies.meetingmind.feature.world.kit.Feeling
+import com.craftflowtechnologies.meetingmind.feature.world.engine.clamp
+import kotlin.math.sin
 import com.craftflowtechnologies.meetingmind.feature.world.engine.M
 import com.craftflowtechnologies.meetingmind.feature.world.engine.PI
 import com.craftflowtechnologies.meetingmind.feature.world.engine.Shapes
@@ -33,7 +38,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /** The big tree, with the journal waiting on the table. It shows nothing of what is written. */
-class JournalGladeScene : PlaceScene(PlaceId.JOURNAL) {
+class JournalGladeScene(private val data: GladeData = GladeData()) : PlaceScene(PlaceId.JOURNAL) {
     override val start = -1.5f to 1.4f
     override val prop = Prop.BOOK
     override val greeting = "Sit in the shade. Write a little."
@@ -78,10 +83,20 @@ class JournalGladeScene : PlaceScene(PlaceId.JOURNAL) {
     }
 
     override fun draw(s: Stage) = with(s) {
-        for (i in 0 until 5) {
-            val x = -2f + i; val y = 2.5f + (i % 2) * .3f; val d = sway(i.toFloat()) * 3
+        // One lantern for each recent page, in the colour of its mood; plain ones before there are any.
+        val count = if (data.moods.isEmpty()) 5 else data.moods.size
+        for (i in 0 until count) {
+            val x = -2f + i * 4f / maxOf(4, count - 1); val y = 2.5f + (i % 2) * .3f
+            val d = sway(i.toFloat()) * 3 + bounce("tree") * sin(t * 9f + i) * .18f
             rod(null, v(x, 3.8f, -2.6f), v(x + d, y, -2.6f), .008f, 0x3a2a1a)
-            D(Shapes.puff, M(null, x + d, y - .16f, -2.6f, sx = .14f, sy = .17f, sz = .14f), intArrayOf(0xffd98a, 0xffb3a0, 0xffe9a0)[i % 3], em = .85f)
+            val mood = data.moods.getOrNull(i)
+            val colour = if (mood != null) MOODS[mood.coerceIn(0, 3)] else intArrayOf(0xffd98a, 0xffb3a0, 0xffe9a0)[i % 3]
+            D(Shapes.puff, M(null, x + d, y - .16f, -2.6f, sx = .14f, sy = .17f, sz = .14f), colour, em = .85f)
+        }
+        findToy<Leaf>("leaf")?.let { leaf ->
+            val k = clamp((t - leaf.since) / 1.4f, 0f, 1f)
+            val x = .9f + sin(k * 9f) * .45f * (1 - k); val y = 3.2f - k * 2.3f
+            D(Shapes.leaf, M(null, x, y, -.4f + k * 1.3f, sin(k * 11f) * .8f, k * 5f, 0f, .3f, .06f, .3f), 0xf2bc55, em = .5f)
         }
         val m = M(null, 0f, .9f, .25f, .5f, 0f, 0f)
         D(Shapes.box, M(m, 0f, .06f, 0f, sx = .5f, sy = .09f, sz = .64f), 0x7b3a50, gloss = .4f)
@@ -95,9 +110,52 @@ class JournalGladeScene : PlaceScene(PlaceId.JOURNAL) {
         crest(-2.15f, -1.35f, "JOURNAL", place.line, 1.85f, .75f)
     }
 
+    private class Leaf(val since: Float)
+
+    private fun atTree(s: Stage, x: Float, y: Float) = s.near(v(.2f, 1.5f, -3.1f), x, y, 60f) || s.near(v(.2f, 4.6f, -3.3f), x, y, 90f)
+
+    /** Shake the big tree and an old line of your own comes down. */
+    override fun grab(s: Stage, x: Float, y: Float): Grab? {
+        if (!atTree(s, x, y)) return null
+        return object : Grab {
+            var lastX = x
+            var moved = 0f
+            var dropped = false
+            override fun move(s: Stage, x: Float, y: Float) {
+                moved += abs(x - lastX) / s.density; lastX = x
+                s.kick("tree", .5f)
+                if (!dropped && moved > 90f) { dropped = true; shake(s) }
+            }
+        }
+    }
+
+    private fun shake(s: Stage) {
+        s.kick("tree", 5f)
+        val n = s.toy("leaves") { IntArray(1) }
+        if (data.lines.isEmpty()) {
+            s.say("No leaves of yours yet. Write one.", seconds = 2.6f)
+            return
+        }
+        val line = data.lines[(n[0]++ * 7 + 3) % data.lines.size]
+        s.setToy("leaf", Leaf(s.t))
+        s.companion.feel(Feeling.SOFT, 4f)
+        s.say("“${line.text}” You wrote that, ${line.dateLabel}.", seconds = 6f)
+    }
+
+    override fun busy(s: Stage): Boolean = s.findToy<Leaf>("leaf")?.let { s.t - it.since < 1.6f } == true
+
+    override fun act(s: Stage, action: String) {
+        if (action == "shake") shake(s)
+    }
+
     override fun hits(s: Stage): List<Hit> = listOf(
         Hit(v(0f, 1.1f, .3f), WorldTap(WorldTap.Kind.BOOK), 70f),
         Hit(v(2.35f, 1f, .5f), id = "gran", says = listOf("Sit. Write something.", "This tree has heard many stories.")),
         Hit(v(-3f, .6f, -.5f), id = "goat", says = listOf("Meee!", "It wants to eat your page."))
     )
+
+    private companion object {
+        /** Heavy, tired, okay, light. */
+        val MOODS = intArrayOf(0x8aa4e8, 0xc3a6e0, 0x9fe3c2, 0xffd15c)
+    }
 }

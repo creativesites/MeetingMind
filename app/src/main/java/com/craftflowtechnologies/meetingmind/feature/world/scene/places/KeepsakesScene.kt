@@ -1,5 +1,8 @@
 package com.craftflowtechnologies.meetingmind.feature.world.scene.places
 
+import com.craftflowtechnologies.meetingmind.feature.world.kit.Feeling
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Grab
+import com.craftflowtechnologies.meetingmind.feature.world.engine.TAU
 import com.craftflowtechnologies.meetingmind.feature.world.engine.M
 import com.craftflowtechnologies.meetingmind.feature.world.engine.PI
 import com.craftflowtechnologies.meetingmind.feature.world.engine.Paint2D
@@ -98,7 +101,58 @@ class KeepsakesScene(private val data: KeepsakesData) : PlaceScene(PlaceId.KEEPS
         }
     }
 
+    private class Pot(val i: Int) { var moved = 0f; var wax = 0f; var opened = false }
+
+    private fun Stage.potAt(x: Float, y: Float): Int = pots.indices.firstOrNull { near(v(pots[it].first, .45f, pots[it].second), x, y, 46f) } ?: -1
+
+    /** Shake a pot to hear it; rub a ready one and the wax gives way. Neither says what's inside. */
+    override fun grab(s: Stage, x: Float, y: Float): Grab? {
+        val i = s.potAt(x, y)
+        val capsule = shown.getOrNull(i) ?: return null
+        val pot = Pot(i)
+        s.setToy("pot", pot)
+        return object : Grab {
+            var lastX = x
+            var lastY = y
+            override fun move(s: Stage, x: Float, y: Float) {
+                val d = hypot(x - lastX, y - lastY) / s.density
+                lastX = x; lastY = y
+                pot.moved += d
+                s.kick("pot-$i", d * .05f)
+                if (!capsule.ready) return
+                pot.wax = minOf(1f, pot.wax + d / WAX_DP)
+                if (s.rnd() < d * .1f) s.emit(v(pots[i].first + s.rnd(-.25f, .25f), .75f, pots[i].second + .3f), v(0f, .7f, 0f), -1f, .7f, 0xffd86a, .09f, 2)
+                if (pot.wax >= 1f && !pot.opened) {
+                    pot.opened = true
+                    s.burst(v(pots[i].first, 1f, pots[i].second))
+                    s.companion.feel(Feeling.GASP, 2.5f)
+                    s.report(WorldTap(WorldTap.Kind.CAPSULE, capsule.id))
+                }
+            }
+
+            override fun up(s: Stage) {
+                s.setToy("pot", null)
+                if (pot.moved > 40f && !pot.opened) shake(s, i)
+            }
+        }
+    }
+
+    private fun shake(s: Stage, i: Int) {
+        val capsule = shown.getOrNull(i) ?: return
+        s.kick("pot-$i", 5f)
+        s.companion.feel(Feeling.SIDE, 2.4f)
+        s.say(if (capsule.ready) "It’s ready. Rub the wax, or just tap it." else "Something rattles. No peeking, I checked.", seconds = 2.8f)
+    }
+
     override fun draw(s: Stage) = with(s) {
+        findToy<Pot>("pot")?.takeIf { it.wax > 0f }?.let { p ->
+            val (x, z) = pots[p.i]
+            val lit = kotlin.math.ceil(p.wax * 24).toInt()
+            for (n in 0 until 24) {
+                val a = n / 24f * TAU - PI / 2
+                ball(null, x + cos(a) * .55f, .5f + sin(a) * .55f, z + .46f, .035f, .035f, .035f, if (n < lit) 0xffd15c else 0xfff7df, em = if (n < lit) 1f else .25f, noCast = true)
+            }
+        }
         picture(M(null, -1.1f, 1.15f, -2.21f, -.12f, 0f, 0f), "art1", 1.9f, 1.25f, pxWidth = 512, pxHeight = 336, paint = painting(0))
         picture(M(null, 1.55f, .85f, -2.62f, -.12f, .06f, 0f), "art2", 1.3f, .95f, pxWidth = 384, pxHeight = 280, paint = painting(1))
         for (i in 0 until 28) {
@@ -107,7 +161,7 @@ class KeepsakesScene(private val data: KeepsakesData) : PlaceScene(PlaceId.KEEPS
         }
         pots.forEachIndexed { i, (x, z) ->
             val capsule = shown.getOrNull(i)
-            val m = M(null, x, 0f, z)
+            val m = M(null, x, 0f, z, 0f, 0f, sin(t * 34f) * .16f * bounce("pot-$i").coerceIn(0f, 1f))
             D(POT, m, intArrayOf(0xb5562f, 0xc9744f, 0x9a4a34)[i], gloss = .35f, rim = .4f)
             D(Shapes.ring, M(m, 0f, .45f, 0f, PI / 2, 0f, 0f, .34f, .34f, .5f), 0xf4ead8)
             D(Shapes.sphere, M(m, 0f, .73f, 0f, sx = .2f, sy = .07f, sz = .2f), 0x8a3f28, gloss = .5f)
@@ -124,6 +178,11 @@ class KeepsakesScene(private val data: KeepsakesData) : PlaceScene(PlaceId.KEEPS
         crest(-2.15f, -1f, "KEEPSAKES", place.line, 1.95f, .7f)
     }
 
+    override fun act(s: Stage, action: String) {
+        if (action != "shake" || shown.isEmpty()) return
+        shake(s, s.toy("shakes") { IntArray(1) }.let { it[0]++ % shown.size })
+    }
+
     override fun hits(s: Stage): List<Hit> {
         val jars = pots.mapIndexed { i, (x, z) ->
             Hit(v(x, .5f, z), WorldTap(WorldTap.Kind.CAPSULE, shown.getOrNull(i)?.id.orEmpty()), 44f)
@@ -135,6 +194,7 @@ class KeepsakesScene(private val data: KeepsakesData) : PlaceScene(PlaceId.KEEPS
     }
 
     companion object {
+        private const val WAX_DP = 520f
         internal val POT = Shapes.lathe(listOf(.02f to 0f, .2f to 0f, .38f to .2f, .4f to .45f, .28f to .62f, .18f to .68f, .23f to .74f, .02f to .74f), 22)
     }
 }

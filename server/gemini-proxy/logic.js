@@ -169,6 +169,18 @@ export function highestPlan(entitlements, nowMs) {
   return best;
 }
 
+/** How many short replies one tea holds for one action. */
+export const TEA_REPLIES = 20;
+
+/**
+ * Whether a request is small enough to be a tea reply: the quick model, a short answer and a modest
+ * prompt. Anything bigger is charged as an ordinary action, so a tea id can't be used to stretch one.
+ */
+export function teaAllowed(model, body, length, allowedCsv) {
+  const max = body?.generationConfig?.maxOutputTokens;
+  return modelAllowed(model, allowedCsv || 'gemini-3.5-flash-lite') && Number.isFinite(max) && max > 0 && max <= 400 && length <= 24000;
+}
+
 /** What is left of one meter; the unit is seconds for audio and calls for actions. */
 export function remaining(limit, used) {
   return Math.max(0, limit - used);

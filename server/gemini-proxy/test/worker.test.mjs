@@ -353,3 +353,29 @@ test('a purpose cannot move audio or a stream off its own meter', async () => {
   assert.equal((await handle(stream, env, { now: NOW, fetch: f })).status, 402);
   assert.equal(f.calls.length, 0);
 });
+
+test('a tea of twenty short replies costs one action, and the twenty-first costs another', async () => {
+  const env = makeEnv({ ALLOWED_MODELS: 'gemini-3.5-flash-lite', PLAN_ALLOWANCES: JSON.stringify({ free: { audioSeconds: 0, actions: 1 } }) });
+  const f = upstream();
+  const url = 'https://proxy.test/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse';
+  const small = JSON.stringify({ contents: [{ parts: [{ text: 'hi' }] }], generationConfig: { maxOutputTokens: 300 } });
+  const pour = (i) => handle(req(url, { method: 'POST', body: small }, { 'X-Tea-Id': 'tea-00000001', 'X-Operation-Id': `op-tea-${1000 + i}` }), env, { now: NOW, fetch: f });
+  for (let i = 0; i < 20; i++) {
+    const res = await pour(i);
+    assert.equal(res.status, 200, `reply ${i + 1}`);
+    assert.equal(res.headers.get('X-Usage-Actions-Used'), '1');
+  }
+  assert.equal((await pour(20)).status, 429);
+});
+
+test('a tea id does nothing for a long request or another model', async () => {
+  const env = makeEnv({ ALLOWED_MODELS: 'gemini-3.5-flash-lite,gemini-3.6-flash', PLAN_ALLOWANCES: JSON.stringify({ free: { audioSeconds: 0, actions: 1 } }) });
+  const f = upstream();
+  const send = (model, maxOutputTokens, op) => handle(
+    req(`https://proxy.test/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
+      method: 'POST', body: JSON.stringify({ contents: [{ parts: [{ text: 'hi' }] }], generationConfig: { maxOutputTokens } })
+    }, { 'X-Tea-Id': 'tea-00000002', 'X-Operation-Id': op }), env, { now: NOW, fetch: f });
+  assert.equal((await send('gemini-3.5-flash-lite', 8000, 'op-long-0001')).status, 200);
+  assert.equal((await send('gemini-3.5-flash-lite', 8000, 'op-long-0002')).status, 429);
+  assert.equal((await send('gemini-3.6-flash', 300, 'op-other-001')).status, 429);
+});

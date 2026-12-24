@@ -1,5 +1,9 @@
 package com.craftflowtechnologies.meetingmind.feature.world.ui
 
+import com.craftflowtechnologies.meetingmind.feature.world.scene.GladeData
+import com.craftflowtechnologies.meetingmind.feature.world.scene.GladeLine
+import com.craftflowtechnologies.meetingmind.feature.personal.DayState
+import com.craftflowtechnologies.meetingmind.feature.world.scene.WildFlower
 import com.craftflowtechnologies.meetingmind.feature.personal.GardenPlantUi
 import com.craftflowtechnologies.meetingmind.feature.personal.PersonalUiState
 import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalEntry
@@ -31,10 +35,12 @@ import java.time.format.DateTimeFormatter
 internal fun GardenPlantUi.toItem() = PlantItem(
     id = id, title = title,
     grown = (look.leaves / 4f + (if (look.bud) .2f else 0f) + (if (look.bloom) .4f else 0f)).coerceIn(0f, 1.5f),
-    tendedToday = tendedToday, bloomed = bloomed, resting = resting
+    tendedToday = tendedToday, bloomed = bloomed, resting = resting,
+    keptThisWeek = week.count { it.state == DayState.KEPT }
 )
 
-fun gardenData(state: PersonalUiState) = GardenData(state.plants.map { it.toItem() }, state.lights, state.ideas)
+fun gardenData(state: PersonalUiState, wild: List<WildFlower> = emptyList()) =
+    GardenData(state.plants.map { it.toItem() }, state.lights, state.ideas, wild)
 
 fun practicesData(state: PersonalUiState, selectedId: String?) = PracticesData(state.plants.map { it.toItem() }, selectedId)
 
@@ -48,10 +54,11 @@ fun keepsakesData(capsules: List<Triple<String, String, Long>>, now: Long) = Kee
     }
 )
 
-fun skyData(state: SkyUiState, today: LocalDate, zone: ZoneId) = SkyData(
+fun skyData(state: SkyUiState, today: LocalDate, zone: ZoneId, own: List<Pair<Float, Float>> = emptyList()) = SkyData(
     themes = state.constellations.map { ThemeStars(it.name, it.entryIds.size) },
     answeredToday = state.entries.any { Instant.ofEpochMilli(it.createdAt).atZone(zone).toLocalDate() == today },
-    selected = state.constellations.indexOfFirst { it.name == state.selected?.name }
+    selected = state.constellations.indexOfFirst { it.name == state.selected?.name },
+    own = own
 )
 
 // Lazy: the garden's mapping lives in this file too, and must not need java.time to load.
@@ -72,6 +79,22 @@ fun pageItem(e: JournalEntry, today: LocalDate): PageItem {
         photos = if (sealed) emptyList() else e.pictures.map { it.path }
     )
 }
+
+/** The glade's lanterns and leaves. Sealed pages are left out altogether. */
+fun gladeData(entries: List<JournalEntry>, today: LocalDate): GladeData {
+    val open = entries.filterNot { it.isSealed(today) }.map { pageItem(it, today) }
+    val quiet = entries.filter { it.noResurface }.map { it.id }.toSet()
+    val lines = open.filterNot { it.id in quiet }.take(40).mapNotNull { page ->
+        val line = page.text.lineSequence()
+            .flatMap { it.split(SENTENCE_END).asSequence() }
+            .map { it.trim().trimStart('#', '-', '*', '>', ' ') }
+            .firstOrNull { it.length in 24..90 }
+        line?.let { GladeLine(it, page.dateLabel) }
+    }
+    return GladeData(open.take(7).map { it.mood }, lines)
+}
+
+private val SENTENCE_END by lazy { Regex("(?<=[.!?])\\s+") }
 
 /** Which pages a shelf spine holds: a year of the main journal, or a book for one thing. */
 fun pagesOf(entries: List<JournalEntry>, spine: String?): List<JournalEntry> = when {

@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.world
 
+import com.craftflowtechnologies.meetingmind.feature.personal.tea.TeaTable
+import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -7,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.craftflowtechnologies.meetingmind.feature.personal.StillFrame
 import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalEntry
@@ -17,6 +20,7 @@ import com.craftflowtechnologies.meetingmind.feature.world.ui.LocalWorldEnabled
 import com.craftflowtechnologies.meetingmind.feature.world.ui.WorldAction
 import com.craftflowtechnologies.meetingmind.feature.world.ui.WorldCard
 import com.craftflowtechnologies.meetingmind.feature.world.ui.WorldPlace
+import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -100,5 +104,40 @@ class WorldPlaceTest {
         rule.onNodeWithText("Your first page is waiting").assertIsDisplayed()
         rule.onNodeWithTag("world_write").performClick()
         assertEquals(1, written)
+    }
+
+    @Test fun `a slim card keeps the main button beside the title and the rest as tools`() {
+        var tapped = ""
+        fun a(label: String, tag: String, primary: Boolean = false) =
+            WorldAction(label, tag, androidx.compose.material.icons.Icons.Rounded.Spa, primary) { tapped = tag }
+        show {
+            WorldPlace(
+                "test", JournalGladeScene(),
+                WorldCard(
+                    "What took more energy today than it should have?", "1 of 4 tended today",
+                    listOf(a("Answer aloud", "t_answer", primary = true), a("Write", "t_write"), a("Plant", "t_plant"), a("Pour water", "t_pour"), a("Tea", "t_tea"), a("Look up", "t_up")), slim = true
+                ),
+                onTap = {}
+            ) { Text("The classic screen") }
+        }
+        rule.onNodeWithTag("t_answer").assertIsDisplayed()
+        rule.onNodeWithTag("t_up").performClick()
+        assertEquals("t_up", tapped)
+        rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/personal/world_slim_card.png")
+    }
+
+    @Test fun `Zuri is one tap away and says what is waiting`() {
+        var opened = 0
+        show {
+            WorldPlace(
+                "test", JournalGladeScene(),
+                WorldCard("Your journal", "3 pages under the big tree.", listOf(WorldAction("Write", "t_write", primary = true) {}), slim = true),
+                onTap = {}, zuri = TeaTable(open = { opened++ }, view = null, panel = null, badge = "Tea: The neighbour")
+            ) { Text("The classic screen") }
+        }
+        rule.onNodeWithTag("zuri_button").assertIsDisplayed()
+        rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/personal/world_zuri_button.png")
+        rule.onNodeWithTag("zuri_button").performClick()
+        assertEquals(1, opened)
     }
 }

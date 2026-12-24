@@ -1,5 +1,8 @@
 package com.craftflowtechnologies.meetingmind.feature.world.scene.places
 
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Grab
+import com.craftflowtechnologies.meetingmind.feature.world.scene.MAX_OWN_STARS
+import com.craftflowtechnologies.meetingmind.feature.world.scene.starsToText
 import com.craftflowtechnologies.meetingmind.feature.world.engine.Align
 import com.craftflowtechnologies.meetingmind.feature.world.engine.Face
 import com.craftflowtechnologies.meetingmind.feature.world.engine.M
@@ -38,6 +41,9 @@ import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldTap
 import com.craftflowtechnologies.meetingmind.feature.world.scene.earth
 import com.craftflowtechnologies.meetingmind.feature.world.scene.rolling
 import kotlin.math.abs
+import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.hypot
 
 /** A constellation's place in the sky: stars as (azimuth, elevation), and which are joined. */
 private class Figure(val colour: Int, val stars: List<Pair<Float, Float>>, val lines: List<Pair<Int, Int>>)
@@ -118,6 +124,63 @@ class SkyScene(private val data: SkyData, override var lookingUp: Boolean = fals
         tree(Tree.BAOBAB, -4f, -2.6f, 1.05f); tree(Tree.PALM, 4.3f, -2.8f, .9f); tree(Tree.PALM, -6f, -1f, 1.1f)
     }
 
+    /** A shooting star now and then: where it starts, where it goes, and how far along it is. */
+    private fun shooting(s: Stage): Triple<Pair<Float, Float>, Pair<Float, Float>, Float>? {
+        if (s.reduced) return null
+        val since = s.t - shownAt - 4f
+        if (since < 0f) return null
+        val n = (since / EVERY).toInt()
+        val part = (since - n * EVERY) / LASTS
+        if (part > 1f || s.findToy<Int>("caught") == n) return null
+        val az = -22f + fixed(n) * 30f; val el = 52f + fixed(n + 3) * 12f
+        return Triple(az to el, az + 24f to el - 16f, part)
+    }
+
+    private fun caught(s: Stage, at: Pair<Float, Float>) {
+        s.setToy("caught", ((s.t - shownAt - 4f) / EVERY).toInt())
+        s.burst(s.starAt(at), 0xfff2c4)
+        s.say("Caught it! Make a wish. Then tell me.", s.starAt(at.first to at.second - 6f), 3f)
+    }
+
+    private fun drawingStars(s: Stage) = s.findToy<MutableList<Pair<Float, Float>>>("own")
+
+    private fun place(s: Stage, star: Pair<Float, Float>) {
+        val stars = drawingStars(s) ?: return
+        if (stars.lastOrNull()?.let { hypot(it.first - star.first, it.second - star.second) < 4f } == true) return
+        if (stars.size >= MAX_OWN_STARS) return
+        stars.add(star)
+        s.burst(s.starAt(star), 0xffd15c)
+    }
+
+    private fun starUnder(s: Stage, x: Float, y: Float): Pair<Float, Float> {
+        val d = s.camera.ray(x, y, s.viewWidth, s.viewHeight)
+        return atan2(d.x, -d.z) * 180 / PI to asin(clamp(d.y, -1f, 1f)) * 180 / PI
+    }
+
+    override fun grab(s: Stage, x: Float, y: Float): Grab? {
+        if (!lookingUp || drawingStars(s) == null) return null
+        return object : Grab {
+            override fun move(s: Stage, x: Float, y: Float) = place(s, starUnder(s, x, y))
+            override fun up(s: Stage) = keep(s)
+        }.also { place(s, starUnder(s, x, y)) }
+    }
+
+    override fun tapped(s: Stage, x: Float, y: Float): Boolean {
+        if (!lookingUp) return false
+        if (drawingStars(s) != null) { place(s, starUnder(s, x, y)); keep(s); return true }
+        val (from, to, part) = shooting(s) ?: return false
+        val at = from.first + (to.first - from.first) * part to from.second + (to.second - from.second) * part
+        if (!s.near(s.starAt(at), x, y, 56f)) return false
+        caught(s, at)
+        return true
+    }
+
+    private fun keep(s: Stage) {
+        drawingStars(s)?.let { s.report(WorldTap(WorldTap.Kind.OWN_STARS, starsToText(it))) }
+    }
+
+    override fun busy(s: Stage): Boolean = lookingUp && !s.reduced
+
     private fun fixed(i: Int): Float { val x = kotlin.math.sin(i * 127.1f + 311.7f) * 43758.547f; return x - kotlin.math.floor(x) }
 
     override fun draw(s: Stage) = with(s) {
@@ -179,6 +242,18 @@ class SkyScene(private val data: SkyData, override var lookingUp: Boolean = fals
                 val low = (0 until count).minBy { figure.stars[it].second }
                 label(starAt(figure.stars[low].first to figure.stars[low].second - 3.2f), theme.name, figure.colour, alpha)
             }
+            val own = findToy<MutableList<Pair<Float, Float>>>("own") ?: data.own
+            for (i in 1 until own.size) {
+                val from = starAt(own[i - 1]); val to = starAt(own[i])
+                D(Shapes.cylinder, along(from, to, .06f), 0xfff2c4, em = .85f, rim = 0f, alpha = fade * .6f, noCast = true, noRecv = true)
+            }
+            own.forEach { val p = starAt(it); glow(p, 0xffd15c, fade, 3.4f, 2); glow(p, 0xffffff, fade, 1.1f, 1) }
+            shooting(s)?.let { (from, to, part) ->
+                for (i in 0 until 9) {
+                    val k = part - i * .035f
+                    if (k in 0f..1f) glow(starAt(from.first + (to.first - from.first) * k to from.second + (to.second - from.second) * k), 0xffffff, fade * (1f - i / 9f), 2.2f - i * .2f, 1)
+                }
+            }
             if (data.answeredToday) {
                 val p = starAt(20f to 56f)
                 glow(p, 0xffffff, fade, 4.4f + if (reduced) 0f else sin(t * 4f), 2)
@@ -237,6 +312,24 @@ class SkyScene(private val data: SkyData, override var lookingUp: Boolean = fals
     }
 
     override fun act(s: Stage, action: String) {
+        if (!lookingUp && action != "spray") return
+        when (action) {
+            "draw" -> {
+                s.setToy("own", ArrayList<Pair<Float, Float>>())
+                s.say("Drag across the sky. It’s yours to name.", s.starAt(0f to 30f), 3f)
+            }
+            // For anyone who can't drag: stars go up along a gentle curve.
+            "star" -> {
+                val n = drawingStars(s)?.size ?: return
+                place(s, -20f + n * 5.5f to 46f + sin(n * 1.3f) * 9f)
+                keep(s)
+            }
+            "draw-done" -> { keep(s); s.setToy("own", null) }
+            "catch" -> {
+                val (from, to, part) = shooting(s) ?: return
+                caught(s, from.first + (to.first - from.first) * part to from.second + (to.second - from.second) * part)
+            }
+        }
         if (action == "spray") { s.hit("spray"); s.say("Pffffshhh!", v(2.35f, 2.7f, -1.2f)) }
     }
 
@@ -250,5 +343,10 @@ class SkyScene(private val data: SkyData, override var lookingUp: Boolean = fals
             Hit(v(0f, .8f, -12f), id = "falls", says = listOf("Hear that roar?")),
             Hit(v(-2.7f, .9f, .2f), WorldTap(WorldTap.Kind.STAR, "up"), 44f)
         )
+    }
+
+    private companion object {
+        const val EVERY = 9f
+        const val LASTS = 2.2f
     }
 }

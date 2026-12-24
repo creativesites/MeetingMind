@@ -1,5 +1,10 @@
 package com.craftflowtechnologies.meetingmind.feature.world
 
+import com.craftflowtechnologies.meetingmind.feature.world.scene.starsFromText
+import com.craftflowtechnologies.meetingmind.feature.world.ui.gladeData
+import java.time.LocalDate
+import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalEntry
+import com.craftflowtechnologies.meetingmind.feature.world.engine.v
 import com.craftflowtechnologies.meetingmind.feature.world.kit.DayTime
 import com.craftflowtechnologies.meetingmind.feature.world.kit.motifsIn
 import com.craftflowtechnologies.meetingmind.feature.world.scene.BookItem
@@ -28,6 +33,8 @@ import com.craftflowtechnologies.meetingmind.feature.world.scene.ThemeStars
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldController
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldTap
+import com.craftflowtechnologies.meetingmind.feature.world.scene.wildFromText
+import com.craftflowtechnologies.meetingmind.feature.world.scene.wildToText
 import com.craftflowtechnologies.meetingmind.feature.world.scene.journal.BookScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.journal.DaysScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.journal.InsideScene
@@ -42,6 +49,7 @@ import com.craftflowtechnologies.meetingmind.feature.world.scene.places.PrivacyS
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.SeedsScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.SkyScene
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -161,5 +169,103 @@ class WorldSceneTest {
             ParagraphVignette(ParagraphVignette.choose(listOf("We had tea in the rain.", "Then work.")).getValue(0), "p1-0", PageScene.skyOf(page))
         )
         (empty + small).forEach { assertTrue(it.key, world(it).frame().cmds.isNotEmpty()) }
+    }
+
+    @Test
+    fun `the companion can be picked up and put down`() {
+        val w = world(GardenScene(GardenData(plants)))
+        val c = w.stage.companion
+        val (x, y) = w.stage.camera.project(v(c.x, c.y + .55f * .95f, c.z), 780f, 1560f)!!
+        w.grab(x, y)
+        assertTrue(c.held)
+        w.drag(0f, -260f)
+        w.advance(1f / 30)
+        assertTrue("lifted off the ground", c.y > .4f)
+        w.release()
+        repeat(90) { w.advance(1f / 30); w.frame() }
+        assertFalse(c.held)
+        assertFalse(c.falling)
+        assertEquals(GardenScene(GardenData()).ground!!.height(c.x, c.z), c.y, .05f)
+    }
+
+    @Test
+    fun `a drag that starts elsewhere looks around and leaves the companion alone`() {
+        val w = world(GardenScene(GardenData(plants)))
+        w.grab(30f, 200f)
+        w.drag(200f, 0f)
+        w.release()
+        assertFalse(w.stage.companion.held)
+    }
+
+    @Test
+    fun `holding a bed tends it once, and the hold is not also a tap`() {
+        val w = world(PracticesScene(PracticesData(plants.map { it.copy(bloomed = false) })))
+        val found = mutableListOf<WorldTap>()
+        w.onTap = { found += it }
+        val (x, y) = w.stage.camera.project(v(1.15f, .45f, -1.35f + .2f), 780f, 1560f)!!
+        w.press(x, y)
+        repeat(60) { w.advance(1f / 30); w.frame() }
+        w.unpress()
+        w.tap(x, y)
+        assertEquals(listOf(WorldTap(WorldTap.Kind.TEND, "read")), found)
+    }
+
+    @Test
+    fun `a short press on a bed stays a tap`() {
+        val w = world(PracticesScene(PracticesData(plants.map { it.copy(bloomed = false) })))
+        val found = mutableListOf<WorldTap>()
+        w.onTap = { found += it }
+        val (x, y) = w.stage.camera.project(v(1.15f, .45f, -1.35f + .2f), 780f, 1560f)!!
+        w.press(x, y)
+        repeat(3) { w.advance(1f / 30); w.frame() }
+        w.unpress()
+        w.tap(x, y)
+        assertEquals(listOf(WorldTap(WorldTap.Kind.PRACTICE, "read")), found)
+    }
+
+    @Test
+    fun `watering grows flowers that are reported to be kept`() {
+        val w = world(GardenScene(GardenData(plants)))
+        val found = mutableListOf<WorldTap>()
+        w.onTap = { found += it }
+        w.act("pour")
+        w.grab(200f, 1150f)
+        for (i in 1..30) { w.drag(i * 14f, (i % 3) * 30f); w.advance(1f / 30); w.frame() }
+        w.release()
+        val kept = wildFromText(found.last { it.kind == WorldTap.Kind.WILD }.id)
+        assertTrue("some flowers came up", kept.isNotEmpty())
+        assertEquals(kept, wildFromText(wildToText(kept)))
+    }
+
+    @Test
+    fun `a sealed page gives the glade no lantern and no leaf`() {
+        val today = LocalDate.of(2026, 3, 1)
+        val sealed = JournalEntry("a", today.minusDays(1), 1L, "Secret", listOf("Nobody should read this line yet at all."), sealedUntil = today.plusDays(30))
+        val quiet = JournalEntry("c", today.minusDays(2), 1L, "Hard", listOf("Please do not bring this one back to me."), noResurface = true)
+        val open = JournalEntry("b", today, 2L, "Walk", listOf("The long way home was worth every step today."))
+        val glade = gladeData(listOf(open, sealed, quiet), today)
+        assertEquals(2, glade.moods.size)
+        assertEquals(listOf("The long way home was worth every step today."), glade.lines.map { it.text })
+    }
+
+    @Test
+    fun `tossing a seed, throwing the ball and drawing stars all finish`() {
+        world(SeedsScene(SeedsData())).let { w ->
+            w.act("toss")
+            repeat(90) { w.advance(1f / 30); w.frame() }
+        }
+        world(PrivacyScene(PrivacyData())).let { w ->
+            w.act("throw")
+            repeat(300) { w.advance(1f / 30); w.frame() }
+        }
+        world(SkyScene(SkyData(), true)).let { w ->
+            val found = mutableListOf<WorldTap>()
+            w.onTap = { found += it }
+            w.act("draw")
+            repeat(4) { w.act("star"); w.advance(1f / 30); w.frame() }
+            w.act("draw-done")
+            val stars = starsFromText(found.last { it.kind == WorldTap.Kind.OWN_STARS }.id)
+            assertEquals(4, stars.size)
+        }
     }
 }
