@@ -44,6 +44,7 @@ import com.craftflowtechnologies.meetingmind.feature.circles2.CircleTab
 import com.craftflowtechnologies.meetingmind.feature.circles2.FeedActions
 import com.craftflowtechnologies.meetingmind.feature.circles2.MemberActions
 import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.CircleScene
+import com.craftflowtechnologies.meetingmind.feature.world.kit.DayTime
 import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.CircleSceneData
 import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.CircleSpot
 import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.SeaScene
@@ -200,6 +201,7 @@ fun CircleWorld(
     var postAt by rememberSaveable(circle.id) { mutableStateOf(0) }
     var personAt by rememberSaveable(circle.id) { mutableStateOf(0) }
     var atScreen by rememberSaveable(circle.id) { mutableStateOf(false) }
+    var light by rememberSaveable(circle.id) { mutableStateOf<DayTime?>(null) }
 
     val dayOf: (Long) -> String = { CircleHomeDigest.daysUntil(now, it).replaceFirstChar(Char::uppercase) }
     val ago: (Long) -> String = { relativeTime(now, it) }
@@ -262,7 +264,7 @@ fun CircleWorld(
     val board = post?.takeIf { tab == CircleTab.Updates }?.let { postCard(it, postAt.mod(posts.size), posts.size, ago(it.post.createdAt)) }
     val look = CircleLook(
         screen = screen, board = board, speaker = said?.authorUid?.takeIf { tab == CircleTab.Chat }, person = person?.uid,
-        post = post?.post?.id, atScreen = atScreen && tab == CircleTab.Home && !open, window = open
+        post = post?.post?.id, atScreen = atScreen && tab == CircleTab.Home && !open, window = open, light = light
     )
     val scene = remember(data, look) { CircleScene(data, look) }
 
@@ -311,7 +313,11 @@ fun CircleWorld(
                     title = slide.card.kicker, position = if (many) "${homeAt.mod(slides.size) + 1} of ${slides.size}" else "",
                     line = listOf(slide.card.by, slide.card.body).filter { it.isNotEmpty() }.joinToString(": "),
                     onPrevious = if (many) ({ homeAt-- }) else null, onNext = if (many) ({ homeAt++ }) else null,
-                    actions = actions, more = CardAction("Open ${circle.name}", tag = "world_open") { openPage(tab) }
+                    actions = actions, more = CardAction("Open ${circle.name}", tag = "world_open") { openPage(tab) },
+                    extra = {
+                        val name = when (light) { null -> "Clock"; DayTime.DAY -> "Day"; DayTime.DUSK -> "Dusk"; DayTime.NIGHT -> "Night" }
+                        ReactionPill("Light: $name", light != null) { light = if (light == null) DayTime.DAY else DayTime.entries.getOrNull(light!!.ordinal + 1) }
+                    }
                 )
             }
             CircleTab.Updates -> if (post == null) StationCard(

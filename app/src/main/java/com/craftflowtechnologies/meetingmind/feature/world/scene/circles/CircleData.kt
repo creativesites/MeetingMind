@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.world.scene.circles
 
+import com.craftflowtechnologies.meetingmind.feature.world.kit.DayTime
+
 /*
  * The data contract for Circles' worlds (design/playable-world/SPEC.md §6). A scene reads this and
  * nothing else. feature/world/ui builds it from the Circles view-model state, so the world only ever
@@ -71,7 +73,9 @@ data class CircleLook(
     /** Fly right up to the big screen. */
     val atScreen: Boolean = false,
     /** A page is open, so only a window at the top shows the island. */
-    val window: Boolean = false
+    val window: Boolean = false,
+    /** The light I chose for the island; null follows the phone's clock. */
+    val light: DayTime? = null
 )
 
 data class CircleSceneData(
