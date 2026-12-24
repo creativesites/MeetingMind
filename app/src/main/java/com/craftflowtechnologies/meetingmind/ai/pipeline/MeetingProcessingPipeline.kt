@@ -1552,12 +1552,16 @@ class MeetingProcessingPipeline(
                 }?.ifEmpty { null } ?: segments
                 progress("Finding scripture references...", 94)
                 val detections = com.craftflowtechnologies.meetingmind.core.scripture.ScriptureDetector.detect(spoken)
+                val sermonHints = com.craftflowtechnologies.meetingmind.ai.faith.SermonHints(
+                    marks = runCatching { com.craftflowtechnologies.meetingmind.core.work.Marks.forMeeting(database, meetingId) }
+                        .getOrDefault(emptyList()).map { com.craftflowtechnologies.meetingmind.ai.faith.SermonMark(it.kind.label, it.atMs, it.text) }
+                )
                 val resolved = languageModelFactory.resolveWithFallback(processingProfile, ModelCapability.SYNTHESIS)
                 val outcome: AiResult<com.craftflowtechnologies.meetingmind.ai.faith.SermonExtraction>? = resolved?.let { model ->
                     progress(if (model.isCloud) "Writing sermon notes with Google's AI..." else "Writing sermon notes...", 96)
                     try {
                         com.craftflowtechnologies.meetingmind.ai.faith.SermonExtractionEngine(model.languageModel, model.contextLengthTokens)
-                            .extract(spoken) { part, parts -> if (parts > 1) Log.d(PERF_TAG, "Sermon notes part $part of $parts") }
+                            .extract(scenes?.messageOnly(spoken) ?: spoken, sermonHints) { part, parts -> if (parts > 1) Log.d(PERF_TAG, "Sermon notes part $part of $parts") }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (t: Throwable) {
