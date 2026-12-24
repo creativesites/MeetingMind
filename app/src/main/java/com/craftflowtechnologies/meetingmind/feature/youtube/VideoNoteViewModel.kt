@@ -50,12 +50,15 @@ data class VideoNoteState(
     val problem: String? = null,
     val answers: List<VideoAnswer> = emptyList(),
     val planted: Set<String> = emptySet(),
-    val reviewSet: Boolean = false
+    val reviewSet: Boolean = false,
+    /** The moments opened in the video's world, by their time. */
+    val found: Set<Long> = emptySet()
 )
 
 private const val META_VIEW = "youtubeView_"
 private const val META_PLANTED = "youtubePlanted"
 private const val META_REVIEW = "youtubeReview"
+private const val META_FOUND = "youtubeFound"
 private const val REVIEW_AFTER_MS = 2 * 24 * 60 * 60 * 1000L
 
 /**
@@ -100,7 +103,8 @@ class VideoNoteViewModel(
                     partial = meta[YouTubeSource.META_PARTIAL] == "true",
                     rewrites = VideoNoteStyle.entries.mapNotNull { s -> meta[META_VIEW + s.name]?.let { v -> s to v } }.toMap(),
                     planted = YouTubeMoments.decodeLines(meta[META_PLANTED]).toSet(),
-                    reviewSet = meta[META_REVIEW] != null
+                    reviewSet = meta[META_REVIEW] != null,
+                    found = YouTubeMoments.decodeLines(meta[META_FOUND]).mapNotNull { it.toLongOrNull() }.toSet()
                 )
             }
         }
@@ -155,6 +159,15 @@ class VideoNoteViewModel(
             PracticeRepository(db, onRemindersChanged = { TaskReminders.sync(getApplication()) })
                 .plant(title, rhythm, remindMinutes = null, checkInWeeks = 2, sourceNoteId = noteId, sourceTitle = _state.value.title)
             notes.setMetadata(noteId, META_PLANTED, YouTubeMoments.encodeLines(_state.value.planted.toList()))
+        }
+    }
+
+    /** A moment opened in the world stays open. */
+    fun find(atMs: Long) {
+        if (atMs in _state.value.found) return
+        _state.update { it.copy(found = it.found + atMs) }
+        viewModelScope.launch {
+            notes.setMetadata(noteId, META_FOUND, YouTubeMoments.encodeLines(_state.value.found.map { it.toString() }))
         }
     }
 

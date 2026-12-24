@@ -22,6 +22,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.craftflowtechnologies.meetingmind.feature.personal.garden.PlantLook
+import com.craftflowtechnologies.meetingmind.feature.personal.garden.Plant
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -66,6 +74,7 @@ internal fun YouTubeWatching(
 ) {
     val stage = watchStage(progressPercent, live)
     val last = live.lines.lastOrNull()
+    var peek by remember { mutableStateOf<String?>(null) }
     YouTubeStage(
         eyebrow = live.channel ?: "Watching for you",
         title = live.title ?: title,
@@ -81,9 +90,21 @@ internal fun YouTubeWatching(
                     // Words lift off the video as they are heard.
                     if (!MM.motion.reduced && last != null) RisingWords(last.startMs, last.text)
                 }
-                Spacer(Modifier.height(MM.space.m))
+                if (live.moments.isNotEmpty()) Row(Modifier.testTag("watching_buds"), horizontalArrangement = Arrangement.Center) {
+                    live.moments.takeLast(6).forEach { m ->
+                        val open = peek == m.title
+                        Plant(
+                            PlantLook(leaves = 3, bud = !open, bloom = open),
+                            animate = !MM.motion.reduced,
+                            modifier = Modifier.size(width = 48.dp, height = 60.dp)
+                                .clickable(onClickLabel = "Peek at this moment") { peek = m.title }
+                                .semantics { contentDescription = "Moment: ${m.title}" }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(MM.space.s))
                 StageCompanion(
-                    say = when (stage) {
+                    say = peek ?: when (stage) {
                         0 -> "Settling in. Opening the video…"
                         1 -> "I'm listening. Here's what I'm hearing."
                         2 -> "Ooh, that's worth keeping."

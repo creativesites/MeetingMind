@@ -172,7 +172,9 @@ internal fun VideoScreen3D(
     thumbnailUrl: String?,
     title: String?,
     modifier: Modifier = Modifier,
-    progress: Float? = null
+    progress: Float? = null,
+    /** Off where the card sits in a scrolling page, so a drag scrolls the page. */
+    tiltable: Boolean = true
 ) {
     val reduced = MM.motion.reduced
     val time by rememberSeconds(!reduced)
@@ -186,8 +188,8 @@ internal fun VideoScreen3D(
             .widthIn(max = 420.dp)
             .fillMaxWidth()
             .aspectRatio(16f / 9f)
-            .pointerInput(reduced) {
-                if (reduced) return@pointerInput
+            .pointerInput(reduced, tiltable) {
+                if (reduced || !tiltable) return@pointerInput
                 fun release() = scope.launchBoth(tiltX, tiltY)
                 detectDragGestures(onDragEnd = { release() }, onDragCancel = { release() }) { change, drag ->
                     change.consume()

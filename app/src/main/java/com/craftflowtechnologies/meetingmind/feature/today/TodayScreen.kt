@@ -380,7 +380,6 @@ fun TodayScreen(
             // Notes from a YouTube video: always one tap from Today, and a copied link offers itself.
             item(key = "youtube") {
                 Column(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp)) {
-                    com.craftflowtechnologies.meetingmind.feature.importing.YouTubeClipboardBanner(Modifier.padding(bottom = 10.dp))
                     com.craftflowtechnologies.meetingmind.feature.importing.YouTubeHomeCard()
                 }
             }
