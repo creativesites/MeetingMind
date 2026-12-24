@@ -4,6 +4,10 @@ import android.os.Build
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.EditNote
@@ -73,16 +77,19 @@ fun GardenWorld(
         state.plants.isEmpty() -> "Nothing planted yet."
         else -> "$tended of ${count(state.plants.size, "plant")} tended today"
     }
+    val lookUp = lookUpAction()
     WorldPlace(
         name = "garden", scene = scene, menu = menu,
         card = WorldCard(
+            slim = true,
             title = state.question.ifBlank { "Your garden" },
             line = summary,
             actions = listOf(
                 WorldAction("Answer aloud", "world_answer", Icons.Rounded.Mic, primary = true, onClick = onAnswerAloud),
                 WorldAction("Write", "world_write", Icons.Rounded.EditNote, onClick = onWrite),
-                WorldAction("Plant", "world_plant", Icons.Rounded.LocalFlorist, onClick = onPlant)
-            )
+                WorldAction("Plant", "world_plant", Icons.Rounded.LocalFlorist, onClick = onPlant),
+                lookUp
+            ).filterNotNull()
         ),
         onTap = { tap ->
             when (tap.kind) {
@@ -110,16 +117,19 @@ fun PracticesWorld(
     val selected = state.plants.firstOrNull { it.id == selectedId }
     val data = remember(state.plants, selected?.id) { practicesData(state, selected?.id) }
     val scene = remember(data) { PracticesScene(data) }
+    val lookUp = lookUpAction()
     val actions = buildList {
         if (selected != null) {
             if (!selected.tendedToday && !selected.bloomed) add(WorldAction("I did it today", "world_tend", Icons.Rounded.Check, primary = true) { onTend(selected.id) })
-            add(WorldAction("Open", "world_open", onClick = { onOpenPlant(selected.id) }))
+            add(WorldAction("Open", "world_open", Icons.Rounded.Spa, onClick = { onOpenPlant(selected.id) }))
         }
         add(WorldAction("Plant something new", "world_plant", Icons.Rounded.Add, primary = selected == null, onClick = onPlant))
+        lookUp?.let(::add)
     }
     WorldPlace(
         name = "practices", scene = scene, onBack = onBack,
         card = WorldCard(
+            slim = true,
             title = selected?.title ?: "Practices",
             line = selected?.let { listOf(it.rhythmLabel, it.windowLine).filter(String::isNotBlank).joinToString(" · ") }
                 ?: if (state.plants.isEmpty()) "What would you like more of? Plant it here." else "Tap a bed to tend it.",
@@ -161,20 +171,23 @@ fun SeedJarWorld(
     }
     val data = remember(ideas, selected?.id) { seedsData(ideas, selected?.id) }
     val scene = remember(data) { SeedsScene(data) }
+    val lookUp = lookUpAction()
     val actions = buildList {
         if (selected != null) {
             // The board formats dates the Android 8 way.
             val story = Build.VERSION.SDK_INT >= 26
-            if (story) add(WorldAction("Read its story", "world_story", primary = true) { readingId = selected.id })
+            if (story) add(WorldAction("Read its story", "world_story", Icons.AutoMirrored.Rounded.MenuBook, primary = true) { readingId = selected.id })
             add(WorldAction("Open", "world_open", Icons.Rounded.Spa, primary = !story) { onOpen(selected.id) })
         }
         add(WorldAction("Plant an idea", "world_plant", Icons.Rounded.Add, primary = selected == null, onClick = onPlant))
         add(WorldAction("Say it", "world_say", Icons.Rounded.Mic, onClick = onSay))
+        lookUp?.let(::add)
     }
     val sorting = if (toSort > 0) " ${count(toSort, "note")} waiting to be sorted." else ""
     WorldPlace(
         name = "seeds", scene = scene, onBack = onBack,
         card = WorldCard(
+            slim = true,
             title = selected?.title ?: "Seed jar",
             line = selected?.let { if (it.waters == 0) "Planted. Add a thought and it sprouts." else "Watered ${count(it.waters, "time")}." }
                 ?: ((if (ideas.isEmpty()) "Nothing here yet. Say an idea before it slips away." else "${count(ideas.size, "idea")}, left to grow.") + sorting),
@@ -200,7 +213,7 @@ fun SkyWorld(
     classic: @Composable () -> Unit
 ) {
     Here(PlaceId.SKY)
-    var up by rememberSaveable { mutableStateOf(false) }
+    var up by rememberSaveable { mutableStateOf(WorldMemory.takeLookUp()) }
     val data = remember(state.constellations, state.entries, state.selected) { skyData(state, LocalDate.now(), ZoneId.systemDefault()) }
     val scene = remember(data, up) { SkyScene(data, up) }
     val handle = rememberWorldHandle()
@@ -222,19 +235,21 @@ fun SkyWorld(
     WorldPlace(
         name = "sky", scene = scene, onBack = onBack, handle = handle, state = place,
         card = if (up) WorldCard(
+            slim = true,
             title = selected?.name?.replaceFirstChar(Char::uppercase) ?: "Your sky",
             line = selected?.let { "${count(it.entryIds.size, "reflection")} keep coming back to it." }
                 ?: if (state.constellations.isEmpty()) "Write about something a few times and it gets its own stars." else "Tap a star to see what it holds.",
             actions = listOfNotNull(
-                if (selected != null) WorldAction("Read them", "world_read", primary = true) { reading = true } else null,
-                WorldAction("Back down", "world_down", primary = selected == null) { up = false }
+                if (selected != null) WorldAction("Read them", "world_read", Icons.AutoMirrored.Rounded.MenuBook, primary = true) { reading = true } else null,
+                WorldAction("Back down", "world_down", Icons.Rounded.KeyboardArrowDown, primary = selected == null) { up = false }
             )
         ) else WorldCard(
+            slim = true,
             title = "Sky",
             line = "Every reflection you keep is a star. Look up.",
             actions = listOf(
                 WorldAction("Look up", "world_up", Icons.Rounded.NightsStay, primary = true) { up = true },
-                WorldAction("Make a splash", "world_splash") { handle.act("spray") }
+                WorldAction("Make a splash", "world_splash", Icons.Rounded.WaterDrop) { handle.act("spray") }
             )
         ),
         onTap = { tap ->
@@ -333,18 +348,21 @@ fun SanctuaryWorld(
             val scene = remember(data) { KeepsakesScene(data) }
             fun openLetter(id: String) { if (Build.VERSION.SDK_INT >= 26) reading = "letter:$id" else onOpenNote(id) }
             val ready = data.capsules.firstOrNull { it.ready }
+            val lookUp = lookUpAction()
             val waiting = data.capsules.count { !it.ready }
             WorldPlace(
                 name = place.name, scene = scene, aboveBar = false, onBack = onBack, menu = menu, state = state,
                 card = WorldCard(
+            slim = true,
                     title = "Keepsakes",
                     line = if (data.capsules.isEmpty()) "Write to a later you. It stays shut until the day you pick." else
                         "$waiting waiting for their day · ${data.capsules.size - waiting} ready to open.",
                     actions = listOfNotNull(
                         ready?.let { WorldAction("Open “${it.label}”", "world_open", primary = true) { openLetter(it.id) } },
-                        journal.thisDay?.let { WorldAction("On this day", "world_on_this_day", primary = ready == null) { reading = "day" } },
-                        journal.lines?.let { WorldAction("Lines you kept", "world_lines") { reading = "lines" } },
-                        WorldAction("Seal something", "world_seal", Icons.Rounded.Add, primary = ready == null && journal.thisDay == null, onClick = state::openClassic)
+                        journal.thisDay?.let { WorldAction("On this day", "world_on_this_day", Icons.Rounded.History, primary = ready == null) { reading = "day" } },
+                        journal.lines?.let { WorldAction("Lines you kept", "world_lines", Icons.AutoMirrored.Rounded.MenuBook) { reading = "lines" } },
+                        WorldAction("Seal something", "world_seal", Icons.Rounded.Add, primary = ready == null && journal.thisDay == null, onClick = state::openClassic),
+                        lookUp
                     )
                 ),
                 onTap = { tap ->
@@ -364,9 +382,10 @@ fun SanctuaryWorld(
             WorldPlace(
                 name = place.name, scene = scene, aboveBar = false, onBack = onBack, menu = menu, state = state,
                 card = WorldCard(
+            slim = true,
                     title = "Yours alone",
                     line = "Lock ${if (lock) "on" else "off"} · Hidden in recent apps ${if (shield) "on" else "off"}.",
-                    actions = listOf(WorldAction("Change", "world_privacy", primary = true, onClick = state::openClassic))
+                    actions = listOfNotNull(WorldAction("Change", "world_privacy", primary = true, onClick = state::openClassic), lookUpAction())
                 ),
                 onTap = { if (it.kind == WorldTap.Kind.GATE) state.openClassic() },
                 classic = classic

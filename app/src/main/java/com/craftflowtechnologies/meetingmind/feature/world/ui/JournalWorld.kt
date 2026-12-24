@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoStories
@@ -159,8 +161,10 @@ fun JournalWorld(
     val kept = remember(entries, today) { ReadingDocs.onThisDay(entries, today) }
 
     val tabs: @Composable () -> Unit = { JournalTabs(view) { view = it } }
+    val lookUp = lookUpAction()
     val card = when (view) {
         null -> WorldCard(
+            slim = true,
             title = "Your journal",
             line = when {
                 !loaded -> ""
@@ -170,10 +174,11 @@ fun JournalWorld(
             },
             actions = listOfNotNull(
                 WorldAction("Open the book", "world_book", Icons.Rounded.AutoStories, primary = true) { view = JournalView.BOOK },
-                kept?.let { e -> WorldAction("On this day", "world_on_this_day") { read(e.id) } },
-                latest?.let { e -> WorldAction("Read my last page here", "world_read_last") { read(e.id) } },
+                kept?.let { e -> WorldAction("On this day", "world_on_this_day", Icons.Rounded.History) { read(e.id) } },
+                latest?.let { e -> WorldAction("Read my last page here", "world_read_last", Icons.AutoMirrored.Rounded.MenuBook) { read(e.id) } },
                 WorldAction("Speak", "world_speak", Icons.Rounded.Mic, onClick = onSpeak),
-                WorldAction("Write", "world_write", Icons.Rounded.EditNote, onClick = onWrite)
+                WorldAction("Write", "world_write", Icons.Rounded.EditNote, onClick = onWrite),
+                lookUp
             )
         )
         JournalView.BOOK -> WorldCard(

@@ -564,6 +564,10 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         com.craftflowtechnologies.meetingmind.feature.personal.LocalPersonalNav provides personalNav,
         com.craftflowtechnologies.meetingmind.feature.world.ui.LocalWorldEnabled provides true,
         com.craftflowtechnologies.meetingmind.feature.world.ui.LocalOpenWorldMap provides { navController.navigate(Routes.PERSONAL_WORLD) { launchSingleTop = true } },
+        com.craftflowtechnologies.meetingmind.feature.world.ui.LocalLookUp provides {
+            com.craftflowtechnologies.meetingmind.feature.world.ui.WorldMemory.lookUp = true
+            navController.navigate(Routes.PERSONAL_SKY) { popUpTo(Routes.PERSONAL); launchSingleTop = true }
+        },
         com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionOpenSettings provides { navController.navigate(com.craftflowtechnologies.meetingmind.feature.settings.companion.CompanionSettingsRoute) },
         com.craftflowtechnologies.meetingmind.core.ui.mm.LocalAiOpenSettings provides { navController.navigate(Routes.SETTINGS) }
     ) {

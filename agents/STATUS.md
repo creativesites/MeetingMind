@@ -9,7 +9,7 @@ Updated: 2026-12-23. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 ## Personal polish: approved 2026-12-24, building (branch `claude/affectionate-knuth-mumo09`)
 - Design and plan: `design/playable-world/personal-next/`.
 - **Founder decisions:** one tea (up to 20 replies) counts as one AI action; build now. Not answered, so using the design's picks: best-friend voice, offer paper or letter, poured flowers stay.
-- **Done:** step 1, Zuri's face and hands. **Next:** slim cards and look up, the toys, the tea (ready lines), live talk, The Tea paper. Not yet run on a phone.
+- **Done:** step 1, Zuri’s face and hands; step 2, slim cards and look up from anywhere (the app keeps its map and Back, so there is no bottom dock). **Next:** the toys, the tea (ready lines), live talk, The Tea paper. Not yet run on a phone.
 
 ## Work, redesigned: built (approved and built 2026-12-24, branch `claude/admiring-heisenberg-daf60a`, not merged)
 - **In the app:** the Work home and every inner page from `design/work-next/`, each with its own small world (`feature/world/scene/work`, pages in `feature/work/room`). The WebView town is removed. Phones that cannot draw the worlds keep the older screens where one exists. What differs from the design is listed in its README.

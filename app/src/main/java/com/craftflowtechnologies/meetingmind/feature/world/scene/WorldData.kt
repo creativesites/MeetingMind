@@ -81,7 +81,9 @@ data class WorldTap(val kind: Kind, val id: String = "") {
         /** Faith: go to a place, open one of the app's screens, and the prayer clearing's things. */
         FAITH_PLACE, OPEN, LANTERN, STONE, ORB,
         /** Circles: an island on the sea, a post, a member, an event, or one of a circle's places. */
-        CIRCLE, POST, FACE, EVENT, SPOT, SCREEN
+        CIRCLE, POST, FACE, EVENT, SPOT, SCREEN,
+        /** A long drag down on a place: tip the view up into the sky. */
+        LOOK_UP
     }
 }
 

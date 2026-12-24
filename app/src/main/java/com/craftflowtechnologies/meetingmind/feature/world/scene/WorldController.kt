@@ -360,6 +360,11 @@ class WorldController(reduced: Boolean = false) {
         val (dx, dy) = dragged
         dragFrom = null
         dragged = 0f to 0f
+        val s = scene
+        if (s != null && !s.swipes && !s.lookingUp && dy > LOOK_UP_DRAG * density && kotlin.math.abs(dx) < dy * .6f) {
+            onTap(WorldTap(WorldTap.Kind.LOOK_UP))
+            return
+        }
         if (scene?.swipes == true && kotlin.math.abs(dx) > 50 * density && kotlin.math.abs(dx) > kotlin.math.abs(dy))
             onTap(WorldTap(if (dx < 0) WorldTap.Kind.OLDER else WorldTap.Kind.NEWER))
     }
@@ -429,6 +434,8 @@ class WorldController(reduced: Boolean = false) {
     fun act(action: String) { scene?.act(stage, action) }
 
     private companion object {
+        /** How far down a finger goes, in dp, to mean "look up". */
+        const val LOOK_UP_DRAG = 130f
         val FLECKS = intArrayOf(0xffffff, 0xffe15c, 0xffb3d1, 0xc9b0ff)
         val POKES = listOf(
             Feeling.GIGGLE to "That tickles!", Feeling.GIGGLE to "Again. No, don't. Again.",

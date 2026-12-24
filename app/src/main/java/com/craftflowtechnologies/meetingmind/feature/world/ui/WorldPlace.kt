@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +62,9 @@ import com.craftflowtechnologies.meetingmind.ui.theme.OutfitFamily
 /** Opens the map from any world place; the navigation graph provides it. */
 val LocalOpenWorldMap = compositionLocalOf<(() -> Unit)?> { null }
 
+/** Goes to the sky, already looking up; Personal's places offer it. */
+val LocalLookUp = compositionLocalOf<(() -> Unit)?> { null }
+
 /** A button on a place's card. */
 class WorldAction(val label: String, val tag: String, val icon: ImageVector? = null, val primary: Boolean = false, val onClick: () -> Unit)
 
@@ -72,7 +76,9 @@ class WorldCard(
     /** The way to the whole classic screen; null when there is none. */
     val everything: String? = "Everything here",
     /** Something of the place's own above the buttons: tabs, a pager. */
-    val extra: (@Composable () -> Unit)? = null
+    val extra: (@Composable () -> Unit)? = null,
+    /** A smaller card: the main thing beside the title, the rest as a row of small tools. */
+    val slim: Boolean = false
 )
 
 /** Whether a place is showing its world or its classic screen. */
@@ -116,6 +122,7 @@ fun WorldPlace(
         return
     }
     val onMap = LocalOpenWorldMap.current
+    val lookUp = LocalLookUp.current
     if (state.showingClassic) {
         BackHandler { state.backToWorld() }
         Box(modifier.fillMaxSize()) {
@@ -129,7 +136,10 @@ fun WorldPlace(
     var height by remember { mutableStateOf(1) }
     var cardHeight by remember { mutableStateOf(0) }
     Box(modifier.fillMaxSize().onSizeChanged { height = maxOf(1, it.height) }.testTag("world_place_$name")) {
-        WorldView(scene, Modifier.fillMaxSize(), cardShare = cardHeight.toFloat() / height, handle = handle, onTap = onTap)
+        WorldView(scene, Modifier.fillMaxSize(), cardShare = cardHeight.toFloat() / height, handle = handle) { tap ->
+            // Looking up belongs to the slim (Personal) places; the others ignore a long drag down.
+            if (tap.kind == WorldTap.Kind.LOOK_UP) { if (card.slim && !scene.lookingUp) lookUp?.invoke() } else onTap(tap)
+        }
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (onBack != null) Glass(Icons.AutoMirrored.Rounded.ArrowBack, "Back", "world_back", onBack)
             if (onMap != null) Glass(Icons.Rounded.Map, "World map", "world_map_button", onMap)
@@ -186,8 +196,9 @@ fun WorldCardSheet(card: WorldCard, onOpen: () -> Unit, modifier: Modifier = Mod
             }
             .then(if (aboveBar) Modifier else Modifier.navigationBarsPadding())
             .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 12.dp).testTag("world_card"),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(if (card.slim) 8.dp else 10.dp)
     ) {
+        if (card.slim) SlimCard(card) else {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 card.title, color = colors.ink, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold, fontSize = 21.sp,
@@ -199,6 +210,7 @@ fun WorldCardSheet(card: WorldCard, onOpen: () -> Unit, modifier: Modifier = Mod
         if (card.actions.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             card.actions.forEach { WorldButton(it) }
         }
+        }
         card.everything?.let { label ->
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onOpen)
@@ -209,6 +221,45 @@ fun WorldCardSheet(card: WorldCard, onOpen: () -> Unit, modifier: Modifier = Mod
                 Text(label, color = colors.inkSecondary, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             }
         }
+    }
+}
+
+/** One line, the main button beside it, and the other actions as small tools. */
+@Composable
+private fun SlimCard(card: WorldCard) {
+    val colors = MM.colors
+    val main = card.actions.firstOrNull { it.primary }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                card.title, color = colors.ink, fontFamily = OutfitFamily, fontWeight = FontWeight.SemiBold, fontSize = 17.sp,
+                lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }
+            )
+            if (card.line.isNotBlank()) Text(card.line, color = colors.inkSecondary, fontFamily = InterFamily, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        main?.let { WorldButton(it) }
+    }
+    card.extra?.invoke()
+    val tools = card.actions.filter { it !== main }
+    if (tools.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        tools.forEach { WorldTool(it, Modifier.weight(1f)) }
+    }
+}
+
+@Composable
+private fun WorldTool(action: WorldAction, modifier: Modifier) {
+    val colors = MM.colors
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).background(colors.line.copy(alpha = .35f))
+            .clickable(role = Role.Button, onClick = action.onClick)
+            .heightIn(min = 50.dp).padding(horizontal = 4.dp, vertical = 5.dp).testTag(action.tag),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+    ) {
+        action.icon?.let { Icon(it, contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp)) }
+        Text(
+            action.label, color = colors.ink, fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp,
+            lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center
+        )
     }
 }
 

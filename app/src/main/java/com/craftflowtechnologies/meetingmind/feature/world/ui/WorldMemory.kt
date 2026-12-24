@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.world.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import com.craftflowtechnologies.meetingmind.feature.world.scene.PlaceId
@@ -7,6 +9,17 @@ import com.craftflowtechnologies.meetingmind.feature.world.scene.PlaceId
 /** Where the person last was, so the map can point at it. */
 object WorldMemory {
     var here: PlaceId = PlaceId.GARDEN
+
+    /** Set on the way to the sky, so it opens already looking up. */
+    var lookUp = false
+
+    fun takeLookUp(): Boolean = lookUp.also { lookUp = false }
+}
+
+/** "Look up" as a card button: the same as a long drag down, for anyone who can't make it. */
+@Composable
+internal fun lookUpAction(): WorldAction? = LocalLookUp.current?.let {
+    WorldAction("Look up", "world_look_up", Icons.Rounded.NightsStay, onClick = it)
 }
 
 @Composable
