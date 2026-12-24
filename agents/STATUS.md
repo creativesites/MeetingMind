@@ -14,8 +14,8 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 - **Found while linting, app-wide and older than this work:** `minSdk` is 24 but `java.time` (API 26) is used widely without core library desugaring (about 1,700 `NewApi` lint errors), so Android 7 phones are likely to crash. Needs desugaring turned on, or `minSdk` 26.
 - The world is off unless `LocalWorldEnabled` is provided (`MainActivity` does), so existing screen tests are unchanged.
 
-## Faith world v5, design only (2026-12-24, same branch)
-`design/faith-world-v5/` replaces v4 (founder: "I absolutely love it", then asked for more). New worlds for Plans, Bible study, Create, Write and a redone Pray With Me; no Circles. Waiting for the founder's approval; **no Android changes for v3 to v5**. The app still has the world described below. Not yet tried on a phone. To check: `PrayerCompanion.kt` treats "How Great Thou Art" as public domain; its English words may still be in copyright.
+## Faith world v6, design only (2026-12-24, same branch)
+`design/faith-world-v6/` replaces v5, which the founder liked. It adds a church you go inside, where each sermon is a window; a redesigned recording, checking and sermon-notes flow; what the app learns about each church; one Faith menu; landmarks at Faith home; and Be still. No Circles. The founder called it the last design part before implementation, and it is waiting for approval; **no Android changes for v3 to v6**. The app's sermon pipeline gaps and the build order are in that folder's README. Not yet tried on a phone, and the sample Shona and Nyanja need a speaker to check them. Also check: `PrayerCompanion.kt` treats "How Great Thou Art" as public domain; its English words may still be in copyright.
 
 ## Faith's playable world (2026-12-23, branch `claude/jolly-wright-q0iuzx`, not merged)
 - **Approved by the founder 2026-12-23** from `design/faith-world-v2/` (artifact `9aa98c72-505a-4764-aa89-c757d143f281`): build around the Faith screens and behaviour we have; improve Pray With Me as an interactive world. v1 (`design/faith-world/`) is superseded.
