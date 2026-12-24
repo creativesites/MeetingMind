@@ -131,6 +131,8 @@ object Routes {
     const val PRAY_WAYS = "faith/pray/ways"
     const val PRAYER_GARDEN = "faith/pray/garden"
     const val FAITH_WRITE = "faith/write"
+    const val LOOK_BACK = "faith/lookback"
+    const val PRAYER_REMINDERS = "faith/pray/reminders"
     const val SERMON_PAGE = "faith/sermon/{noteId}"
     fun sermonPageRoute(noteId: String) = "faith/sermon/$noteId"
     const val PRAYER_LIST = "prayer_list"

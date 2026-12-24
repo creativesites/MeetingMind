@@ -67,6 +67,7 @@ object AppMenuModel {
                 go("faith.pray", "Pray with me", MenuIcon.PRAY, Routes.prayRoute()),
                 go("faith.ways", "Short ways to pray", MenuIcon.PRAY, Routes.PRAY_WAYS, "No internet needed"),
                 go("faith.write", "Write", MenuIcon.NOTES, Routes.FAITH_WRITE, "Testimony, request, blessing, prayer"),
+                go("faith.lookback", "Look back", MenuIcon.NOTES, Routes.LOOK_BACK, "This month, verses, what to live out"),
                 go("faith.still", "Be still", MenuIcon.LANTERN, Routes.STILL, "A breath and a verse"),
                 go("faith.prayer_list", "Prayer list", MenuIcon.PRAYER_LIST, Routes.PRAYER_LIST),
                 go("faith.plans", "Reading plans", MenuIcon.PLANS, Routes.PLANS),

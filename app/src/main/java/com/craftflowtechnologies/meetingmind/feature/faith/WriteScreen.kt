@@ -75,7 +75,8 @@ fun WriteScreen(
     onWall: () -> Unit,
     onCard: (String) -> Unit,
     onBack: () -> Unit,
-    startKind: WriteKind? = null
+    startKind: WriteKind? = null,
+    onLookBack: () -> Unit = {}
 ) {
     var kind by rememberSaveable { mutableStateOf(startKind) }
     var at by rememberSaveable { mutableIntStateOf(0) }
@@ -98,6 +99,7 @@ fun WriteScreen(
                     Text(w.line, style = MM.type.caption, color = c.inkSecondary)
                 }
             }
+            SecondaryButton("Look back", onLookBack, Modifier.fillMaxWidth())
             return@SceneAndSheet
         }
         val sections = Workflows.template(k.type).sections

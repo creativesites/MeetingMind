@@ -103,4 +103,37 @@ class PrayAndWriteTest {
         rule.onNodeWithText("See the list").assertExists()
         assertEquals(WriteKind.REQUEST, savedKind)
     }
+
+    @Test fun `this month lists what was done and nothing from before`() {
+        val zone = java.time.ZoneOffset.UTC
+        val at = { d: java.time.LocalDate -> d.atStartOfDay(zone).toInstant().toEpochMilli() }
+        val today = java.time.LocalDate.of(2026, 12, 20)
+        val prayed = listOf(
+            com.craftflowtechnologies.meetingmind.core.prayer.PrayedPrayer("a", "For Mum", "For someone", at(today.minusDays(2))),
+            com.craftflowtechnologies.meetingmind.core.prayer.PrayedPrayer("b", "ACTS", "ACTS", at(today.minusMonths(1)))
+        )
+        assertEquals(listOf("For Mum"), com.craftflowtechnologies.meetingmind.core.faith.LookBack.thisMonth(emptyList(), prayed, today, zone).map { it.title })
+    }
+
+    @Test fun `only unticked steps are waiting to be lived out`() {
+        val note = com.craftflowtechnologies.meetingmind.core.model.Note(id = "n", title = "Abide", workflow = RecordingType.SERMON, notebookId = null, createdAt = 1L, updatedAt = 1L, eventDate = null, pinned = false, isPrivate = false, status = com.craftflowtechnologies.meetingmind.core.model.NoteStatus.OPEN, answeredAt = null, metadata = emptyMap())
+        fun step(id: String, text: String, done: Boolean) = com.craftflowtechnologies.meetingmind.core.model.NoteBlock(
+            id, "n", 0, com.craftflowtechnologies.meetingmind.core.model.NoteBlockType.CHECKLIST,
+            com.craftflowtechnologies.meetingmind.core.notes.RichText.plain(text), sectionKey = "my_response", checked = done)
+        val left = com.craftflowtechnologies.meetingmind.core.faith.LookBack.toLive(note, listOf(step("1", "Ring Dad", false), step("2", "Rest", true)))
+        assertEquals(listOf("Ring Dad"), left.map { it.block.content.text })
+        var done = ""
+        rule.setContent { MeetMindTheme { LookBackScreen(emptyList(), emptyList(), left, {}, {}, {}, { done = it.block.id }, {}) } }
+        rule.onNodeWithTag("look_2").performClick()
+        rule.onNodeWithTag("live_1").performClick()
+        assertEquals("1", done)
+        rule.onRoot().captureRoboImage("build/outputs/roborazzi/look_back.png")
+    }
+
+    @Test fun `a prayer time can be turned on from the short ways`() {
+        var saved = com.craftflowtechnologies.meetingmind.core.faith.ReminderSettings()
+        rule.setContent { MeetMindTheme { PrayWaysScreen(garden(), { null }, {}, {}, {}, reminders = saved, onReminders = { saved = it }) } }
+        rule.onNodeWithTag("remind_evening").performScrollTo().performClick()
+        assertEquals(setOf(com.craftflowtechnologies.meetingmind.core.faith.PrayerTime.EVENING), saved.prayerTimes)
+    }
 }

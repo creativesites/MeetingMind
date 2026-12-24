@@ -67,7 +67,9 @@ fun PrayWaysScreen(
     onRead: (ScriptureReference) -> Unit,
     onGarden: () -> Unit,
     onBack: () -> Unit,
-    startWay: String? = null
+    startWay: String? = null,
+    reminders: com.craftflowtechnologies.meetingmind.core.faith.ReminderSettings? = null,
+    onReminders: (com.craftflowtechnologies.meetingmind.core.faith.ReminderSettings) -> Unit = {}
 ) {
     var wayId by rememberSaveable { mutableStateOf(startWay) }
     var at by rememberSaveable { mutableIntStateOf(0) }
@@ -118,6 +120,7 @@ fun PrayWaysScreen(
                     }
                 }
                 SecondaryButton("Prayers you’ve prayed", onGarden, Modifier.fillMaxWidth())
+                reminders?.let { PrayerTimeChips(it, onReminders) }
             }
             stopped -> {
                 Text(PrayerCare.MESSAGE, style = MM.type.body, color = c.ink)
@@ -129,6 +132,7 @@ fun PrayWaysScreen(
                     Text("A flower for this is in your garden. Only its name is kept.", style = MM.type.secondary, color = c.inkSecondary)
                     SecondaryButton("Don’t keep it", { planted?.let(garden::remove); list = garden.all(); planted = null })
                 }
+                reminders?.let { PrayerTimeChips(it, onReminders) }
                 PrimaryButton("Done", ::leave)
                 SecondaryButton("Prayers you’ve prayed", onGarden)
             }
@@ -222,7 +226,7 @@ private fun HoldButton(label: String, onDone: () -> Unit) {
 /** The prayers a person has prayed, each a flower; an answered one turns gold. No days are counted. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PrayerGardenScreen(garden: PrayerGarden, onWays: () -> Unit, onTestimony: () -> Unit, onBack: () -> Unit) {
+fun PrayerGardenScreen(garden: PrayerGarden, onWays: () -> Unit, onTestimony: () -> Unit, onBack: () -> Unit, onLookBack: () -> Unit = {}) {
     var list by remember { mutableStateOf(garden.all()) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var how by rememberSaveable { mutableStateOf("") }
@@ -256,6 +260,7 @@ fun PrayerGardenScreen(garden: PrayerGarden, onWays: () -> Unit, onTestimony: ()
                 }
             }
             PrimaryButton("Pray now", onWays, Modifier.fillMaxWidth())
+            SecondaryButton("Look back", onLookBack, Modifier.fillMaxWidth())
         }
     }
 }

@@ -1119,6 +1119,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                                     com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.WAYS -> Routes.PRAY_WAYS
                                     com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.GARDEN -> Routes.PRAYER_GARDEN
                                     com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.WRITE -> Routes.FAITH_WRITE
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.LOOK_BACK -> Routes.LOOK_BACK
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.REMINDERS -> Routes.PRAYER_REMINDERS
                                     else -> Routes.FELLOWSHIP
                                 }
                             )
@@ -1166,11 +1168,13 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
             com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = { navController.popBackStack() }) {
                 val scripture = remember { com.craftflowtechnologies.meetingmind.core.scripture.ScriptureService(appContext) }
+                val (reminderSettings, setReminders) = com.craftflowtechnologies.meetingmind.feature.faith.rememberPrayerReminders()
                 com.craftflowtechnologies.meetingmind.feature.faith.PrayWaysScreen(
                     com.craftflowtechnologies.meetingmind.core.prayer.PrayerGarden.inFilesDir(appContext.filesDir),
                     loadPassage = { (scripture.passage(it) as? com.craftflowtechnologies.meetingmind.core.scripture.PassageResult.Found)?.passage },
                     onRead = { navController.navigate(Routes.bibleRoute(it.passageId())) },
-                    onGarden = { navController.navigate(Routes.PRAYER_GARDEN) }, onBack = { navController.popBackStack() }
+                    onGarden = { navController.navigate(Routes.PRAYER_GARDEN) }, onBack = { navController.popBackStack() },
+                    reminders = reminderSettings, onReminders = setReminders
                 )
             }
         }
@@ -1180,7 +1184,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 com.craftflowtechnologies.meetingmind.feature.faith.PrayerGardenScreen(
                     com.craftflowtechnologies.meetingmind.core.prayer.PrayerGarden.inFilesDir(appContext.filesDir),
                     onWays = { navController.navigate(Routes.PRAY_WAYS) }, onTestimony = { navController.navigate(Routes.FAITH_WRITE) },
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() }, onLookBack = { navController.navigate(Routes.LOOK_BACK) }
                 )
             }
         }
@@ -1198,7 +1202,22 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                     onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
                     onPrayerList = { navController.navigate(Routes.PRAYER_LIST) },
                     onWall = { navController.navigate(Routes.TESTIMONIES) },
+                    onLookBack = { navController.navigate(Routes.LOOK_BACK) },
                     onCard = { create.open(com.craftflowtechnologies.meetingmind.core.create.CreateSeed(com.craftflowtechnologies.meetingmind.core.create.CreateSourceKind.SELECTED_TEXT, text = it.take(220))) },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+        }
+        composable(Routes.PRAYER_REMINDERS) {
+            val (settings, set) = com.craftflowtechnologies.meetingmind.feature.faith.rememberPrayerReminders()
+            com.craftflowtechnologies.meetingmind.feature.faith.PrayerRemindersScreen(settings, set) { navController.popBackStack() }
+        }
+        composable(Routes.LOOK_BACK) {
+            com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.faith.LookBackRoute(
+                    onNote = { navController.navigate(Routes.noteRoute(it)) },
+                    onVerse = { navController.navigate(Routes.bibleRoute(it.passageId())) },
+                    onGarden = { navController.navigate(Routes.PRAYER_GARDEN) },
                     onBack = { navController.popBackStack() }
                 )
             }
@@ -1328,7 +1347,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                     onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                     onShortWays = { navController.navigate(Routes.PRAY_WAYS) },
-                    onGarden = { navController.navigate(Routes.PRAYER_GARDEN) }
+                    onGarden = { navController.navigate(Routes.PRAYER_GARDEN) },
+                    onReminders = { navController.navigate(Routes.PRAYER_REMINDERS) }
                 )
             }
         }
