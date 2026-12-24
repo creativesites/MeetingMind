@@ -91,6 +91,17 @@ class FaithWorldTest {
             assertTrue("$door", opens(door) in tapped)
     }
 
+    @Test fun `a plan's road starts near where the reading is and every lantern can be tapped`() {
+        val window = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.trailWindow(30, 6)
+        assertEquals(4..12, window)
+        assertEquals(0..8, com.craftflowtechnologies.meetingmind.feature.world.scene.faith.trailWindow(30, 0))
+        assertEquals(21..29, com.craftflowtechnologies.meetingmind.feature.world.scene.faith.trailWindow(30, null))
+        val days = window.map { com.craftflowtechnologies.meetingmind.feature.world.scene.faith.TrailDay(it, "John ${it + 1}", it < 6, it == 6) }
+        val tapped = reached(com.craftflowtechnologies.meetingmind.feature.world.scene.faith.TrailScene(days, "a plan"))
+            .filter { it.kind == WorldTap.Kind.DAY }.map { it.id }.toSet()
+        assertEquals(window.map { it.toString() }.toSet(), tapped)
+    }
+
     @Test fun `the map reaches every place`() {
         val places = reached(FaithMapScene(FaithPlace.FAITH)).filter { it.kind == WorldTap.Kind.FAITH_PLACE }.map { it.id }.toSet()
         assertEquals(FaithPlace.entries.map { it.name }.toSet(), places)

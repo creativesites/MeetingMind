@@ -1251,11 +1251,16 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         composable(Routes.PLANS) {
             val vm: com.craftflowtechnologies.meetingmind.feature.faith.FaithExtrasViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
             FaithSpaceScaffold(selected = "plans", onSelect = openFaithPlace, onHome = goHome) {
-            com.craftflowtechnologies.meetingmind.feature.faith.ReadingPlansScreen(
-                vm, onNavigateBack = { navController.popBackStack() }, onRead = { navController.navigate(Routes.bibleRoute(it.passageId())) },
-                // A plan day opens as a guided session, not just text; finishing it ticks the day off.
-                onReadDay = { plan, day -> navController.navigate(Routes.bibleSessionRoute(plan.days[day].first().passageId(), "plan", plan = plan.id, day = day)) }
-            )
+            // A plan day opens as a guided session, not just text; finishing it ticks the day off.
+            val readDay: (com.craftflowtechnologies.meetingmind.core.faith.ReadingPlan, Int) -> Unit = { plan, day ->
+                navController.navigate(Routes.bibleSessionRoute(plan.days[day].first().passageId(), "plan", plan = plan.id, day = day))
+            }
+            com.craftflowtechnologies.meetingmind.feature.faith.PlanTrailScreen(vm, onBack = { navController.popBackStack() }, onReadDay = readDay) {
+                com.craftflowtechnologies.meetingmind.feature.faith.ReadingPlansScreen(
+                    vm, onNavigateBack = { navController.popBackStack() }, onRead = { navController.navigate(Routes.bibleRoute(it.passageId())) },
+                    onReadDay = readDay
+                )
+            }
             }
         }
         composable(com.craftflowtechnologies.meetingmind.feature.settings.companion.CompanionSettingsRoute) {

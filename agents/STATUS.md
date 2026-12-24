@@ -14,6 +14,12 @@ Updated: 2026-12-10. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 - **Found while linting, app-wide and older than this work:** `minSdk` is 24 but `java.time` (API 26) is used widely without core library desugaring (about 1,700 `NewApi` lint errors), so Android 7 phones are likely to crash. Needs desugaring turned on, or `minSdk` 26.
 - The world is off unless `LocalWorldEnabled` is provided (`MainActivity` does), so existing screen tests are unchanged.
 
+## Sermons and Faith v5/v6 on Android (2026-12-24, branch `claude/jolly-wright-q0iuzx`, not merged)
+- **Approved by the founder 2026-12-24**: build v5 and v6. Circles stays in the Faith world; only its redesign is elsewhere.
+- **Built:** sermon pipeline (language per part, testimony and offering parts, five preaching shapes, marks, a whole-sermon pass), sermon library by church with per-church hints and kept corrections, the church world and sermon page, setup before recording, landmarks at Faith home, a searchable Faith menu, Be still, and Plans as a road of lanterns.
+- **Not built:** ask across sermons, a dim mode while recording, and the v5 Bible study, Create, Write, redone Pray With Me, devotional walk and verse board.
+- **Not verified:** nothing tried on a phone; no accuracy figures on real church audio; Shona and Nyanja samples need a speaker.
+
 ## Faith world v6, design only (2026-12-24, same branch)
 `design/faith-world-v6/` replaces v5, which the founder liked. It adds a church you go inside, where each sermon is a window; a redesigned recording, checking and sermon-notes flow; what the app learns about each church; one Faith menu; landmarks at Faith home; and Be still. No Circles. The founder called it the last design part before implementation, and it is waiting for approval; **no Android changes for v3 to v6**. The app's sermon pipeline gaps and the build order are in that folder's README. Not yet tried on a phone, and the sample Shona and Nyanja need a speaker to check them. Also check: `PrayerCompanion.kt` treats "How Great Thou Art" as public domain; its English words may still be in copyright.
 
