@@ -27,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 class IslandShotsTest {
     @get:Rule val compose = createComposeRule()
 
-    private val members = PremiumSamples.members.map { if (it.uid == "u3" || it.uid == "owner" || it.uid == "u5") it.copy(readChatAt = NOW) else it }
+    private val members = PremiumSamples.members.map { if (it.uid == "u3" || it.uid == "owner" || it.uid == "u5") it.copy(readChatAt = NOW) else if (it.uid == "me") it.copy(readFeedAt = NOW - 700 * MINUTE) else it }
 
     private fun post(id: String, type: PostType, body: String, author: String?, uid: String?, ago: Long, prayed: Int = 0, reactions: Map<ReactionKind, Int> = emptyMap(), anonymous: Boolean = false) =
         Post(id, type, body, null, anonymous, false, authorUid = uid, authorName = author, counts = PostCounts(prayed, 2, 0, reactions), createdAt = NOW - ago * MINUTE, status = "open")
@@ -48,7 +48,7 @@ class IslandShotsTest {
     private fun page(circle: Circle, tab: CircleTab, messages: Int = chat.size): @Composable () -> Unit = {
         IslandTheme(circle.shareSpace) {
             CircleHomeContent(
-                CircleHomeUiState(loading = false, circle = circle, me = members[1], members = members, posts = posts),
+                CircleHomeUiState(loading = false, circle = circle, me = members.first { it.uid == "me" }, members = members, posts = posts),
                 ChatUiState(loading = false, myUid = "me", myName = "Ann Mensah", messages = chat.take(messages), members = members, circleId = circle.id),
                 "", tab, {}, NOW, FeedActions.None, ChatActions.None, MemberActions.None, SnackbarHostState(), {}, {}, {}, {}, {}, onCompose = {}
             )
