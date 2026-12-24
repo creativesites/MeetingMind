@@ -1531,7 +1531,10 @@ class MeetingProcessingPipeline(
                 // Scenes first: where the preaching, prayer, readings and worship are. Worship is kept
                 // out of the notes and the Scripture search, so sung lyrics never become "points".
                 val audio = meeting.audioFilePath?.let { java.io.File(it) }?.takeIf { it.exists() }
-                val scenes = audio?.let { file ->
+                // A map the person corrected is theirs: a retry reads it, never writes over it.
+                val corrected = audio?.let { com.craftflowtechnologies.meetingmind.ai.scene.SceneMap.load(it) }
+                    ?.takeIf { map -> map.scenes.any { it.labelledBy == com.craftflowtechnologies.meetingmind.ai.scene.Scene.BY_PERSON } }
+                val scenes = corrected ?: audio?.let { file ->
                     progress("Mapping the service…", 93)
                     runCatching {
                         val transport = if (processingProfile == ProcessingProfile.INTERNET) geminiTransport else null
@@ -1552,7 +1555,19 @@ class MeetingProcessingPipeline(
                 }?.ifEmpty { null } ?: segments
                 progress("Finding scripture references...", 94)
                 val detections = com.craftflowtechnologies.meetingmind.core.scripture.ScriptureDetector.detect(spoken)
+                val church = database.noteDao().getById(noteId)?.toDomain()
+                    ?.metadata?.get(com.craftflowtechnologies.meetingmind.core.faith.SermonKeys.CHURCH)?.trim().orEmpty()
+                val profile = church.takeIf { it.isNotEmpty() }?.let { name ->
+                    runCatching {
+                        // This recording is left out: the hints are what was true before it.
+                        val others = com.craftflowtechnologies.meetingmind.core.faith.SermonRepository(database).all().map { it.entry }.filter { it.noteId != noteId }
+                        val choices = com.craftflowtechnologies.meetingmind.core.faith.ChurchChoiceStore.inFilesDir(context.filesDir).get(name)
+                        com.craftflowtechnologies.meetingmind.core.faith.ChurchProfile.of(name, others, choices)
+                    }.getOrNull()
+                }
                 val sermonHints = com.craftflowtechnologies.meetingmind.ai.faith.SermonHints(
+                    shape = profile?.choices?.takeUnless { it.forgotten }?.shape,
+                    lines = profile?.hintLines().orEmpty(),
                     marks = runCatching { com.craftflowtechnologies.meetingmind.core.work.Marks.forMeeting(database, meetingId) }
                         .getOrDefault(emptyList()).map { com.craftflowtechnologies.meetingmind.ai.faith.SermonMark(it.kind.label, it.atMs, it.text) }
                 )
@@ -1593,6 +1608,8 @@ class MeetingProcessingPipeline(
                     polishedBlocks = polished
                 )
                 noteRepo.applyGeneratedSections(noteId, generated.blocks, generated.refs, generated.keys, generated.endKeys)
+                // The wall of windows reads the shape from the note.
+                extraction?.takeIf { !it.isEmpty }?.let { noteRepo.setMetadata(noteId, com.craftflowtechnologies.meetingmind.core.faith.SermonKeys.SHAPE, it.shape.key) }
             }
 
             isLecture -> {

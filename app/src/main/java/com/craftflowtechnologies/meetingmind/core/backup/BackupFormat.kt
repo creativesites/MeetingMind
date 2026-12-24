@@ -21,7 +21,7 @@ object BackupFormat {
     const val FILES = "files/"
 
     /** App folders that always go in: the person's notes, pictures and devotional art. */
-    val CORE_DIRS = listOf("notes", "profile", "backgrounds/mine", "devotional_images")
+    val CORE_DIRS = listOf("notes", "profile", "backgrounds/mine", "devotional_images", "sermons")
     const val RECORDINGS_DIR = "meetings"
     const val DEVOTIONAL_AUDIO_DIR = "devotional_audio"
 

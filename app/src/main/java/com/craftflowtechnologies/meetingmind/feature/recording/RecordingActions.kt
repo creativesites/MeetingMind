@@ -32,7 +32,9 @@ object RecordingActions {
         highlight,
         RecordingAction("scripture", "Scripture", MarkKind.SCRIPTURE, ActionInput.REFERENCE),
         note,
-        RecordingAction("prayer", "Prayer point", MarkKind.PRAYER, ActionInput.TEXT)
+        RecordingAction("prayer", "Prayer point", MarkKind.PRAYER, ActionInput.TEXT),
+        // The singing and notices come first at most churches; one tap says where the message begins.
+        RecordingAction("sermon_start", "Sermon starts", MarkKind.SERMON_START)
     )
     val meeting = listOf(
         RecordingAction("decision", "Decision", MarkKind.DECISION),

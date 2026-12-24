@@ -11,8 +11,8 @@ class RecordingActionsTest {
     private fun labels(type: RecordingType) = RecordingActions.forType(type).map { it.label }
 
     @Test fun sermonHasHighlightScriptureNoteAndPrayerPoint() {
-        assertEquals(listOf("Highlight", "Scripture", "Note", "Prayer point"), labels(RecordingType.SERMON))
-        assertEquals(listOf(MarkKind.KEY, MarkKind.SCRIPTURE, MarkKind.NOTE, MarkKind.PRAYER), RecordingActions.forType(RecordingType.SERMON).map { it.kind })
+        assertEquals(listOf("Highlight", "Scripture", "Note", "Prayer point", "Sermon starts"), labels(RecordingType.SERMON))
+        assertEquals(listOf(MarkKind.KEY, MarkKind.SCRIPTURE, MarkKind.NOTE, MarkKind.PRAYER, MarkKind.SERMON_START), RecordingActions.forType(RecordingType.SERMON).map { it.kind })
     }
 
     @Test fun meetingsAndInterviewsMarkDecisionsActionsAndQuestions() {

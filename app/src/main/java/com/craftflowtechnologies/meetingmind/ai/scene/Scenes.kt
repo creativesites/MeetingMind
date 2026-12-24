@@ -54,6 +54,11 @@ data class Scene(
     val languages: List<String> = emptyList()
 ) {
     val durationMs get() = endMs - startMs
+
+    companion object {
+        /** [labelledBy] when the person said what this part was. */
+        const val BY_PERSON = "you"
+    }
     fun contains(ms: Long) = ms in startMs until endMs
 }
 
