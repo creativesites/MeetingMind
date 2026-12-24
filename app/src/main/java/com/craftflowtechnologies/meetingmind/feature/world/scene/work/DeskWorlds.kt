@@ -71,11 +71,11 @@ class InboxWorld(
     private val boxes: List<Triple<String, String, Int>> = emptyList()
 ) : WorkScene("inbox") {
     override val pose = pose(7.6f, .4f, .9f, -.2f)
-    override val start = 1.15f to .8f
+    override val start = -.95f to 1.05f // beside the boxes, never in front of one
     override val ground = meadowGround(paved(0f, 0f, 1.9f, 1.5f, 0xd6b488))
     override val description = if (count == 0) "An empty mailbox" else "A mailbox with $count waiting"
 
-    override fun build(s: Stage) = with(s) { around(-3.4f, flowers = false); flowers(2.2f, 1.1f) }
+    override fun build(s: Stage) = with(s) { around(-3.4f, flowers = false); flowers(3.4f, 1.5f) }
 
     override fun draw(s: Stage) = with(s) {
         D(Shapes.cylinder, M(null, -.3f, 0f, -.4f, sx = .09f, sy = .8f, sz = .09f), 0x70492c)
@@ -100,10 +100,15 @@ class InboxWorld(
     }
 
     /** Dropping a letter in a project's box files it there. */
-    override fun zones(s: Stage, thing: String): List<Zone> = boxes.take(BOXES.size).mapIndexed { i, b -> Zone(b.first, v(BOXES[i].first, .62f, BOXES[i].second), b.second.take(14), 66f) }
+    override fun zones(s: Stage, thing: String): List<Zone> = boxes.take(BOXES.size).mapIndexed { i, b -> Zone(b.first, v(BOXES[i].first, .62f, BOXES[i].second), boxName(b.second), 66f) }
+
+    /** Short enough to stand beside its neighbour, unless another box starts with the same word. */
+    private fun boxName(name: String): String = name.substringBefore(' ').let { first ->
+        if (first.length >= 3 && boxes.count { it.second.substringBefore(' ') == first } == 1) first.take(10) else name.take(12)
+    }
 }
 
-private val BOXES = listOf(-1.75f to .35f, 1.5f to -.5f, 1.9f to .75f)
+private val BOXES = listOf(-2.1f to .3f, .95f to .3f, 2.25f to .3f)
 
 /** Two bookcases, a shelf for each of up to three projects. */
 class LibraryWorld(private val shelves: List<Pair<String, Int>>) : WorkScene("library") {
