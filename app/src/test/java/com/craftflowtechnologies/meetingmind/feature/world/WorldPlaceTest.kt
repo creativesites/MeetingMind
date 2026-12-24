@@ -114,7 +114,7 @@ class WorldPlaceTest {
                 "test", JournalGladeScene(),
                 WorldCard(
                     "What took more energy today than it should have?", "1 of 4 tended today",
-                    listOf(a("Answer aloud", "t_answer", primary = true), a("Write", "t_write"), a("Plant", "t_plant"), a("Look up", "t_up")), slim = true
+                    listOf(a("Answer aloud", "t_answer", primary = true), a("Write", "t_write"), a("Plant", "t_plant"), a("Pour water", "t_pour"), a("Tea", "t_tea"), a("Look up", "t_up")), slim = true
                 ),
                 onTap = {}
             ) { Text("The classic screen") }

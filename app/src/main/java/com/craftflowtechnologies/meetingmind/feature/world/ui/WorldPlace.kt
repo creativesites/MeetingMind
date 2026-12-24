@@ -115,6 +115,8 @@ fun WorldPlace(
     menu: (@Composable () -> Unit)? = null,
     handle: WorldHandle? = null,
     state: WorldPlaceState = rememberWorldPlaceState(name),
+    /** Takes the card's place while something is going on here, such as tea. */
+    panel: (@Composable () -> Unit)? = null,
     classic: @Composable () -> Unit
 ) {
     if (!worldAvailable()) {
@@ -148,7 +150,8 @@ fun WorldPlace(
                 Box(Modifier.size(44.dp).clip(CircleShape).background(MM.colors.surface.copy(alpha = .86f)), contentAlignment = Alignment.Center) { it() }
             }
         }
-        WorldCardSheet(
+        if (panel != null) Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { cardHeight = it.height }) { panel() }
+        else WorldCardSheet(
             card, onOpen = state::openClassic,
             modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { cardHeight = it.height },
             aboveBar = aboveBar
@@ -241,8 +244,9 @@ private fun SlimCard(card: WorldCard) {
     }
     card.extra?.invoke()
     val tools = card.actions.filter { it !== main }
-    if (tools.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        tools.forEach { WorldTool(it, Modifier.weight(1f)) }
+    // Five fit across a phone; more than that go onto two rows so their names can still be read.
+    if (tools.isNotEmpty()) tools.chunked(if (tools.size > 5) (tools.size + 1) / 2 else tools.size).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { WorldTool(it, Modifier.weight(1f)) } }
     }
 }
 

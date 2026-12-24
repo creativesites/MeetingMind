@@ -112,7 +112,13 @@ remove it, before shipping a build where the Data Safety form claims anything ab
 Until then, this file's "not wired to any UI" note must stay accurate.
 
 ## Personal ("Your garden") — what leaves the phone
-- **Nothing new.** Answers to the day's question are private Journal recordings and follow the same transcription and processing rules as any other recording. Practices, kept days, the seed jar and the sky's themes are computed and stored on the phone.
+- **Tea with Zuri (the garden).** A chat with the companion. It uses the cloud only in Internet mode, and not when Journal helpers are set to phone only. It goes to Google (Gemini) only, never DeepSeek, directly with the person's own key or through the managed service.
+  - What is sent: what the person types or says at tea, and the names of their practices. Journal pages are sent **only after the person says yes** to "Can I read your journal?" (changeable under "What Zuri knows"). Never sealed pages, pages held back from resurfacing, pages that mention something marked off limits, or anything while the journal is locked (then only the chat is sent).
+  - After a yes, up to once a day, recent open pages are also sent to write a few conversation openers ahead of time. Every quoted line is checked against the person's own words on the phone before it is shown.
+  - Stored on the phone only: the yes or no, the voice, the off-limits list and the written openers. The chat itself is not saved; "Keep what I said" makes a private journal page of the person's words alone.
+  - Speaking uses the phone's own speech screen (`RecognizerIntent`), which is the phone maker's or Google's service with its own privacy terms; the app receives only the words.
+  - The managed service also receives a random id per tea, to charge 20 short replies as one AI action. It stores the id and a count, not the words.
+- **Nothing else new.** Answers to the day's question are private Journal recordings and follow the same transcription and processing rules as any other recording. Practices, kept days, the seed jar and the sky's themes are computed and stored on the phone.
 - **Under review (2026-12-10, cloud first; see `agents/PRODUCT.md`). Still true of the shipped app, so not struck out:** **Zuri's read** (Your sky, a paid feature) runs only on the phone's own language model. Reflections are private notes, so this read has no cloud route; without an on-device model it is not available.
 
 ## Read to Me (text to speech) — what leaves the phone

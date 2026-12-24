@@ -44,6 +44,10 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Tea with Zuri: whether the phone has a speech screen to speak into. -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
         <!-- Meeting handoff: list apps that accept a structured meeting (docs/MEETING_HANDOFF.md). -->
         <intent>
             <action android:name="android.intent.action.SEND" />

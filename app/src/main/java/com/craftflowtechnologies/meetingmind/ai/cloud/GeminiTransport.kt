@@ -94,7 +94,9 @@ data class GeminiRequest(
     /** Native Gemini `tools` JSON array containing `functionDeclarations`. */
     val toolsJson: String? = null,
     /** Optional `functionCallingConfig.mode` (`AUTO`, `ANY`, `NONE`). */
-    val toolMode: String? = null
+    val toolMode: String? = null,
+    /** Short chat replies sharing one id are charged as one AI action by the managed service (up to 20). */
+    val teaId: String? = null
 )
 
 /** `generationConfig.audioTranscriptionConfig` for the Gemini transcription model. */

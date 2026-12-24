@@ -464,7 +464,16 @@ class WorldController(reduced: Boolean = false) {
     private val sayCount = HashMap<String, Int>()
     private var pokes = 0
 
-    fun act(action: String) { scene?.act(stage, action) }
+    fun act(action: String) {
+        // "zuri:GASP:2.5": the companion's face and talking, driven by a conversation outside the scene.
+        if (action.startsWith("zuri:")) {
+            val parts = action.split(':')
+            Feeling.entries.firstOrNull { it.name == parts.getOrNull(1) }?.let { stage.companion.feel(it, 6f) }
+            stage.companion.talkFor = parts.getOrNull(2)?.toFloatOrNull() ?: 0f
+            return
+        }
+        scene?.act(stage, action)
+    }
 
     private companion object {
         /** How far down a finger goes, in dp, to mean "look up". */

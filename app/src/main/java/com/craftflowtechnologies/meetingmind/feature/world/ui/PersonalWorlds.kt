@@ -1,5 +1,8 @@
 package com.craftflowtechnologies.meetingmind.feature.world.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.rounded.EmojiFoodBeverage
+import com.craftflowtechnologies.meetingmind.feature.personal.tea.rememberTeaTable
 import android.os.Build
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
@@ -76,6 +79,13 @@ fun GardenWorld(
     val data = remember(state.plants, state.lights, state.ideas, wild) { gardenData(state, wild) }
     val scene = remember(data) { GardenScene(data) }
     if (pouring) androidx.activity.compose.BackHandler { pouring = false; handle.act("pour-done") }
+    val tea = rememberTeaTable(
+        remember(state.plants) { state.plants.map { "Small practice: ${it.title}" + if (it.tendedToday) " (done today)" else "" } }
+    )
+    val said = tea.view?.lines?.lastOrNull { !it.mine }?.text
+    LaunchedEffect(tea.view?.beat, said) {
+        tea.view?.let { handle.act("zuri:${it.feel.name}:${if (said == null) 0f else (said.length * .03f).coerceAtMost(3f)}") }
+    }
     val tended = state.plants.count { it.tendedToday }
     val summary = when {
         !state.loaded -> ""
@@ -84,7 +94,7 @@ fun GardenWorld(
     }
     val lookUp = lookUpAction()
     WorldPlace(
-        name = "garden", scene = scene, menu = menu, handle = handle,
+        name = "garden", scene = scene, menu = menu, handle = handle, panel = tea.panel,
         card = if (pouring) WorldCard(
             slim = true,
             title = "Drag to pour",
@@ -103,6 +113,7 @@ fun GardenWorld(
                 WorldAction("Write", "world_write", Icons.Rounded.EditNote, onClick = onWrite),
                 WorldAction("Plant", "world_plant", Icons.Rounded.LocalFlorist, onClick = onPlant),
                 WorldAction("Pour water", "world_pour", Icons.Rounded.WaterDrop) { pouring = true; handle.act("pour") },
+                WorldAction("Tea", "world_tea", Icons.Rounded.EmojiFoodBeverage, onClick = tea.open),
                 lookUp
             ).filterNotNull()
         ),
