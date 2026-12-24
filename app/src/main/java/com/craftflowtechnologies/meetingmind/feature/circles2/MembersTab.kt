@@ -64,6 +64,7 @@ class MemberActions(
 fun MembersTab(state: CircleHomeUiState, actions: MemberActions, modifier: Modifier = Modifier) {
     val circle = state.circle ?: return
     val me = state.me
+    val onIsland = com.craftflowtechnologies.meetingmind.feature.world.ui.LocalIslandPage.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -172,7 +173,18 @@ fun MembersTab(state: CircleHomeUiState, actions: MemberActions, modifier: Modif
             }
         } else {
             listOf("Leaders" to leaders, "Members" to regulars).forEach { (title, group) ->
-                if (group.isNotEmpty()) item(key = "group_$title") {
+                if (onIsland && group.isNotEmpty()) item(key = "group_$title") {
+                    Column(verticalArrangement = Arrangement.spacedBy(MM.space.s)) {
+                        CirclesSectionTitle("$title · ${group.size}")
+                        group.chunked(2).forEach { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(MM.space.s)) {
+                                pair.forEach { MemberTile(circle.id, it, me, actions, Modifier.weight(1f)) }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+                else if (group.isNotEmpty()) item(key = "group_$title") {
                     Column {
                         CirclesSectionTitle("$title · ${group.size}")
                         MMCard(contentPadding = 0.dp) {
@@ -239,11 +251,7 @@ private fun MemberCard(
     isTopContributor: Boolean = false,
     isWork: Boolean = false
 ) {
-    var menu by remember { mutableStateOf(false) }
     val isMe = m.uid == me?.uid
-    val canChangeRole = me?.role == Role.Owner && !isMe
-    val canRemove = !isMe && me?.role?.isAdmin == true && m.role != Role.Owner && (m.role != Role.Admin || me.role == Role.Owner)
-    val canEditTitle = me?.role?.isAdmin == true
     val joined = remember(m.joinedAt) {
         if (m.joinedAt > 0L) {
             java.text.SimpleDateFormat("MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(m.joinedAt))
@@ -267,20 +275,58 @@ private fun MemberCard(
                 style = MM.type.caption, color = MM.colors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
-        if (canChangeRole || canRemove || canEditTitle) {
-            Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, "Actions for ${m.displayName}", tint = MM.colors.inkMuted) }
-                DropdownMenu(menu, { menu = false }, containerColor = MM.colors.surfaceRaised, shape = MM.radius.card) {
-                    if (canEditTitle) Item("Set title") { menu = false; actions.onSetTitle(m) }
-                    if (canChangeRole && m.role != Role.Admin) Item("Make admin") { menu = false; actions.onSetRole(m, Role.Admin) }
-                    if (canChangeRole && m.role != Role.Moderator) Item("Make moderator") { menu = false; actions.onSetRole(m, Role.Moderator) }
-                    if (canChangeRole && m.role != Role.Member) Item("Make a regular member") { menu = false; actions.onSetRole(m, Role.Member) }
-                    if (canChangeRole) Item("Make owner") { menu = false; actions.onSetRole(m, Role.Owner) }
-                    if (canRemove) Item("Remove from circle") { menu = false; actions.onRemove(m) }
-                }
+        if (canManage(m, me)) MemberMenu(m, me, actions)
+        else Icon(Icons.Rounded.ChevronRight, null, tint = MM.colors.inkFaint, modifier = Modifier.size(MMSize.iconSmall).padding(end = MM.space.s))
+    }
+}
+
+/** Whether I have anything to do to this member besides opening their profile. */
+private fun canManage(m: Member, me: Member?): Boolean {
+    val isMe = m.uid == me?.uid
+    return (me?.role == Role.Owner && !isMe) || me?.role?.isAdmin == true
+}
+
+@Composable
+private fun MemberMenu(m: Member, me: Member?, actions: MemberActions) {
+    var menu by remember { mutableStateOf(false) }
+    val isMe = m.uid == me?.uid
+    val canChangeRole = me?.role == Role.Owner && !isMe
+    val canRemove = !isMe && me?.role?.isAdmin == true && m.role != Role.Owner && (m.role != Role.Admin || me.role == Role.Owner)
+    val canEditTitle = me?.role?.isAdmin == true
+    Box {
+        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, "Actions for ${m.displayName}", tint = MM.colors.inkMuted) }
+        DropdownMenu(menu, { menu = false }, containerColor = MM.colors.surfaceRaised, shape = MM.radius.card) {
+            if (canEditTitle) Item("Set title") { menu = false; actions.onSetTitle(m) }
+            if (canChangeRole && m.role != Role.Admin) Item("Make admin") { menu = false; actions.onSetRole(m, Role.Admin) }
+            if (canChangeRole && m.role != Role.Moderator) Item("Make moderator") { menu = false; actions.onSetRole(m, Role.Moderator) }
+            if (canChangeRole && m.role != Role.Member) Item("Make a regular member") { menu = false; actions.onSetRole(m, Role.Member) }
+            if (canChangeRole) Item("Make owner") { menu = false; actions.onSetRole(m, Role.Owner) }
+            if (canRemove) Item("Remove from circle") { menu = false; actions.onRemove(m) }
+        }
+    }
+}
+
+/** A member as a portrait, for the island's People page. */
+@Composable
+private fun MemberTile(circleId: String, m: Member, me: Member?, actions: MemberActions, modifier: Modifier) {
+    MMCard(modifier = modifier, onClick = { actions.onMemberClick(m) }, contentPadding = 0.dp) {
+        Box(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = MM.space.s, vertical = MM.space.l),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(MM.space.xs)
+            ) {
+                MemberAvatar(circleId, m.uid, m.displayName, m.avatarVersion, size = 64.dp)
+                Text(
+                    if (m.uid == me?.uid) "${m.displayName} (you)" else m.displayName,
+                    style = MM.type.bodyStrong, color = MM.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    m.title?.takeIf { it.isNotBlank() } ?: m.role.label,
+                    style = MM.type.caption, color = MM.colors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
             }
-        } else {
-            Icon(Icons.Rounded.ChevronRight, null, tint = MM.colors.inkFaint, modifier = Modifier.size(MMSize.iconSmall).padding(end = MM.space.s))
+            if (canManage(m, me)) Box(Modifier.align(Alignment.TopEnd)) { MemberMenu(m, me, actions) }
         }
     }
 }

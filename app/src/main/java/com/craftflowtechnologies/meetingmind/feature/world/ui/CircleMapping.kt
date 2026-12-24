@@ -19,6 +19,7 @@ import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.FaceIte
 import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.HangItem
 import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.HangKind
 import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.IsleItem
+import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.Said
 import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.SeaData
 
 /*
@@ -50,7 +51,7 @@ fun CircleSpot.tab(): CircleTab = when (this) {
 
 private val DRESS = intArrayOf(0x6a58a8, 0x2f8f6b, 0xe0655f, 0xc9922e, 0x4f6fc0, 0x7c3a55, 0x3f8fa8, 0xa06a3f)
 
-private fun dress(uid: String) = DRESS[(uid.hashCode() and 0x7fffffff) % DRESS.size]
+internal fun dress(uid: String) = DRESS[(uid.hashCode() and 0x7fffffff) % DRESS.size]
 
 private fun hangKind(fp: FeedPost): HangKind = when (fp.post.type) {
     PostType.Prayer -> HangKind.PRAYER
@@ -118,7 +119,10 @@ fun circleSceneData(
         prayed = live.count { it.prayedByMe },
         reacted = live.count { it.myReaction != null },
         celebration = said.lastOrNull { it.kind == MessageKind.Celebration }?.id,
-        sent = chat.myUid?.let { me -> said.lastOrNull { it.authorUid == me }?.id }
+        sent = chat.myUid?.let { me -> said.lastOrNull { it.authorUid == me }?.id },
+        me = state.me?.uid,
+        lastSaid = said.lastOrNull()?.let { Said(it.id, it.authorUid) },
+        lastPost = live.firstOrNull()?.let { Said(it.post.id, it.post.authorUid.takeUnless { _ -> it.post.anonymous }) }
     )
 }
 

@@ -27,6 +27,11 @@ import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.SeaScen
 import com.craftflowtechnologies.meetingmind.feature.world.ui.circleReaction
 import com.craftflowtechnologies.meetingmind.feature.world.ui.circleSceneData
 import com.craftflowtechnologies.meetingmind.feature.world.ui.seaData
+import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.CircleLook
+import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.Happening
+import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.ScreenCard
+import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.happenings
+import com.craftflowtechnologies.meetingmind.feature.world.ui.homeSlides
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -158,5 +163,37 @@ class CircleWorldTest {
 
     @Test fun `every place in a circle has its own view`() {
         assertEquals(CircleSpot.entries.size, CircleSpot.entries.map { CircleScene.poseOf(it) }.distinct().size)
+    }
+
+    @Test fun `what just happened is who spoke, posted or walked in, and never on first load`() {
+        val before = data()
+        assertTrue(happenings(before, before).isEmpty())
+        assertTrue(happenings(CircleSceneData(before.id, before.name, before.kind), before).isEmpty())
+        val spoke = data(c = chat.copy(messages = chat.messages + ChatMessage("m9", "owner", "Olive", MessageKind.Text, "Hi", createdAt = now)))
+        assertEquals(listOf(Happening.Spoke("owner")), happenings(before, spoke))
+        val posted = data(s = state(posts = state().posts + post("p9", PostType.Prayer, at = now, anonymous = true)))
+        assertEquals(listOf(Happening.Posted(null)), happenings(before, posted))
+        val joined = data(s = state().copy(members = members + Member("u9", "Kay", Role.Member)))
+        assertEquals(listOf(Happening.Joined("u9")), happenings(before, joined))
+    }
+
+    @Test fun `the big screen never names an anonymous author`() {
+        val s = state(posts = listOf(post("p1", PostType.Prayer, anonymous = true)))
+        val slide = homeSlides(s, now, { "1h" }, { "Tomorrow" }).first { it.post != null }.card
+        assertEquals("Someone", slide.by)
+        assertNull(slide.colour)
+        assertFalse(slide.toString().contains("Ben"))
+    }
+
+    @Test fun `a quiet circle's screen says hello rather than inventing anything`() {
+        val slides = homeSlides(state(posts = emptyList()).copy(events = emptyList()), now, { "" }, { "" })
+        assertEquals("welcome", slides.single().card.id)
+        assertNull(slides.single().post)
+    }
+
+    @Test fun `the screen and the things on it can be tapped`() {
+        val d = data(CircleTab.Home)
+        val card = ScreenCard("p2", "Testimony", "Good news", "Ben")
+        assertEquals(setOf("p2"), taps(CircleScene(d, CircleLook(screen = card, atScreen = true))).ids(WorldTap.Kind.SCREEN))
     }
 }
