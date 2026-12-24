@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.world.ui
 
+import com.craftflowtechnologies.meetingmind.feature.personal.tea.TeaHere
+import com.craftflowtechnologies.meetingmind.feature.personal.tea.rememberTeaTable
 import androidx.compose.material.icons.rounded.Park
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -244,7 +246,10 @@ fun JournalWorld(
         )
     }
 
+    // Zuri sits under the tree; inside the book the pages have the room to themselves.
+    val tea = rememberTeaTable(TeaHere(journal = true, holdsPages = true))
     WorldPlace(
+        zuri = if (view == null) tea else null,
         name = "journal", scene = scene, card = card, state = place, onBack = onBack, handle = handle,
         onTap = { tap ->
             when (tap.kind) {

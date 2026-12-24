@@ -42,6 +42,36 @@ class TeaStore(context: Context) {
         get() = prefs.getString("packPage", "").orEmpty()
         set(value) = prefs.edit().putString("packPage", value).apply()
 
+    /** Whether it rains in the garden after a heavy page. */
+    var rain: Boolean
+        get() = prefs.getBoolean("rain", true)
+        set(value) = prefs.edit().putBoolean("rain", value).apply()
+
+    /** Whether the week is written up without being asked, on the first visit of the week. */
+    var weekly: Boolean
+        get() = prefs.getBoolean("weekly", false)
+        set(value) = prefs.edit().putBoolean("weekly", value).apply()
+
+    /** The week's paper as printed: the week it is for, its kind and its stories. */
+    var paperWeek: String
+        get() = prefs.getString("paperWeek", "").orEmpty()
+        set(value) = prefs.edit().putString("paperWeek", value).apply()
+    var paperKind: String
+        get() = prefs.getString("paperKind", "").orEmpty()
+        set(value) = prefs.edit().putString("paperKind", value).apply()
+    var paper: String
+        get() = prefs.getString("paper", "").orEmpty()
+        set(value) = prefs.edit().putString("paper", value).apply()
+    var paperRead: Boolean
+        get() = prefs.getBoolean("paperRead", false)
+        set(value) = prefs.edit().putBoolean("paperRead", value).apply()
+    /** The day the unasked paper was last tried, so a failure isn't retried all day. */
+    var paperTried: String
+        get() = prefs.getString("paperTried", "").orEmpty()
+        set(value) = prefs.edit().putString("paperTried", value).apply()
+
+    fun forgetPaper() = prefs.edit().remove("paperWeek").remove("paperKind").remove("paper").remove("paperRead").apply()
+
     fun told(id: String, today: String) = "$today:$id" in list("told")
     fun tell(id: String, today: String) =
         prefs.edit().putString("told", JSONArray((list("told").filter { it.startsWith("$today:") } + "$today:$id").distinct()).toString()).apply()

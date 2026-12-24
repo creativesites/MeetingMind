@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.world.scene
 
+import com.craftflowtechnologies.meetingmind.feature.world.engine.Env
 import com.craftflowtechnologies.meetingmind.feature.world.engine.Baked
 import com.craftflowtechnologies.meetingmind.feature.world.engine.Face
 import com.craftflowtechnologies.meetingmind.feature.world.engine.Floats
@@ -54,6 +55,9 @@ class WorldController(reduced: Boolean = false) {
     var onTap: (WorldTap) -> Unit = {}
     private var timeOverride: DayTime? = null
     private var greetAt = 0f
+    private var raining = false
+    /** How much of the rain has set in, 0 to 1. */
+    private var wet = 0f
 
     init { stage.report = { onTap(it) } }
 
@@ -94,7 +98,8 @@ class WorldController(reduced: Boolean = false) {
     fun advance(dt: Float) {
         val s = scene ?: return
         stage.t += dt
-        stage.env.blend(time.env(), if (stage.reduced) 1f else 1f - kotlin.math.exp(-dt * 2.4f))
+        weather(s, dt)
+        stage.env.blend(underCloud(time.env()), if (stage.reduced) 1f else 1f - kotlin.math.exp(-dt * 2.4f))
         stage.camera.shift.t = shiftTarget()
         stage.camera.update(dt, stage.t, stage.reduced, width / height)
         if (greetAt > 0f && stage.t > greetAt) {
@@ -116,10 +121,31 @@ class WorldController(reduced: Boolean = false) {
         }
     }
 
+    private fun weather(s: WorldScene, dt: Float) {
+        val target = if (raining && s.ground != null && !s.lookingUp) 1f else 0f
+        wet = if (stage.reduced) target else wet + (target - wet) * minOf(1f, dt * 1.2f)
+        val c = stage.companion
+        if (target > 0f && !c.held) c.prop = Prop.UMBRELLA else if (target == 0f && c.prop == Prop.UMBRELLA) c.prop = s.prop
+        if (wet < .4f || stage.reduced) return
+        repeat(3) {
+            if (stage.rnd() < dt * 26f) stage.emit(v(stage.rnd(-3.6f, 3.6f), stage.rnd(2.6f, 3.6f), stage.rnd(-2.5f, 3.6f)), v(-.25f, -4.2f, 0f), -2f, .7f, 0xbfe0ff, .055f, 1)
+        }
+        s.ground?.pools?.firstOrNull()?.let { p -> if (stage.rnd() < dt * 6f) stage.ripple(p.x + stage.rnd(-.8f, .8f), p.z + stage.rnd(-.7f, .7f)) }
+    }
+
+    /** The light under a rain cloud: a greyer sky and a softer sun. */
+    private fun underCloud(e: Env): Env {
+        if (wet < .01f) return e
+        val cloud = mix(v(.46f, .52f, .6f), v(.1f, .11f, .2f), e.night)
+        fun sky(c: V3) = mix(c, cloud, .6f * wet)
+        fun dim(c: V3) = mix(c, v(0f, 0f, 0f), .38f * wet)
+        return Env(sky(e.top), sky(e.mid), sky(e.hor), dim(e.sunC), dim(e.lit), e.sky, e.gnd, e.rim, e.night, e.dir, e.water)
+    }
+
     /** True while something is still moving, so a still (reduced motion) view knows when it can stop. */
     val busy: Boolean
         get() = stage.particles.isNotEmpty() || stage.companion.hopping || stage.companion.falling ||
-            stage.companion.held || stage.bubble != null || greetAt > 0f || holding || toy != null || scene?.busy(stage) == true
+            stage.companion.held || stage.bubble != null || greetAt > 0f || (raining && !stage.reduced) || holding || toy != null || scene?.busy(stage) == true
 
     fun frame(): Frame {
         val f = Frame()
@@ -470,6 +496,20 @@ class WorldController(reduced: Boolean = false) {
             val parts = action.split(':')
             Feeling.entries.firstOrNull { it.name == parts.getOrNull(1) }?.let { stage.companion.feel(it, 6f) }
             stage.companion.talkFor = parts.getOrNull(2)?.toFloatOrNull() ?: 0f
+            return
+        }
+        // "say:GASP:words": a remark as the person arrives, in place of the place's usual hello.
+        if (action.startsWith("say:")) {
+            val (_, name, line) = action.split(':', limit = 3)
+            Feeling.entries.firstOrNull { it.name == name }?.let { stage.companion.feel(it, 4f) }
+            greetAt = 0f
+            stage.companion.mood = Mood.OPEN
+            stage.say(line, seconds = 4.2f)
+            return
+        }
+        if (action.startsWith("weather:")) {
+            raining = action == "weather:rain"
+            if (stage.reduced) scene?.let { weather(it, 0f); stage.env = underCloud(time.env()) }
             return
         }
         scene?.act(stage, action)

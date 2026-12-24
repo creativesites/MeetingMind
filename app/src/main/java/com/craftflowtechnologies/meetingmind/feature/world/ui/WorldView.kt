@@ -107,6 +107,8 @@ fun WorldView(
     cardShare: Float = 0f,
     gestures: WorldGestures = WorldGestures.PLACE,
     handle: WorldHandle? = null,
+    /** A heavy day: it rains in the world. */
+    rain: Boolean = false,
     onTap: (WorldTap) -> Unit = {}
 ) {
     val reduced = LocalCompanionReducedMotion.current ?: (MM.motion.reduced || rememberSystemAnimationScale() == 0f)
@@ -118,6 +120,7 @@ fun WorldView(
     LaunchedEffect(view, reduced, saver, cardShare, minute) { view?.configure(reduced, saver, cardShare, minute) }
     // After the settings, so the first picture is already framed for the card.
     LaunchedEffect(view, scene) { view?.show(scene) }
+    LaunchedEffect(view, rain) { view?.act(if (rain) "weather:rain" else "weather:clear") }
 
     Box(
         modifier

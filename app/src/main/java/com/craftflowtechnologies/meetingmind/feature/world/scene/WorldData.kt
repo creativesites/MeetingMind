@@ -19,7 +19,11 @@ enum class PlaceId(val title: String, val line: String) {
 /** A practice as a growing thing. [grown] runs from 0 (just planted) to 1.5 (lush). */
 data class PlantItem(val id: String, val title: String, val grown: Float, val tendedToday: Boolean, val bloomed: Boolean = false, val resting: Boolean = false, val keptThisWeek: Int = 0)
 
-data class GardenData(val plants: List<PlantItem> = emptyList(), val lights: Int = 0, val ideas: Int = 0, val wild: List<WildFlower> = emptyList())
+data class GardenData(
+    val plants: List<PlantItem> = emptyList(), val lights: Int = 0, val ideas: Int = 0, val wild: List<WildFlower> = emptyList(),
+    /** This week's paper lies rolled on the tea table, not yet read. */
+    val paperWaiting: Boolean = false
+)
 
 data class PracticesData(val practices: List<PlantItem> = emptyList(), val selectedId: String? = null)
 
@@ -88,6 +92,8 @@ data class WorldTap(val kind: Kind, val id: String = "") {
     enum class Kind {
         /** Go to the place named by [id] (a [PlaceId] name). */
         PLACE,
+        /** The tea table, and the rolled paper on it. */
+        TEA, PAPER,
         PLANT, NEW_PLANT, PRACTICE, SEED, NEW_SEED, STAR, CAPSULE, GATE,
         QUESTION, BOOK, PAGE, DAY, SPINE, NEWER, OLDER, MOTIF,
         /** Faith: go to a place, open one of the app's screens, and the prayer clearing's things. */

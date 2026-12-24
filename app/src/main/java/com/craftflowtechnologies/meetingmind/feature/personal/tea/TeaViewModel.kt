@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.personal.tea
 
+import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalAsk
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -52,10 +53,13 @@ class TeaViewModel(app: Application) : AndroidViewModel(app), TeaPantry {
     private var work: Job? = null
     private var writing: Job? = null
 
-    private val _settings = MutableStateFlow(Settings(store.reads, store.voice, store.off, store.pack))
+    private val _settings = MutableStateFlow(current())
     val settings: StateFlow<Settings> = _settings.asStateFlow()
 
-    data class Settings(val reads: TeaReads, val voice: TeaVoice, val off: List<String>, val pack: List<TeaItem>)
+    data class Settings(
+        val reads: TeaReads, val voice: TeaVoice, val off: List<String>, val pack: List<TeaItem>,
+        val rain: Boolean = true, val weekly: Boolean = false, val paperWaiting: Boolean = false
+    )
 
     private val _paper = MutableStateFlow(PaperState())
     val paper: StateFlow<PaperState> = _paper.asStateFlow()
@@ -94,12 +98,35 @@ class TeaViewModel(app: Application) : AndroidViewModel(app), TeaPantry {
             }
             // The journal may have been locked or a yes taken back while it was being written.
             val printed = if (week().isEmpty()) null else TeaPapers.parse(reply, kind, week, store.off)
+            if (printed != null) {
+                store.paperWeek = thisWeek()
+                store.paperKind = printed.kind.name
+                store.paper = TeaPapers.toJson(printed)
+                store.paperRead = false
+                refresh()
+            }
             _paper.value = if (printed != null) PaperState(paper = printed) else PaperState(problem = problem ?: "It didn’t come out right. Try again.")
         }
     }
 
+    private fun current() = Settings(
+        store.reads, store.voice, store.off, store.pack, store.rain, store.weekly,
+        store.paper.isNotEmpty() && store.paperWeek == thisWeek() && !store.paperRead && !material.locked
+    )
+
+    private fun thisWeek() = JournalAsk.weekKey(LocalDate.now())
+
+    /** This week's paper as printed earlier, checked against the pages as they are now. */
+    private fun restored(): Paper? {
+        if (store.paperWeek != thisWeek() || store.paper.isEmpty()) return null
+        val kind = PaperKind.entries.firstOrNull { it.name == store.paperKind } ?: return null
+        val week = week()
+        if (week.isEmpty() || (kind == PaperKind.PAPER && TeaPapers.heavyWeek(week))) return null
+        return TeaPapers.parse(store.paper, kind, week, store.off)
+    }
+
     private fun refresh() {
-        _settings.value = Settings(store.reads, store.voice, store.off, store.pack)
+        _settings.value = current()
     }
 
     /* ---------- the pantry ---------- */
@@ -123,9 +150,18 @@ class TeaViewModel(app: Application) : AndroidViewModel(app), TeaPantry {
 
     fun stock(to: TeaMaterial) {
         // Nothing printed from pages stays up once they may not be read.
-        if (to.locked || to.week != material.week) _paper.value = PaperState()
+        val changed = to.locked || to.week != material.week
         material = to
+        if (changed && !_paper.value.busy) _paper.value = PaperState(paper = restored())
+        refresh()
         writeAhead()
+        // Once a week, if asked for. Only while the person is here and the journal is open to Zuri:
+        // nothing reads it in the background.
+        val today = LocalDate.now().toString()
+        if (store.weekly && canPrint && store.paperWeek != thisWeek() && store.paperTried != today && !_paper.value.busy) {
+            store.paperTried = today
+            print(PaperKind.PAPER)
+        }
     }
 
     fun open() {
@@ -160,7 +196,7 @@ class TeaViewModel(app: Application) : AndroidViewModel(app), TeaPantry {
 
     fun chooseReads(value: TeaReads) {
         reads = value
-        if (value != TeaReads.JOURNAL) { store.pack = emptyList(); _paper.value = PaperState() }
+        if (value != TeaReads.JOURNAL) { store.pack = emptyList(); store.forgetPaper(); _paper.value = PaperState() }
         refresh()
         writeAhead()
     }
@@ -171,6 +207,9 @@ class TeaViewModel(app: Application) : AndroidViewModel(app), TeaPantry {
         if (w.isNotEmpty()) store.off = (store.off + w).distinct()
         refresh()
     }
+    fun setRain(on: Boolean) { store.rain = on; refresh() }
+    fun setWeekly(on: Boolean) { store.weekly = on; refresh(); if (on) stock(material) }
+    fun paperSeen() { if (!store.paperRead && _paper.value.paper != null) { store.paperRead = true; refresh() } }
     fun allow(word: String) { store.off = store.off - word; refresh() }
 
     /* ---------- the cloud ---------- */

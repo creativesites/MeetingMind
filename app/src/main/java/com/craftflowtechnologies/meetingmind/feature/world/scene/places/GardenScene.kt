@@ -86,7 +86,7 @@ class GardenScene(private val data: GardenData, private val answeredToday: Boole
         grass = intArrayOf(0x5e9a3a, 0xc6dd70),
         hills = intArrayOf(0x8fbf7e, 0x8cb3a0, 0xa3b9c4),
         pools = listOf(Pool(1.75f, .055f, 1.35f, 1.12f, 1f)),
-        avoid = { x, z -> hypot((x - 1.75f) / 1.3f, (z - 1.35f) / 1.2f) < 1f || (abs(x) < .45f && z > -3.5f) }
+        avoid = { x, z -> hypot((x - 1.75f) / 1.3f, (z - 1.35f) / 1.2f) < 1f || (abs(x) < .45f && z > -3.5f) || hypot(x - TEA_X, z - TEA_Z) < .6f }
     )
 
     private val shown = data.plants.take(MAX_PLANTS)
@@ -163,6 +163,7 @@ class GardenScene(private val data: GardenData, private val answeredToday: Boole
     private fun water(s: Stage, atX: Float, atZ: Float) {
         val x = clamp(atX, -3.6f, 3.6f); val z = clamp(atZ, -3f, 3.6f)
         if (hypot(x - 1.75f, z - 1.35f) < 1.25f) { s.ripple(x, z); return }
+        if (hypot(x - TEA_X, z - TEA_Z) < .55f) return
         if (hypot((x + 1.55f) * .8f, z - 1.15f) < .65f) { shown.forEach { s.kick("plant-${it.id}", .9f) }; return }
         val flowers = wild(s)
         if (flowers.any { hypot(it.x - x, it.z - z) < .42f }) return
@@ -185,6 +186,25 @@ class GardenScene(private val data: GardenData, private val answeredToday: Boole
         }
     }
 
+    private class Lamp { var angle = 0f; var speed = 0f }
+    private class Pot(val since: Float)
+
+    private fun lamp(s: Stage) = s.toy("lamp") { Lamp() }
+
+    /** A swipe sets the lantern swinging and shakes light out of it. */
+    private inner class Bat(private var lastX: Float) : Grab {
+        override fun move(s: Stage, x: Float, y: Float) {
+            val l = lamp(s)
+            l.speed = clamp(l.speed + (x - lastX) / s.density * .05f, -4f, 4f)
+            lastX = x
+            if (abs(l.speed) > 1f && s.rnd() < .5f) s.emit(v(1.3f + s.rnd(-.1f, .1f), 1.15f, .05f), v(s.rnd(-.4f, .4f), .5f, s.rnd(-.3f, .3f)), -.4f, 1.1f, 0xffd76a, .09f, 2)
+        }
+
+        override fun up(s: Stage) {
+            if (abs(lamp(s).speed) > 1.5f) s.say(if (data.plants.any { it.tendedToday }) "Careful. That’s today in there." else "Ding. It likes that.", seconds = 2f)
+        }
+    }
+
     private inner class Push(private var lastX: Float) : Grab {
         override fun move(s: Stage, x: Float, y: Float) {
             val w = swing(s)
@@ -196,6 +216,7 @@ class GardenScene(private val data: GardenData, private val answeredToday: Boole
     override fun grab(s: Stage, x: Float, y: Float): Grab? = when {
         pouring(s) -> Pour().also { it.move(s, x, y) }
         s.near(seat(swing(s).angle) + v(0f, .15f, 0f), x, y, 46f) -> Push(x)
+        s.near(v(1.3f, 1.15f, .05f), x, y, 34f) -> Bat(x)
         else -> null
     }
 
@@ -232,9 +253,15 @@ class GardenScene(private val data: GardenData, private val answeredToday: Boole
     }
 
     override fun busy(s: Stage): Boolean =
-        s.findToy<Food>("food")?.let { s.t - it.since < 5f } == true || swing(s).let { it.riding || abs(it.speed) > .02f }
+        s.findToy<Lamp>("lamp")?.let { abs(it.speed) > .02f || abs(it.angle) > .02f } == true ||
+            s.findToy<Pot>("pot")?.let { s.t - it.since < 1.6f } == true ||
+            s.findToy<Food>("food")?.let { s.t - it.since < 5f } == true || swing(s).let { it.riding || abs(it.speed) > .02f }
 
     override fun update(s: Stage, dt: Float) {
+        s.findToy<Lamp>("lamp")?.let {
+            it.speed += (-it.angle * 14f - it.speed * .9f) * dt
+            it.angle = clamp(it.angle + it.speed * dt, -1.1f, 1.1f)
+        }
         val w = s.findToy<Swing>("swing") ?: return
         w.speed += (-w.angle * 6.2f - w.speed * .22f) * dt
         w.angle = clamp(w.angle + w.speed * dt, -1f, 1f)
@@ -271,10 +298,17 @@ class GardenScene(private val data: GardenData, private val answeredToday: Boole
         val on = if (answeredToday) 1f else .35f + env.night * .4f
         rod(null, v(.95f, 0f, .05f), v(.95f, 1.55f, .05f), .05f, 0x5a4632)
         rod(null, v(.95f, 1.55f, .05f), v(1.3f, 1.55f, .05f), .03f, 0x5a4632)
-        val l = M(null, 1.3f, 1.5f, .05f, 0f, 0f, sway(1f) * 2)
+        val l = M(null, 1.3f, 1.5f, .05f, 0f, 0f, sway(1f) * 2 + (findToy<Lamp>("lamp")?.angle ?: 0f))
         D(Shapes.cone, M(l, 0f, -.14f, 0f, sx = .18f, sy = .14f, sz = .18f), 0xc7792e)
         D(Shapes.cylinder, M(l, 0f, -.42f, 0f, sx = .14f, sy = .28f, sz = .14f), 0xffe29a, em = on)
         D(Shapes.cylinder, M(l, 0f, -.46f, 0f, sx = .17f, sy = .05f, sz = .17f), 0xc7792e)
+        stringLights(v(-2.5f, 2.75f, -1.9f), v(-.96f, 1.95f, -2.2f), 8, .35f)
+        stringLights(v(.96f, 1.95f, -2.2f), v(3f, 2.7f, -2.2f), 10, .4f)
+        teaTable()
+        // bees at the newest flowers the person grew, or by the planter before there are any
+        val grown = wild(this).takeLast(3)
+        grown.forEachIndexed { i, f -> bee(f.x, .75f, f.z, i) }
+        if (grown.isEmpty()) for (i in 0 until 2) bee(-2.4f, .95f, 2.3f + i * .5f, i)
         // swing on the old tree
         val pushed = findToy<Swing>("swing")?.takeIf { it.riding || abs(it.speed) > .02f || abs(it.angle) > .02f }
         val a = pushed?.angle ?: if (reduced) 0f else sin(t * 1.3f) * .09f
@@ -293,6 +327,52 @@ class GardenScene(private val data: GardenData, private val answeredToday: Boole
         littleBird(-1.5f, .9f, -.55f, -1.1f + sin(tm * .7f) * .4f, 0xff8a5c)
         butterfly(-2.2f, 1.1f, 2.4f, 0, 0xffb13c); butterfly(1.9f, 1.3f, -1.4f, 1, 0x8fb4ff); butterfly(.4f, 1.6f, -2.2f, 2, 0xff8fc4)
         butterfly(-2.6f, 1.2f, -.6f, 3, 0xc99bff); butterfly(2.4f, .9f, 3.2f, 4, 0xfff06a)
+    }
+
+    /** A slack line of bulbs that wake up as it gets dark. */
+    private fun Stage.stringLights(a: V3, b: V3, n: Int, sag: Float) {
+        var from = a
+        for (i in 1..n) {
+            val k = i / n.toFloat()
+            val p = v(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k - sin(k * PI) * sag, a.z + (b.z - a.z) * k)
+            rod(null, from, p, .007f, 0x4a3a2a)
+            if (i < n) ball(null, p.x, p.y - .07f, p.z, .045f, .06f, .045f, intArrayOf(0xffe29a, 0xffb3a0, 0xbfe6ff)[i % 3], em = .35f + .65f * env.night)
+            from = p
+        }
+    }
+
+    private fun Stage.teaTable() {
+        val b = M(null, TEA_X, 0f, TEA_Z)
+        D(Shapes.cylinder, M(b, 0f, 0f, 0f, sx = .4f, sy = .34f, sz = .4f), 0x8b6a4e, rim = .2f)
+        D(Shapes.disc, M(b, 0f, .345f, 0f, sx = .42f), 0xd9b88a)
+        D(Shapes.disc, M(b, 0f, .352f, 0f, sx = .34f), 0xf7dfe6, noCast = true)
+        // the pot lifts and tips when tea begins
+        val pour = findToy<Pot>("pot")?.let { clamp(1f - abs(t - it.since - .7f) / .7f, 0f, 1f) } ?: 0f
+        val pot = M(b, .02f, .36f + pour * .2f, -.12f, 0f, -.5f, -pour * .75f, .85f, .85f, .85f)
+        D(TEAPOT, pot, 0xf6c0d1, gloss = .9f, rim = .6f)
+        ball(pot, 0f, .37f, 0f, .045f, .045f, .045f, 0xe0655f, gloss = .9f)
+        rod(pot, v(-.2f, .12f, 0f), v(-.4f, .3f, 0f), .04f, 0xf6c0d1, gloss = .8f)
+        D(Shapes.ring, M(pot, .29f, .18f, 0f, sx = .09f, sy = .11f, sz = .28f), 0xf6c0d1, gloss = .8f)
+        for ((x, z, c) in listOf(Triple(-.2f, .1f, 0xffffff), Triple(.13f, .19f, 0xd9ecff))) {
+            D(Shapes.cylinder, M(b, x, .355f, z, sx = .065f, sy = .085f, sz = .065f), c, gloss = .7f, rim = .4f)
+            D(Shapes.disc, M(b, x, .442f, z, sx = .055f), 0x9a5a34, noCast = true)
+        }
+        if (pour > .2f) repeat(1) { emit(v(TEA_X + .2f, .62f, TEA_Z - .05f), v(.1f, -.3f, .05f), -5f, .4f, 0xb9713f, .05f, 1) }
+        if (!reduced && rnd() < .08f) emit(v(TEA_X - .2f, .5f, TEA_Z + .1f), v(.02f, .24f, 0f), 0f, 1.2f, 0xffffff, .11f, 0)
+        if (data.paperWaiting) {
+            val roll = M(b, .3f, .44f, .08f, 0f, .25f, PI / 2, 1.5f, 1.3f, 1.5f)
+            D(Shapes.cylinder, M(roll, 0f, -.16f, 0f, sx = .05f, sy = .32f, sz = .05f), 0xfbf6ea, rim = .4f)
+            D(Shapes.ring, M(roll, 0f, 0f, 0f, PI / 2, 0f, 0f, .054f, .054f, .6f), 0xe0655f)
+            glow(v(TEA_X + .26f, .5f, TEA_Z), 0xffe69a, .7f, .2f, 2)
+        }
+    }
+
+    private fun Stage.bee(cx: Float, cy: Float, cz: Float, i: Int) {
+        val at = (if (reduced) 0f else t * (1.1f + i * .2f)) + i * 2.4f
+        val m = M(null, cx + sin(at) * .35f, cy + sin(at * 2.7f) * .09f, cz + cos(at * .9f) * .3f, 0f, at + PI / 2, 0f)
+        ball(m, 0f, 0f, 0f, .034f, .032f, .05f, 0xffc531)
+        for (z in floatArrayOf(-.012f, .02f)) D(Shapes.ring, M(m, 0f, 0f, z, sx = .034f, sy = .032f, sz = .35f), 0x2a1f1a, noCast = true)
+        for (side in floatArrayOf(-1f, 1f)) ball(m, side * .038f, .034f + if (reduced) 0f else sin(t * 60f) * .006f, 0f, .042f, .008f, .026f, 0xffffff, em = .6f)
     }
 
     private fun Stage.plant(plant: PlantItem, at: V3) {
@@ -317,7 +397,7 @@ class GardenScene(private val data: GardenData, private val answeredToday: Boole
             // For anyone who can't drag: one flower at a time, in open grass.
             "plant-one" -> {
                 val n = wild(s).size
-                water(s, -1.4f + (n % 6) * .55f, 2.5f + (n / 6 % 3) * .45f)
+                water(s, -2.5f + (n % 6) * .5f, floatArrayOf(1.78f, 3.3f, 3.75f)[n / 6 % 3])
                 s.report(WorldTap(WorldTap.Kind.WILD, wildToText(wild(s))))
             }
             "pour-done" -> {
@@ -326,6 +406,7 @@ class GardenScene(private val data: GardenData, private val answeredToday: Boole
                 s.report(WorldTap(WorldTap.Kind.WILD, wildToText(wild(s))))
             }
         }
+        if (action == "tea-pour") { s.setToy("pot", Pot(s.t)); return }
         if (action != "water") return
         s.companion.prop = Prop.CAN
         s.companion.hopTo(-.55f, 0f, 1.7f, s.reduced) {
@@ -341,6 +422,8 @@ class GardenScene(private val data: GardenData, private val answeredToday: Boole
         return plants + listOfNotNull(
             if (shown.isEmpty()) Hit(v(-1.55f, .45f, 1.15f), WorldTap(WorldTap.Kind.NEW_PLANT), 60f) else null,
             Hit(v(1.3f, 1.15f, .05f), WorldTap(WorldTap.Kind.QUESTION), 44f),
+            Hit(v(TEA_X - .1f, .45f, TEA_Z), WorldTap(WorldTap.Kind.TEA), 34f),
+            if (data.paperWaiting) Hit(v(TEA_X + .34f, .48f, TEA_Z), WorldTap(WorldTap.Kind.PAPER), 28f) else null,
             Hit(v(-1.85f, 1.05f, -.45f), id = "bird", says = listOf("Tweet! The water is lovely.", "Chirp."))
 
         )
@@ -348,6 +431,9 @@ class GardenScene(private val data: GardenData, private val answeredToday: Boole
 
     companion object {
         const val MAX_PLANTS = 6
+        private const val TEA_X = -1.12f
+        private const val TEA_Z = 2.78f
+        private val TEAPOT = Shapes.lathe(listOf(.02f to 0f, .17f to 0f, .25f to .1f, .26f to .2f, .2f to .31f, .11f to .35f, .02f to .35f), 20)
         private val BOWL = Shapes.lathe(listOf(.02f to 0f, .2f to .02f, .16f to .3f, .14f to .55f, .3f to .66f, .55f to .82f, .6f to .92f, .5f to .9f, .3f to .8f, .02f to .78f), 26)
     }
 }

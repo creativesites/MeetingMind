@@ -74,7 +74,8 @@ data class TeaActions(
     val setReads: (TeaReads) -> Unit,
     val setVoice: (TeaVoice) -> Unit,
     val keepOff: (String) -> Unit,
-    val allow: (String) -> Unit
+    val allow: (String) -> Unit,
+    val setRain: (Boolean) -> Unit = {}
 )
 
 /** This week's paper: offered once there are pages to print from. */
@@ -83,14 +84,18 @@ data class TeaWeek(
     val heavy: Boolean = false,
     val state: PaperState = PaperState(),
     val print: (PaperKind) -> Unit = {},
-    val keep: (() -> Unit)? = null
+    val keep: (() -> Unit)? = null,
+    /** Written without being asked on the first visit of the week. */
+    val weekly: Boolean = false,
+    val setWeekly: (Boolean) -> Unit = {},
+    val seen: () -> Unit = {}
 )
 
 @Composable
-fun TeaPanel(view: TeaView, settings: TeaViewModel.Settings, locked: Boolean, actions: TeaActions, modifier: Modifier = Modifier, week: TeaWeek = TeaWeek()) {
+fun TeaPanel(view: TeaView, settings: TeaViewModel.Settings, locked: Boolean, actions: TeaActions, modifier: Modifier = Modifier, week: TeaWeek = TeaWeek(), startOnWeek: Boolean = false) {
     val colors = MM.colors
     var knows by rememberSaveable { mutableStateOf(false) }
-    var reading by rememberSaveable { mutableStateOf(false) }
+    var reading by rememberSaveable { mutableStateOf(startOnWeek) }
     val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
     Column(
         modifier.fillMaxWidth().shadow(12.dp, shape).clip(shape).background(colors.surface)
@@ -160,7 +165,12 @@ private fun Week(week: TeaWeek) {
         }
         if (week.state.busy) soft("Zuri is writing…")
         week.state.problem?.let { soft(it) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chip(if (week.weekly) "Bringing it each week ✓" else "Bring it each week", "tea_weekly") { week.setWeekly(!week.weekly) }
+        }
+        if (week.weekly) soft("Written on your first visit of the week, using one AI action. Never while the journal is locked.")
         week.state.paper?.let { paper ->
+            androidx.compose.runtime.LaunchedEffect(paper) { week.seen() }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.background).padding(14.dp).testTag("tea_printed"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     if (paper.kind == PaperKind.PAPER) "The Tea" else "From Zuri", color = colors.ink, fontFamily = OutfitFamily,
@@ -236,6 +246,12 @@ private fun Knows(settings: TeaViewModel.Settings, locked: Boolean, actions: Tea
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TeaVoice.entries.forEach { v -> Chip(v.label, "tea_voice_${v.name.lowercase()}", on = settings.voice == v) { actions.setVoice(v) } }
         }
+        label("Rain on heavy days")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chip("Yes", "tea_rain_yes", on = settings.rain) { actions.setRain(true) }
+            Chip("No", "tea_rain_no", on = !settings.rain) { actions.setRain(false) }
+        }
+        soft("After a heavy page today or yesterday, it rains in your world and Zuri holds an umbrella. Worked out on this phone.")
         label("Waiting to be said")
         if (locked) soft("The journal is locked, so this is empty.")
         else if (settings.pack.isEmpty()) soft("Nothing from your pages.")

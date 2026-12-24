@@ -177,6 +177,9 @@ private fun faithShots(): List<Shot> = run {
 fun shots(): List<Shot> = listOf(
     Shot("garden", GardenScene(GardenData(plants, lights = 3, ideas = 2))),
     Shot("garden-empty-night", GardenScene(GardenData()), minute = 22 * 60),
+    Shot("garden-paper", GardenScene(GardenData(plants, paperWaiting = true), answeredToday = true), minute = 19 * 60),
+    Shot("garden-rain", GardenScene(GardenData(plants)), then = { w -> w.act("weather:rain"); repeat(90) { w.advance(1f / 30); w.frame() } }),
+    Shot("garden-tea-pour", GardenScene(GardenData(plants)), then = { w -> w.act("tea-pour"); repeat(20) { w.advance(1f / 30); w.frame() } }),
     Shot("seeds", SeedsScene(SeedsData(ideas)), frames = 150),
     Shot("seeds-chosen", SeedsScene(SeedsData(ideas, "bike")), frames = 150),
     Shot("practices", PracticesScene(PracticesData(plants)), frames = 150),

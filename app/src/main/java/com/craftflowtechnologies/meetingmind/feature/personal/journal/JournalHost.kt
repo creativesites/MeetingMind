@@ -1,5 +1,10 @@
 package com.craftflowtechnologies.meetingmind.feature.personal.journal
 
+import androidx.compose.runtime.LaunchedEffect
+import com.craftflowtechnologies.meetingmind.feature.personal.tea.PageRemarks
+import com.craftflowtechnologies.meetingmind.feature.personal.tea.TeaReads
+import com.craftflowtechnologies.meetingmind.feature.personal.tea.TeaStore
+import com.craftflowtechnologies.meetingmind.feature.personal.tea.ZuriSays
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -67,12 +72,23 @@ fun JournalHost(
     val scope = rememberCoroutineScope()
     val page = if (stage == JournalStage.KEPT) keptPage else state.nextPage
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Openers for tea are written as soon as a page is kept, not on the next visit to the garden.
+    val tea: com.craftflowtechnologies.meetingmind.feature.personal.tea.TeaViewModel = viewModel()
+    val journalLocked by JournalLock.hidesJournal.collectAsStateWithLifecycle()
+    LaunchedEffect(keptId, state.entries, journalLocked) {
+        val id = keptId ?: return@LaunchedEffect
+        if (state.entries.any { it.id == id }) tea.stock(
+            com.craftflowtechnologies.meetingmind.feature.personal.tea.teaMaterial(state.entries, journalLocked, tea.reads, emptyList())
+        )
+    }
     fun keepThen(after: (String?) -> Unit) {
         val d = draft
         val n = state.nextPage
         scope.launch {
             val id = vm.keep(d, n, today)
             keptPage = n
+            if (id != null) noteRemark(context, id, (listOf(d.text) + d.exchanges.map { it.answer }).joinToString("\n"), null, state.entries)
             keepable = JournalQuestions.keepable((listOf(d.text) + d.exchanges.map { it.answer }).joinToString("\n"))
             held = null
             draft = JournalPageDraft(prompt = prompt)
@@ -105,6 +121,8 @@ fun JournalHost(
                 date = today, page = keptPage, animate = animate, time = time, onGarden = onClose,
                 onRead = keptId?.let { id -> { onOpenNote(id) } },
                 lines = if (keptId == null) emptyList() else keepable, held = held,
+                remark = PageRemarks.latest?.takeIf { it.noteId == keptId }?.said,
+                onTalkItOver = { PageRemarks.teaNext = true; onClose() },
                 onHold = { line -> keptId?.let { vm.keepLine(it, line); held = line } }
             )
         }
@@ -120,5 +138,14 @@ fun JournalPagesHost(onClose: () -> Unit, onOpenNote: (String) -> Unit, onWrite:
     JournalPagesScreen(
         pages = state.pages, today = remember { LocalDate.now() }, animate = animate, time = time,
         onOpen = onOpenNote, onWrite = onWrite, onClose = onClose
+    )
+}
+
+/** Zuri's remark about a page just kept, from what the person has agreed Zuri may read. */
+internal fun noteRemark(context: android.content.Context, noteId: String, text: String, mood: JournalMood?, entries: List<JournalEntry>) {
+    val tea = TeaStore(context)
+    val mayRead = tea.reads == TeaReads.JOURNAL && !JournalLock.hidesJournal.value
+    PageRemarks.latest = PageRemarks.Remark(
+        noteId, ZuriSays.remark(text, mood?.name?.lowercase(), mayRead, tea.off, ReadingDocs.namesIn(text, entries))
     )
 }

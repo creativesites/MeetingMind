@@ -180,6 +180,8 @@ fun JournalSpeakHost(
     val recording = recState == RecordingState.RECORDING || recState == RecordingState.PAUSED
     BackHandler { if (recording && durationMs >= 2_000) confirmLeave = true else { if (recording) recorder.discardRecording(); onClose() } }
 
+    val remarkContext = androidx.compose.ui.platform.LocalContext.current
+    val teaTable: com.craftflowtechnologies.meetingmind.feature.personal.tea.TeaViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     JournalSpeakContent(
         stage = stage,
         prompt = question,
@@ -215,7 +217,18 @@ fun JournalSpeakHost(
         onClose = { if (recording && durationMs >= 2_000) confirmLeave = true else { if (recording) recorder.discardRecording(); onClose() } },
         onMood = { m -> entry?.let { journal.setMood(it.id, m) } },
         onEdit = { text -> entry?.let { journal.editPage(it.id, text) } },
-        onKeep = { m -> entry?.let { journal.keepSpoken(it.id, m); onOpenPage(it.id) } },
+        onKeep = { m ->
+            entry?.let {
+                journal.keepSpoken(it.id, m)
+                noteRemark(remarkContext, it.id, it.paragraphs.joinToString("\n"), m ?: it.mood, journal.state.value.entries)
+                if (teaTable.reads == com.craftflowtechnologies.meetingmind.feature.personal.tea.TeaReads.JOURNAL) teaTable.stock(
+                    com.craftflowtechnologies.meetingmind.feature.personal.tea.teaMaterial(
+                        journal.state.value.entries, JournalLock.hidesJournal.value, teaTable.reads, emptyList()
+                    )
+                )
+                onOpenPage(it.id)
+            }
+        },
         onOpenSetup = onOpenSetup
     )
     if (confirmLeave) {

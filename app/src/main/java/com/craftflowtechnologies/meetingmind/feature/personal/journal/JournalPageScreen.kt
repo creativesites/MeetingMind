@@ -105,6 +105,7 @@ fun JournalPageHost(noteId: String, journal: JournalViewModel, onBack: () -> Uni
         return
     }
     media.Overlays(entry, state.bloomed)
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     JournalPageScreen(
         entry = entry, transcript = transcript, audio = audio, sentTodos = sent, dark = MM.colors.isDark,
         voice = media.voiceState, onPlayVoice = media::playVoice, onOpenMedia = media::open, onAdd = media::openSheet,
@@ -125,6 +126,17 @@ fun JournalPageHost(noteId: String, journal: JournalViewModel, onBack: () -> Uni
         onAnswer = { q, a -> journal.answerWonder(entry.id, q, a) },
         onEditInNotes = { onOpenNote(entry.id) }
     )
+        // A spoken page has no "kept" screen, so Zuri's word about it waits here.
+        val remarks = com.craftflowtechnologies.meetingmind.feature.personal.tea.PageRemarks
+        remarks.latest?.takeIf { it.noteId == noteId }?.let { r ->
+            com.craftflowtechnologies.meetingmind.feature.personal.tea.PageRemarkCard(
+                r.said,
+                onTalk = { remarks.latest = null; remarks.teaNext = true; onBack() },
+                onDismiss = { remarks.latest = null },
+                modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)
+            )
+        }
+    }
 }
 
 /** The page as drawn. Stateless apart from the tab and the answer being typed, so it is screenshot-tested. */

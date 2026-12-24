@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.craftflowtechnologies.meetingmind.feature.personal.StillFrame
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +41,14 @@ class TeaPanelTest {
         rule.onNodeWithTag("tea_knows").performClick()
         rule.onNodeWithTag("tea_voice_bestie").assertIsDisplayed()
         rule.onRoot().captureRoboImage("src/test/screenshots/personal/tea_knows.png")
+    }
+
+    @Test fun `the remark about a page can be talked over or waved off`() {
+        var talked = false
+        rule.setContent { StillFrame(false) { PageRemarkCard(Said(TeaFeel.GASP, "Sam! I need more about Sam."), onTalk = { talked = true }, onDismiss = {}) } }
+        rule.onRoot().captureRoboImage("src/test/screenshots/personal/zuri_remark.png")
+        rule.onNodeWithTag("zuri_remark_talk").performClick()
+        assertTrue(talked)
     }
 
     @Test fun `possible danger shows no chips`() {

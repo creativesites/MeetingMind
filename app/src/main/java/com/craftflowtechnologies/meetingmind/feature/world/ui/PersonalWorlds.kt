@@ -1,8 +1,8 @@
 package com.craftflowtechnologies.meetingmind.feature.world.ui
 
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material.icons.rounded.EmojiFoodBeverage
 import com.craftflowtechnologies.meetingmind.feature.personal.tea.rememberTeaTable
+import com.craftflowtechnologies.meetingmind.feature.personal.tea.TeaHere
+import com.craftflowtechnologies.meetingmind.feature.personal.tea.ZuriSays
 import android.os.Build
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
@@ -76,16 +76,11 @@ fun GardenWorld(
     var wild by remember { mutableStateOf(WorldToys.wild(context)) }
     var pouring by remember { mutableStateOf(false) }
     val handle = rememberWorldHandle()
-    val data = remember(state.plants, state.lights, state.ideas, wild) { gardenData(state, wild) }
-    val scene = remember(data) { GardenScene(data) }
     if (pouring) androidx.activity.compose.BackHandler { pouring = false; handle.act("pour-done") }
-    val tea = rememberTeaTable(
-        remember(state.plants) { state.plants.map { "Small practice: ${it.title}" + if (it.tendedToday) " (done today)" else "" } }
-    )
-    val said = tea.view?.lines?.lastOrNull { !it.mine }?.text
-    LaunchedEffect(tea.view?.beat, said) {
-        tea.view?.let { handle.act("zuri:${it.feel.name}:${if (said == null) 0f else (said.length * .03f).coerceAtMost(3f)}") }
-    }
+    val facts = remember(state.plants) { state.plants.map { "Small practice: ${it.title}" + if (it.tendedToday) " (done today)" else "" } }
+    val tea = rememberTeaTable(TeaHere(facts, garden = true))
+    val data = remember(state.plants, state.lights, state.ideas, wild, tea.paperWaiting) { gardenData(state, wild).copy(paperWaiting = tea.paperWaiting) }
+    val scene = remember(data, state.answeredToday) { GardenScene(data, state.answeredToday) }
     val tended = state.plants.count { it.tendedToday }
     val summary = when {
         !state.loaded -> ""
@@ -94,7 +89,7 @@ fun GardenWorld(
     }
     val lookUp = lookUpAction()
     WorldPlace(
-        name = "garden", scene = scene, menu = menu, handle = handle, panel = tea.panel,
+        name = "garden", scene = scene, menu = menu, handle = handle, zuri = tea,
         card = if (pouring) WorldCard(
             slim = true,
             title = "Drag to pour",
@@ -113,7 +108,6 @@ fun GardenWorld(
                 WorldAction("Write", "world_write", Icons.Rounded.EditNote, onClick = onWrite),
                 WorldAction("Plant", "world_plant", Icons.Rounded.LocalFlorist, onClick = onPlant),
                 WorldAction("Pour water", "world_pour", Icons.Rounded.WaterDrop) { pouring = true; handle.act("pour") },
-                WorldAction("Tea", "world_tea", Icons.Rounded.EmojiFoodBeverage, onClick = tea.open),
                 lookUp
             ).filterNotNull()
         ),
@@ -123,6 +117,8 @@ fun GardenWorld(
                 WorldTap.Kind.NEW_PLANT -> onPlant()
                 WorldTap.Kind.QUESTION -> onAnswerAloud()
                 WorldTap.Kind.WILD -> { WorldToys.saveWild(context, tap.id); wild = WorldToys.wild(context) }
+                WorldTap.Kind.TEA -> tea.open()
+                WorldTap.Kind.PAPER -> tea.openPaper()
                 else -> Unit
             }
         },
@@ -153,8 +149,14 @@ fun PracticesWorld(
         add(WorldAction("Plant something new", "world_plant", Icons.Rounded.Add, primary = selected == null, onClick = onPlant))
         lookUp?.let(::add)
     }
+    val tea = rememberTeaTable(
+        TeaHere(
+            facts = remember(state.plants) { state.plants.map { "Small practice: ${it.title}" + if (it.tendedToday) " (done today)" else "" } },
+            aside = if (state.loaded) ZuriSays.practices(state.plants.count { it.tendedToday }, state.plants.firstOrNull()?.title) else null
+        )
+    )
     WorldPlace(
-        name = "practices", scene = scene, onBack = onBack,
+        name = "practices", scene = scene, onBack = onBack, zuri = tea,
         card = WorldCard(
             slim = true,
             title = selected?.title ?: "Practices",
@@ -214,8 +216,9 @@ fun SeedJarWorld(
         lookUp?.let(::add)
     }
     val sorting = if (toSort > 0) " ${count(toSort, "note")} waiting to be sorted." else ""
+    val tea = rememberTeaTable(TeaHere(remember(ideas) { ideas.take(12).map { "Idea: ${it.title}" } }, aside = ZuriSays.seeds(ideas.size)))
     WorldPlace(
-        name = "seeds", scene = scene, onBack = onBack, handle = handle,
+        name = "seeds", scene = scene, onBack = onBack, handle = handle, zuri = tea,
         card = WorldCard(
             slim = true,
             title = selected?.title ?: "Seed jar",
@@ -266,8 +269,9 @@ fun SkyWorld(
     }
     fun stopDrawing() { handle.act("draw-done"); drawing = false }
     if (up && !place.showingClassic) androidx.activity.compose.BackHandler { if (drawing) stopDrawing() else up = false }
+    val tea = rememberTeaTable(TeaHere(aside = ZuriSays.sky(state.entries.size), holdsPages = true))
     WorldPlace(
-        name = "sky", scene = scene, onBack = onBack, handle = handle, state = place,
+        name = "sky", scene = scene, onBack = onBack, handle = handle, state = place, zuri = tea,
         card = if (up && drawing) WorldCard(
             slim = true,
             title = "Draw your own",
@@ -398,8 +402,9 @@ fun SanctuaryWorld(
             val ready = data.capsules.firstOrNull { it.ready }
             val lookUp = lookUpAction()
             val waiting = data.capsules.count { !it.ready }
+            val tea = rememberTeaTable(TeaHere(aside = ZuriSays.keepsakes(ready?.label), holdsPages = true))
             WorldPlace(
-                name = place.name, scene = scene, aboveBar = false, onBack = onBack, menu = menu, state = state, handle = handle,
+                name = place.name, scene = scene, aboveBar = false, onBack = onBack, menu = menu, state = state, handle = handle, zuri = tea,
                 card = WorldCard(
             slim = true,
                     title = "Keepsakes",
@@ -429,8 +434,9 @@ fun SanctuaryWorld(
             val data = PrivacyData(lock, shield)
             val scene = remember(data) { PrivacyScene(data) }
             val handle = rememberWorldHandle()
+            val tea = rememberTeaTable(TeaHere(aside = ZuriSays.privacy(lock)))
             WorldPlace(
-                name = place.name, scene = scene, aboveBar = false, onBack = onBack, menu = menu, state = state, handle = handle,
+                name = place.name, scene = scene, aboveBar = false, onBack = onBack, menu = menu, state = state, handle = handle, zuri = tea,
                 card = WorldCard(
             slim = true,
                     title = "Yours alone",

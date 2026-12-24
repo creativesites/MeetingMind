@@ -418,7 +418,9 @@ fun JournalKeptScreen(
     /** Lines of the page the person might hold on to, and the one they chose. */
     lines: List<String> = emptyList(),
     held: String? = null,
-    onHold: (String) -> Unit = {}
+    onHold: (String) -> Unit = {},
+    remark: com.craftflowtechnologies.meetingmind.feature.personal.tea.Said? = null,
+    onTalkItOver: () -> Unit = {}
 ) {
     val desk = JournalColors.desk(MM.colors.isDark)
     val clock = remember { Animatable(if (animate) 0f else ClosingSeconds) }
@@ -439,6 +441,7 @@ fun JournalKeptScreen(
                 ZuriSlot(page = CompanionPage.HOME, size = 56.dp, state = CompanionState.CELEBRATING)
                 Text(stringResource(R.string.journal_kept_title, page), color = desk.ink, fontFamily = FrauncesFamily, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, textAlign = TextAlign.Center)
                 Text(stringResource(R.string.journal_kept_line), color = desk.inkSoft, fontFamily = InterFamily, fontSize = 14.sp, textAlign = TextAlign.Center)
+                remark?.let { com.craftflowtechnologies.meetingmind.feature.personal.tea.PageRemarkCard(it, onTalk = onTalkItOver, onDismiss = null) }
                 if (lines.isNotEmpty()) HoldALine(lines, held, desk, onHold)
                 Spacer(Modifier.height(4.dp))
                 GoldPill(stringResource(R.string.journal_back_garden), "journal_back_garden", Modifier.fillMaxWidth(), onGarden)

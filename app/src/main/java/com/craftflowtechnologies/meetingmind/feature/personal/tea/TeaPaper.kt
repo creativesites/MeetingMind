@@ -30,6 +30,10 @@ object TeaPapers {
         week.take(10).forEach { append(it.date).append(", \"").append(it.title).append("\": ").append(it.text.take(900)).append("\n") }
     }
 
+    fun toJson(paper: Paper): String = JSONObject().put(
+        "stories", org.json.JSONArray(paper.stories.map { JSONObject().put("headline", it.headline).put("quote", it.quote) })
+    ).toString()
+
     /** A story whose quote is not on the pages is not printed. */
     fun parse(reply: String, kind: PaperKind, week: List<TeaPage>, off: List<String>): Paper? {
         val start = reply.indexOf('{')

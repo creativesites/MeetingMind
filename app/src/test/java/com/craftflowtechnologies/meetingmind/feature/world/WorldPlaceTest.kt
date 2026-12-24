@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.world
 
+import com.craftflowtechnologies.meetingmind.feature.personal.tea.TeaTable
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -123,5 +124,20 @@ class WorldPlaceTest {
         rule.onNodeWithTag("t_up").performClick()
         assertEquals("t_up", tapped)
         rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/personal/world_slim_card.png")
+    }
+
+    @Test fun `Zuri is one tap away and says what is waiting`() {
+        var opened = 0
+        show {
+            WorldPlace(
+                "test", JournalGladeScene(),
+                WorldCard("Your journal", "3 pages under the big tree.", listOf(WorldAction("Write", "t_write", primary = true) {}), slim = true),
+                onTap = {}, zuri = TeaTable(open = { opened++ }, view = null, panel = null, badge = "Tea: The neighbour")
+            ) { Text("The classic screen") }
+        }
+        rule.onNodeWithTag("zuri_button").assertIsDisplayed()
+        rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/personal/world_zuri_button.png")
+        rule.onNodeWithTag("zuri_button").performClick()
+        assertEquals(1, opened)
     }
 }

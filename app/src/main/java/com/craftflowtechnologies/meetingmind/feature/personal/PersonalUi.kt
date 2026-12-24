@@ -53,6 +53,8 @@ data class PersonalUiState(
     val question: String = "",
     /** Reflections kept in the last seven days: the fireflies. */
     val lights: Int = 0,
+    /** Something was kept in the journal today: the garden's lantern is lit. */
+    val answeredToday: Boolean = false,
     val plants: List<GardenPlantUi> = emptyList(),
     val ideas: Int = 0,
     /** Practices the person let go: kept in the Practices list, with "Plant again". */

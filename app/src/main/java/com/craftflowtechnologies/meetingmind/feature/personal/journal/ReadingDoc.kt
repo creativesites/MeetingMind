@@ -89,6 +89,11 @@ object ReadingDocs {
             listOf("GOD", "LORD", "JESUS", "CHRIST", "CHRISTMAS", "EASTER", "ENGLISH")
         ).toSet()
 
+    /** Who or what a page names: family words, people already noticed on any page, capitals mid-sentence. */
+    fun namesIn(text: String, entries: List<JournalEntry>): List<String> =
+        (FAMILY + entries.flatMap { it.day?.people.orEmpty() } + MID_SENTENCE_NAME.findAll(text).map { it.value }.filter { it.uppercase() !in NOT_NAMES })
+            .distinctBy { it.lowercase() }.filter { matcher(it).containsMatchIn(text) }
+
     private fun matcher(name: String) = Regex("(?<![\\p{L}])" + Regex.escape(name) + "(?![\\p{L}])", RegexOption.IGNORE_CASE)
 
     /** The person's own sentences about [name] across their open pages, oldest page first. */
