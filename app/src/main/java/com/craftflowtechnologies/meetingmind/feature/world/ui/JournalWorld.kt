@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.world.ui
 
+import androidx.compose.material.icons.rounded.Park
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -97,9 +98,11 @@ fun JournalWorld(
     val books = remember(entries, shelf, today) { shelfBooks(entries, shelf, today) }
     val cover = books.firstOrNull { it.id == spine }?.cover ?: shelf.cover.ordinal
     val data = view?.let { JournalData(it, shelf.owner, pages, at, month, today.toString(), books, cover) }
-    val scene: WorldScene = remember(data) {
+    val glade = remember(entries, today) { gladeData(entries, today) }
+    val handle = rememberWorldHandle()
+    val scene: WorldScene = remember(data, glade) {
         when (data?.view) {
-            null -> JournalGladeScene()
+            null -> JournalGladeScene(glade)
             JournalView.BOOK -> BookScene(data)
             JournalView.INSIDE -> InsideScene(data)
             JournalView.DAYS -> DaysScene(data)
@@ -178,6 +181,7 @@ fun JournalWorld(
                 latest?.let { e -> WorldAction("Read my last page here", "world_read_last", Icons.AutoMirrored.Rounded.MenuBook) { read(e.id) } },
                 WorldAction("Speak", "world_speak", Icons.Rounded.Mic, onClick = onSpeak),
                 WorldAction("Write", "world_write", Icons.Rounded.EditNote, onClick = onWrite),
+                if (glade.lines.isEmpty()) null else WorldAction("Shake the tree", "world_shake_tree", Icons.Rounded.Park) { handle.act("shake") },
                 lookUp
             )
         )
@@ -241,7 +245,7 @@ fun JournalWorld(
     }
 
     WorldPlace(
-        name = "journal", scene = scene, card = card, state = place, onBack = onBack,
+        name = "journal", scene = scene, card = card, state = place, onBack = onBack, handle = handle,
         onTap = { tap ->
             when (tap.kind) {
                 WorldTap.Kind.BOOK -> view = JournalView.BOOK

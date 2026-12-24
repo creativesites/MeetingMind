@@ -188,6 +188,7 @@ fun SeedJarWorld(
     }
     val data = remember(ideas, selected?.id) { seedsData(ideas, selected?.id) }
     val scene = remember(data) { SeedsScene(data) }
+    val handle = rememberWorldHandle()
     val lookUp = lookUpAction()
     val actions = buildList {
         if (selected != null) {
@@ -198,11 +199,12 @@ fun SeedJarWorld(
         }
         add(WorldAction("Plant an idea", "world_plant", Icons.Rounded.Add, primary = selected == null, onClick = onPlant))
         add(WorldAction("Say it", "world_say", Icons.Rounded.Mic, onClick = onSay))
+        add(WorldAction("Toss a seed", "world_toss", Icons.Rounded.LocalFlorist) { handle.act("toss") })
         lookUp?.let(::add)
     }
     val sorting = if (toSort > 0) " ${count(toSort, "note")} waiting to be sorted." else ""
     WorldPlace(
-        name = "seeds", scene = scene, onBack = onBack,
+        name = "seeds", scene = scene, onBack = onBack, handle = handle,
         card = WorldCard(
             slim = true,
             title = selected?.title ?: "Seed jar",
@@ -231,7 +233,10 @@ fun SkyWorld(
 ) {
     Here(PlaceId.SKY)
     var up by rememberSaveable { mutableStateOf(WorldMemory.takeLookUp()) }
-    val data = remember(state.constellations, state.entries, state.selected) { skyData(state, LocalDate.now(), ZoneId.systemDefault()) }
+    val context = LocalContext.current
+    var own by remember { mutableStateOf(WorldToys.stars(context)) }
+    var drawing by remember { mutableStateOf(false) }
+    val data = remember(state.constellations, state.entries, state.selected, own) { skyData(state, LocalDate.now(), ZoneId.systemDefault(), own) }
     val scene = remember(data, up) { SkyScene(data, up) }
     val handle = rememberWorldHandle()
     val place = rememberWorldPlaceState("sky")
@@ -248,17 +253,30 @@ fun SkyWorld(
         }
         reading = false
     }
-    if (up && !place.showingClassic) androidx.activity.compose.BackHandler { up = false }
+    fun stopDrawing() { handle.act("draw-done"); drawing = false }
+    if (up && !place.showingClassic) androidx.activity.compose.BackHandler { if (drawing) stopDrawing() else up = false }
     WorldPlace(
         name = "sky", scene = scene, onBack = onBack, handle = handle, state = place,
-        card = if (up) WorldCard(
+        card = if (up && drawing) WorldCard(
+            slim = true,
+            title = "Draw your own",
+            line = "Drag or tap across the sky to hang stars.",
+            actions = listOf(
+                WorldAction("Done", "world_stars_done", Icons.Rounded.Check, primary = true) { stopDrawing() },
+                WorldAction("Add a star", "world_add_star", Icons.Rounded.NightsStay) { handle.act("star") },
+                WorldAction("Start again", "world_stars_again", Icons.Rounded.History) { handle.act("draw") }
+            ),
+            everything = null
+        ) else if (up) WorldCard(
             slim = true,
             title = selected?.name?.replaceFirstChar(Char::uppercase) ?: "Your sky",
             line = selected?.let { "${count(it.entryIds.size, "reflection")} keep coming back to it." }
                 ?: if (state.constellations.isEmpty()) "Write about something a few times and it gets its own stars." else "Tap a star to see what it holds.",
             actions = listOfNotNull(
                 if (selected != null) WorldAction("Read them", "world_read", Icons.AutoMirrored.Rounded.MenuBook, primary = true) { reading = true } else null,
-                WorldAction("Back down", "world_down", Icons.Rounded.KeyboardArrowDown, primary = selected == null) { up = false }
+                WorldAction("Back down", "world_down", Icons.Rounded.KeyboardArrowDown, primary = selected == null) { up = false },
+                WorldAction("Draw your own", "world_draw", Icons.Rounded.EditNote) { drawing = true; handle.act("draw") },
+                WorldAction("Catch a star", "world_catch", Icons.Rounded.NightsStay) { handle.act("catch") }
             )
         ) else WorldCard(
             slim = true,
@@ -274,6 +292,7 @@ fun SkyWorld(
                 if (tap.id == "up") up = true
                 else tap.id.toIntOrNull()?.let { state.constellations.getOrNull(it) }?.let { onSelect(it.name) }
             }
+            if (tap.kind == WorldTap.Kind.OWN_STARS) { WorldToys.saveStars(context, tap.id); own = WorldToys.stars(context) }
         },
         classic = classic
     )
@@ -363,12 +382,13 @@ fun SanctuaryWorld(
                 }
             }
             val scene = remember(data) { KeepsakesScene(data) }
+            val handle = rememberWorldHandle()
             fun openLetter(id: String) { if (Build.VERSION.SDK_INT >= 26) reading = "letter:$id" else onOpenNote(id) }
             val ready = data.capsules.firstOrNull { it.ready }
             val lookUp = lookUpAction()
             val waiting = data.capsules.count { !it.ready }
             WorldPlace(
-                name = place.name, scene = scene, aboveBar = false, onBack = onBack, menu = menu, state = state,
+                name = place.name, scene = scene, aboveBar = false, onBack = onBack, menu = menu, state = state, handle = handle,
                 card = WorldCard(
             slim = true,
                     title = "Keepsakes",
@@ -379,6 +399,7 @@ fun SanctuaryWorld(
                         journal.thisDay?.let { WorldAction("On this day", "world_on_this_day", Icons.Rounded.History, primary = ready == null) { reading = "day" } },
                         journal.lines?.let { WorldAction("Lines you kept", "world_lines", Icons.AutoMirrored.Rounded.MenuBook) { reading = "lines" } },
                         WorldAction("Seal something", "world_seal", Icons.Rounded.Add, primary = ready == null && journal.thisDay == null, onClick = state::openClassic),
+                        if (data.capsules.isEmpty()) null else WorldAction("Give it a shake", "world_shake") { handle.act("shake") },
                         lookUp
                     )
                 ),
@@ -396,13 +417,14 @@ fun SanctuaryWorld(
             val lock = PersonalSanctuaryLock.isLockEnabled(context)
             val data = PrivacyData(lock, shield)
             val scene = remember(data) { PrivacyScene(data) }
+            val handle = rememberWorldHandle()
             WorldPlace(
-                name = place.name, scene = scene, aboveBar = false, onBack = onBack, menu = menu, state = state,
+                name = place.name, scene = scene, aboveBar = false, onBack = onBack, menu = menu, state = state, handle = handle,
                 card = WorldCard(
             slim = true,
                     title = "Yours alone",
                     line = "Lock ${if (lock) "on" else "off"} · Hidden in recent apps ${if (shield) "on" else "off"}.",
-                    actions = listOfNotNull(WorldAction("Change", "world_privacy", primary = true, onClick = state::openClassic), lookUpAction())
+                    actions = listOfNotNull(WorldAction("Change", "world_privacy", primary = true, onClick = state::openClassic), WorldAction("Throw the ball", "world_throw") { handle.act("throw") }, lookUpAction())
                 ),
                 onTap = { if (it.kind == WorldTap.Kind.GATE) state.openClassic() },
                 classic = classic

@@ -264,7 +264,16 @@ class WorldController(reduced: Boolean = false) {
         val share = minOf(.2f, 44f * density / height)
         val h = minOf(world * share, world * width / height * .92f / 4.6f) * pop
         val w = h * 4.6f
-        val at = b.at + camera.up * (h * .75f) - camera.forward * .4f
+        var at = b.at + camera.up * (h * .75f) - camera.forward * .4f
+        // Words stay on the screen even when whoever says them stands near its edge.
+        camera.project(at, width, height)?.let { (x, _) ->
+            val half = w / world * height / 2
+            val margin = 8f * density
+            if (half * 2 < width - margin * 2) {
+                val shift = clamp(x, half + margin, width - half - margin) - x
+                at += camera.right * (shift / height * world)
+            }
+        }
         val facing = floatArrayOf(
             camera.right.x, camera.right.y, camera.right.z, 0f,
             camera.up.x, camera.up.y, camera.up.z, 0f,

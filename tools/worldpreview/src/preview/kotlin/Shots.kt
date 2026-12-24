@@ -94,6 +94,25 @@ private fun zuriShots(): List<Shot> {
 }
 
 private fun toyShots(): List<Shot> = listOf(
+    Shot("toy-seeds", SeedsScene(SeedsData()), then = { w ->
+        w.act("toss"); repeat(14) { w.advance(1f / 30); w.frame() }
+    }),
+    Shot("toy-shake", KeepsakesScene(KeepsakesData(listOf(CapsuleItem("a", "To me in spring", true)))), then = { w ->
+        val (x, y) = w.stage.camera.project(v(.05f, .45f, 1.55f), 780f, 1560f)!!
+        w.grab(x, y)
+        for (i in 1..9) { w.drag(if (i % 2 == 0) 40f else -40f, 0f); w.advance(1f / 30); w.frame() }
+    }),
+    Shot("toy-fetch", PrivacyScene(PrivacyData()), then = { w ->
+        w.act("throw"); repeat(22) { w.advance(1f / 30); w.frame() }
+    }),
+    Shot("toy-stars", SkyScene(SkyData(listOf(ThemeStars("rest", 4))), true), then = { w ->
+        repeat(60) { w.advance(1f / 30); w.frame() }
+        w.act("draw"); repeat(5) { w.act("star") }
+        repeat(60) { w.advance(1f / 30); w.frame() }
+    }),
+    Shot("toy-leaf", JournalGladeScene(GladeData(listOf(3, 2, 0, 1, 3), listOf(GladeLine("The long way home was worth it.", "Tue 3 Mar")))), then = { w ->
+        w.act("shake"); repeat(18) { w.advance(1f / 30); w.frame() }
+    }),
     Shot("toy-pour", GardenScene(GardenData(plants, wild = List(18) { WildFlower(-2.4f + it % 6 * .95f, 2.2f + it / 6 * .6f, it) })), then = { w ->
         w.act("pour")
         w.grab(420f, 1000f)

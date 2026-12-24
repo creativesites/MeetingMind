@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.world.ui
 
+import com.craftflowtechnologies.meetingmind.feature.world.scene.starsFromText
 import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.NightsStay
@@ -34,6 +35,9 @@ internal object WorldToys {
 
     fun wild(context: Context): List<WildFlower> = wildFromText(prefs(context).getString("wild", "").orEmpty())
     fun saveWild(context: Context, text: String) = prefs(context).edit().putString("wild", text).apply()
+
+    fun stars(context: Context): List<Pair<Float, Float>> = starsFromText(prefs(context).getString("stars", "").orEmpty())
+    fun saveStars(context: Context, text: String) = prefs(context).edit().putString("stars", text).apply()
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

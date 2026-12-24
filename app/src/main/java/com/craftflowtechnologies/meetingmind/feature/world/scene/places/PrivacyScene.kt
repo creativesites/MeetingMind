@@ -1,5 +1,10 @@
 package com.craftflowtechnologies.meetingmind.feature.world.scene.places
 
+import com.craftflowtechnologies.meetingmind.feature.world.kit.Feeling
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Grab
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Toss
+import com.craftflowtechnologies.meetingmind.feature.world.engine.clamp
+import com.craftflowtechnologies.meetingmind.feature.world.engine.V3
 import com.craftflowtechnologies.meetingmind.feature.world.engine.M
 import com.craftflowtechnologies.meetingmind.feature.world.engine.PI
 import com.craftflowtechnologies.meetingmind.feature.world.engine.Shapes
@@ -32,6 +37,10 @@ import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldTap
 import com.craftflowtechnologies.meetingmind.feature.world.scene.earth
 import com.craftflowtechnologies.meetingmind.feature.world.scene.rolling
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.hypot
+import kotlin.math.atan2
 
 /** Your own yard: the gate shuts when the Personal lock is on, and the dog wakes to guard it. */
 class PrivacyScene(private val data: PrivacyData) : PlaceScene(PlaceId.PRIVACY) {
@@ -80,7 +89,82 @@ class PrivacyScene(private val data: PrivacyData) : PlaceScene(PlaceId.PRIVACY) 
         D(Shapes.cylinder, M(null, 1.71f, 1.05f, .62f, 0f, -.3f, -PI / 2, .17f, .48f, .17f), 0xe0503d, gloss = .6f)
     }
 
+    /** The dog chases the ball, picks it up and brings it back. */
+    private class Ball(var toss: Toss?) { var dogX = DOG.x; var dogZ = DOG.z; var turn = -.6f; var state = 0 }
+
+    private fun ball(s: Stage) = s.toy("ball") { Ball(null) }
+
+    override fun grab(s: Stage, x: Float, y: Float): Grab? {
+        val b = ball(s)
+        if (b.state != 0 || !s.near(BALL, x, y, 44f)) return null
+        return object : Grab {
+            var last = x to y
+            var speed = 0f to 0f
+            var at = s.t
+            override fun move(s: Stage, x: Float, y: Float) {
+                val dt = maxOf(.016f, s.t - at)
+                speed = (x - last.first) / s.density / dt to (y - last.second) / s.density / dt
+                last = x to y; at = s.t
+                s.setToy("held", s.onCard(x, y, v(BALL.x, .5f, BALL.z)))
+            }
+
+            override fun up(s: Stage) {
+                val held = s.findToy<V3>("held") ?: return
+                s.setToy("held", null)
+                throwBall(s, Toss(held.x, maxOf(.14f, held.y), held.z, clamp(speed.first * .006f, -4f, 4f), clamp(-speed.second * .005f, 1f, 6f), clamp(speed.second * .008f, -6f, 1f)))
+            }
+        }
+    }
+
+    private fun throwBall(s: Stage, toss: Toss) {
+        val b = ball(s)
+        b.toss = toss; b.state = 1
+        s.companion.feel(Feeling.WONDER, 3f)
+        s.say("Fetch! Oh, you’ve done it now.", seconds = 2.2f)
+    }
+
+    override fun busy(s: Stage): Boolean = (s.findToy<Ball>("ball")?.state ?: 0) != 0
+
+    override fun update(s: Stage, dt: Float) {
+        val b = s.findToy<Ball>("ball") ?: return
+        val toss = b.toss
+        if (toss != null) {
+            toss.step(dt, .14f, .55f)
+            toss.x = clamp(toss.x, -3.4f, 3.4f); toss.z = clamp(toss.z, -.7f, 3.6f)
+        }
+        when (b.state) {
+            // chase it, carry it back, then take up the post again
+            1 -> if (run(b, toss?.x ?: BALL.x, toss?.z ?: BALL.z, 3.2f * dt) < .35f && (toss == null || toss.y < .2f)) {
+                b.state = 2; b.toss = null
+            }
+            2 -> if (run(b, BALL.x + .35f, BALL.z, 3f * dt) < .1f) {
+                b.state = 3
+                s.companion.feel(Feeling.GIGGLE, 2f)
+                s.say("Good dog. Better dog than guard.", seconds = 2.4f)
+            }
+            3 -> if (run(b, DOG.x, DOG.z, 2.4f * dt) < .1f) {
+                b.state = 0; b.dogX = DOG.x; b.dogZ = DOG.z; b.turn = -.6f
+            }
+        }
+    }
+
+    /** Moves the dog towards a spot and says how far is left. */
+    private fun run(b: Ball, toX: Float, toZ: Float, step: Float): Float {
+        val dx = toX - b.dogX; val dz = toZ - b.dogZ
+        val far = hypot(dx, dz)
+        if (far > .001f) {
+            val move = minOf(far, step)
+            b.dogX += dx / far * move; b.dogZ += dz / far * move; b.turn = atan2(dx, dz)
+        }
+        return far
+    }
+
     override fun draw(s: Stage) = with(s) {
+        val play = findToy<Ball>("ball")
+        val held = findToy<V3>("held")
+        val at = held ?: play?.toss?.let { v(it.x, it.y, it.z) } ?: if (play?.state == 2) v(play.dogX + sin(play.turn) * .3f, .3f, play.dogZ + cos(play.turn) * .3f) else BALL
+        ball(null, at.x, at.y, at.z, .14f, .14f, .14f, 0xff5a5f, gloss = .8f, rim = .5f)
+        D(Shapes.ring, M(null, at.x, at.y, at.z, PI / 2, 0f, 0f, .142f, .142f, .14f), 0xfff6ea, noCast = true)
         val k = spring("gate", if (data.lockOn) 1f else 0f, k = 60f, d = 10f)
         for (side in floatArrayOf(-1f, 1f)) {
             ball(null, side * 1.5f, 2.05f, -1.2f, .17f, .17f, .17f, 0xffe9a0, em = .3f + env.night * .7f)
@@ -99,7 +183,7 @@ class PrivacyScene(private val data: PrivacyData) : PlaceScene(PlaceId.PRIVACY) 
         }
         board(null, 2.55f, .95f, -1.02f, 1.3f, .52f, listOf(Line("KNOCK FIRST", 80f), Line("private garden", 46f)), bg = 0xfff4d8)
         cat(-2.3f, 1.72f, -1.1f, .5f)
-        dog(2.45f, .4f, -.6f, k > .5f)
+        dog(play?.dogX ?: DOG.x, play?.dogZ ?: DOG.z, play?.turn ?: -.6f, k > .5f || (play?.state ?: 0) != 0)
         if (k > .8f) D(Shapes.sphere, M(null, 0f, 0f, -2.8f, sx = 4.8f, sy = 3.6f, sz = 3.6f), 0x9fc7ff, alpha = .04f, rim = .7f, noRecv = true)
         butterfly(-2.4f, 1.2f, .6f, 0, 0xffb13c); butterfly(2.4f, 1.1f, 2.8f, 3, 0x8fb4ff)
         crest(0f, -2.4f, "PRIVACY", place.line, 1.9f, 1.55f)
@@ -110,9 +194,22 @@ class PrivacyScene(private val data: PrivacyData) : PlaceScene(PlaceId.PRIVACY) 
         if (before.data.lockOn != data.lockOn) s.say(if (data.lockOn) "Woof! Nobody gets in." else "Come in, come in.", v(2.3f, 1.2f, .4f))
     }
 
+    override fun act(s: Stage, action: String) {
+        if (action != "throw" || ball(s).state != 0) return
+        val n = s.toy("throws") { IntArray(1) }
+        val spots = listOf(-1.6f to 1.4f, 1.1f to .2f, -.4f to 3f)
+        val (x, z) = spots[n[0]++ % spots.size]
+        throwBall(s, Toss.at(BALL.x, .14f, BALL.z, x, z, .14f))
+    }
+
     override fun hits(s: Stage): List<Hit> = listOf(
         Hit(v(0f, 1f, -1.2f), WorldTap(WorldTap.Kind.GATE), 56f),
         Hit(v(2.45f, .4f, .4f), id = "dog", says = listOf("Woof! I’m on guard.", "…five more minutes.")),
         Hit(v(-2.3f, 1.95f, -1.1f), id = "cat", says = listOf("Purr. I saw nothing."))
     )
+
+    private companion object {
+        val BALL = v(1.25f, .14f, 2.3f)
+        val DOG = v(2.45f, 0f, .4f)
+    }
 }

@@ -29,13 +29,25 @@ data class SeedsData(val seeds: List<SeedItem> = emptyList(), val selectedId: St
 
 data class ThemeStars(val name: String, val count: Int)
 
-data class SkyData(val themes: List<ThemeStars> = emptyList(), val answeredToday: Boolean = false, val selected: Int = -1)
+data class SkyData(
+    val themes: List<ThemeStars> = emptyList(), val answeredToday: Boolean = false, val selected: Int = -1,
+    /** The constellation the person drew: stars as (azimuth, elevation), in the order placed. */
+    val own: List<Pair<Float, Float>> = emptyList()
+)
 
 data class CapsuleItem(val id: String, val label: String, val ready: Boolean)
 
 data class KeepsakesData(val capsules: List<CapsuleItem> = emptyList())
 
 data class PrivacyData(val lockOn: Boolean = false, val shieldOn: Boolean = false)
+
+/**
+ * What hangs in the journal glade: the mood of recent pages (0 heavy to 3 light, null if not
+ * circled), and lines the person kept. Sealed pages give neither.
+ */
+data class GladeData(val moods: List<Int?> = emptyList(), val lines: List<GladeLine> = emptyList())
+
+data class GladeLine(val text: String, val dateLabel: String)
 
 /** A journal page as the world shows it. [mood] is 0 heavy, 1 tired, 2 okay, 3 light; null if not circled. */
 data class PageItem(
@@ -86,6 +98,8 @@ data class WorldTap(val kind: Kind, val id: String = "") {
         LOOK_UP,
         /** A practice held until it was tended. */
         TEND,
+        /** The person's own constellation, in [WorldTap.id] (see [starsToText]). */
+        OWN_STARS,
         /** The wild flowers as they now stand, in [WorldTap.id] (see [wildToText]). */
         WILD
     }

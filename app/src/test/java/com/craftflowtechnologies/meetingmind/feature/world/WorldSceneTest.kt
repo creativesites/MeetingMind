@@ -1,5 +1,9 @@
 package com.craftflowtechnologies.meetingmind.feature.world
 
+import com.craftflowtechnologies.meetingmind.feature.world.scene.starsFromText
+import com.craftflowtechnologies.meetingmind.feature.world.ui.gladeData
+import java.time.LocalDate
+import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalEntry
 import com.craftflowtechnologies.meetingmind.feature.world.engine.v
 import com.craftflowtechnologies.meetingmind.feature.world.kit.DayTime
 import com.craftflowtechnologies.meetingmind.feature.world.kit.motifsIn
@@ -231,5 +235,37 @@ class WorldSceneTest {
         val kept = wildFromText(found.last { it.kind == WorldTap.Kind.WILD }.id)
         assertTrue("some flowers came up", kept.isNotEmpty())
         assertEquals(kept, wildFromText(wildToText(kept)))
+    }
+
+    @Test
+    fun `a sealed page gives the glade no lantern and no leaf`() {
+        val today = LocalDate.of(2026, 3, 1)
+        val sealed = JournalEntry("a", today.minusDays(1), 1L, "Secret", listOf("Nobody should read this line yet at all."), sealedUntil = today.plusDays(30))
+        val quiet = JournalEntry("c", today.minusDays(2), 1L, "Hard", listOf("Please do not bring this one back to me."), noResurface = true)
+        val open = JournalEntry("b", today, 2L, "Walk", listOf("The long way home was worth every step today."))
+        val glade = gladeData(listOf(open, sealed, quiet), today)
+        assertEquals(2, glade.moods.size)
+        assertEquals(listOf("The long way home was worth every step today."), glade.lines.map { it.text })
+    }
+
+    @Test
+    fun `tossing a seed, throwing the ball and drawing stars all finish`() {
+        world(SeedsScene(SeedsData())).let { w ->
+            w.act("toss")
+            repeat(90) { w.advance(1f / 30); w.frame() }
+        }
+        world(PrivacyScene(PrivacyData())).let { w ->
+            w.act("throw")
+            repeat(300) { w.advance(1f / 30); w.frame() }
+        }
+        world(SkyScene(SkyData(), true)).let { w ->
+            val found = mutableListOf<WorldTap>()
+            w.onTap = { found += it }
+            w.act("draw")
+            repeat(4) { w.act("star"); w.advance(1f / 30); w.frame() }
+            w.act("draw-done")
+            val stars = starsFromText(found.last { it.kind == WorldTap.Kind.OWN_STARS }.id)
+            assertEquals(4, stars.size)
+        }
     }
 }
