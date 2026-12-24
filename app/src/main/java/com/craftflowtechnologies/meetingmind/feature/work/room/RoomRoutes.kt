@@ -111,6 +111,9 @@ object RoomRoutes {
     const val QUESTIONS = "room/questions"
     const val DID = "room/zuri-did"
     const val SEARCH = "room/search"
+    const val MEMORY = "room/memory"
+    const val MAP = "room/map?project={project}"
+    fun map(projectId: String) = "room/map?project=${Uri.encode(projectId)}"
 
     fun board(projectId: String? = null) = "room/board?project=${Uri.encode(projectId.orEmpty())}"
     fun promise(id: String) = "room/promise/${Uri.encode(id)}"
@@ -312,6 +315,9 @@ fun RoomProject(nav: NavController, projectId: String) {
     val notebook by remember(projectId) { vm.project(projectId) }.collectAsState(initial = null)
     val now = rememberNow()
     var whyOf by remember { mutableStateOf<String?>(null) }
+    var tracking by remember { mutableStateOf(false) }
+    var looking by remember { mutableStateOf<String?>(null) }
+    var briefing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val database = remember { MeetMindDatabase.getInstance(app) }
     var tick by remember { mutableStateOf(0) }
@@ -422,6 +428,7 @@ fun RoomProject(nav: NavController, projectId: String) {
             undo = { deed -> scope.launch { deed.batchId?.let { WorkAppliers.of(app).undoBatch(it) }; tick++; picture.reload() } },
             schedule = { nav.go(Routes.schedulerRoute(projectId)) },
             brief = { nav.go(Routes.brief(BriefKind.PROJECT, projectId)) },
+            newTracker = { tracking = true }, openTracker = { looking = it.id }, aiBrief = { briefing = true }, map = { nav.go(RoomRoutes.map(projectId)) },
             tidy = { tidying = true },
             dial = { dialOpen = true },
             board = { nav.go(RoomRoutes.board(projectId)) },
@@ -535,6 +542,43 @@ fun RoomProject(nav: NavController, projectId: String) {
         }
     }
     whyOf?.let { WhyDecided(nav, vm, it) { whyOf = null; picture.reload() } }
+    if (tracking) RoomTheme {
+        NewTrackerSheet({ what, columns ->
+            tracking = false
+            scope.launch {
+                if (pictures.startTracker(projectId, what, columns) == null) Toast.makeText(context, "That is as many lists as one project can keep.", Toast.LENGTH_SHORT).show()
+                picture.reload().join()
+                picture.refresh()
+            }
+        }) { tracking = false }
+    }
+    project?.trackers?.firstOrNull { it.id == looking }?.let { t ->
+        RoomTheme {
+            TrackerSheet(
+                t, noteTitle = { id -> project.notes.firstOrNull { it.id == id }?.let(ProjectPictureRepository::title) ?: "a note" }, openRef = { ref -> nav.go(RoomRoutes.note(ref.noteId, ref.quote)) },
+                add = { cells -> change { pictures.editTracker(projectId, t.id) { it.copy(rows = it.rows + com.craftflowtechnologies.meetingmind.core.work.picture.TrackerRow(List(it.columns.size) { i -> cells.getOrElse(i) { "" } })) } } },
+                takeOut = { row -> change { pictures.editTracker(projectId, t.id) { it.without(row) } } },
+                stop = { looking = null; change { pictures.stopTracker(projectId, t.id) } }
+            ) { looking = null }
+        }
+    }
+    if (briefing) project?.takeIf { !it.locked }?.let { p ->
+        fun text(ask: String, notes: Boolean) = com.craftflowtechnologies.meetingmind.core.work.picture.AiBrief.of(p, about.people.map { (_, name, role) -> if (role.isBlank()) name else "$name ($role)" }, about.client, ask, now, notes).orEmpty()
+        RoomTheme {
+            AiBriefSheet(
+                p.project.name, ::text,
+                copy = { words ->
+                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText(p.project.name, words))
+                    briefing = false
+                    Toast.makeText(context, "Copied. Paste it into your AI.", Toast.LENGTH_SHORT).show()
+                },
+                share = { words ->
+                    briefing = false
+                    com.craftflowtechnologies.meetingmind.core.work.Send.send(context, com.craftflowtechnologies.meetingmind.core.work.Channel.SHARE, com.craftflowtechnologies.meetingmind.core.work.OutgoingMessage(p.project.name, words), emptyList())
+                }
+            ) { briefing = false }
+        }
+    }
     if (tidying) TidySheet(
         projectId = projectId, projectName = project?.project?.name.orEmpty(), fullAccess = DeepSynthesisWorkspace.hasPaidAccess(context), viewModel = vm,
         onOpenPaywall = { tidying = false; nav.go(Routes.paywallRoute("PREMIUM_ACTION")) },
@@ -996,6 +1040,78 @@ fun RoomPerson(nav: NavController, personId: String) {
     }, remove = { editing = false; vm.deletePerson(person); nav.popBackStack() }) { editing = false }
     nudging?.let { NudgeSheet(it, vm) { nudging = null } }
     if (adding) AskLine("Something you owe ${person?.name?.substringBefore(' ').orEmpty()}", "What is it?", "Add", onDismiss = { adding = false }) { adding = false; vm.addTask(it, forPersonId = personId) }
+}
+
+/** What the person told Zuri to remember. */
+@Composable
+private fun RoomMemory(nav: NavController) {
+    val vm = workViewModel(nav)
+    val now = rememberNow()
+    val scope = rememberCoroutineScope()
+    val dao = remember { vm.work.database.zuriDao() }
+    val memories by remember { dao.observeMemory() }.collectAsState(initial = emptyList())
+    val projects by vm.projects.collectAsState()
+    MemoryPage(
+        memories, projects.associate { it.notebook.id to it.notebook.name },
+        save = { was, words ->
+            val at = System.currentTimeMillis()
+            scope.launch { dao.upsertMemory(was?.copy(text = words, updatedAt = at) ?: com.craftflowtechnologies.meetingmind.core.database.ZuriMemoryEntity("mem_${java.util.UUID.randomUUID()}", null, words, at, at)) }
+        },
+        forget = { m -> scope.launch { dao.forget(m.id) } }, back = { nav.popBackStack() }, nav = roomNav(nav, lateFlag(vm, now))
+    )
+}
+
+@Composable
+private fun RoomMap(nav: NavController, projectId: String) {
+    val vm = workViewModel(nav)
+    val now = rememberNow()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val project by remember(projectId) { vm.project(projectId) }.collectAsState(initial = null)
+    val graph by produceState<com.craftflowtechnologies.meetingmind.core.work.XRayGraph?>(null, projectId) { value = runCatching { vm.loadProjectXRay(projectId) }.getOrNull() }
+    var why by remember { mutableStateOf<String?>(null) }
+    MapPage(
+        project?.name.orEmpty(), graph,
+        open = { n ->
+            when (n.type) {
+                com.craftflowtechnologies.meetingmind.core.work.XRayNodeType.PERSON -> nav.go(Routes.workPersonRoute(n.id))
+                com.craftflowtechnologies.meetingmind.core.work.XRayNodeType.MEETING -> nav.go(Routes.meetingDetailRoute(n.id))
+                com.craftflowtechnologies.meetingmind.core.work.XRayNodeType.TASK -> nav.go(RoomRoutes.promise(n.id))
+                com.craftflowtechnologies.meetingmind.core.work.XRayNodeType.DECISION -> why = n.id
+                com.craftflowtechnologies.meetingmind.core.work.XRayNodeType.RISK -> scope.launch { openSource(nav, vm, vm.work.database, context, n.id) }
+                com.craftflowtechnologies.meetingmind.core.work.XRayNodeType.PROJECT -> nav.go(Routes.projectPictureRoute(projectId))
+            }
+        },
+        back = { nav.popBackStack() }, nav = roomNav(nav, lateFlag(vm, now))
+    )
+    why?.let { WhyDecided(nav, vm, it) { why = null } }
+}
+
+/** Offers to make a project of loose notes that keep naming the same thing. Turned down once, it is not offered again. */
+@Composable
+private fun ProjectIdea(nav: NavController, vm: WorkViewModel, names: List<String>) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val prefs = remember { context.getSharedPreferences("work_state", Context.MODE_PRIVATE) }
+    var no by remember { mutableStateOf(prefs.getStringSet("ideas_no", emptySet()).orEmpty()) }
+    val loose by remember { vm.work.observeWorkNotes(300) }.collectAsState(initial = emptyList())
+    val projects by vm.projects.collectAsState()
+    val idea by produceState<com.craftflowtechnologies.meetingmind.core.work.ProjectIdeas.Idea?>(null, loose, names, no) {
+        val homes = projects.map { it.notebook.id }.toSet()
+        value = withContext(Dispatchers.Default) {
+            com.craftflowtechnologies.meetingmind.core.work.ProjectIdeas.find(
+                loose.filter { it.notebookId !in homes && !it.isPrivate }.map { com.craftflowtechnologies.meetingmind.core.work.ProjectIdeas.Loose(it.id, it.title, it.plainText) }, names, no
+            )
+        }
+    }
+    idea?.let { found ->
+        IdeaCard(found, make = { name ->
+            vm.newProject(name, null, false) { id -> scope.launch { found.noteIds.forEach { vm.work.setProject(it, id) }; nav.go(Routes.projectPictureRoute(id)) } }
+        }) {
+            no = no + found.key
+            prefs.edit().putStringSet("ideas_no", no).apply()
+        }
+    }
 }
 
 /** What was said about someone, the projects you share and what happened, from your own record. */
@@ -1487,7 +1603,8 @@ fun NavGraphBuilder.roomPages(nav: NavController) {
             state.projects.map { RoomRules.lineOf(it, now) }, state.loading,
             open = { nav.go(Routes.projectPictureRoute(it)) }, newProject = { naming = true }, back = { nav.popBackStack() },
             nav = roomNav(nav, lateFlag(vm, now)),
-            putAway = putAway.map { Triple(it.id, it.name, it.deletedAt != null) }, bringBack = { vm.bringBackProject(it) }
+            putAway = putAway.map { Triple(it.id, it.name, it.deletedAt != null) }, bringBack = { vm.bringBackProject(it) },
+            idea = { ProjectIdea(nav, vm, state.projects.map { it.project.name }) }
         )
         if (naming) AskLine("New project", "What is it called?", "Make it", onDismiss = { naming = false }) { name ->
             naming = false
@@ -1514,6 +1631,8 @@ fun NavGraphBuilder.roomPages(nav: NavController) {
     composable(RoomRoutes.QUESTIONS) { RoomQuestions(nav) }
     composable(RoomRoutes.DID) { RoomDid(nav) }
     composable(RoomRoutes.SEARCH) { RoomSearch(nav) }
+    composable(RoomRoutes.MEMORY) { RoomMemory(nav) }
+    composable(RoomRoutes.MAP, listOf(text("project"))) { RoomMap(nav, it.arguments?.getString("project").orEmpty()) }
     composable(RoomRoutes.ASK, listOf(text("type"), text("id"), text("label"))) {
         RoomAsk(nav, it.arguments?.getString("type").orEmpty(), it.arguments?.getString("id").orEmpty(), it.arguments?.getString("label").orEmpty().ifBlank { "My work" })
     }

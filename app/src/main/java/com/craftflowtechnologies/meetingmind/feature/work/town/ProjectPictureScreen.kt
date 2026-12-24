@@ -176,6 +176,7 @@ private fun PartCard(part: PagePart, actions: PictureActions) {
             is PagePart.Needs -> part.rows.forEach { Line(it.text) }
             is PagePart.Tables -> part.tables.forEach { Line(it.title, detail = it.header.joinToString(" · "), onClick = open(it.ref)) }
             is PagePart.Code -> part.pieces.forEach { Line(it.title, detail = it.language, onClick = open(it.ref)) }
+            is PagePart.Tracked -> part.tracker.shown.forEach { r -> Line(r.cells.filter { it.isNotBlank() }.joinToString(" · ")) }
             is PagePart.Tools -> part.tools.forEach { Line(it.text, onClick = open(it.ref)) }
             is PagePart.Ideas -> part.ideas.forEach { Line(it.text, detail = it.ref.noteTitle, onClick = open(it.ref)) }
             is PagePart.Missing -> part.gaps.forEach { Line(it) }

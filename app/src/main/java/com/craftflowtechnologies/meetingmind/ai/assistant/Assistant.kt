@@ -73,6 +73,9 @@ enum class AssistantTool(val id: String, val kind: Kind, val signature: String, 
 
     FREE_TIMES("free_times", Kind.READ, "{\"day\": \"YYYY-MM-DD\"|null, \"minutes\": number|null, \"part\": \"morning\"|\"afternoon\"|null}", "Times the person is free, on one day or in the next seven days. Other people's calendars can't be seen."),
     BOOK_MEETING("book_meeting", Kind.CONFIRM, "{\"title\": string, \"start\": \"YYYY-MM-DDTHH:MM\", \"minutes\": number|null, \"people\": [string], \"agenda\": string|null}", "Put a meeting in the person's calendar and invite the people with an email address. The person taps to book it."),
+    REMEMBER("remember", Kind.WRITE, "{\"text\": string, \"project_id\": string|null}", "Keep something the person told you, for every later conversation: a name they use, a preference, a rule. Only when they ask you to remember or tell you how they want things."),
+    FORGET("forget", Kind.WRITE, "{\"text\": string}", "Forget something you were told to remember."),
+    TRACK("track", Kind.WRITE, "{\"what\": string, \"columns\": [string], \"project_id\": string|null}", "Keep a list on a project's page that fills itself from its notes, like every supplier quote."),
     DRAFT_MESSAGE("draft_message", Kind.WRITE, "{\"to\": string|null, \"subject\": string|null, \"text\": string}", "Write a message for the person to send: a nudge, a follow-up, an update. It is shown with a Send button; you never send it."),
 
     // Work, from anywhere in Work: no project has to be open. Every line these return starts with
@@ -228,6 +231,16 @@ enum class AssistantTool(val id: String, val kind: Kind, val signature: String, 
                     str("minutes", "How long, in minutes. 30 when not said.")
                     strArr("people", "Names from the people list.", req = false)
                     str("agenda", "What to cover, one thing on each line.")
+                }
+                REMEMBER -> {
+                    str("text", "What to remember, in one plain sentence.", req = true)
+                    str("project_id", "Only when it holds for one project.")
+                }
+                FORGET -> str("text", "What to forget, as it was remembered.", req = true)
+                TRACK -> {
+                    str("what", "What to look for, in the person's words.", req = true)
+                    strArr("columns", "Two to four short column names, only when they said what to note.")
+                    str("project_id", PROJECT_ARG)
                 }
                 DRAFT_MESSAGE -> {
                     str("to", "Who it is for, by name.")
@@ -397,6 +410,8 @@ interface AssistantHost {
     suspend fun write(call: ToolCall): Pair<ToolResult, AssistantAction>
     /** Called once per turn, before any tool runs: [cloud] is true when this turn goes to the cloud model. */
     suspend fun beginTurn(cloud: Boolean) {}
+    /** What the person told Zuri to remember and holds here. Nothing kept for a locked project when [cloud]. */
+    suspend fun remembered(cloud: Boolean): List<String> = emptyList()
 }
 
 /** [chip] is what the person sees ("Read John 15:1–8"); [text] is what the model gets back. */
@@ -481,7 +496,8 @@ class AssistantEngine(
                 AssistantTool.SEARCH_WORK, AssistantTool.GET_BRIEF,
                 AssistantTool.DELETE_TASKS, AssistantTool.CREATE_PROJECT, AssistantTool.ADD_ITEM, AssistantTool.UPDATE_ITEM, AssistantTool.CHOOSE_FACT,
                 AssistantTool.CHANGE_PAGE, AssistantTool.MAKE_PAGE, AssistantTool.ORGANISE_NOTE,
-                AssistantTool.FREE_TIMES, AssistantTool.BOOK_MEETING, AssistantTool.DRAFT_MESSAGE -> scope.work
+                AssistantTool.FREE_TIMES, AssistantTool.BOOK_MEETING, AssistantTool.DRAFT_MESSAGE,
+                AssistantTool.REMEMBER, AssistantTool.FORGET, AssistantTool.TRACK -> scope.work
                 else -> true
             }
         }
@@ -543,10 +559,12 @@ class AssistantEngine(
         val system = buildSystemPrompt(nativeTools = true)
         val outline = if (scope.noteId != null) host.outline() else ""
 
+        val rememberedLines = host.remembered(cloud = true).takeIf { it.isNotEmpty() }?.joinToString("\n", "The person told you to remember:\n", "\n") { "- $it" }.orEmpty()
         val legacyContext = buildString {
             append("Today: ${scope.today}\n")
             append("Scope: ${scope.kindLabel} — \"${scope.title}\"\n")
             scope.focus?.let { append("On screen: $it\n") }
+            append(rememberedLines)
             if (scope.noteId != null) append("Note outline:\n$outline\n")
             if (history.isNotEmpty()) {
                 append("\nConversation so far:\n")
@@ -567,6 +585,7 @@ class AssistantEngine(
             append("Today: ${scope.today}\n")
             append("Scope: ${scope.kindLabel} — \"${scope.title}\"\n")
             scope.focus?.let { append("On screen: $it\n") }
+            append(rememberedLines)
             if (scope.noteId != null) append("Note outline:\n$outline\n\n")
             append(message)
         }
@@ -1036,6 +1055,9 @@ class AssistantEngine(
         AssistantTool.ORGANISE_NOTE -> "Sorting the note…"
         AssistantTool.FREE_TIMES -> "Looking at your calendar…"
         AssistantTool.BOOK_MEETING -> "Getting the meeting ready…"
+        AssistantTool.REMEMBER -> "Remembering that…"
+        AssistantTool.FORGET -> "Forgetting that…"
+        AssistantTool.TRACK -> "Setting up the list…"
         AssistantTool.DRAFT_MESSAGE -> "Writing the message…"
         AssistantTool.LIST_PROJECTS -> "Looking across projects…"
         AssistantTool.FIND_PERSON -> "Looking up ${call.str("name") ?: "a person"}…"

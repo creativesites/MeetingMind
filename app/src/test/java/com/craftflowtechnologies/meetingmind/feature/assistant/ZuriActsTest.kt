@@ -226,4 +226,33 @@ class ZuriActsTest {
         assertEquals("A message for Sam", done.action.label)
         assertTrue("nothing has been sent" in done.result.text)
     }
+
+    @Test fun `what the person asks Zuri to remember is kept, used, and forgotten when asked`() = runBlocking {
+        val kept = write(AssistantTool.REMEMBER, """{"text":"Call me Tj in messages"}""", anywhere)
+        assertTrue(kept.result.text, kept.result.ok)
+        write(AssistantTool.REMEMBER, """{"text":"Call me Tj in messages"}""", anywhere)
+        assertEquals(1, db.zuriDao().memoryFor(null).size)
+        assertTrue(write(AssistantTool.FORGET, """{"text":"call me tj"}""", anywhere).result.ok)
+        assertTrue(db.zuriDao().memoryFor(null).isEmpty())
+        val again = write(AssistantTool.REMEMBER, """{"text":"Prices in kwacha","project_id":"cafe"}""")
+        assertEquals(listOf("Prices in kwacha"), db.zuriDao().memoryFor("cafe").map { it.text })
+        assertTrue("one project's memory is not another's", db.zuriDao().memoryFor(null).isEmpty())
+        again.undo!!()
+        assertTrue(db.zuriDao().memoryFor("cafe").isEmpty())
+    }
+
+    @Test fun `nothing from a locked project is remembered or tracked`() = runBlocking {
+        db.notebookDao().upsert(db.notebookDao().getById("cafe")!!.copy(propertiesJson = "{\"confidential\":true}"))
+        assertFalse(write(AssistantTool.REMEMBER, """{"text":"The buyer is Mia"}""").result.ok)
+        assertFalse(write(AssistantTool.TRACK, """{"what":"supplier quotes"}""").result.ok)
+        assertTrue(db.zuriDao().memoryFor("cafe").isEmpty())
+    }
+
+    @Test fun `asking to keep track puts a list on the project's page, and Undo takes it off`() = runBlocking {
+        val done = write(AssistantTool.TRACK, """{"what":"supplier quotes","columns":["Supplier","Price"]}""")
+        assertTrue(done.result.text, done.result.ok)
+        assertTrue("supplier quotes" in db.notebookDao().getById("cafe")!!.propertiesJson)
+        done.undo!!()
+        assertFalse("supplier quotes" in db.notebookDao().getById("cafe")!!.propertiesJson)
+    }
 }

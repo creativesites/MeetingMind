@@ -10,6 +10,15 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MeetingDao {
+    @Query("SELECT * FROM meetings WHERE audioFilePath IS NOT NULL AND createdAt < :before")
+    suspend fun withAudioBefore(before: Long): List<MeetingEntity>
+
+    @Query("SELECT COUNT(*) FROM transcript_segments WHERE meetingId = :meetingId")
+    suspend fun segmentCount(meetingId: String): Int
+
+    @Query("UPDATE meetings SET audioFilePath = NULL WHERE id = :id")
+    suspend fun clearAudio(id: String)
+
     @Query("SELECT * FROM meetings ORDER BY createdAt DESC")
     fun getAllMeetings(): Flow<List<MeetingEntity>>
 

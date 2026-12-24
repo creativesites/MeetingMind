@@ -504,6 +504,9 @@ internal class ZuriWorkTools(
             AssistantTool.ORGANISE_NOTE -> organiseNote(actionId, call)
             AssistantTool.BOOK_MEETING -> bookMeeting(actionId, call)
             AssistantTool.DRAFT_MESSAGE -> draftMessage(actionId, call)
+            AssistantTool.REMEMBER -> remember(actionId, call, scope)
+            AssistantTool.FORGET -> forget(actionId, call, scope)
+            AssistantTool.TRACK -> track(actionId, call, scope)
             else -> null
         }
     }
@@ -763,6 +766,43 @@ internal class ZuriWorkTools(
                 event = calendar.book(com.craftflowtechnologies.meetingmind.core.calendar.BookingDraft(title, call.str("agenda").orEmpty(), start, start + minutes * 60_000L, attendees = guests))
                 event != null
             }
+        )
+    }
+
+    private suspend fun remember(actionId: String, call: ToolCall, scope: AssistantScope): ZuriWrite {
+        val text = call.str("text")?.trim()?.take(300) ?: return fail(actionId, "remember needs text")
+        // Said about a locked project, or while in one, it could give away what the lock keeps.
+        val here = scope.projectId?.let { resolveProject(it) }
+        val project = call.str("project_id")?.let { resolveProject(it) ?: return fail(actionId, "no such project") }
+        if (listOfNotNull(here, project).any { confidentialJson(it.propertiesJson) }) return fail(actionId, "that project is locked, so nothing from it is remembered")
+        val had = db.zuriDao().memoryFor(project?.id).firstOrNull { it.text.equals(text, ignoreCase = true) }
+        val row = had ?: com.craftflowtechnologies.meetingmind.core.database.ZuriMemoryEntity("mem_" + java.util.UUID.randomUUID(), project?.id, text, clock(), clock())
+        db.zuriDao().upsertMemory(row)
+        return ZuriWrite(
+            result = ToolResult("Remembered", "remembered: $text"),
+            action = AssistantAction(actionId, "Zuri will remember: $text"),
+            undo = if (had != null) null else ({ db.zuriDao().forget(row.id) })
+        )
+    }
+
+    private suspend fun forget(actionId: String, call: ToolCall, scope: AssistantScope): ZuriWrite {
+        val text = call.str("text")?.trim() ?: return fail(actionId, "forget needs text")
+        val all = db.zuriDao().memoryFor(scope.projectId)
+        val row = all.firstOrNull { it.text.equals(text, ignoreCase = true) } ?: all.filter { it.text.contains(text, ignoreCase = true) || text.contains(it.text, ignoreCase = true) }.singleOrNull()
+            ?: return fail(actionId, "nothing remembered matches that. Remembered: " + all.joinToString("; ") { it.text })
+        db.zuriDao().forget(row.id)
+        return ZuriWrite(ToolResult("Forgot it", "forgot: ${row.text}"), AssistantAction(actionId, "Forgotten: ${row.text}"), undo = { db.zuriDao().upsertMemory(row) })
+    }
+
+    private suspend fun track(actionId: String, call: ToolCall, scope: AssistantScope): ZuriWrite {
+        val what = call.str("what") ?: return fail(actionId, "track needs what to look for")
+        val project = resolveProject(call.str("project_id") ?: scope.projectId) ?: return fail(actionId, "track needs a project; ask which one")
+        if (confidentialJson(project.propertiesJson)) return fail(actionId, "that project is locked")
+        val made = pictures.startTracker(project.id, what, call.list("columns")) ?: return fail(actionId, "that project already keeps as many lists as it can")
+        return ZuriWrite(
+            result = ToolResult("Started a list", "the list '${made.title}' is on ${project.name}'s page and fills the next time its notes are read"),
+            action = AssistantAction(actionId, "Keeping track of: ${made.what}"),
+            undo = { pictures.stopTracker(project.id, made.id) }
         )
     }
 

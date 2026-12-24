@@ -133,7 +133,8 @@ class InboxRepository(
             val isYouTubeUrl = p.kind == InboxKind.URL &&
                 com.craftflowtechnologies.meetingmind.core.youtube.YouTubeUrlParser.isYouTubeUrl(p.text ?: p.uri)
             // Documents are read on the phone as soon as they arrive (spec §R4, step 1).
-            val document = p.kind == InboxKind.PDF || p.kind == InboxKind.IMAGE
+            // A web link is read too: the words of the page, so the link is worth something later.
+            val document = p.kind == InboxKind.PDF || p.kind == InboxKind.IMAGE || (p.kind == InboxKind.URL && !isYouTubeUrl && p.text != null)
             InboxItemEntity(
                 id = "inbox_${UUID.randomUUID()}",
                 kind = p.kind.name,

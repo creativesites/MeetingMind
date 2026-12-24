@@ -66,7 +66,7 @@ import java.util.Calendar
  * shows, how follow-ups read, and what stays on the phone.
  */
 @Composable
-fun WorkSettingsScreen(viewModel: WorkViewModel, onNavigateBack: () -> Unit, onOpenPaywall: () -> Unit = {}) {
+fun WorkSettingsScreen(viewModel: WorkViewModel, onNavigateBack: () -> Unit, onOpenPaywall: () -> Unit = {}, onOpenMemory: () -> Unit = {}) {
     val s by viewModel.settings.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
     var asTown by remember { mutableStateOf(!com.craftflowtechnologies.meetingmind.feature.work.town.TownPreference.asList(context)) }
@@ -88,7 +88,14 @@ fun WorkSettingsScreen(viewModel: WorkViewModel, onNavigateBack: () -> Unit, onO
                     asTown = !on
                     com.craftflowtechnologies.meetingmind.feature.work.town.TownPreference.setAsList(context, on)
                 },
-                everything = { everything = true }
+                everything = { everything = true },
+                memory = onOpenMemory,
+                after = { type, steps -> viewModel.updateSettings { it.copy(afterMeeting = it.afterMeeting + (type to steps)) } },
+                audioDue = { days -> com.craftflowtechnologies.meetingmind.core.work.AudioKeep.of(context).due(days).size },
+                keepAudio = { days ->
+                    viewModel.updateSettings { it.copy(keepAudioDays = days) }
+                    com.craftflowtechnologies.meetingmind.core.work.AudioKeep.schedule(context, days)
+                }
             )
         )
         projects.firstOrNull { it.notebook.id == dialFor }?.notebook?.let { p ->
@@ -183,7 +190,7 @@ internal fun WorkSettingsContent(
                                     weeklyReviewDay = old.weeklyReviewDay, notifyMorning = old.notifyMorning, morningMinute = old.morningMinute, notifyPrep = old.notifyPrep,
                                     notifyStartNow = old.notifyStartNow, notifyWeekly = old.notifyWeekly, weeklyReviewMinute = old.weeklyReviewMinute,
                                     quietHoursOn = old.quietHoursOn, quietStartMinute = old.quietStartMinute, quietEndMinute = old.quietEndMinute,
-                                    suggestNudges = old.suggestNudges, recogniseVoices = old.recogniseVoices) }
+                                    suggestNudges = old.suggestNudges, recogniseVoices = old.recogniseVoices, afterMeeting = old.afterMeeting, keepAudioDays = old.keepAudioDays) }
                             },
                             tone = if (s.profile == p) AliveChipTone.SELECTED else AliveChipTone.NEUTRAL
                         )

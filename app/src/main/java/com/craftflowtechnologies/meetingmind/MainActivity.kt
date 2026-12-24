@@ -456,6 +456,13 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Tasks -> navController.navigate(Routes.TASKS) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Inbox -> navController.navigate(Routes.WORK_INBOX) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.WorkSpace -> navController.navigate(Routes.WORK) { launchSingleTop = true }
+            is com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Capture -> navController.navigate(
+                when (link.how) {
+                    "voice", "file" -> Routes.WORK_INBOX_ADD.replace("{project}", "").replace("{start}", link.how)
+                    "record" -> Routes.recordTypeRoute(com.craftflowtechnologies.meetingmind.core.model.RecordingType.MEETING)
+                    else -> Routes.dropItIn()
+                }
+            ) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Learn -> navController.navigate(Routes.LEARN) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.PersonalSpace -> navController.navigate(Routes.PERSONAL) { launchSingleTop = true }
             com.craftflowtechnologies.meetingmind.core.notify.DeepLink.Journal -> navController.navigate(Routes.PERSONAL_JOURNAL_HOME) { launchSingleTop = true }
@@ -1622,7 +1629,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 onOpenProcessing = openProcessing,
                 onOpenDocument = { id, page -> navController.navigate(Routes.documentRoute(id, page)) },
                 onOpenProject = { navController.navigate(Routes.projectPictureRoute(it)) },
-                projectId = entry.arguments?.getString("project"), start = entry.arguments?.getString("start")
+                projectId = entry.arguments?.getString("project")?.ifBlank { null }, start = entry.arguments?.getString("start")
             )
         }
         composable(Routes.WORK_INBOX) {
@@ -1825,7 +1832,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         }
         composable(Routes.WORK_SETTINGS) {
             val vm = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController)
-            com.craftflowtechnologies.meetingmind.feature.work.WorkSettingsScreen(vm, onNavigateBack = { navController.popBackStack() }, onOpenPaywall = { navController.navigate(Routes.paywallRoute("PREMIUM_ACTION")) })
+            com.craftflowtechnologies.meetingmind.feature.work.WorkSettingsScreen(onOpenMemory = { navController.navigate(com.craftflowtechnologies.meetingmind.feature.work.room.RoomRoutes.MEMORY) }, viewModel = vm, onNavigateBack = { navController.popBackStack() }, onOpenPaywall = { navController.navigate(Routes.paywallRoute("PREMIUM_ACTION")) })
         }
         composable(Routes.DATA_BACKUP) {
             com.craftflowtechnologies.meetingmind.feature.settings.DataBackupScreen(

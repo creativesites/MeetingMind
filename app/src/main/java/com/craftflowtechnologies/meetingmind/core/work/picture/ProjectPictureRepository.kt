@@ -37,8 +37,13 @@ data class ProjectState(
     /** The heading each note is put under, by note id. */
     val groups: Map<String, String> = emptyMap(),
     /** Web links kept on the project: name and address. */
-    val links: List<Pair<String, String>> = emptyList()
-)
+    val links: List<Pair<String, String>> = emptyList(),
+    /** Lists that fill themselves from the notes. */
+    val trackers: List<Tracker> = emptyList()
+) {
+    /** Readings the trackers still have to do. */
+    val untracked: Int get() = if (locked) 0 else trackers.sumOf { t -> notes.count { ProjectPictureRepository.readable(it) && t.read[it.id] != ProjectPictureRepository.hash(it) } }
+}
 
 /** Why a project's notes were or were not read. */
 enum class ReadOutcome { UP_TO_DATE, READ, PARTLY, NO_MODEL, LOCKED, FAILED }
@@ -75,7 +80,8 @@ class ProjectPictureRepository(
             layout = PageLayout.fromJson(props.optJSONObject(PageLayout.KEY)),
             old = old,
             groups = props.optJSONObject(GROUPS)?.let { o -> o.keys().asSequence().associateWith { o.optString(it) }.filterValues { it.isNotBlank() } }.orEmpty(),
-            links = props.optJSONArray(LINKS)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { it.optString("name") to it.optString("url") } }.orEmpty()
+            links = props.optJSONArray(LINKS)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { it.optString("name") to it.optString("url") } }.orEmpty(),
+            trackers = Tracker.listFrom(props.optJSONArray(TRACKERS)).map { t -> t.keepOnly(notes.map { it.id }.toSet()) }
         )
     }
 
@@ -88,7 +94,7 @@ class ProjectPictureRepository(
         val tables = found.flatMap { it.first }.takeLast(NoteParts.MAX_EACH)
         val code = found.flatMap { it.second }.takeLast(NoteParts.MAX_EACH)
         val more = listOfNotNull(tables.takeIf { it.isNotEmpty() }?.let { PagePart.Tables(it) }, code.takeIf { it.isNotEmpty() }?.let { PagePart.Code(it) })
-        s.copy(picture = s.picture.copy(parts = s.picture.parts + more))
+        s.copy(picture = s.picture.copy(parts = s.picture.parts + s.trackers.map { PagePart.Tracked(it) } + more))
     }
 
     /** Keeps how the person arranged the page. */
@@ -169,7 +175,7 @@ class ProjectPictureRepository(
         withContext(Dispatchers.IO) {
             val state = state(projectId) ?: return@withContext ReadOutcome.FAILED
             if (state.locked) return@withContext ReadOutcome.LOCKED
-            if (state.unread == 0) return@withContext ReadOutcome.UP_TO_DATE
+            if (state.unread == 0 && state.untracked == 0) return@withContext ReadOutcome.UP_TO_DATE
             if (model == null) return@withContext ReadOutcome.NO_MODEL
             val stored = database.noteKnowledgeDao().forNotes(state.notes.map { it.id }).associateBy { it.noteId }
             var read = 0
@@ -183,12 +189,52 @@ class ProjectPictureRepository(
                 read++
                 if (!result.complete) missed++
             }
+            val (tracked, left) = track(state, model)
+            read += tracked
+            missed += left
             when {
                 read == 0 -> ReadOutcome.FAILED
-                missed > 0 || state.unread > read -> ReadOutcome.PARTLY
+                missed > 0 || state.unread + state.untracked > read -> ReadOutcome.PARTLY
                 else -> ReadOutcome.READ
             }
         }
+    }
+
+    /** Looks through notes for the trackers, newest first. Returns how many readings were done and how many failed. */
+    private suspend fun track(state: ProjectState, model: LanguageModel): Pair<Int, Int> {
+        var done = 0
+        var failed = 0
+        for (t in state.trackers) {
+            var tracker = t
+            for (note in state.notes.filter { readable(it) && t.read[it.id] != hash(it) }.sortedBy { it.createdAt }.take(MAX_PER_REFRESH)) {
+                val found = TrackerReader.read(tracker, title(note), note.plainText, model)
+                if (found == null) { failed++; continue }
+                tracker = tracker.withNote(note.id, hash(note), found)
+                done++
+                // Saved note by note, onto what is stored now: the person may have changed the list meanwhile.
+                editTracker(state.project.id, t.id) { it.withNote(note.id, hash(note), found) }
+            }
+        }
+        return done to failed
+    }
+
+    /** Starts keeping track of something. Its list fills at the next reading. Null when there are too many already. */
+    suspend fun startTracker(projectId: String, what: String, columns: List<String> = emptyList()): Tracker? = withContext(Dispatchers.IO) {
+        val new = Tracker("t" + java.util.UUID.randomUUID().toString().take(8), what.trim().take(120), columns.map { it.trim().take(30) }.filter { it.isNotEmpty() }.take(Tracker.MAX_COLUMNS))
+        var made = false
+        edit(projectId) { props ->
+            val all = Tracker.listFrom(props.optJSONArray(TRACKERS))
+            if (all.size < Tracker.MAX_PER_PROJECT) { made = true; props.put(TRACKERS, JSONArray((all + new).map { it.toJson() })) }
+        }
+        new.takeIf { made }
+    }
+
+    suspend fun editTracker(projectId: String, id: String, change: (Tracker) -> Tracker) = withContext(Dispatchers.IO) {
+        edit(projectId) { props -> props.put(TRACKERS, JSONArray(Tracker.listFrom(props.optJSONArray(TRACKERS)).map { (if (it.id == id) change(it) else it).toJson() })) }
+    }
+
+    suspend fun stopTracker(projectId: String, id: String) = withContext(Dispatchers.IO) {
+        edit(projectId) { props -> props.put(TRACKERS, JSONArray(Tracker.listFrom(props.optJSONArray(TRACKERS)).filter { it.id != id }.map { it.toJson() })) }
     }
 
     /** Records what changed between [before] and now as the project's news, for its house and page. */
@@ -296,6 +342,7 @@ class ProjectPictureRepository(
         const val OLD = "oldNotes"
         const val GROUPS = "noteGroups"
         const val LINKS = "links"
+        const val TRACKERS = "trackers"
         const val MAX_PER_REFRESH = 8
 
         private fun props(json: String?): JSONObject = runCatching { JSONObject(json.orEmpty().ifBlank { "{}" }) }.getOrDefault(JSONObject())

@@ -138,7 +138,7 @@ internal fun PageView(s: ProjectState, state: ProjectPageState, actions: Project
         val hidden = parts.filter { it.key in s.layout.hidden }
         if (hidden.isNotEmpty()) Section("Hidden") { RowList(hidden) { p -> LineRow(p.title, "Bring it back", onClick = go { actions.layout { it.show(p.key) } }) } }
         Section("From your notes") {
-            RowList(listOf("A fact" to { actions.fixFact(null) }, "A risk" to { actions.addItem(RowKind.RISK) }, "Something it must do" to { actions.addItem(RowKind.REQUIREMENT) }, "A question" to { actions.addItem(RowKind.QUESTION) })) { (label, run) ->
+            RowList(listOf("Keep track of something" to actions.newTracker, "A fact" to { actions.fixFact(null) }, "A risk" to { actions.addItem(RowKind.RISK) }, "Something it must do" to { actions.addItem(RowKind.REQUIREMENT) }, "A question" to { actions.addItem(RowKind.QUESTION) })) { (label, run) ->
                 LineRow(label, onClick = go(run))
             }
         }
@@ -191,6 +191,12 @@ private fun PartBody(part: PagePart, actions: ProjectActions, openFact: (FactGro
             }
             SourceLine(c.ref, actions.openRef)
         }
+        is PagePart.Tracked -> {
+            val t = part.tracker
+            if (t.shown.isEmpty()) Text(if (t.read.isEmpty()) "Zuri looks through your notes for this next time they are read." else "Nothing in your notes yet.", style = inter(14), color = room.soft)
+            else NoteTable("", t.columns, t.shown.map { it.cells })
+            RoomLink("Lines and where they came from", { actions.openTracker(t) }, Modifier.testTag("room_open_tracker"))
+        }
         is PagePart.Tools -> part.tools.forEach { t -> FactLine(t.text, t.ref.noteTitle) { actions.openRef(t.ref) } }
         is PagePart.Ideas -> part.ideas.forEach { t -> FactLine(t.text, t.ref.noteTitle) { actions.openRef(t.ref) } }
         is PagePart.Missing -> {
@@ -204,7 +210,7 @@ private fun PartBody(part: PagePart, actions: ProjectActions, openFact: (FactGro
 /** A wide table scrolls sideways inside its card, never the page. */
 @Composable
 private fun NoteTable(title: String, header: List<String>, rows: List<List<String>>) {
-    Text(title, style = outfit(15), color = room.ink)
+    if (title.isNotBlank()) Text(title, style = outfit(15), color = room.ink)
     val columns = maxOf(header.size, rows.maxOfOrNull { it.size } ?: 0)
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(rememberScrollState()).testTag("room_table"), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         repeat(columns) { c ->

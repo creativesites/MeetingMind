@@ -6,6 +6,15 @@
     <string name="widget_next_meeting_label">Next meeting</string>
     <string name="widget_verse_label">Verse of the day</string>
     <string name="widget_today_label">Today</string>
+    <string name="widget_work_capture_label">Work: quick add</string>
+    <string name="widget_work_capture_description">Write, say, record or add a file, straight into Work</string>
+    <string name="widget_capture_write">Write</string>
+    <string name="widget_capture_voice">Say it</string>
+    <string name="widget_capture_record">Record</string>
+    <string name="widget_capture_file">File</string>
+    <string name="widget_work_today_label">Work: today</string>
+    <string name="widget_work_today_description">What needs you in Work today</string>
+    <string name="widget_work_add">Add</string>
 
     <!-- App Lock (docs/APP_LOCK.md) -->
     <string name="app_lock_title">MeetingMind is locked</string>

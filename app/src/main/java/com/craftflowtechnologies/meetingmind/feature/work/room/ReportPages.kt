@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.work.room
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -320,14 +321,25 @@ internal fun SharePage(project: String, colour: Int, parts: List<SharePart>, off
 
 // ------------------------------------------------------------------ settings
 
+/** The kinds of recording that belong to Work. */
+private val MeetingKinds = com.craftflowtechnologies.meetingmind.core.model.RecordingType.entries.filter { com.craftflowtechnologies.meetingmind.core.model.Workflows.space(it) == com.craftflowtechnologies.meetingmind.core.model.NotebookSpace.WORK }
+
 class SettingsActions(
     val back: () -> Unit = {},
     val profile: (com.craftflowtechnologies.meetingmind.core.work.WorkProfile) -> Unit = {},
     val terms: (Terms?) -> Unit = {},
     val dial: (String) -> Unit = {},
     val asList: (Boolean) -> Unit = {},
-    val everything: () -> Unit = {}
+    val everything: () -> Unit = {},
+    val memory: () -> Unit = {},
+    /** The steps to do after a kind of meeting. */
+    val after: (String, Set<com.craftflowtechnologies.meetingmind.core.work.AfterStep>) -> Unit = { _, _ -> },
+    /** How many recordings would lose their sound now, for a number of days. */
+    val audioDue: suspend (Int) -> Int = { 0 },
+    val keepAudio: (Int) -> Unit = {}
 )
+
+private fun audioWords(days: Int) = if (days == 0) "For good" else "$days days"
 
 /** A project's name and how much Zuri does in it. */
 data class DialLine(val projectId: String, val name: String, val dial: String)
@@ -336,6 +348,8 @@ data class DialLine(val projectId: String, val name: String, val dial: String)
 internal fun SettingsPage(settings: WorkSettings, dials: List<DialLine>, asList: Boolean, actions: SettingsActions, nav: RoomNav? = null) {
     val scene = remember { SettingsWorld() }
     var choosing by remember { mutableStateOf(false) }
+    var afterFor by remember { mutableStateOf<com.craftflowtechnologies.meetingmind.core.model.RecordingType?>(null) }
+    var audio by remember { mutableStateOf(false) }
     var organisation by rememberSaveable(settings.terms.organisation) { mutableStateOf(settings.terms.organisation) }
     var projectWord by rememberSaveable(settings.terms.project) { mutableStateOf(settings.terms.project) }
     var person by rememberSaveable(settings.terms.person) { mutableStateOf(settings.terms.person) }
@@ -362,6 +376,20 @@ internal fun SettingsPage(settings: WorkSettings, dials: List<DialLine>, asList:
             if (dials.isEmpty()) Quiet("Make a project and it appears here.")
             else RowList(dials) { d -> LineRow(d.name, d.dial, onClick = { actions.dial(d.projectId) }, trailing = { RoomLink("Change", { actions.dial(d.projectId) }) }) }
         }
+        Section("Zuri") {
+            RowList(listOf(Unit)) { LineRow("What Zuri remembers", "Read it, correct it, forget it", Modifier.testTag("room_open_memory"), onClick = actions.memory) }
+        }
+        Section("After a meeting") {
+            Quiet("Have these done by themselves. Each is marked New and can be undone, and nothing is sent.")
+            RowList(MeetingKinds) { type ->
+                val steps = settings.afterMeeting[type.name].orEmpty()
+                LineRow(type.displayName, if (steps.isEmpty()) "Nothing" else steps.sorted().joinToString(", ") { it.label }, Modifier.testTag("room_after_${type.name}"), onClick = { afterFor = type })
+            }
+        }
+        Section("The sound of your meetings") {
+            RowList(listOf(Unit)) { LineRow("Keep the sound", audioWords(settings.keepAudioDays), Modifier.testTag("room_keep_audio"), onClick = { audio = true }) }
+            Quiet("Transcripts, notes and everything made from them always stay.")
+        }
         Section("The town") {
             RoomCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -376,6 +404,35 @@ internal fun SettingsPage(settings: WorkSettings, dials: List<DialLine>, asList:
         Section("Everything else") {
             RowList(listOf("Meetings, quiet hours and nudges" to "When they arrive", "Voices, privacy and outputs" to "Sign-off, channel, on this phone only")) { (t, sub) ->
                 LineRow(t, sub, onClick = actions.everything, modifier = Modifier.testTag("room_more_settings"))
+            }
+        }
+    }
+    afterFor?.let { type ->
+        val steps = settings.afterMeeting[type.name].orEmpty()
+        RoomSheet("After: ${type.displayName}", { afterFor = null }) {
+            RowList(com.craftflowtechnologies.meetingmind.core.work.AfterStep.entries) { s ->
+                LineRow(s.label, s.what, trailing = { RoomSwitch(s in steps, { on -> actions.after(type.name, if (on) steps + s else steps - s) }, s.label) })
+            }
+        }
+    }
+    if (audio) RoomSheet("Keep the sound for…", { audio = false }) {
+        var asked by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val sure = asked
+        if (sure == null) RowList(com.craftflowtechnologies.meetingmind.core.work.AudioKeep.CHOICES) { days ->
+            LineRow(audioWords(days), null, Modifier.testTag("room_audio_$days"), onClick = {
+                // Longer or for good removes nothing. Anything else says what will go before it is agreed.
+                if (days == 0) { audio = false; actions.keepAudio(0) } else scope.launch { asked = days to actions.audioDue(days) }
+            }, trailing = { if (days == settings.keepAudioDays) Pill("Now", Tone.OK) })
+        } else {
+            Text(
+                "The sound of a Work meeting is removed ${sure.first} days after it, and can't be brought back." +
+                    if (sure.second > 0) " ${RoomRules.count(sure.second, "recording")} you have now will lose ${if (sure.second == 1) "its" else "their"} sound in the next day." else "",
+                style = inter(15), color = room.ink, modifier = Modifier.testTag("room_audio_warning")
+            )
+            Cta(Modifier.padding(top = 10.dp)) {
+                RoomButton("Remove after ${sure.first} days", { audio = false; actions.keepAudio(sure.first) }, Modifier.testTag("room_audio_yes"))
+                RoomButton("Keep it as it is", { audio = false }, kind = Button.QUIET)
             }
         }
     }

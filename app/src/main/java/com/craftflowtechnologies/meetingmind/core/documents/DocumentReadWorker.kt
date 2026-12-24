@@ -36,6 +36,7 @@ class DocumentReadWorker(context: Context, params: WorkerParameters) : Coroutine
         val rows = DocumentRows(database)
 
         val item = withContext(Dispatchers.IO) { database.inboxDao().get(itemId) } ?: return Result.failure()
+        if (item.kind == "URL") return readLink(rows, itemId, item.text.orEmpty())
         val kind = DocumentKind.fromItemKind(item.kind) ?: return Result.success()
         if (ReadStatus.parse(item.readStatus) == ReadStatus.DONE) return Result.success()
 
@@ -82,6 +83,24 @@ class DocumentReadWorker(context: Context, params: WorkerParameters) : Coroutine
                 ExtractionOutcome.Locked -> rows.setState(itemId, ReadStatus.LOCKED, null, 0)
                 is ExtractionOutcome.Failed -> rows.setState(itemId, ReadStatus.FAILED, null, 0)
             }
+        }
+        return Result.success()
+    }
+
+    /** The words of a shared web page, under its address. A page that can't be read leaves the link as it was. */
+    private suspend fun readLink(rows: DocumentRows, itemId: String, link: String): Result {
+        val address = link.lineSequence().firstOrNull()?.trim().orEmpty()
+        val page = try {
+            WebText.fetch(address)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (runAttemptCount < 3) return Result.retry()
+            null
+        }
+        withContext(Dispatchers.IO) {
+            if (page == null) rows.setState(itemId, ReadStatus.NONE, null, 0)
+            else rows.setState(itemId, ReadStatus.DONE, 1, 1, listOf(address, page.title, page.text).filter { it.isNotBlank() }.joinToString("\n\n"))
         }
         return Result.success()
     }

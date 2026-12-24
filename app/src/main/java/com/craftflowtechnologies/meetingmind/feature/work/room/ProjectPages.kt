@@ -57,7 +57,9 @@ internal fun ProjectsPage(
     projects: List<RoomProject>, loading: Boolean, open: (String) -> Unit, newProject: () -> Unit, back: () -> Unit, nav: RoomNav,
     /** Projects put away: id, name, and whether it is in the Trash. */
     putAway: List<Triple<String, String, Boolean>> = emptyList(),
-    bringBack: (String) -> Unit = {}
+    bringBack: (String) -> Unit = {},
+    /** Notes with no project that look like one thing, with what to do about it. */
+    idea: @Composable () -> Unit = {}
 ) {
     val sorted = RoomRules.worstFirst(projects)
     val worst = sorted.firstOrNull { !it.locked && (it.late > 0 || it.toDecide > 0) }
@@ -81,6 +83,7 @@ internal fun ProjectsPage(
             if (worst != null) RoomButton("Open ${worst.name}", { open(worst.id) })
             RoomButton("New project", newProject, Modifier.testTag("room_new_project"), kind = if (worst != null) Button.QUIET else Button.PRIMARY)
         }
+        idea()
         if (sorted.isNotEmpty()) Section("All projects") { RowList(sorted) { ProjectRow(it, open) } }
         if (putAway.isNotEmpty()) Section("Put away") {
             RowList(putAway) { (id, name, trashed) ->
@@ -142,7 +145,12 @@ class ProjectActions(
     val openMoment: (TimelineEntry) -> Unit = {},
     val group: (String, String?) -> Unit = { _, _ -> },
     val old: (String, Boolean) -> Unit = { _, _ -> },
-    val about: AboutActions = AboutActions()
+    val about: AboutActions = AboutActions(),
+    val newTracker: () -> Unit = {},
+    val openTracker: (com.craftflowtechnologies.meetingmind.core.work.picture.Tracker) -> Unit = {},
+    /** The project written out for ChatGPT, Claude or another. */
+    val aiBrief: () -> Unit = {},
+    val map: () -> Unit = {}
 )
 
 data class ProjectPageState(
@@ -238,6 +246,7 @@ internal fun ProjectPage(state: ProjectPageState, actions: ProjectActions, nav: 
             Cta {
                 RoomButton("Add to this project", actions.add, Modifier.testTag("room_add_to_project"))
                 RoomButton("Share", actions.share, kind = Button.QUIET)
+                RoomButton("Brief my AI", actions.aiBrief, Modifier.testTag("room_ai_brief"), kind = Button.TEXT)
             }
             state.notice?.let { RoomCard(Modifier.padding(top = 12.dp).testTag("room_notice"), tone = CardTone.ALERT) { Text(it, style = inter(14), color = room.ink) } }
             if (state.reading) Quiet("Zuri is reading your newest notes…")
@@ -266,12 +275,15 @@ internal fun ProjectPage(state: ProjectPageState, actions: ProjectActions, nav: 
         ) else listOf(
             "Book a meeting" to actions.schedule,
             "Brief: this week on a page" to actions.brief,
+            "Brief my AI" to actions.aiBrief,
+            "How it connects" to actions.map,
+            "Keep track of something" to actions.newTracker,
             "Make a page from it" to actions.makePage,
             "Tidy up" to actions.tidy,
             "How much Zuri does here" to actions.dial,
             "Lock this project" to { actions.lock(true) },
             "Board" to actions.board,
-            "Timeline, risks and map" to actions.everything,
+            "The full record" to actions.everything,
             "Rename" to actions.rename,
             if (state.status == "Paused") "Start it again" to { actions.status("Active") } else "Pause it" to { actions.status("Paused") },
             if (state.status == "Done") "Not finished after all" to { actions.status("Active") } else "Mark it finished" to { actions.status("Done") },

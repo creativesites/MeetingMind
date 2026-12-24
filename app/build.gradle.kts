@@ -73,7 +73,7 @@ android {
     buildConfigField("Boolean", "FEATURE_INTEGRATIONS_EMAIL", "$emailIntegrationsEnabled")
 
     // MVP (S-5): unfinished Work features stay hidden at the UI entry point until they earn their place.
-    // The code stays in the tree; these flags only control what is shown. Default off.
+    // The code stays in the tree; these flags only control what is shown. Recipes default off; project views and saved views on.
     val recipesEnabled = (System.getenv("FEATURE_RECIPES") ?: "false").toBoolean()
     buildConfigField("Boolean", "FEATURE_RECIPES", "$recipesEnabled")
     val projectViewsEnabled = (System.getenv("FEATURE_PROJECT_VIEWS") ?: "true").toBoolean()

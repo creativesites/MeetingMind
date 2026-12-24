@@ -21,3 +21,7 @@ DEEPSEEK_PROXY_URL=https://meetingmind-deepseek.<you>.workers.dev ./gradlew asse
 
 The APK then has DeepSeek built in with no key inside it. Change the monthly allowance with
 `MONTHLY_TOKENS` in `wrangler.toml`.
+
+## Reading notes in Work
+Requests with `X-Purpose: note-read` are counted apart from the monthly allowance, up to `MONTHLY_READ_TOKENS` (8,000,000)
+for each install.

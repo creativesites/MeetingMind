@@ -61,7 +61,7 @@ class ProjectPictureViewModel(
         val before = _state.value.project ?: return@launch
         if (_state.value.reading) return@launch
         if (before.locked) { _state.update { it.copy(notice = LOCKED) }; return@launch }
-        if (before.unread == 0) { _state.update { it.copy(notice = null) }; return@launch }
+        if (before.unread == 0 && before.untracked == 0) { _state.update { it.copy(notice = null) }; return@launch }
         _state.update { it.copy(reading = true, notice = null) }
         val outcome = runCatching { repository.refresh(projectId, model()) }.getOrDefault(ReadOutcome.FAILED)
         // A first reading is not news: there was nothing on the page to compare with.
