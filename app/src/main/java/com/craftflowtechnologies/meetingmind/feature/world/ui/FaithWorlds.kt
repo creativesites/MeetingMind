@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -94,6 +96,13 @@ fun FaithWorld(data: FaithWorldData, onOpen: (FaithDoor) -> Unit, onBack: () -> 
         }
     }
     BackHandler(enabled = onMap) { onMap = false }
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    val menu: @Composable () -> Unit = {
+        androidx.compose.material3.IconButton(onClick = { menuOpen = true }, modifier = Modifier.testTag("faith_menu_button")) {
+            androidx.compose.material3.Icon(Icons.Rounded.Menu, contentDescription = "Everything in Faith", tint = MM.colors.ink)
+        }
+    }
+    if (menuOpen) FaithMenuSheet(onPick = { menuOpen = false; onOpen(it) }, onDismiss = { menuOpen = false })
     if (onMap) {
         val scene = remember(place) { FaithMapScene(place) }
         CompositionLocalProvider(LocalOpenWorldMap provides null) {
@@ -108,7 +117,7 @@ fun FaithWorld(data: FaithWorldData, onOpen: (FaithDoor) -> Unit, onBack: () -> 
         CompositionLocalProvider(LocalOpenWorldMap provides { onMap = true }) {
             WorldPlace(
                 name = "faith_${place.name.lowercase()}", scene = scene, aboveBar = false, onBack = onBack,
-                card = faithCard(place, data, onOpen) { PlaceChips(place, ::go) },
+                card = faithCard(place, data, onOpen) { PlaceChips(place, ::go) }, menu = menu,
                 onTap = ::tapped, classic = {}
             )
         }
@@ -123,17 +132,18 @@ internal fun faithCard(place: FaithPlace, data: FaithWorldData, onOpen: (FaithDo
         FaithPlace.FAITH -> Triple("Faith", data.verse?.let { "Verse of the day: $it" } ?: "Where today begins.",
             listOf(action("Open Faith home", FaithDoor.HOME), action("Today’s devotional", FaithDoor.DEVOTIONAL, false)))
         FaithPlace.BIBLE -> Triple("Bible", data.reading?.let { "Continue at $it." } ?: "Read, and stay a while.",
-            listOf(action("Open the Bible", FaithDoor.BIBLE)))
+            listOf(action("Open the Bible", FaithDoor.BIBLE), action("Study", FaithDoor.STUDY, false)))
         FaithPlace.DEVOTIONAL -> Triple(data.devotional ?: "Today’s devotional", "A few quiet minutes.",
             listOf(action("Open today’s devotional", FaithDoor.DEVOTIONAL), action("Pray with me", FaithDoor.PRAY, false)))
         FaithPlace.PRAYER -> Triple("Pray with me", "Out loud, your way.",
-            listOf(action("Come and pray", FaithDoor.PRAY), action("Praying for", FaithDoor.PRAYER_LIST, false)))
+            listOf(action("Come and pray", FaithDoor.PRAY), action("Short ways", FaithDoor.WAYS, false), action("Praying for", FaithDoor.PRAYER_LIST, false)))
         FaithPlace.PLANS -> Triple(data.plan ?: "Reading plans", if (data.plan != null) "${data.planPercent}% read." else "Start when you’re ready.",
             listOf(action("Open reading plans", FaithDoor.PLANS)))
         FaithPlace.REMEMBRANCE -> Triple("Wall of Remembrance",
             when (data.answered) { 0 -> "Answered prayers and testimonies are kept here."; 1 -> "1 answered prayer."; else -> "${data.answered} answered prayers." },
             listOf(action("Open the wall", FaithDoor.REMEMBRANCE)))
-        FaithPlace.SERMON -> Triple("Sermon", "Record it and keep the notes.", listOf(action("Record a sermon", FaithDoor.SERMON)))
+        FaithPlace.SERMON -> Triple("Sermon", "Record it, and keep every one.",
+            listOf(action("Go inside", FaithDoor.SERMONS), action("Record a sermon", FaithDoor.SERMON, false)))
         FaithPlace.CIRCLES -> Triple("Circles", "Pray, study and share.", listOf(action("Open Circles", FaithDoor.CIRCLES)))
     }
     return WorldCard(title, line, actions, everything = null, extra = extra)

@@ -80,9 +80,51 @@ class FaithWorldTest {
             FaithPlace.SERMON to FaithDoor.SERMON, FaithPlace.CIRCLES to FaithDoor.CIRCLES
         )
         for ((place, door) in doors) {
-            assertTrue("$place", opens(door) in reached(faithScene(place, data)))
+            // With a verse on the sign, the first place's sign opens the verse board; Faith home is on its card.
+            val withData = if (place == FaithPlace.FAITH && data.verse != null) FaithDoor.VERSE else door
+            assertTrue("$place", opens(withData) in reached(faithScene(place, data)))
             assertTrue("$place, empty", opens(door) in reached(faithScene(place, FaithWorldData())))
         }
+    }
+
+    @Test fun `the first place has its own ways into the rest of Faith`() {
+        val tapped = reached(faithScene(FaithPlace.FAITH, data))
+        for (door in listOf(FaithDoor.PRAY, FaithDoor.BIBLE, FaithDoor.PLANS, FaithDoor.SERMONS, FaithDoor.STILL))
+            assertTrue("$door", opens(door) in tapped)
+    }
+
+    @Test fun `a plan's road starts near where the reading is and every lantern can be tapped`() {
+        val window = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.trailWindow(30, 6)
+        assertEquals(4..12, window)
+        assertEquals(0..8, com.craftflowtechnologies.meetingmind.feature.world.scene.faith.trailWindow(30, 0))
+        assertEquals(21..29, com.craftflowtechnologies.meetingmind.feature.world.scene.faith.trailWindow(30, null))
+        val days = window.map { com.craftflowtechnologies.meetingmind.feature.world.scene.faith.TrailDay(it, "John ${it + 1}", it < 6, it == 6) }
+        val tapped = reached(com.craftflowtechnologies.meetingmind.feature.world.scene.faith.TrailScene(days, "a plan"))
+            .filter { it.kind == WorldTap.Kind.DAY }.map { it.id }.toSet()
+        assertEquals(window.map { it.toString() }.toSet(), tapped)
+    }
+
+    @Test fun `every station still ahead on the devotional walk can be tapped`() {
+        val stops = com.craftflowtechnologies.meetingmind.feature.world.scene.faith.WalkStop.entries.toList()
+        val tapped = reached(com.craftflowtechnologies.meetingmind.feature.world.scene.faith.WalkScene(stops, 2))
+            .filter { it.kind == WorldTap.Kind.PAGE }.map { it.id }.toSet()
+        assertEquals(setOf("2", "3", "4"), tapped)
+    }
+
+    @Test fun `every tag on the study tree and the making line can be tapped`() {
+        for (stand in com.craftflowtechnologies.meetingmind.feature.world.scene.faith.TagStand.entries) {
+            val tags = (1..4).map { com.craftflowtechnologies.meetingmind.feature.world.scene.faith.Tag("$it", "Tag $it") }
+            val tapped = reached(com.craftflowtechnologies.meetingmind.feature.world.scene.faith.TagScene("faith_$stand", stand, tags, "tags"))
+                .filter { it.kind == WorldTap.Kind.PAGE }.map { it.id }.toSet()
+            assertEquals("$stand", setOf("1", "2", "3", "4"), tapped)
+        }
+    }
+
+    @Test fun `every flower in the prayer garden can be tapped`() {
+        val flowers = (1..8).map { com.craftflowtechnologies.meetingmind.feature.world.scene.faith.Flower("$it", it % 2 == 0) }
+        val tapped = reached(com.craftflowtechnologies.meetingmind.feature.world.scene.faith.LakeScene(1f, flowers))
+            .filter { it.kind == WorldTap.Kind.PAGE }.map { it.id }.toSet()
+        assertEquals(flowers.map { it.id }.toSet(), tapped)
     }
 
     @Test fun `the map reaches every place`() {

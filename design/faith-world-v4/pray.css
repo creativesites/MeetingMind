@@ -1,0 +1,62 @@
+/* The app's screens, shown inside the valley */
+.scr[data-theme=app]{--bg:#0f0d1a;--bg2:#0f0d1a;padding:0}
+.appscroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;background:#fafaf7}
+.appimg{position:relative}.appimg img{display:block;width:100%;height:auto}
+.scr button.hot{position:absolute;border-radius:14px;cursor:pointer;transition:background .25s,box-shadow .25s}
+.scr button.hot:hover,.scr button.hot:active,.scr.flash button.hot{background:rgba(246,191,80,.2);box-shadow:inset 0 0 0 2px rgba(221,152,35,.9)}
+.apptag{display:flex;align-items:center;gap:10px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#17142a;color:#cfc9ec;font-size:11.5px}
+.apptag button{color:#2a1f0e;background:#f2c46b;border-radius:20px;padding:0 14px;min-height:40px;font-weight:600;font-size:13px;white-space:nowrap}
+.apptag span{flex:1;text-align:right}
+
+/* Pray with me */
+#stage.praying #title,#stage.praying .round,#stage.praying #sheet,#stage.praying #bubble{display:none}
+#pray{position:absolute;inset:0;pointer-events:none;color:#f6f1ff;font-family:Inter,system-ui,sans-serif;z-index:3}
+#pray[hidden]{display:none}
+#pray button{pointer-events:auto;font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}
+#pray button:focus-visible,#pray input:focus-visible,#pray textarea:focus-visible{outline:2px solid #f6d365;outline-offset:2px}
+#pray h1,#pray h2,#pray h3{margin:0;font-family:Fraunces,Georgia,serif}
+.pw-top{display:flex;align-items:center;gap:8px;padding:max(10px,env(safe-area-inset-top)) 10px 8px;background:linear-gradient(#0c0a1ccc,#0c0a1c00)}
+#pray .pr{width:42px;height:42px;border-radius:21px;background:rgba(255,255,255,.12);display:grid;place-items:center;flex:none;font-size:13px;font-weight:700}
+.pw-title h1{font-size:24px}.pw-title small{color:#cfc9ec;font-size:12px}
+.pw-top .pill{margin:0 auto;display:flex;align-items:center;gap:7px;padding:7px 14px;border-radius:20px;background:rgba(255,255,255,.1);font-size:13px;color:#f6f1ff}
+.pill i{width:7px;height:7px;border-radius:4px;background:#f6d365}
+.pw-bottom{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:8px;padding:0 10px calc(10px + env(safe-area-inset-bottom))}
+.pw-sheet{pointer-events:auto;background:rgba(24,19,48,.92);border-radius:24px;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 12px 30px rgba(0,0,0,.4);overflow:hidden}
+.tabs{display:flex;padding:6px 6px 0;gap:4px}
+#pray .tabs button{flex:1;min-height:40px;border-radius:18px;font-weight:600;font-size:13px;color:#bcb7e0;position:relative}
+#pray .tabs button[aria-selected=true]{background:#f6d365;color:#1a1530}
+.tabs em{font-style:normal;margin-left:5px;background:#d9453b;color:#fff;border-radius:9px;padding:0 6px;font-size:11px}
+.pw-body{height:min(212px,27vh);overflow-y:auto;padding:12px 14px;touch-action:pan-y}
+.pw-body h2{font-size:17px;margin-bottom:8px}.pw-body h3{font:600 11px Inter,sans-serif;color:#9f99c8;margin:8px 0 5px}
+.pw-body p{margin:-4px 0 8px;font-size:12.5px;color:#bcb7e0}.pw-body p.hint{margin:8px 0;color:#f6d365;font-style:italic}
+.modes{display:flex;flex-direction:column;gap:6px}
+#pray .mode{text-align:left;padding:9px 13px;border-radius:15px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+#pray .mode.on{background:rgba(246,211,101,.17);box-shadow:inset 0 0 0 1.5px #f6d365}
+.mode b{display:block;font-size:14px}.mode small{display:block;font-size:12px;color:#bcb7e0}
+#pray .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 9px}
+#pray .pc{min-height:36px;padding:0 13px;border-radius:18px;background:rgba(255,255,255,.1);font-size:12.5px;font-weight:600;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+#pray .pc.on{background:#f6d365;color:#1a1530}
+#pray textarea,#pray input{pointer-events:auto;box-sizing:border-box;font:14px Inter,sans-serif;color:#f6f1ff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:10px 14px;width:100%;resize:none;user-select:text;-webkit-user-select:text}
+#pray .pw-begin{--h:0;min-height:54px;border-radius:27px;color:#1a1530;font-weight:700;font-size:16px;background:linear-gradient(90deg,#ff9f4a calc(var(--h)*100%),#f6d365 calc(var(--h)*100%));box-shadow:0 0 calc(12px + var(--h)*40px) rgba(246,190,90,.7);touch-action:none;user-select:none;-webkit-user-select:none}
+.fine{margin:0;text-align:center;font-size:11px;line-height:1.4;color:#cfc9ec;text-shadow:0 1px 4px #000}
+#pray .fine button{text-decoration:underline;font-size:11px;color:#f6d365}
+.pw-status{text-align:center;text-shadow:0 1px 8px #000}
+.pw-status b{display:block;font:500 21px Fraunces,Georgia,serif;margin:2px 0 6px}
+#pray .pc.small{min-height:28px;font-size:11.5px}.pw-status small{display:block;margin-top:4px;font-size:11.5px;color:#cfc9ec}
+#pray[data-step=live] .pw-bottom,#pray[data-step=ended] .pw-bottom{padding-top:20px;background:linear-gradient(#0c0a1c00,#0c0a1cd9 28%,#0c0a1cf2)}
+#pw-lines{pointer-events:auto;height:23vh;overflow-y:auto;padding:14px 8px 4px;touch-action:pan-y;-webkit-mask-image:linear-gradient(transparent,#000 24%);mask-image:linear-gradient(transparent,#000 24%)}
+#pray[data-step=ended] #pw-lines{height:14vh}
+#pw-lines p{margin:0 0 9px}
+#pw-lines .them{font:500 18px/1.45 Fraunces,Georgia,serif}
+#pw-lines .mine{margin-left:auto;width:fit-content;max-width:80%;background:rgba(255,255,255,.12);border-radius:18px 18px 6px 18px;padding:9px 13px;font-size:14px}
+#pw-lines .old{opacity:.55}
+.quick{pointer-events:auto;display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}.quick .pc{flex:none}
+.composer{display:flex;gap:8px;align-items:center}
+#pray .mic.off{background:#c94b45}
+#pray .amen{min-height:46px;padding:0 20px;border-radius:23px;background:linear-gradient(90deg,#f6d365,#ff9f4a);color:#1a1530;font:600 16px Fraunces,Georgia,serif}
+#pray .sample{align-self:center;font-size:11.5px;color:#cfc9ec;border:1px dashed rgba(255,255,255,.35);border-radius:14px;padding:4px 12px}
+.ended{pointer-events:auto;text-align:center;padding:16px;border-radius:26px;background:rgba(255,255,255,.09);box-shadow:inset 0 0 0 1px rgba(246,211,101,.5)}
+.ended h2{font-size:22px}.ended p{margin:4px 0 12px;font-size:13px;color:#cfc9ec}.ended .chips{justify-content:center}
+#pray .link{font-size:13px;color:#cfc9ec;min-height:32px;padding:0 14px}
+#pray .hint{text-align:center;font-style:italic;color:#cfc9ec;font-size:13px}
+@media (max-height:640px){.pw-body{height:24vh}.fine{display:none}#pw-lines{height:18vh}.pw-status b{font-size:18px}}

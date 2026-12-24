@@ -64,6 +64,16 @@ Updated: 2026-12-23. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 - **Rituals and Journeys removed** (founder, 2026-12-23; `PRODUCT.md`): seven places now. Affected tests: 671 passed.
 - The world is off unless `LocalWorldEnabled` is provided (`MainActivity` does), so existing screen tests are unchanged.
 
+## Sermons and Faith v5/v6 on Android (2026-12-24, branch `claude/jolly-wright-q0iuzx`, not merged)
+- **Approved by the founder 2026-12-24**: build v5 and v6. Circles stays in the Faith world; only its redesign is elsewhere.
+- **Built:** sermon pipeline (language per part, testimony and offering parts, five preaching shapes, marks, a whole-sermon pass), sermon library by church with per-church hints and kept corrections, the church world and sermon page, setup before recording, landmarks at Faith home, a searchable Faith menu, Be still, Plans as a road of lanterns, the devotional walk, the verse board, a study tree, a making place, Pray With Me redone (ten offline ways, a prayer garden, a lake with a sunrise behind the live session) and the Write page, prayer time reminders and Look back.
+- **Not built:** ask across sermons and a dim mode while recording; from v5, hymns (skipped by choice). The study tree and making place open the existing screens.
+- **Tests:** 6,093 run, 12 failed. 11 also fail on `origin/main` (4cfc97ba). The other, `AudioExtractorTest`, passes on rerun. `ReadingCoordinatorTest` failed once in an earlier full run and passed in this one. Debug APKs build.
+- **Not verified:** nothing tried on a phone; no accuracy figures on real church audio; Shona and Nyanja samples need a speaker.
+
+## Faith world v6, design only (2026-12-24, same branch)
+`design/faith-world-v6/` replaces v5, which the founder liked. It adds a church you go inside, where each sermon is a window; a redesigned recording, checking and sermon-notes flow; what the app learns about each church; one Faith menu; landmarks at Faith home; and Be still. No Circles. The founder called it the last design part before implementation, and it is waiting for approval; **no Android changes for v3 to v6**. The app's sermon pipeline gaps and the build order are in that folder's README. Not yet tried on a phone, and the sample Shona and Nyanja need a speaker to check them. Also check: `PrayerCompanion.kt` treats "How Great Thou Art" as public domain; its English words may still be in copyright.
+
 ## Faith's playable world (2026-12-23, branch `claude/jolly-wright-q0iuzx`, not merged)
 - **Approved by the founder 2026-12-23** from `design/faith-world-v2/` (artifact `9aa98c72-505a-4764-aa89-c757d143f281`): build around the Faith screens and behaviour we have; improve Pray With Me as an interactive world. v1 (`design/faith-world/`) is superseded.
 - **Built on Personal's engine**, so this branch includes `claude/admiring-heisenberg-daf60a`; it ships with Personal's world or after it.

@@ -124,7 +124,7 @@ class RecordingMarkerDaoTest {
     fun theStoredKindNamesAreUnchangedAndIdeaIsAppended() {
         assertEquals(
             // Learning appended EXAM_HINT and CONFUSED; earlier names and their order never change.
-            listOf("KEY", "ACTION", "QUESTION", "DECISION", "SCRIPTURE", "NOTE", "PRAYER", "IDEA", "EXAM_HINT", "CONFUSED"),
+            listOf("KEY", "ACTION", "QUESTION", "DECISION", "SCRIPTURE", "NOTE", "PRAYER", "IDEA", "EXAM_HINT", "CONFUSED", "SERMON_START"),
             MarkKind.entries.map { it.name }
         )
     }

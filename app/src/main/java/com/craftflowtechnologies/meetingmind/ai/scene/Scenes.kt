@@ -11,7 +11,9 @@ import java.io.File
 /** What was happening, not just how it sounded. */
 enum class SemanticActivity(val label: String) {
     SERMON("Sermon"), PRAYER("Prayer"), SONG("Worship"), SCRIPTURE("Scripture reading"), ANNOUNCEMENT("Announcements"),
-    DISCUSSION("Discussion"), RESPONSE("Response"), QA("Q&A"), PRESENTATION("Presentation"), OTHER("Other");
+    DISCUSSION("Discussion"), RESPONSE("Response"), QA("Q&A"), PRESENTATION("Presentation"), OTHER("Other"),
+    // Appended last: stored by name.
+    TESTIMONY("Testimony"), OFFERING("Offering");
 
     companion object {
         fun parse(s: String?): SemanticActivity? = when (s?.trim()?.lowercase()) {
@@ -25,6 +27,8 @@ enum class SemanticActivity(val label: String) {
             "qa", "q&a", "questions" -> QA
             "presentation" -> PRESENTATION
             "other" -> OTHER
+            "testimony", "testimonies" -> TESTIMONY
+            "offering", "giving", "tithes" -> OFFERING
             else -> null
         }
     }
@@ -45,18 +49,35 @@ data class Scene(
     /** Only when the title is sung or said in the transcript of this part. */
     val songTitle: String? = null,
     /** "device" when labelled by on-device rules, "ai" when an AI model confirmed it. */
-    val labelledBy: String = "device"
+    val labelledBy: String = "device",
+    /** The languages spoken or sung in this part, in English names ("Shona"), most used first. Empty when unknown. */
+    val languages: List<String> = emptyList()
 ) {
     val durationMs get() = endMs - startMs
+
+    companion object {
+        /** [labelledBy] when the person said what this part was. */
+        const val BY_PERSON = "you"
+    }
     fun contains(ms: Long) = ms in startMs until endMs
 }
 
 data class SceneMap(val scenes: List<Scene>, val version: Int = VERSION, val createdAt: Long = System.currentTimeMillis()) {
     fun at(ms: Long) = scenes.firstOrNull { it.contains(ms) }
 
+    /**
+     * The paragraphs a sermon's notes are written from: not the testimonies, notices or offering.
+     * Only when a message was actually found; a wrong map must never leave a sermon with nothing.
+     */
+    fun messageOnly(segments: List<TranscriptSegment>): List<TranscriptSegment> {
+        if (scenes.none { it.activity == SemanticActivity.SERMON }) return segments
+        val aside = setOf(SemanticActivity.SONG, SemanticActivity.TESTIMONY, SemanticActivity.ANNOUNCEMENT, SemanticActivity.OFFERING)
+        return segments.filter { at((it.startMs + it.endMs) / 2)?.activity !in aside }.ifEmpty { segments }
+    }
+
     fun toJson(): String = JSONObject().put("version", version).put("createdAt", createdAt).put("scenes", JSONArray(scenes.map { s ->
         JSONObject().put("start", s.startMs).put("end", s.endMs).put("acoustic", s.acoustic.name).put("activity", s.activity.name)
-            .put("confidence", s.confidence).put("label", s.label ?: JSONObject.NULL).put("song", s.songTitle ?: JSONObject.NULL).put("by", s.labelledBy)
+            .put("confidence", s.confidence).put("label", s.label ?: JSONObject.NULL).put("song", s.songTitle ?: JSONObject.NULL).put("by", s.labelledBy).put("langs", JSONArray(s.languages))
     })).toString()
 
     companion object {
@@ -68,9 +89,13 @@ data class SceneMap(val scenes: List<Scene>, val version: Int = VERSION, val cre
                 val s = a.getJSONObject(i)
                 Scene(s.getLong("start"), s.getLong("end"), AcousticActivity.valueOf(s.getString("acoustic")), SemanticActivity.valueOf(s.getString("activity")),
                     s.optDouble("confidence", 0.5), s.optString("label").takeIf { it.isNotBlank() && it != "null" },
-                    s.optString("song").takeIf { it.isNotBlank() && it != "null" }, s.optString("by", "device"))
+                    s.optString("song").takeIf { it.isNotBlank() && it != "null" }, s.optString("by", "device"), cleanLanguages(s.optJSONArray("langs")))
             }, o.optInt("version", VERSION), o.optLong("createdAt"))
         }.getOrNull()
+
+        fun cleanLanguages(a: JSONArray?): List<String> = if (a == null) emptyList() else
+            (0 until a.length()).map { a.optString(it).trim() }
+                .filter { it.length in 2..30 && !it.equals("null", true) && !it.equals("unknown", true) }.distinct().take(3)
 
         fun fileFor(audio: File) = File(audio.parentFile, "scenes.json")
         fun load(audio: File): SceneMap? = fileFor(audio).takeIf { it.exists() }?.let { fromJson(it.readText()) }
@@ -79,7 +104,11 @@ data class SceneMap(val scenes: List<Scene>, val version: Int = VERSION, val cre
 }
 
 /** A stretch worth labelling: its sound, its words, and what the on-device rules think it is. */
-data class SceneWindow(val id: Int, val startMs: Long, val endMs: Long, val acoustic: AcousticActivity, val text: String, val guess: SemanticActivity, val guessConfidence: Double)
+data class SceneWindow(
+    val id: Int, val startMs: Long, val endMs: Long, val acoustic: AcousticActivity, val text: String, val guess: SemanticActivity, val guessConfidence: Double,
+    /** True when this window is the next piece of one long stretch that was only cut for reading. */
+    val continues: Boolean = false
+)
 
 /**
  * Builds a recording's scenes in three steps: the acoustic detector's segments, cut again where
@@ -116,7 +145,30 @@ object SceneBuilder {
             val (guess, conf) = guess(sound, text, b - a)
             out += SceneWindow(out.size, a, b, sound, text, guess, conf)
         }
-        return merge(out)
+        return chunk(merge(out), segments)
+    }
+
+    /** The longest stretch labelled as one thing. */
+    private const val MAX_WINDOW_MS = 3 * 60_000L
+
+    /**
+     * The cue phrases above are English. A prayer or a reading in another language has no cue, so a long
+     * stretch of speech is cut into pieces (between paragraphs) and each is labelled on its own words.
+     */
+    private fun chunk(ws: List<SceneWindow>, segments: List<TranscriptSegment>): List<SceneWindow> {
+        val out = mutableListOf<SceneWindow>()
+        for (w in ws) {
+            if (w.acoustic == AcousticActivity.MUSIC || w.endMs - w.startMs <= MAX_WINDOW_MS) { out += w.copy(id = out.size); continue }
+            val inside = segments.filter { it.startMs < w.endMs && it.endMs > w.startMs }.sortedBy { it.startMs }
+            val starts = mutableListOf(w.startMs)
+            for (s in inside) if (s.startMs - starts.last() >= MAX_WINDOW_MS && w.endMs - s.startMs >= 20_000) starts += s.startMs
+            starts.forEachIndexed { i, a ->
+                val b = starts.getOrNull(i + 1) ?: w.endMs
+                val text = inside.filter { it.startMs < b && it.endMs > a }.joinToString(" ") { it.text }.trim()
+                out += w.copy(id = out.size, startMs = a, endMs = b, text = text, continues = i > 0)
+            }
+        }
+        return out
     }
 
     /** Neighbouring windows with the same sound and guess become one. */
@@ -186,19 +238,22 @@ object SceneBuilder {
                     w.startMs, w.endMs, w.acoustic, agreed, a.optDouble("confidence", 0.6).coerceIn(0.0, 1.0),
                     label = cleanLabel(a.optString("label"), w.text),
                     songTitle = if (agreed == SemanticActivity.SONG) groundedTitle(a.optString("song_title"), w.text) else null,
-                    labelledBy = "ai"
+                    labelledBy = "ai",
+                    languages = SceneMap.cleanLanguages(a.optJSONArray("languages"))
                 )
             }
         }
-        return SceneMap(mergeScenes(scenes))
+        return SceneMap(mergeScenes(scenes, ws.filter { it.continues }.map { it.startMs }.toSet()))
     }
 
-    fun mergeScenes(scenes: List<Scene>): List<Scene> {
+    /** [continuations] are starts that were only cut for reading, so two halves of one prayer join again. */
+    fun mergeScenes(scenes: List<Scene>, continuations: Set<Long> = emptySet()): List<Scene> {
         val out = mutableListOf<Scene>()
         for (s in scenes) {
             val last = out.lastOrNull()
-            if (last != null && last.activity == s.activity && s.activity != SemanticActivity.PRAYER && last.songTitle == s.songTitle && last.endMs >= s.startMs - 1000) {
-                out[out.lastIndex] = last.copy(endMs = s.endMs, label = last.label ?: s.label, confidence = minOf(last.confidence, s.confidence))
+            if (last != null && last.activity == s.activity && (s.activity != SemanticActivity.PRAYER || s.startMs in continuations) && last.songTitle == s.songTitle && last.endMs >= s.startMs - 1000) {
+                out[out.lastIndex] = last.copy(endMs = s.endMs, label = last.label ?: s.label, confidence = minOf(last.confidence, s.confidence),
+                    languages = (last.languages + s.languages).distinct().take(3))
             } else out += s
         }
         return out

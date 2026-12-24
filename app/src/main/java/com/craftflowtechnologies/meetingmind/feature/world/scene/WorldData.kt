@@ -107,7 +107,9 @@ data class WorldTap(val kind: Kind, val id: String = "") {
         /** The person's own constellation, in [WorldTap.id] (see [starsToText]). */
         OWN_STARS,
         /** The wild flowers as they now stand, in [WorldTap.id] (see [wildToText]). */
-        WILD
+        WILD,
+        /** A sermon's window in the church. */
+        WINDOW
     }
 }
 

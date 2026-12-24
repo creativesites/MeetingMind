@@ -15,7 +15,7 @@ enum class FaithPlace(val title: String, val line: String) {
 }
 
 /** Where a tap leads out of the world: one of the screens the app already has. */
-enum class FaithDoor { HOME, BIBLE, DEVOTIONAL, PRAY, PRAYER_LIST, PLANS, REMEMBRANCE, SERMON, CIRCLES }
+enum class FaithDoor { HOME, BIBLE, DEVOTIONAL, PRAY, PRAYER_LIST, PLANS, REMEMBRANCE, SERMON, CIRCLES, SERMONS, JOURNAL, SETTINGS, STILL, VERSE, STUDY, MAKE, WAYS, GARDEN, WRITE, LOOK_BACK, REMINDERS }
 
 data class FaithWorldData(
     val verse: String? = null,
@@ -56,7 +56,9 @@ data class PrayData(
     val lanterns: List<PrayLantern> = emptyList(),
     /** Null when there is no devotional today. */
     val devotional: Boolean? = null,
-    val heart: String = ""
+    val heart: String = "",
+    /** How far the morning has come behind the clearing, 0 to 1. */
+    val dawn: Float = 0f
 )
 
 /** How loud each side is right now, 0 to 1. Set from the live session; read every frame. */

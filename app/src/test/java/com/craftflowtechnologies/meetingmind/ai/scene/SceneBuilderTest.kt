@@ -88,4 +88,31 @@ class SceneBuilderTest {
         val map = SceneBuilder.fromWindows(SceneBuilder.windows(acoustic, service, 900_000))
         assertEquals(map.scenes, SceneMap.fromJson(map.toJson())!!.scenes)
     }
+
+    @Test fun `a long stretch with no English cue is read in pieces, and halves of one prayer join again`() {
+        val shona = (0 until 20).map { seg(it * 30, (it + 1) * 30, "Tinokutendai Mwari wedu nekuda kwezuva ranhasi, tinokumbira rubatsiro rwenyu.") }
+        val ws = SceneBuilder.windows(listOf(AcousticSegment(0, 600_000, AcousticActivity.SPEECH)), shona, 600_000)
+        assertTrue(ws.size >= 3)
+        assertTrue(ws.all { it.endMs - it.startMs <= 4 * 60_000 })
+        assertEquals(listOf(false) + List(ws.size - 1) { true }, ws.map { it.continues })
+        val answer = """{"windows":[${ws.joinToString(",") { """{"id":${it.id},"activity":"prayer","languages":["Shona"],"confidence":0.9}""" }}]}"""
+        val map = SceneBuilder.parse(answer, ws)
+        assertEquals(listOf(SemanticActivity.PRAYER), map.scenes.map { it.activity })
+        assertEquals(listOf("Shona"), map.scenes.single().languages)
+        assertEquals(map.scenes, SceneMap.fromJson(map.toJson())!!.scenes)
+    }
+
+    @Test fun `the notes are written from the message, not the notices`() {
+        val words = listOf(seg(0, 10, "Notices for the week."), seg(10, 20, "Abide in the vine."))
+        fun scene(a: Long, b: Long, what: SemanticActivity) = Scene(a, b, AcousticActivity.SPEECH, what, 0.9)
+        val map = SceneMap(listOf(scene(0, 10_000, SemanticActivity.ANNOUNCEMENT), scene(10_000, 20_000, SemanticActivity.SERMON)))
+        assertEquals(listOf("Abide in the vine."), map.messageOnly(words).map { it.text })
+        // No message found: nothing is left out.
+        assertEquals(2, SceneMap(listOf(scene(0, 20_000, SemanticActivity.ANNOUNCEMENT))).messageOnly(words).size)
+    }
+
+    @Test fun `testimony and offering are their own parts`() {
+        assertEquals(SemanticActivity.TESTIMONY, SemanticActivity.parse("testimony"))
+        assertEquals(SemanticActivity.OFFERING, SemanticActivity.parse("offering"))
+    }
 }

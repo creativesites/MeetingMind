@@ -149,7 +149,8 @@ object SermonNoteBuilder {
                 )
             }
             extraction?.keyPoints?.takeIf { it.isNotEmpty() }?.let { points ->
-                heading("key_points"); points.forEach { text("key_points", NoteBlockType.NUMBERED, it) }
+                heading("key_points", extraction.shape.pointsHeading)
+                points.forEach { p -> text("key_points", NoteBlockType.NUMBERED, p.label?.let { p.copy(text = "$it: ${p.text}") } ?: p) }
             }
         }
         extraction?.quotes?.takeIf { it.isNotEmpty() }?.let { quotes ->
@@ -165,6 +166,11 @@ object SermonNoteBuilder {
                     },
                     source = BlockSource.TRANSCRIPT, sourceSegmentIds = q.segmentIds, sectionKey = "quotes"
                 )
+                // The quote stays as spoken; its English sits under it, marked as the app's translation.
+                q.english?.let { english ->
+                    blocks += NoteBlock(NoteRepository.newId("block"), noteId, 0, NoteBlockType.PARAGRAPH, RichText.plain("In English: $english"),
+                        source = BlockSource.AI, sourceSegmentIds = q.segmentIds, sectionKey = "quotes")
+                }
             }
         }
         if (polishedBlocks.isEmpty()) {

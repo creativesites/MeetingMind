@@ -1,0 +1,13 @@
+/* v3: the words that live in the sky, and the one line that says what your hand can do here. */
+#cue{position:absolute;left:50%;top:74px;transform:translateX(-50%);padding:7px 14px;border-radius:18px;background:rgba(20,16,44,.55);backdrop-filter:blur(8px);color:#fff;font-size:12.5px;font-weight:600;white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);transition:opacity .4s;pointer-events:none}
+#cue.off{opacity:0}
+#sky{position:absolute;left:22px;right:22px;top:122px;text-align:center;color:#fff;font:500 21px/1.5 Fraunces,Georgia,serif;text-shadow:0 1px 2px rgba(30,14,48,.95),0 2px 16px rgba(30,14,48,.9);pointer-events:none}
+#sky:not(:empty)::before{content:"";position:absolute;inset:-18px -26px;z-index:-1;background:radial-gradient(closest-side,rgba(40,20,60,.38),transparent)}
+#sky span{display:inline-block;opacity:0;transform:translateY(12px);filter:blur(5px);transition:opacity .5s,transform .7s cubic-bezier(.2,1.5,.4,1),filter .5s}
+#sky span.on{opacity:1;transform:none;filter:none}
+#sky small{display:block;font:600 11px Inter,sans-serif;letter-spacing:1.5px;margin-top:6px}
+#panel .kinds{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;margin-top:8px}
+#ui #panel .kinds .btn{flex:none;min-height:38px}
+#panel .note{font-size:11.5px;margin:8px 0 0}
+#panel blockquote{margin:0 0 9px;font:500 15px/1.45 Fraunces,Georgia,serif}
+@media (prefers-reduced-motion:reduce){#sky span{transition:none}}

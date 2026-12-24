@@ -133,6 +133,54 @@ class SermonExtractionTest {
         val result = engine.extract(many) as AiResult.Success
         assertTrue("expected several parts, got ${calls.size}", calls.size > 1)
         assertTrue(calls.first().contains("part 1 of"))
-        assertEquals(calls.size, result.value.keyPoints.size)
+        // One call per part, and one over all of them for the title and message.
+        val partCalls = calls.count { it.contains("Transcript:") }
+        assertEquals(partCalls + 1, calls.size)
+        assertEquals(partCalls.coerceAtMost(16), result.value.keyPoints.size)
+    }
+
+    @Test
+    fun `the shape, the verses and the English of a vernacular quote are kept`() {
+        val shona = listOf(TranscriptSegment(id = "a", meetingId = "m", startMs = 0, endMs = 10_000, text = "Kutenda hakusi manzwiro, kuvimba nemunhu."))
+        val e = SermonExtractionParser.parse(
+            """{"shape":"passage","key_points":[{"text":"Faith rests on a person","label":"Verse 1","segment_ids":["a"]}],
+               "quotes":[{"text":"Kutenda hakusi manzwiro","english":"Faith is not a feeling","segment_ids":["a"]}]}""", shona)!!
+        assertEquals(SermonShape.PASSAGE, e.shape)
+        assertEquals("Verse 1", e.keyPoints.single().label)
+        assertEquals("Faith is not a feeling", e.quotes.single().english)
+        val blocks = SermonNoteBuilder.build("n", "m", shona, e, emptyList()).blocks
+        assertTrue(blocks.any { it.content.text == "Through the passage" })
+        assertTrue(blocks.any { it.content.text == "Verse 1: Faith rests on a person" })
+        assertTrue(blocks.any { it.content.text == "In English: Faith is not a feeling" })
+    }
+
+    @Test
+    fun `marks and the known shape reach the prompt`() {
+        val p = FaithPrompts.sermonPrompt(segments, hints = SermonHints(
+            marks = listOf(SermonMark("Highlight", 30_000, "call Mum"), SermonMark("Note", 3_000_000)),
+            shape = SermonShape.STORY, lines = listOf("Church: Living Waters")))
+        assertTrue(p.contains("Highlight at 30s: call Mum"))
+        // A mark far outside this part is not sent with it.
+        assertTrue(!p.contains("Note at 3000s"))
+        assertTrue(p.contains("It was preached as \"story\""))
+        assertTrue(p.contains("- Church: Living Waters"))
+    }
+
+    @Test
+    fun `a long sermon is titled from all its parts, not its opening`() = runBlocking {
+        val long = (0 until 60).map { TranscriptSegment(id = "p$it", meetingId = "m", startMs = it * 60_000L, endMs = (it + 1) * 60_000L, text = "Words about grace. ".repeat(20)) }
+        var outlined = false
+        val model = object : LanguageModel {
+            override suspend fun generate(prompt: String, maxOutputTokens: Int): AiResult<String> =
+                if (prompt.contains("consecutive parts of one sermon")) {
+                    outlined = true
+                    AiResult.Success("""{"shape":"story","title":"Grace all the way","key_message":{"text":"Grace holds.","segment_ids":["p59"]}}""")
+                } else AiResult.Success("""{"title":"Opening","key_points":[{"text":"A point ${prompt.length}","segment_ids":["p0"]}]}""")
+        }
+        val e = (SermonExtractionEngine(model, 6_000).extract(long) as AiResult.Success).value
+        assertTrue(outlined)
+        assertEquals("Grace all the way", e.title)
+        assertEquals(SermonShape.STORY, e.shape)
+        assertEquals("Grace holds.", e.keyMessage!!.text)
     }
 }

@@ -20,7 +20,8 @@ enum class MarkKind(val label: String) {
     IDEA("Idea"),
     // Live lecture markers: stored by name, appended so existing kinds never shift.
     EXAM_HINT("Exam hint"),
-    CONFUSED("Lost me")
+    CONFUSED("Lost me"),
+    SERMON_START("Sermon starts")
 }
 
 /** A tap at [atMs] into the recording, with the words the person typed for it, if any. */

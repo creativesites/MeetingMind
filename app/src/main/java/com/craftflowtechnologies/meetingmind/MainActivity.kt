@@ -1166,11 +1166,146 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                                     com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.PLANS -> Routes.PLANS
                                     com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.REMEMBRANCE -> Routes.TESTIMONIES
                                     com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.SERMON -> Routes.recordTypeRoute(RecordingType.SERMON)
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.SERMONS -> Routes.SERMONS
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.JOURNAL -> Routes.BIBLE_JOURNAL
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.SETTINGS -> Routes.settingsGroupRoute("faith")
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.STILL -> Routes.STILL
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.VERSE -> Routes.VERSE
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.STUDY -> Routes.FAITH_STUDY
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.MAKE -> Routes.FAITH_MAKE
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.WAYS -> Routes.PRAY_WAYS
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.GARDEN -> Routes.PRAYER_GARDEN
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.WRITE -> Routes.FAITH_WRITE
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.LOOK_BACK -> Routes.LOOK_BACK
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.REMINDERS -> Routes.PRAYER_REMINDERS
                                     else -> Routes.FELLOWSHIP
                                 }
                             )
                         }
                     }
+                )
+            }
+        }
+        composable(Routes.VERSE) {
+            val vm: com.craftflowtechnologies.meetingmind.feature.faith.FaithViewModel = viewModel()
+            val verse by vm.verseOfTheDay.collectAsState()
+            com.craftflowtechnologies.meetingmind.feature.faith.VerseBoardScreen(
+                verse, onRead = { navController.navigate(Routes.bibleRoute(it.passageId())) },
+                onPray = { navController.navigate(Routes.prayRoute()) }, onBack = { navController.popBackStack() }
+            )
+        }
+        composable(Routes.FAITH_STUDY) {
+            val bibleVm: com.craftflowtechnologies.meetingmind.feature.bible.BibleHomeViewModel = viewModel()
+            val faithVm: com.craftflowtechnologies.meetingmind.feature.faith.FaithViewModel = viewModel()
+            val bible by bibleVm.state.collectAsState()
+            val verse by faithVm.verseOfTheDay.collectAsState()
+            // Where they are reading, else today's verse, else the vine and the branches.
+            val passage = bible.place ?: verse?.reference ?: com.craftflowtechnologies.meetingmind.core.scripture.ScriptureReferenceParser.parse("John 15")!!
+            com.craftflowtechnologies.meetingmind.feature.faith.StudyTreeScreen(
+                passage.display(),
+                onSession = { navController.navigate(Routes.bibleSessionRoute(passage.passageId(), it)) },
+                onNeed = { need ->
+                    val pick = com.craftflowtechnologies.meetingmind.core.biblestudy.NeedPassages.pick(need, java.time.LocalDate.now().toEpochDay())
+                    navController.navigate(Routes.bibleSessionRoute(pick.reference.passageId(), "need", need = need.key))
+                },
+                onJournal = { navController.navigate(Routes.BIBLE_JOURNAL) }, onBack = { navController.popBackStack() }
+            )
+        }
+        composable(Routes.FAITH_MAKE) {
+            val faithVm: com.craftflowtechnologies.meetingmind.feature.faith.FaithViewModel = viewModel()
+            val verse by faithVm.verseOfTheDay.collectAsState()
+            com.craftflowtechnologies.meetingmind.feature.faith.MakeScreen(
+                verse?.reference?.display(),
+                onTestimony = { navController.navigate(Routes.TESTIMONIES) }, onRequest = { navController.navigate(Routes.PRAYER_LIST) },
+                onJournal = { navController.navigate(Routes.BIBLE_JOURNAL) }, onBack = { navController.popBackStack() },
+                onWrite = { navController.navigate(Routes.FAITH_WRITE) }
+            )
+        }
+        composable(Routes.PRAY_WAYS) {
+            val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+            com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = { navController.popBackStack() }) {
+                val scripture = remember { com.craftflowtechnologies.meetingmind.core.scripture.ScriptureService(appContext) }
+                val (reminderSettings, setReminders) = com.craftflowtechnologies.meetingmind.feature.faith.rememberPrayerReminders()
+                com.craftflowtechnologies.meetingmind.feature.faith.PrayWaysScreen(
+                    com.craftflowtechnologies.meetingmind.core.prayer.PrayerGarden.inFilesDir(appContext.filesDir),
+                    loadPassage = { (scripture.passage(it) as? com.craftflowtechnologies.meetingmind.core.scripture.PassageResult.Found)?.passage },
+                    onRead = { navController.navigate(Routes.bibleRoute(it.passageId())) },
+                    onGarden = { navController.navigate(Routes.PRAYER_GARDEN) }, onBack = { navController.popBackStack() },
+                    reminders = reminderSettings, onReminders = setReminders
+                )
+            }
+        }
+        composable(Routes.PRAYER_GARDEN) {
+            val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+            com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.faith.PrayerGardenScreen(
+                    com.craftflowtechnologies.meetingmind.core.prayer.PrayerGarden.inFilesDir(appContext.filesDir),
+                    onWays = { navController.navigate(Routes.PRAY_WAYS) }, onTestimony = { navController.navigate(Routes.FAITH_WRITE) },
+                    onBack = { navController.popBackStack() }, onLookBack = { navController.navigate(Routes.LOOK_BACK) }
+                )
+            }
+        }
+        composable(Routes.FAITH_WRITE) {
+            val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+            com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = { navController.popBackStack() }) {
+                val notes = remember { com.craftflowtechnologies.meetingmind.core.repository.NoteRepository(appContext, com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase.getInstance(appContext)) }
+                val faithVm: com.craftflowtechnologies.meetingmind.feature.faith.FaithViewModel = viewModel()
+                val faithNotes by faithVm.faithNotes.collectAsState()
+                val create = com.craftflowtechnologies.meetingmind.feature.create.rememberCreateController()
+                com.craftflowtechnologies.meetingmind.feature.create.CreateHost(create)
+                com.craftflowtechnologies.meetingmind.feature.faith.WriteScreen(
+                    blessings = faithNotes.count { it.workflow == com.craftflowtechnologies.meetingmind.core.model.RecordingType.GRATITUDE },
+                    save = { kind, answers -> com.craftflowtechnologies.meetingmind.feature.faith.saveWritten(notes, kind, answers) },
+                    onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                    onPrayerList = { navController.navigate(Routes.PRAYER_LIST) },
+                    onWall = { navController.navigate(Routes.TESTIMONIES) },
+                    onLookBack = { navController.navigate(Routes.LOOK_BACK) },
+                    onCard = { create.open(com.craftflowtechnologies.meetingmind.core.create.CreateSeed(com.craftflowtechnologies.meetingmind.core.create.CreateSourceKind.SELECTED_TEXT, text = it.take(220))) },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+        }
+        composable(Routes.PRAYER_REMINDERS) {
+            val (settings, set) = com.craftflowtechnologies.meetingmind.feature.faith.rememberPrayerReminders()
+            com.craftflowtechnologies.meetingmind.feature.faith.PrayerRemindersScreen(settings, set) { navController.popBackStack() }
+        }
+        composable(Routes.LOOK_BACK) {
+            com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.faith.LookBackRoute(
+                    onNote = { navController.navigate(Routes.noteRoute(it)) },
+                    onVerse = { navController.navigate(Routes.bibleRoute(it.passageId())) },
+                    onGarden = { navController.navigate(Routes.PRAYER_GARDEN) },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+        }
+        composable(Routes.STILL) {
+            com.craftflowtechnologies.meetingmind.feature.faith.StillScreen(
+                onRead = { navController.navigate(Routes.bibleRoute(it)) },
+                onPray = { navController.navigate(Routes.prayRoute()) },
+                onDone = { navController.popBackStack() }
+            )
+        }
+        composable(Routes.SERMONS) {
+            val vm: com.craftflowtechnologies.meetingmind.feature.faith.sermons.SermonsViewModel = viewModel()
+            com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.faith.sermons.SermonsScreen(
+                    viewModel = vm,
+                    onRecord = { navController.navigate(Routes.recordTypeRoute(RecordingType.SERMON)) },
+                    onOpen = { navController.navigate(Routes.sermonPageRoute(it)) },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+        }
+        composable(Routes.SERMON_PAGE) { entry ->
+            val vm: com.craftflowtechnologies.meetingmind.feature.faith.sermons.SermonsViewModel = viewModel()
+            com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = { navController.popBackStack() }) {
+                com.craftflowtechnologies.meetingmind.feature.faith.sermons.SermonPageScreen(
+                    viewModel = vm,
+                    noteId = entry.arguments?.getString("noteId").orEmpty(),
+                    onReadNotes = { navController.navigate(Routes.noteRoute(it)) },
+                    onListen = { meetingId, atMs -> navController.navigate(Routes.meetingDetailRoute(meetingId, atMs)) },
+                    onBack = { navController.popBackStack() }
                 )
             }
         }
@@ -1267,18 +1402,26 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                     viewModel = vm, startMode = mode,
                     onNavigateBack = { navController.popBackStack() },
                     onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
-                    onOpenSettings = { navController.navigate(Routes.SETTINGS) }
+                    onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                    onShortWays = { navController.navigate(Routes.PRAY_WAYS) },
+                    onGarden = { navController.navigate(Routes.PRAYER_GARDEN) },
+                    onReminders = { navController.navigate(Routes.PRAYER_REMINDERS) }
                 )
             }
         }
         composable(Routes.PLANS) {
             val vm: com.craftflowtechnologies.meetingmind.feature.faith.FaithExtrasViewModel = viewModel(viewModelStoreOwner = context as ComponentActivity)
             FaithSpaceScaffold(selected = "plans", onSelect = openFaithPlace, onHome = goHome) {
-            com.craftflowtechnologies.meetingmind.feature.faith.ReadingPlansScreen(
-                vm, onNavigateBack = { navController.popBackStack() }, onRead = { navController.navigate(Routes.bibleRoute(it.passageId())) },
-                // A plan day opens as a guided session, not just text; finishing it ticks the day off.
-                onReadDay = { plan, day -> navController.navigate(Routes.bibleSessionRoute(plan.days[day].first().passageId(), "plan", plan = plan.id, day = day)) }
-            )
+            // A plan day opens as a guided session, not just text; finishing it ticks the day off.
+            val readDay: (com.craftflowtechnologies.meetingmind.core.faith.ReadingPlan, Int) -> Unit = { plan, day ->
+                navController.navigate(Routes.bibleSessionRoute(plan.days[day].first().passageId(), "plan", plan = plan.id, day = day))
+            }
+            com.craftflowtechnologies.meetingmind.feature.faith.PlanTrailScreen(vm, onBack = { navController.popBackStack() }, onReadDay = readDay) {
+                com.craftflowtechnologies.meetingmind.feature.faith.ReadingPlansScreen(
+                    vm, onNavigateBack = { navController.popBackStack() }, onRead = { navController.navigate(Routes.bibleRoute(it.passageId())) },
+                    onReadDay = readDay
+                )
+            }
             }
         }
         composable(com.craftflowtechnologies.meetingmind.feature.settings.companion.CompanionSettingsRoute) {
@@ -1388,18 +1531,29 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             val vm: com.craftflowtechnologies.meetingmind.feature.devotional.DevotionalViewModel = viewModel()
             val past = entry.arguments?.getString("note")
             com.craftflowtechnologies.meetingmind.feature.faith.FaithLockGate(onCancel = { navController.popBackStack() }) {
-                com.craftflowtechnologies.meetingmind.feature.devotional.DevotionalScreen(
-                    viewModel = vm,
-                    pastNoteId = past,
-                    onArchive = { navController.navigate(Routes.DEVOTIONAL_ARCHIVE) },
-                    onNavigateBack = { navController.popBackStack() },
-                    onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
-                    onReadPassage = { navController.navigate(Routes.bibleRoute(it.passageId())) },
-                    onShare = { req -> com.craftflowtechnologies.meetingmind.feature.share.ShareRequests.pending = req; navController.navigate(Routes.SHARE) },
-                    playOnOpen = entry.arguments?.getString("play"),
-                    onLive = { mode -> navController.navigate(Routes.prayRoute(mode.name)) },
-                    onCreateCircle = { navController.navigate(Routes.circleCreateRoute("faith")) }
-                )
+                val page: @Composable () -> Unit = {
+    com.craftflowtechnologies.meetingmind.feature.devotional.DevotionalScreen(
+                        viewModel = vm,
+                        pastNoteId = past,
+                        onArchive = { navController.navigate(Routes.DEVOTIONAL_ARCHIVE) },
+                        onNavigateBack = { navController.popBackStack() },
+                        onOpenNote = { navController.navigate(Routes.noteRoute(it)) },
+                        onReadPassage = { navController.navigate(Routes.bibleRoute(it.passageId())) },
+                        onShare = { req -> com.craftflowtechnologies.meetingmind.feature.share.ShareRequests.pending = req; navController.navigate(Routes.SHARE) },
+                        playOnOpen = entry.arguments?.getString("play"),
+                        onLive = { mode -> navController.navigate(Routes.prayRoute(mode.name)) },
+                        onCreateCircle = { navController.navigate(Routes.circleCreateRoute("faith")) }
+                    )
+                }
+                val playOnOpen = entry.arguments?.getString("play")
+                // Today's, opened plainly, is walked; an old one, or one asked to play, opens as the page.
+                if (past != null || playOnOpen != null) page() else {
+                    val state by vm.state.collectAsState()
+                    com.craftflowtechnologies.meetingmind.feature.devotional.DevotionalWalk(
+                        vm, state, onBack = { navController.popBackStack() },
+                        onReadPassage = { navController.navigate(Routes.bibleRoute(it.passageId())) }, classic = page
+                    )
+                }
             }
         }
         composable(

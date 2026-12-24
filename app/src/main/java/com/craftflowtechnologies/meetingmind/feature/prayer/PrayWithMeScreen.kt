@@ -85,18 +85,18 @@ private val Gold = Color(0xFFF6D365)
 
 /** "Pray with me" and "Talk it through" (PLAN_V2 F7), with Gemini Live. */
 @Composable
-fun PrayWithMeScreen(viewModel: PrayWithMeViewModel, startMode: PrayMode?, onNavigateBack: () -> Unit, onOpenNote: (String) -> Unit, onOpenSettings: () -> Unit) {
+fun PrayWithMeScreen(viewModel: PrayWithMeViewModel, startMode: PrayMode?, onNavigateBack: () -> Unit, onOpenNote: (String) -> Unit, onOpenSettings: () -> Unit, onShortWays: () -> Unit = {}, onGarden: () -> Unit = {}, onReminders: () -> Unit = {}) {
     val ui by viewModel.ui.collectAsState()
     // Talking a reading through stays a plain page; praying happens in the clearing when the phone can draw it.
     val world = com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable() && startMode != PrayMode.TALK_IT_THROUGH
-    if (!ui.started && world) PrayWorldSetup(ui, startMode, onNavigateBack, onOpenSettings) { setup, voice -> viewModel.start(setup, voice) }
-    else if (!ui.started) PraySetupContent(ui, startMode, onNavigateBack, onOpenSettings) { setup, voice -> viewModel.start(setup, voice) }
+    if (!ui.started && world) PrayWorldSetup(ui, startMode, onNavigateBack, onOpenSettings, onShortWays, onGarden, onReminders) { setup, voice -> viewModel.start(setup, voice) }
+    else if (!ui.started) PraySetupContent(ui, startMode, onNavigateBack, onOpenSettings, onShortWays, onGarden, onReminders) { setup, voice -> viewModel.start(setup, voice) }
     else PraySessionContent(viewModel, ui, onClose = { viewModel.end(); onNavigateBack() }, onOpenNote = onOpenNote)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PraySetupContent(ui: PrayUi, startMode: PrayMode?, onNavigateBack: () -> Unit, onOpenSettings: () -> Unit, onStart: (PraySetup, String) -> Unit) {
+fun PraySetupContent(ui: PrayUi, startMode: PrayMode?, onNavigateBack: () -> Unit, onOpenSettings: () -> Unit, onShortWays: () -> Unit = {}, onGarden: () -> Unit = {}, onReminders: () -> Unit = {}, onStart: (PraySetup, String) -> Unit) {
     val context = LocalContext.current
     var mode by rememberSaveable { mutableStateOf(startMode ?: PrayMode.TOGETHER) }
     var style by rememberSaveable { mutableStateOf(PrayerStyle.CONVERSATIONAL) }
@@ -146,6 +146,11 @@ fun PraySetupContent(ui: PrayUi, startMode: PrayMode?, onNavigateBack: () -> Uni
                 Spacer(Modifier.height(18.dp))
             }
             if (!talk) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DarkChip("Ten short ways", false, onShortWays)
+                    DarkChip("Prayers you’ve prayed", false, onGarden)
+                    DarkChip("Reminders", false, onReminders)
+                }
                 Label("How would you like to pray?")
                 PrayMode.prayerModes.forEach { m -> ModeRow(m, mode == m) { mode = m } }
                 Label("Style")

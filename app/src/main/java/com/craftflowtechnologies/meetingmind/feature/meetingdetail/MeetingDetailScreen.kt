@@ -2719,7 +2719,8 @@ private fun sceneColor(a: com.craftflowtechnologies.meetingmind.ai.scene.Semanti
     com.craftflowtechnologies.meetingmind.ai.scene.SemanticActivity.SONG -> com.craftflowtechnologies.meetingmind.ui.theme.FaithGold
     com.craftflowtechnologies.meetingmind.ai.scene.SemanticActivity.PRAYER -> com.craftflowtechnologies.meetingmind.ui.theme.FaithGold.copy(alpha = 0.55f)
     com.craftflowtechnologies.meetingmind.ai.scene.SemanticActivity.SCRIPTURE -> com.craftflowtechnologies.meetingmind.ui.theme.SuccessGreen
-    com.craftflowtechnologies.meetingmind.ai.scene.SemanticActivity.ANNOUNCEMENT, com.craftflowtechnologies.meetingmind.ai.scene.SemanticActivity.OTHER -> InkFaint
+    com.craftflowtechnologies.meetingmind.ai.scene.SemanticActivity.ANNOUNCEMENT, com.craftflowtechnologies.meetingmind.ai.scene.SemanticActivity.OFFERING,
+    com.craftflowtechnologies.meetingmind.ai.scene.SemanticActivity.OTHER -> InkFaint
     else -> Accent.copy(alpha = 0.5f)
 }
 
