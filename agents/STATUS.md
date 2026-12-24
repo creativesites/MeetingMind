@@ -12,7 +12,7 @@ Updated: 2026-12-23. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 - **In the app:** Zuri reads notes in the background, adds what is new (marked New, Undo kept 90 days) and asks before changing anything (`core/agent`, `ai/work`). One Work in two views, 3D (default) and Professional, from the same pages (`feature/work/room`; the choice is in `WorkViews`). Old Work addresses open the new pages; the old screens' code stays until the phone check. Room schema 38.
 - **Deploy first:** `server/gemini-proxy` and `server/deepseek-proxy`. Until then, reading notes uses up the monthly allowance.
 - **Not verified:** a phone, the live cloud model (answers, cost, the 45 requests), and the servers.
-- **Checked here:** the full test run and build are being finished; see the last commit.
+- **Checked here (2026-12-24):** `assembleDebug` builds. Full suite 6,272 tests, 14 fail: the 11 known failures on `main`, and 3 (`RoomRoutesTest`, `AudioExtractorTest`, `CirclesPremiumChatScreenshotTest`) that were blamed for a crash left behind by an earlier test and pass on their own. Main pages looked at in both views; scenes looked at in `tools/worldpreview`.
 - Prototype: `design/work-two-views/` (artifact `84afa6d2-df40-446a-bf6d-da97d3f3ab86`).
 
 ## Work, redesigned: built (approved and built 2026-12-24, branch `claude/admiring-heisenberg-daf60a`, not merged)
