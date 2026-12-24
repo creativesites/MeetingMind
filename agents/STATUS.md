@@ -6,6 +6,11 @@ Updated: 2026-12-24. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
+## Latest dev build (2026-12-24, branch `claude/serene-goodall-pco2g2`, not merged to `main`)
+- APK from `72d7343a`, Room schema 38. Merged: `dreamy-goodall-ipauk3` (Work, two views; replaces the Work town), `affectionate-knuth-mumo09` (Personal), `jolly-wright-q0iuzx` (Faith), `zealous-carson-cykjeq` (Circles). The sections below describe each.
+- `assembleDebug` passes. 6,342 tests, 14 fail: the 11 that fail on `main`, and `BibleScreenshotTest`, `PersonalHomeStyleTest`, `RoomRoutesTest` that pass when run alone. Gemini proxy tests: 43 pass. **Not tried on a phone.**
+- Deploy `server/gemini-proxy`, `server/deepseek-proxy` and `server/circles-api` for note reading, Tea and sermon sharing to work as designed.
+
 ## Work: the master plan, built and waiting for a phone (approved 2026-12-24, branch `claude/dreamy-goodall-ipauk3`, not merged)
 - Plan, with what is built and what is not at the top of section 4: `docs/planning/WORK_MASTER_PLAN_2026-12-24.md`. Audit: `docs/planning/WORK_AUDIT_2026-12-24.md`. Decisions: `agents/PRODUCT.md`.
 - Includes `claude/admiring-heisenberg-daf60a` (merged here 2026-12-24).
