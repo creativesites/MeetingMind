@@ -1,5 +1,11 @@
 package com.craftflowtechnologies.meetingmind.feature.work.room
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import com.craftflowtechnologies.meetingmind.core.work.picture.SinceVisit
+import com.craftflowtechnologies.meetingmind.core.work.picture.PageLayout
+import com.craftflowtechnologies.meetingmind.core.work.pages.BoundData
+import com.craftflowtechnologies.meetingmind.core.work.TimelineEntry
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import com.craftflowtechnologies.meetingmind.core.agent.ZuriAsk
@@ -86,7 +92,7 @@ internal fun ProjectsPage(
 
 // ------------------------------------------------------------------ one project
 
-internal enum class ProjectView(val label: String) { NOW("Now"), PAGE("Page"), NOTES("Notes & meetings"), HISTORY("History") }
+internal enum class ProjectView(val label: String) { NOW("Now"), PAGE("Page"), NOTES("Notes & meetings"), HISTORY("History"), ABOUT("People & files") }
 
 class ProjectActions(
     val back: () -> Unit = {},
@@ -121,7 +127,22 @@ class ProjectActions(
     val keepNew: () -> Unit = {},
     val undoNew: () -> Unit = {},
     val readAgain: () -> Unit = {},
-    val readOlder: () -> Unit = {}
+    val readOlder: () -> Unit = {},
+    /** Opens a note at the words something came from. */
+    val openRef: (SourceRef) -> Unit = {},
+    /** Zuri, on this project, to change the page in words. */
+    val askPage: () -> Unit = {},
+    val layout: ((PageLayout) -> PageLayout) -> Unit = {},
+    /** The page was looked at with these parts on it. */
+    val looked: (List<String>) -> Unit = {},
+    /** Asks for the right value of a fact, or for a new fact. */
+    val fixFact: (FactGroup?) -> Unit = {},
+    val clearFact: (FactGroup) -> Unit = {},
+    val addItem: (RowKind) -> Unit = {},
+    val openMoment: (TimelineEntry) -> Unit = {},
+    val group: (String, String?) -> Unit = { _, _ -> },
+    val old: (String, Boolean) -> Unit = { _, _ -> },
+    val about: AboutActions = AboutActions()
 )
 
 data class ProjectPageState(
@@ -145,7 +166,13 @@ data class ProjectPageState(
     /** Notes Zuri could not read after several tries. */
     val failed: Int = 0,
     /** Notes from before Zuri read on her own, which are read only when asked. */
-    val older: Int = 0
+    val older: Int = 0,
+    /** What moved since the person last had the project open. */
+    val since: List<String> = emptyList(),
+    /** The figures behind the charts and lists on the page, by part id. */
+    val bound: Map<String, BoundData> = emptyMap(),
+    val timeline: List<TimelineEntry> = emptyList(),
+    val about: ProjectAbout = ProjectAbout()
 )
 
 private fun todo(s: ProjectState) = s.rows.filter { !it.done && it.kind == RowKind.TASK || !it.done && it.kind == RowKind.PROMISE }
@@ -201,12 +228,11 @@ internal fun ProjectPage(state: ProjectPageState, actions: ProjectActions, nav: 
                 state.status == "Done" -> "Finished" to Tone.OK
                 line.late > 0 -> "Late · ${RoomRules.count(line.late, "thing")} past due" to Tone.BAD
                 line.toDecide > 0 -> (if (line.toDecide == 1) "One thing to decide" else "${line.toDecide} things to decide") to Tone.WARN
-                line.total > 0 -> "On track" to Tone.OK
-                else -> s.project.name to Tone.PLAIN
+                else -> RoomRules.statusWord(line) ?: (s.project.name to Tone.PLAIN)
             }
             Lead(
                 kicker, standsSentence(s, line),
-                listOfNotNull("Made from ${RoomRules.count(s.notes.size, "note")}", if (line.total > 0) "${line.done} of ${line.total} done" else null).joinToString(" · "),
+                listOfNotNull(RoomRules.statusWhy(line, state.now), "made from ${RoomRules.count(s.notes.size, "note")}").joinToString(" · ").replaceFirstChar { it.uppercase() },
                 tone
             )
             Cta {
@@ -218,9 +244,14 @@ internal fun ProjectPage(state: ProjectPageState, actions: ProjectActions, nav: 
             Chips(ProjectView.entries.map { it to it.label }, view, { view = it }, tag = "room_project_views")
             when (view) {
                 ProjectView.NOW -> NowPart(s, state, actions)
-                ProjectView.PAGE -> PagePartList(s, state.pages, actions)
-                ProjectView.NOTES -> NotesPart(s, state, state.now, actions)
-                ProjectView.HISTORY -> HistoryPart(s, state, actions)
+                ProjectView.PAGE -> {
+                    val keys = androidx.compose.runtime.rememberUpdatedState(pageParts(s).map { it.key })
+                    androidx.compose.runtime.DisposableEffect(s.project.id) { onDispose { actions.looked(keys.value) } }
+                    PageView(s, state, actions)
+                }
+                ProjectView.NOTES -> NotesView(s, state, actions)
+                ProjectView.HISTORY -> HistoryView(s, state, actions) { PictureLine(it, state.now, actions) }
+                ProjectView.ABOUT -> AboutView(s, state.about, actions.about, actions.openNote)
             }
         }
     }
@@ -252,15 +283,15 @@ internal fun ProjectPage(state: ProjectPageState, actions: ProjectActions, nav: 
 }
 
 @Composable
-private fun Source(ref: SourceRef, open: (String) -> Unit) {
-    RoomLink("From ${ref.noteTitle.ifBlank { "a note" }}", { open(ref.noteId) }, Modifier.testTag("room_source"))
-}
-
-@Composable
 private fun NowPart(s: ProjectState, state: ProjectPageState, actions: ProjectActions) {
-    state.news?.let { news ->
+    if (state.since.isNotEmpty()) Section("Since you were last here", Modifier.testTag("room_since")) {
+        RoomCard {
+            state.since.take(SinceVisit.MAX_LINES).forEach { Text("• $it", style = inter(14), color = room.ink, modifier = Modifier.padding(vertical = 2.dp)) }
+            if (state.since.size > SinceVisit.MAX_LINES) Quiet("And ${state.since.size - SinceVisit.MAX_LINES} more.")
+        }
+    } else state.news?.let { news ->
         Section("Since your last note") {
-            RoomCard { news.lines.forEach { Text("• $it", style = inter(14), color = room.ink, modifier = Modifier.padding(vertical = 2.dp)) }; Source(SourceRef(news.noteId, news.noteTitle, ""), actions.openNote) }
+            RoomCard { news.lines.forEach { Text("• $it", style = inter(14), color = room.ink, modifier = Modifier.padding(vertical = 2.dp)) }; SourceLine(SourceRef(news.noteId, news.noteTitle, ""), actions.openRef) }
         }
     }
     if (state.asks.isNotEmpty()) Section(if (state.asks.size == 1) "Zuri asks" else "Zuri asks ${state.asks.size} things") {
@@ -285,7 +316,7 @@ private fun NowPart(s: ProjectState, state: ProjectPageState, actions: ProjectAc
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(v.value, style = outfit(17), color = room.ink)
-                            Source(v.ref, actions.openNote)
+                            SourceLine(v.ref, actions.openRef)
                         }
                         Spacer(Modifier.width(8.dp))
                         RoomButton("This one", { actions.pick(fact, v.value) }, Modifier.testTag("room_pick"), kind = Button.QUIET)
@@ -300,7 +331,7 @@ private fun NowPart(s: ProjectState, state: ProjectPageState, actions: ProjectAc
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(fact.current.value, style = outfit(17), color = room.ink)
-                        Source(fact.current.ref, actions.openNote)
+                        SourceLine(fact.current.ref, actions.openRef)
                     }
                     RoomLink("Undo", { actions.unpick(fact) }, Modifier.testTag("room_unpick"))
                 }
@@ -338,6 +369,7 @@ private fun kindWord(row: PictureRow): String = when (row.kind) {
     RowKind.DECISION -> if (row.toConfirm) "Decision to confirm" else "Decision"
     RowKind.QUESTION -> "Question"
     RowKind.RISK -> "Risk"
+    RowKind.REQUIREMENT -> "Needed"
 }
 
 /** Put on what Zuri added by herself, until the person has seen it. */
@@ -356,7 +388,7 @@ internal fun AskCard(ask: ZuriAsk, actions: ProjectActions) {
         Text(ask.title, style = outfit(16), color = room.ink)
         ask.detail?.let { Text(it, style = inter(14), color = room.soft, modifier = Modifier.padding(top = 2.dp)) }
         ask.line?.let { line -> Text("“${line.take(160)}”", style = inter(13), color = room.soft, modifier = Modifier.padding(top = 4.dp)) }
-        ask.noteId?.let { id -> RoomLink("Where it came from", { actions.openNote(id) }) }
+        ask.noteId?.let { id -> RoomLink("Where it came from", { actions.openRef(SourceRef(id, "", ask.line.orEmpty())) }) }
         Cta(Modifier.padding(top = 4.dp)) {
             RoomButton(ask.yes, { actions.answer(ask, true) }, Modifier.testTag("room_ask_yes"))
             RoomButton(ask.no, { actions.answer(ask, false) }, Modifier.testTag("room_ask_no"), kind = Button.QUIET)
@@ -377,101 +409,6 @@ private fun PictureLine(row: PictureRow, now: Long, actions: ProjectActions) {
     )
 }
 
-@Composable
-private fun PagePartList(s: ProjectState, pages: List<Pair<String, String>>, actions: ProjectActions) {
-    if (pages.isNotEmpty()) Section("Pages you made") {
-        RowList(pages) { (id, title) -> LineRow(title.ifBlank { "Untitled page" }, onClick = { actions.openPage(id) }, modifier = Modifier.testTag("room_saved_page")) }
-    }
-    val parts = s.picture.parts.filter { it !is PagePart.SinceLast && it !is PagePart.Disagree && it !is PagePart.ToDo && it !is PagePart.Waiting }
-    if (parts.isEmpty()) Quiet("The page is built from your notes. Add one, or paste something long, and its facts, steps and open questions appear here.")
-    parts.forEach { part ->
-        Section(if (part is PagePart.Missing) "Not said yet" else part.title) {
-            RoomCard {
-                when (part) {
-                    is PagePart.Stands -> { Text(part.text.text, style = inter(15), color = room.ink); Source(part.text.ref, actions.openNote) }
-                    is PagePart.Facts -> part.facts.forEach { f ->
-                        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { actions.openNote(f.current.ref.noteId) }.padding(vertical = 8.dp)) {
-                            Text(f.label, style = inter(14), color = room.soft, modifier = Modifier.weight(1f))
-                            Spacer(Modifier.width(10.dp))
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(f.current.value, style = inter(15, FontWeight.SemiBold), color = room.ink)
-                                f.changedFrom?.let { Text("changed from ${it.value}", style = inter(13), color = room.soft, modifier = Modifier.testTag("room_changed_from")) }
-                            }
-                        }
-                    }
-                    is PagePart.Steps -> part.lists.forEach { list ->
-                        Text(list.title, style = outfit(15), color = room.ink, modifier = Modifier.padding(top = 4.dp))
-                        list.steps.forEachIndexed { i, step -> Text("${i + 1}.  $step", style = inter(14), color = room.ink, modifier = Modifier.padding(vertical = 2.dp)) }
-                        Source(list.ref, actions.openNote)
-                    }
-                    is PagePart.Questions -> part.rows.forEach { q -> Fact(q.text, q.owner?.let { "Asked $it" } ?: "Tap to answer") { actions.openRow(q) } }
-                    is PagePart.Answered -> part.answers.forEach { a -> Fact(a.question, a.answer) { actions.openNote(a.ref.noteId) } }
-                    is PagePart.Decided -> part.rows.filter { !it.toConfirm }.forEach { d -> Fact(d.text, if (d.done) "Replaced since" else null) { actions.openRow(d) } }
-                    is PagePart.Risks -> part.rows.forEach { r -> Fact(r.text, null) { actions.openRow(r) } }
-                    is PagePart.Tools -> part.tools.forEach { t -> Fact(t.text, t.ref.noteTitle) { actions.openNote(t.ref.noteId) } }
-                    is PagePart.Ideas -> part.ideas.forEach { t -> Fact(t.text, t.ref.noteTitle) { actions.openNote(t.ref.noteId) } }
-                    is PagePart.Missing -> {
-                        part.gaps.forEach { Fact(it, null) }
-                        RoomLink("Add a task to find out", actions.addTask)
-                    }
-                    is PagePart.SinceLast, is PagePart.Disagree, is PagePart.ToDo, is PagePart.Waiting -> Unit
-                }
-            }
-        }
-    }
-    Cta(Modifier.padding(top = 18.dp)) {
-        RoomButton("Share this page", actions.share)
-        RoomButton("Make a page from it", actions.makePage, kind = Button.QUIET)
-    }
-}
-
-@Composable
-private fun Fact(text: String, sub: String?, onClick: (() -> Unit)? = null) {
-    Column(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).padding(vertical = 6.dp)) {
-        Text(text, style = inter(15), color = room.ink)
-        if (!sub.isNullOrBlank()) Text(sub, style = inter(13), color = room.soft)
-    }
-}
-
-@Composable
-private fun NotesPart(s: ProjectState, state: ProjectPageState, now: Long, actions: ProjectActions) {
-    Section("Notes and recordings", action = "Add", onAction = actions.add) {
-        if (s.notes.isEmpty()) Quiet("Nothing yet. Paste, record or write something into this project.")
-        else RowList(s.notes.asReversed()) { n ->
-            LineRow(
-                n.title.ifBlank { "Untitled" },
-                listOf(noteKind(n.workflow), RoomRules.timeWords(n.createdAt, now)).joinToString(" · "),
-                dot = projectColor(s.project.id, MM.colors.isDark),
-                onClick = { actions.openNote(n.id) }
-            )
-        }
-        if (state.older > 0) {
-            Quiet("${RoomRules.count(state.older, "older note")} here ${if (state.older == 1) "was" else "were"} written before Zuri read notes by herself.")
-            RoomLink("Read them for tasks and decisions", actions.readOlder, Modifier.testTag("room_read_older"))
-        }
-    }
-}
-
-@Composable
-private fun HistoryPart(s: ProjectState, state: ProjectPageState, actions: ProjectActions) {
-    val decided = s.rows.filter { it.kind == RowKind.DECISION && !it.toConfirm }
-    val kept = s.rows.filter { it.done && (it.kind == RowKind.TASK || it.kind == RowKind.PROMISE) }
-    Section("Decided") {
-        if (decided.isEmpty()) Quiet("No decisions recorded yet.")
-        else RowList(decided) { d -> LineRow(d.text, if (d.done) "Replaced since" else null, onClick = { actions.openRow(d) }) }
-    }
-    Section("What Zuri did") {
-        if (state.deeds.isEmpty()) Quiet("Nothing in the last two weeks.")
-        else RowList(state.deeds) { deed ->
-            LineRow(
-                deed.what, listOfNotNull(deed.source, RoomRules.timeWords(deed.at, state.now), if (deed.undone) "Undone" else null).joinToString(" · "),
-                done = deed.undone,
-                trailing = { if (deed.canUndo) RoomLink("Undo", { actions.undo(deed) }, Modifier.testTag("room_deed_undo")) }
-            )
-        }
-    }
-    if (kept.isNotEmpty()) Section("Done") { RowList(kept) { PictureLine(it, state.now, actions) } }
-}
 
 // ------------------------------------------------------------------ the library and one note
 
@@ -496,12 +433,13 @@ internal fun LibraryPage(entries: List<LibraryEntry>, open: (String) -> Unit, wr
     }
 }
 
-/** A paragraph of a note, and what was taken from it. */
-data class Passage(val text: String, val mark: String? = null)
+/** A paragraph of a note, and what was taken from it. [here] is the one the page was opened for. */
+data class Passage(val text: String, val mark: String? = null, val here: Boolean = false)
 
 /** The tidy copy of a note. [make] is null where it can't be made: a locked project, or no cloud. */
 class NoteTidy(val clean: String? = null, val busy: Boolean = false, val asked: Boolean = false, val notice: String? = null, val make: (() -> Unit)? = null)
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun NotePage(kicker: String, title: String, passages: List<Passage>, loading: Boolean, edit: () -> Unit, ask: () -> Unit, back: () -> Unit, nav: RoomNav, tidy: NoteTidy = NoteTidy()) {
     var asWritten by rememberSaveable { mutableStateOf(true) }
@@ -524,9 +462,11 @@ internal fun NotePage(kicker: String, title: String, passages: List<Passage>, lo
         Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (passages.isEmpty()) Quiet(if (loading) "Opening…" else "Nothing is written here yet.")
             passages.forEach { p ->
-                if (p.mark == null) Text(p.text, style = inter(16), color = room.ink)
-                else RoomCard(Modifier.testTag("room_marked"), tone = CardTone.ALERT, padding = 12.dp) {
-                    Text(p.mark.uppercase(), style = inter(11, FontWeight.SemiBold), color = room.warn)
+                val here = remember { BringIntoViewRequester() }
+                if (p.here) LaunchedEffect(p.text) { kotlinx.coroutines.delay(250); here.bringIntoView() }
+                if (p.mark == null && !p.here) Text(p.text, style = inter(16), color = room.ink)
+                else RoomCard(Modifier.bringIntoViewRequester(here).testTag(if (p.here) "room_here" else "room_marked"), tone = CardTone.ALERT, padding = 12.dp) {
+                    Text((p.mark ?: "From here").uppercase(), style = inter(11, FontWeight.SemiBold), color = room.warn)
                     Spacer(Modifier.height(4.dp))
                     Text(p.text, style = inter(16), color = room.ink)
                 }

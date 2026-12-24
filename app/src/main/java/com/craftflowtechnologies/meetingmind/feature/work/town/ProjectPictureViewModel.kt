@@ -53,7 +53,7 @@ class ProjectPictureViewModel(
 
     init {
         // A task ticked or filed anywhere else changes this page while it is open (D5).
-        changes?.let { flow -> viewModelScope.launch { runCatching { flow.distinctUntilChanged().drop(1).collectLatest { kotlinx.coroutines.delay(80); repository.state(projectId)?.let { p -> _state.update { it.copy(project = p) } } } } } }
+        changes?.let { flow -> viewModelScope.launch { runCatching { flow.distinctUntilChanged().drop(1).collectLatest { kotlinx.coroutines.delay(80); repository.page(projectId)?.let { p -> _state.update { it.copy(project = p) } } } } } }
     }
 
     fun refresh() = viewModelScope.launch {
@@ -71,7 +71,7 @@ class ProjectPictureViewModel(
     }
 
     private suspend fun show() {
-        val project = repository.state(projectId)
+        val project = repository.page(projectId)
         _state.update { it.copy(loading = false, project = project, news = project?.news?.takeIf { n -> !n.seen } ?: it.news) }
         // Seen once it has been on screen; the lines stay until the person leaves.
         repository.markSeen(projectId)

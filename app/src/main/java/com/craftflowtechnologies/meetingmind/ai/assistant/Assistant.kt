@@ -66,7 +66,10 @@ enum class AssistantTool(val id: String, val kind: Kind, val signature: String, 
     CREATE_PROJECT("create_project", Kind.WRITE, "{\"name\": string}", "Make a new Work project. Returns its id, to add things to."),
     ADD_ITEM("add_item", Kind.WRITE, "{\"kind\": \"DECISION\"|\"QUESTION\"|\"RISK\"|\"REQUIREMENT\"|\"COMMITMENT\", \"text\": string, \"project_id\": string|null, \"owner\": string|null, \"reason\": string|null, \"severity\": \"LOW\"|\"MEDIUM\"|\"HIGH\"|null}", "Record a decision, open question, risk, requirement or promise in a project."),
     UPDATE_ITEM("update_item", Kind.WRITE, "{\"item_id\": string, \"text\": string|null, \"owner\": string|null, \"reason\": string|null, \"severity\": \"LOW\"|\"MEDIUM\"|\"HIGH\"|null, \"due\": \"YYYY-MM-DD\"|null}", "Change the words, owner, reason, severity or date of a recorded decision, question, risk, requirement or promise."),
-    CHOOSE_FACT("choose_fact", Kind.WRITE, "{\"project_id\": string|null, \"fact\": string, \"value\": string}", "When the notes give two values for one fact, record which one the person says is right."),
+    CHOOSE_FACT("choose_fact", Kind.WRITE, "{\"project_id\": string|null, \"fact\": string, \"value\": string}", "Record the right value of a fact when the person says what it is: one the notes already give, or a correction in the person's own words."),
+    CHANGE_PAGE("change_page", Kind.WRITE, "{\"project_id\": string|null, \"part\": string, \"action\": \"hide\"|\"show\"|\"top\"|\"up\"|\"down\"|\"bottom\"|\"pin\"|\"unpin\"|\"add\"|\"remove\"}", "Rearrange a project's page: hide, show, move or pin one of its parts (Where it stands, Key facts, How it works, Questions, Answered, Decided, Watch out, What it must do, Tables, Code, Built with, Ideas, Not said yet), or add a chart or list (Figures, Done each week, Open tasks by person, Tasks by state, Meetings each week, Table of open tasks, Dates ahead, Who has what)."),
+    MAKE_PAGE("make_page", Kind.WRITE, "{\"project_id\": string|null, \"request\": string}", "Make a new page from a project for someone to read, such as an update for a client or a page for the board. The request says who it is for and what to show."),
+    ORGANISE_NOTE("organise_note", Kind.WRITE, "{\"note_id\": string, \"heading\": string|\"none\"|null, \"out_of_date\": boolean|null}", "Put a project's note under a heading on its Notes page, or mark it as possibly out of date so newer notes are used instead. The note's words do not change."),
 
     // Work, from anywhere in Work: no project has to be open. Every line these return starts with
     // the id to cite or act on.
@@ -199,7 +202,21 @@ enum class AssistantTool(val id: String, val kind: Kind, val signature: String, 
                 CHOOSE_FACT -> {
                     str("project_id", "Project id or name; omit for the project in view.")
                     str("fact", "The fact's name as the project shows it, such as Launch date.", req = true)
-                    str("value", "The value that is right, one the notes already give.", req = true)
+                    str("value", "The value that is right.", req = true)
+                }
+                CHANGE_PAGE -> {
+                    str("project_id", "Project id or name; omit for the project in view.")
+                    str("part", "The part's name as the page shows it.", req = true)
+                    str("action", "hide, show, top, up, down, bottom, pin, unpin, add or remove.", req = true)
+                }
+                MAKE_PAGE -> {
+                    str("project_id", "Project id or name; omit for the project in view.")
+                    str("request", "Who the page is for and what it should show, in the person's words.", req = true)
+                }
+                ORGANISE_NOTE -> {
+                    str("note_id", "The note's id.", req = true)
+                    str("heading", "The heading to put it under, or none to take it out.")
+                    bool("out_of_date", "true when the note may be out of date, false when it is right again.")
                 }
                 SEARCH_NOTES -> str("query", "Keywords to search in the user's other notes.", req = true)
                 READ_TRANSCRIPT -> str("query", "Topic or question to focus on, or omit for an overview.")
@@ -436,7 +453,8 @@ class AssistantEngine(
                 AssistantTool.COMPLETE_TASK -> !scope.work
                 AssistantTool.LIST_PROJECTS, AssistantTool.FIND_PERSON, AssistantTool.LIST_MEETINGS, AssistantTool.LIST_WORK_ITEMS,
                 AssistantTool.SEARCH_WORK, AssistantTool.GET_BRIEF,
-                AssistantTool.DELETE_TASKS, AssistantTool.CREATE_PROJECT, AssistantTool.ADD_ITEM, AssistantTool.UPDATE_ITEM, AssistantTool.CHOOSE_FACT -> scope.work
+                AssistantTool.DELETE_TASKS, AssistantTool.CREATE_PROJECT, AssistantTool.ADD_ITEM, AssistantTool.UPDATE_ITEM, AssistantTool.CHOOSE_FACT,
+                AssistantTool.CHANGE_PAGE, AssistantTool.MAKE_PAGE, AssistantTool.ORGANISE_NOTE -> scope.work
                 else -> true
             }
         }
@@ -986,6 +1004,9 @@ class AssistantEngine(
         AssistantTool.ADD_ITEM -> "Adding to the project…"
         AssistantTool.UPDATE_ITEM -> "Updating…"
         AssistantTool.CHOOSE_FACT -> "Settling which is right…"
+        AssistantTool.CHANGE_PAGE -> "Changing the page…"
+        AssistantTool.MAKE_PAGE -> "Making a page…"
+        AssistantTool.ORGANISE_NOTE -> "Sorting the note…"
         AssistantTool.LIST_PROJECTS -> "Looking across projects…"
         AssistantTool.FIND_PERSON -> "Looking up ${call.str("name") ?: "a person"}…"
         AssistantTool.LIST_MEETINGS -> "Checking meetings…"

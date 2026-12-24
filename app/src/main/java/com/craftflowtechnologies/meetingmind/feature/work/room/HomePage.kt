@@ -64,7 +64,9 @@ data class HomeState(
     val late: Boolean = false,
     /** Finished in the last seven days, and how many days in a row something was finished. */
     val finished: Int = 0,
-    val streak: Int = 0
+    val streak: Int = 0,
+    /** What moved since the person last had Work open: project id, its name, and the first of it. */
+    val since: List<Triple<String, String, String>> = emptyList()
 )
 
 class HomeActions(
@@ -165,6 +167,10 @@ internal fun HomePage(state: HomeState, actions: HomeActions, nav: RoomNav) {
         Cta(Modifier.padding(top = 10.dp)) {
             RoomButton("Add a task", actions.newTask, Modifier.testTag("home_new_task"), kind = Button.QUIET)
             RoomButton("Plan my day", actions.plan, Modifier.testTag("home_plan"), kind = Button.TEXT)
+        }
+
+        if (state.since.isNotEmpty()) Section("Since you were last here", Modifier.testTag("home_since")) {
+            RowList(state.since.take(4)) { (id, name, what) -> LineRow(name, what, onClick = { actions.project(id) }) }
         }
 
         Section("Projects", action = if (state.projects.isNotEmpty()) "All" else "New", onAction = if (state.projects.isNotEmpty()) actions.projects else actions.newProject) {

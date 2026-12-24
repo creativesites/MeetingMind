@@ -68,6 +68,11 @@ class AppAssistantHost(
             }
         },
         staysOnPhone = { meetingId -> com.craftflowtechnologies.meetingmind.core.work.WorkPrivacy.mustStayOnDevice(context, meetingId = meetingId) },
+        pageMaker = { projectId, request ->
+            val services = com.craftflowtechnologies.meetingmind.feature.work.pages.PageServices.of(context)
+            services.composer.compose(projectId, com.craftflowtechnologies.meetingmind.core.work.pages.PageWords.audienceOf(request), fullAccess = true, request = request)
+                ?.takeIf { it.usedCloud }?.let { services.repository.save(it.page) }?.let { it.id to it.title }
+        },
         onApplied = { com.craftflowtechnologies.meetingmind.core.tasks.TaskReminders.sync(context) }
     )
 

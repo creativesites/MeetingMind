@@ -9,13 +9,20 @@ import org.json.JSONObject
  * composes it; the model only reads notes. Pure, so every rule is tested without the app.
  */
 
-/** A note's reading, in the order notes were written. */
-data class SourceNote(val id: String, val title: String, val at: Long, val knowledge: NoteKnowledge)
+/** A note's reading, in the order notes were written. [old] is one the person marked as possibly out of date. */
+data class SourceNote(val id: String, val title: String, val at: Long, val knowledge: NoteKnowledge, val old: Boolean = false)
 
-/** Where a line on the page came from. */
-data class SourceRef(val noteId: String, val noteTitle: String, val quote: String)
+/** Where a line on the page came from. A value the person put right themselves has no note. */
+data class SourceRef(val noteId: String, val noteTitle: String, val quote: String) {
+    val byHand: Boolean get() = noteId.isEmpty()
 
-enum class RowKind { TASK, DECISION, RISK, QUESTION, PROMISE }
+    companion object { val YOU = SourceRef("", "you", "") }
+}
+
+/** A fact the person put right, or added, by hand. It holds until a later note says something else. */
+data class FactFix(val label: String, val value: String, val at: Long)
+
+enum class RowKind { TASK, DECISION, RISK, QUESTION, PROMISE, REQUIREMENT }
 
 /** A task or item of the project, as the page needs it. [owner] is null for the person's own. */
 data class PictureRow(
@@ -27,7 +34,9 @@ data class PictureRow(
     val owner: String? = null,
     val isTask: Boolean = false,
     /** A decision nobody has confirmed yet. It is never shown as decided. */
-    val toConfirm: Boolean = false
+    val toConfirm: Boolean = false,
+    val createdAt: Long = 0L,
+    val doneAt: Long? = null
 )
 
 /** [at] is when the note was written. [replaces] is true when that note says the value took over from an earlier one. */
@@ -94,6 +103,9 @@ sealed class PagePart(val key: String, val title: String, val whenUsed: String) 
     data class Answered(val answers: List<SourcedAnswer>) : PagePart("answered", "Answered", "a later note answers a question")
     data class Decided(val rows: List<PictureRow>) : PagePart("decided", "Decided", "something was agreed")
     data class Risks(val rows: List<PictureRow>) : PagePart("risks", "Watch out", "a risk was named")
+    data class Needs(val rows: List<PictureRow>) : PagePart("needs", "What it must do", "a requirement was recorded")
+    data class Tables(val tables: List<SourcedTable>) : PagePart("tables", "Tables", "a note has a table in it")
+    data class Code(val pieces: List<SourcedCode>) : PagePart("code", "Code", "a note has code in it")
     data class Tools(val tools: List<SourcedText>) : PagePart("stack", "Built with", "a note lists tools or systems")
     data class Ideas(val ideas: List<SourcedText>) : PagePart("ideas", "Ideas, not agreed", "ideas for later, never made into tasks on their own")
     data class Missing(val gaps: List<String>) : PagePart("gaps", "Not in your notes", "something a project usually needs is missing")
@@ -128,13 +140,17 @@ data class ProjectPicture(val facts: List<FactGroup>, val parts: List<PagePart>)
             notes: List<SourceNote>,
             rows: List<PictureRow>,
             picks: Map<String, String> = emptyMap(),
-            news: ProjectNews? = null
+            news: ProjectNews? = null,
+            fixes: Map<String, FactFix> = emptyMap()
         ): ProjectPicture {
             val ordered = notes.sortedBy { it.at }
             fun ref(n: SourceNote, quote: String) = SourceRef(n.id, n.title, quote)
 
             val values = LinkedHashMap<String, Pair<String, MutableList<FactValue>>>()
+            // A note marked out of date only speaks where no other note does.
+            val said = ordered.filter { !it.old }.flatMap { n -> n.knowledge.facts.map { factKey(it.label) } }.toSet()
             for (n in ordered) for (f in n.knowledge.facts) {
+                if (n.old && factKey(f.label) in said) continue
                 val (_, list) = values.getOrPut(factKey(f.label)) { f.label to mutableListOf() }
                 // Said again later, a value is the newest word on it once more.
                 val again = list.indexOfFirst { norm(it.value) == norm(f.value) }
@@ -142,6 +158,13 @@ data class ProjectPicture(val facts: List<FactGroup>, val parts: List<PagePart>)
                     again < 0 -> list += FactValue(f.value, ref(n, f.quote), n.at, f.replaces)
                     again < list.lastIndex && f.replaces -> { list.removeAt(again); list += FactValue(f.value, ref(n, f.quote), n.at, true) }
                 }
+            }
+            fixes.forEach { (key, fix) ->
+                val (_, list) = values.getOrPut(key) { fix.label to mutableListOf() }
+                val later = list.filter { it.at > fix.at && norm(it.value) != norm(fix.value) }
+                val before = list.filter { it.at <= fix.at && norm(it.value) != norm(fix.value) }
+                list.clear()
+                list += before + FactValue(fix.value, SourceRef.YOU, fix.at, replaces = before.isNotEmpty()) + later
             }
             val facts = values.map { (key, pair) ->
                 val (label, list) = pair
@@ -156,7 +179,7 @@ data class ProjectPicture(val facts: List<FactGroup>, val parts: List<PagePart>)
                 return out.values.toList()
             }
 
-            val stands = ordered.lastOrNull { it.knowledge.summary != null }
+            val stands = (ordered.lastOrNull { !it.old && it.knowledge.summary != null } ?: ordered.lastOrNull { it.knowledge.summary != null })
                 ?.let { n -> n.knowledge.summary!!.let { SourcedText(it.text, ref(n, it.quote)) } }
             val steps = latest<StepList>({ it.title }) { it.steps }.map { (n, s) -> SourcedSteps(s.title, s.steps, ref(n, s.quote)) }
             val tools = latest<Cited>({ it.text }) { it.tools }.map { (n, c) -> SourcedText(c.text, ref(n, c.quote)) }
@@ -165,7 +188,7 @@ data class ProjectPicture(val facts: List<FactGroup>, val parts: List<PagePart>)
 
             val open = rows.filter { !it.done }.sortedBy { it.dueAt ?: Long.MAX_VALUE }
             val answered = answers.map { norm(it.question) }.toSet()
-            val gaps = if (ordered.none { !it.knowledge.isEmpty }) emptyList() else gaps(facts, open)
+            val gaps = if (ordered.none { !it.knowledge.isEmpty }) emptyList() else gaps(facts, open, rows, stands)
 
             val parts = listOfNotNull(
                 news?.takeIf { it.lines.isNotEmpty() }?.let { PagePart.SinceLast(it) },
@@ -179,6 +202,7 @@ data class ProjectPicture(val facts: List<FactGroup>, val parts: List<PagePart>)
                 answers.ifNotEmpty { PagePart.Answered(it) },
                 rows.filter { it.kind == RowKind.DECISION }.ifNotEmpty { PagePart.Decided(it) },
                 open.filter { it.kind == RowKind.RISK }.ifNotEmpty { PagePart.Risks(it) },
+                open.filter { it.kind == RowKind.REQUIREMENT }.ifNotEmpty { PagePart.Needs(it) },
                 tools.ifNotEmpty { PagePart.Tools(it) },
                 ideas.ifNotEmpty { PagePart.Ideas(it) },
                 gaps.ifNotEmpty { PagePart.Missing(it) }
@@ -190,12 +214,16 @@ data class ProjectPicture(val facts: List<FactGroup>, val parts: List<PagePart>)
         fun seenKey(factKey: String): String = "$factKey\u0001count"
 
         private val DATE_WORDS = Regex("date|deadline|due|launch|opening|collection")
+        private val MONEY_TALK = Regex("\\b(price|pricing|cost|costs|budget|fee|fees|quote|quotation|invoice|deposit|payment|pay)\\b")
         private val MONEY_WORDS = Regex("price|cost|budget|fee|turnover|balance|deposit|revenue|size|salary|amount")
 
-        private fun gaps(facts: List<FactGroup>, open: List<PictureRow>): List<String> {
+        /** Only what this project gives a reason to ask: money when it talks about money, a date when there is work to do. */
+        private fun gaps(facts: List<FactGroup>, open: List<PictureRow>, rows: List<PictureRow>, stands: SourcedText?): List<String> {
             val out = mutableListOf<String>()
-            if (facts.none { DATE_WORDS.containsMatchIn(it.key) } && open.none { it.dueAt != null }) out += "No date to work towards"
-            if (facts.none { MONEY_WORDS.containsMatchIn(it.key) }) out += "No price or cost"
+            val words = (rows.map { it.text } + facts.map { it.label } + listOfNotNull(stands?.text)).joinToString(" ").lowercase()
+            val work = open.any { it.kind == RowKind.TASK || it.kind == RowKind.PROMISE }
+            if (work && facts.none { DATE_WORDS.containsMatchIn(it.key) } && open.none { it.dueAt != null }) out += "No date to work towards"
+            if (MONEY_TALK.containsMatchIn(words) && facts.none { MONEY_WORDS.containsMatchIn(it.key) }) out += "Money comes up, but no price or cost is given"
             val undated = open.count { (it.kind == RowKind.TASK || it.kind == RowKind.PROMISE) && it.dueAt == null }
             if (undated == 1) out += "1 open task has no date"
             if (undated > 1) out += "$undated open tasks have no date"

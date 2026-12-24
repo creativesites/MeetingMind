@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -60,6 +61,7 @@ import com.craftflowtechnologies.meetingmind.core.work.picture.ProjectPictureRep
 import com.craftflowtechnologies.meetingmind.core.work.picture.PagePart
 import com.craftflowtechnologies.meetingmind.core.work.picture.ProjectState
 import com.craftflowtechnologies.meetingmind.core.work.picture.RowKind
+import com.craftflowtechnologies.meetingmind.core.work.picture.Visits
 import com.craftflowtechnologies.meetingmind.feature.assistant.AssistantSheet
 import com.craftflowtechnologies.meetingmind.feature.assistant.WorkZuriViewModel
 import com.craftflowtechnologies.meetingmind.feature.navigation.Routes
@@ -97,7 +99,7 @@ object RoomRoutes {
     const val MEETINGS = "room/meetings"
     const val PREPARE = "room/prepare/{kind}/{id}"
     const val LIBRARY = "room/library"
-    const val NOTE = "room/note/{noteId}"
+    const val NOTE = "room/note/{noteId}?quote={quote}"
     const val PEOPLE = "room/people"
     const val DECISIONS = "room/decisions"
     const val ASK = "room/ask?type={type}&id={id}&label={label}"
@@ -109,7 +111,8 @@ object RoomRoutes {
     fun promise(id: String) = "room/promise/${Uri.encode(id)}"
     fun prepareEvent(key: String) = "room/prepare/event/${Uri.encode(key)}"
     fun prepare(type: ContextType, id: String) = "room/prepare/${type.name}/${Uri.encode(id)}"
-    fun note(id: String) = "room/note/${Uri.encode(id)}"
+    /** A note, opened at the words [quote] when there are any. */
+    fun note(id: String, quote: String? = null) = "room/note/${Uri.encode(id)}?quote=${Uri.encode(quote.orEmpty().take(200))}"
     fun share(projectId: String) = "room/share/${Uri.encode(projectId)}"
     fun askNote(id: String, title: String) = "room/ask?type=NOTE&id=${Uri.encode(id)}&label=${Uri.encode(title.ifBlank { "this note" })}"
     fun askTask(id: String, title: String) = "room/ask?type=TASK&id=${Uri.encode(id)}&label=${Uri.encode(title.ifBlank { "this task" })}"
@@ -217,6 +220,12 @@ fun RoomHome(
             mine, theirs, toReview.map(TodayNeeds::wrapUp), now, state.asks, TodayNeeds.failed(failed), TodayNeeds.questions(questions)
         )
     }
+    val visits = remember { com.craftflowtechnologies.meetingmind.core.work.picture.Visits(context) }
+    val lastHere = remember { visits.open(com.craftflowtechnologies.meetingmind.core.work.picture.Visits.HOME) }
+    DisposableEffect(Unit) { onDispose { visits.leave(com.craftflowtechnologies.meetingmind.core.work.picture.Visits.HOME) } }
+    val since = remember(state.projects, lastHere) {
+        state.projects.mapNotNull { p -> com.craftflowtechnologies.meetingmind.core.work.picture.SinceVisit.lines(p, lastHere).takeIf { it.isNotEmpty() }?.let { l -> Triple(p.project.id, p.project.name, l.first() + if (l.size > 1) " · ${l.size - 1} more" else "") } }
+    }
     val doneAt = remember(mine, theirs) { (mine + theirs).mapNotNull { it.doneAt } }
     fun day(at: Long) = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
     HomePage(
@@ -224,7 +233,7 @@ fun RoomHome(
             loading = state.loading, now = now, projects = lines.map { it.second }, needs = needs,
             next = state.meetings.firstOrNull(), meetings = state.meetings.size, inbox = inbox, people = people.size,
             decisionsToConfirm = decisions.count { it.detail == "PROPOSED" }, late = mine.any { RoomRules.isLate(it, now) },
-            finished = doneAt.count { it > now - 7 * 86_400_000L }, streak = RoomRules.streak(doneAt.map(::day).toSet(), day(now))
+            finished = doneAt.count { it > now - 7 * 86_400_000L }, streak = RoomRules.streak(doneAt.map(::day).toSet(), day(now)), since = since
         ),
         HomeActions(
             project = { nav.go(Routes.projectPictureRoute(it)) },
@@ -281,6 +290,12 @@ private const val QUICK = "Send the draft Friday 3pm !1"
 
 // ------------------------------------------------------------------ one project
 
+/** For the little that is saved as a page closes, when the page's own scope has already ended. */
+private val LeavingScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+/** "example.com" as the browser needs it. Only web addresses are opened. */
+internal fun webAddress(typed: String): String = typed.trim().let { if (it.startsWith("http://", true) || it.startsWith("https://", true)) it else "https://$it" }
+
 /** A project's page. Reading new notes, ticking and picking work as they did on the town's page. */
 @Composable
 fun RoomProject(nav: NavController, projectId: String) {
@@ -312,6 +327,38 @@ fun RoomProject(nav: NavController, projectId: String) {
     var deleting by remember { mutableStateOf(false) }
     var asking by remember { mutableStateOf<com.craftflowtechnologies.meetingmind.core.work.picture.PictureRow?>(null) }
     val pages by remember(projectId) { database.projectPageDao().observeForProject(projectId) }.collectAsState(initial = emptyList())
+    val visits = remember { Visits(app) }
+    val lastHere = remember(projectId) { visits.open(projectId) }
+    DisposableEffect(projectId) { onDispose { visits.leave(projectId) } }
+    val pictures = remember { ProjectPictureRepository(database) }
+    val bound by produceState(emptyMap<String, com.craftflowtechnologies.meetingmind.core.work.pages.BoundData>(), state.project) {
+        value = state.project?.takeIf { !it.locked && it.layout.added.isNotEmpty() }?.let { p ->
+            withContext(Dispatchers.IO) { runCatching { com.craftflowtechnologies.meetingmind.feature.work.pages.resolveAll(vm.pages.resolver, projectId, p.layout.added) }.getOrNull() }
+        }.orEmpty()
+    }
+    val timeline by produceState(emptyList<com.craftflowtechnologies.meetingmind.core.work.TimelineEntry>(), state.project) {
+        value = runCatching { vm.context.timeline(ContextType.PROJECT, projectId) }.getOrDefault(emptyList()).take(200)
+    }
+    var members by remember { mutableStateOf(0) }
+    val everyone by vm.everyone.collectAsState()
+    val organisations by remember { vm.people.observeOrganisations() }.collectAsState(initial = emptyList())
+    val about by produceState(ProjectAbout(), state.project, members, everyone, organisations) {
+        val names = everyone.associateBy { it.id }
+        value = withContext(Dispatchers.IO) {
+            ProjectAbout(
+                client = com.craftflowtechnologies.meetingmind.core.work.ContextRepository.orgOf(state.project?.project?.propertiesJson.orEmpty())?.let { id -> organisations.firstOrNull { it.id == id }?.name ?: vm.people.get(id)?.name },
+                people = vm.context.members(projectId).map { m -> Triple(m.personId, names[m.personId]?.name ?: vm.people.get(m.personId)?.name ?: "Someone", m.role) },
+                files = state.project?.notes.orEmpty().flatMap { n -> database.attachmentDao().getForNote(n.id).map { f -> Triple(n.id, f.caption?.ifBlank { null } ?: java.io.File(f.path).name, ProjectPictureRepository.title(n)) } },
+                everyone = everyone.filter { !it.isSelf }.map { it.name }, organisations = organisations.map { it.name }
+            )
+        }
+    }
+    /** The fact being put right: its label, or blank for a new one. */
+    var fixing by remember { mutableStateOf<String?>(null) }
+    var newFact by remember { mutableStateOf<String?>(null) }
+    var addingItem by remember { mutableStateOf<RowKind?>(null) }
+    var handling by remember { mutableStateOf<com.craftflowtechnologies.meetingmind.core.work.picture.PictureRow?>(null) }
+    fun change(what: suspend () -> Unit) { scope.launch { what(); picture.reload() } }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { picture.refresh() }
 
     val project = state.project
@@ -322,7 +369,9 @@ fun RoomProject(nav: NavController, projectId: String) {
             pages = pages.map { it.id to it.title },
             status = notebook?.let { runCatching { org.json.JSONObject(it.propertiesJson).optString("status") }.getOrNull() }?.ifBlank { null } ?: "Active",
             asks = waiting.filter { it.projectId == projectId }, fresh = fresh.filter { it.projectId == projectId }.map { it.entityId }.toSet(),
-            failed = behind.first, older = behind.second
+            failed = behind.first, older = behind.second,
+            since = project?.let { p -> remember(p, lastHere) { com.craftflowtechnologies.meetingmind.core.work.picture.SinceVisit.lines(p, lastHere) } }.orEmpty(),
+            bound = bound, timeline = timeline, about = about
         ),
         ProjectActions(
             back = { nav.popBackStack() },
@@ -334,12 +383,35 @@ fun RoomProject(nav: NavController, projectId: String) {
                 when (row.kind) {
                     RowKind.TASK, RowKind.PROMISE -> nav.go(RoomRoutes.promise(row.id))
                     RowKind.QUESTION -> asking = row
+                    RowKind.RISK, RowKind.REQUIREMENT -> handling = row
                     else -> scope.launch { openSource(nav, vm, database, context, row.id) }
                 }
             },
             pick = { fact, value -> picked.add(fact.key); picture.pick(fact, value) },
             unpick = { fact -> picked.remove(fact.key); picture.unpick(fact) },
             share = { nav.go(RoomRoutes.share(projectId)) },
+            openRef = { ref -> if (!ref.byHand) nav.go(RoomRoutes.note(ref.noteId, ref.quote)) },
+            askPage = { nav.go(RoomRoutes.ask(ContextType.PROJECT, projectId, "${project?.project?.name.orEmpty()} page")) },
+            layout = { change -> change { pictures.arrange(projectId, change) } },
+            looked = { keys -> LeavingScope.launch { runCatching { pictures.looked(projectId, keys) } } },
+            fixFact = { fact -> if (fact == null) newFact = "" else fixing = fact.label },
+            clearFact = { fact -> change { pictures.clearFact(projectId, fact.key) } },
+            addItem = { addingItem = it },
+            openMoment = { e -> scope.launch { if (e.meetingId != null && e.itemId == null) nav.go(Routes.meetingDetailRoute(e.meetingId)) else e.itemId?.let { openSource(nav, vm, database, context, it) } } },
+            group = { note, heading -> change { pictures.setGroup(projectId, note, heading) } },
+            old = { note, old -> change { pictures.setOld(projectId, note, old) } },
+            about = AboutActions(
+                client = { name -> change { pictures.setClient(projectId, name?.let { vm.people.createOrganisation(it).id }) } },
+                addPerson = { name, role -> scope.launch { vm.people.resolve(name)?.let { vm.context.addMember(projectId, it.id, role) }; members++ } },
+                removePerson = { id -> scope.launch { vm.context.removeMember(projectId, id); members++ } },
+                openPerson = { nav.go(Routes.workPersonRoute(it)) },
+                addLink = { name, url -> project?.let { p -> change { pictures.setLinks(projectId, p.links + (name to webAddress(url))) } } },
+                removeLink = { link -> project?.let { p -> change { pictures.setLinks(projectId, p.links - link) } } },
+                openLink = { url ->
+                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(webAddress(url)))) }
+                        .onFailure { Toast.makeText(context, "Nothing on this phone can open that.", Toast.LENGTH_SHORT).show() }
+                }
+            ),
             undo = { deed -> scope.launch { deed.batchId?.let { WorkAppliers.of(app).undoBatch(it) }; tick++; picture.reload() } },
             schedule = { nav.go(Routes.schedulerRoute(projectId)) },
             brief = { nav.go(Routes.brief(BriefKind.PROJECT, projectId)) },
@@ -413,6 +485,33 @@ fun RoomProject(nav: NavController, projectId: String) {
         scope.launch { vm.work.quickAdd(title, projectId); picture.reload() }
     }
     asking?.let { q -> QuestionActions(nav, q.id, q.text, done = { picture.reload() }, onDismiss = { asking = null }) }
+    fixing?.let { label ->
+        AskLine("Put it right", label, "Save", project?.picture?.facts?.firstOrNull { it.label == label }?.current?.value.orEmpty(), onDismiss = { fixing = null }) { value -> fixing = null; change { pictures.setFact(projectId, label, value) } }
+    }
+    newFact?.let { label ->
+        if (label.isEmpty()) AskLine("Add a fact", "What is it? Budget, venue, launch date…", "Next", onDismiss = { newFact = null }) { newFact = it }
+        else AskLine(label, "What is the answer?", "Save", onDismiss = { newFact = null }) { value -> newFact = null; change { pictures.setFact(projectId, label, value) } }
+    }
+    addingItem?.let { kind ->
+        AskLine(when (kind) { RowKind.RISK -> "A risk"; RowKind.QUESTION -> "A question"; else -> "Something it must do" }, "In a line", "Add", onDismiss = { addingItem = null }) { words ->
+            addingItem = null
+            change { vm.work.addItem(projectId, when (kind) { RowKind.RISK -> com.craftflowtechnologies.meetingmind.core.work.ItemKind.RISK; RowKind.QUESTION -> com.craftflowtechnologies.meetingmind.core.work.ItemKind.QUESTION; else -> com.craftflowtechnologies.meetingmind.core.work.ItemKind.REQUIREMENT }, words) }
+        }
+    }
+    handling?.let { row ->
+        var words by remember(row.id) { mutableStateOf(row.text) }
+        val risk = row.kind == RowKind.RISK
+        RoomTheme {
+            RoomSheet(if (risk) "A risk" else "Something it must do", { handling = null }) {
+                RoomField(words, { words = it }, "In a line", minLines = 2)
+                Cta(Modifier.padding(top = 10.dp)) {
+                    RoomButton(if (risk) "No longer a risk" else "It does this now", { handling = null; change { vm.work.closeItem(row.id) } }, Modifier.testTag("room_item_close"))
+                    if (words.isNotBlank() && words.trim() != row.text) RoomButton("Save the words", { handling = null; change { vm.work.setItemText(row.id, words) } }, kind = Button.QUIET)
+                    RoomButton("Where it came from", { handling = null; scope.launch { openSource(nav, vm, database, context, row.id) } }, kind = Button.TEXT)
+                }
+            }
+        }
+    }
     if (deleting) RoomTheme {
         RoomSheet("Delete ${project?.project?.name.orEmpty()}?", { deleting = false }) {
             Quiet("It goes to the Trash for 30 days, and you can bring it back from Projects. Its notes and tasks are kept.")
@@ -732,16 +831,18 @@ private fun RoomLibrary(nav: NavController) {
 }
 
 /** A note's paragraphs, each marked when something was taken from it. */
-internal fun passagesOf(text: String, marks: List<Pair<String, String>>): List<Passage> {
+internal fun passagesOf(text: String, marks: List<Pair<String, String>>, opened: String = ""): List<Passage> {
     fun flat(s: String) = s.lowercase().replace(Regex("\\s+"), " ").trim()
+    val wanted = flat(opened)
+    fun here(f: String) = wanted.length > 2 && (wanted in f || (f.length > 24 && f in wanted))
     return text.split(Regex("\n+")).map { it.trim() }.filter { it.isNotEmpty() }.map { p ->
         val f = flat(p)
-        Passage(p, marks.firstOrNull { (quote, _) -> flat(quote).length > 8 && flat(quote).let { q -> q in f || (f.length > 24 && f in q) } }?.second)
+        Passage(p, marks.firstOrNull { (quote, _) -> flat(quote).length > 8 && flat(quote).let { q -> q in f || (f.length > 24 && f in q) } }?.second, here(f))
     }
 }
 
 @Composable
-private fun RoomNote(nav: NavController, noteId: String) {
+private fun RoomNote(nav: NavController, noteId: String, quote: String = "") {
     val context = LocalContext.current
     val vm = workViewModel(nav)
     val now = rememberNow()
@@ -761,7 +862,7 @@ private fun RoomNote(nav: NavController, noteId: String) {
                 }
             }
         }
-        value = note to passagesOf(note?.plainText.orEmpty(), marks)
+        value = note to passagesOf(note?.plainText.orEmpty(), marks, quote)
     }
     val note = loaded?.first
     val scope = rememberCoroutineScope()
@@ -979,9 +1080,10 @@ private fun RoomAsk(nav: NavController, type: String, id: String, label: String)
 private suspend fun openSource(nav: NavController, vm: WorkViewModel, database: MeetMindDatabase, context: Context, itemId: String) {
     val at = vm.evidenceOf(itemId)
     val note = database.itemDao().getById(itemId)?.noteId
+    val quote = database.itemDao().evidenceFor(itemId).firstOrNull { it.noteId == note }?.quote
     when {
         at != null -> nav.go(Routes.meetingDetailRoute(at.first, at.second))
-        note != null -> nav.go(RoomRoutes.note(note))
+        note != null -> nav.go(RoomRoutes.note(note, quote))
         else -> Toast.makeText(context, "You added this by hand, so there is no note behind it.", Toast.LENGTH_SHORT).show()
     }
 }
@@ -1221,7 +1323,7 @@ fun NavGraphBuilder.roomPages(nav: NavController) {
     composable(RoomRoutes.MEETINGS) { RoomMeetings(nav) }
     composable(RoomRoutes.PREPARE, listOf(text("kind"), text("id"))) { RoomPrepare(nav, it.arguments?.getString("kind").orEmpty(), it.arguments?.getString("id").orEmpty()) }
     composable(RoomRoutes.LIBRARY) { RoomLibrary(nav) }
-    composable(RoomRoutes.NOTE, listOf(text("noteId"))) { RoomNote(nav, it.arguments?.getString("noteId").orEmpty()) }
+    composable(RoomRoutes.NOTE, listOf(text("noteId"), text("quote"))) { RoomNote(nav, it.arguments?.getString("noteId").orEmpty(), it.arguments?.getString("quote").orEmpty()) }
     composable(RoomRoutes.PEOPLE) { RoomPeople(nav) }
     composable(RoomRoutes.DECISIONS) { RoomDecisions(nav) }
     composable(RoomRoutes.QUESTIONS) { RoomQuestions(nav) }

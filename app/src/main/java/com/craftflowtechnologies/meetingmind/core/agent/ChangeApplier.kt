@@ -159,7 +159,7 @@ class ChangeApplier(
             UndoOp.TrashNote -> notes.moveToTrash(step.entityId)
             is UndoOp.MoveNote -> if (noteDao.getById(step.entityId)?.notebookId == op.to) notes.moveToNotebook(step.entityId, op.from)
             is UndoOp.DropBlocks -> notes.dropBlocks(step.entityId, op.blockIds)
-            is UndoOp.Pick -> ProjectPictureRepository(database, clock).setPick(step.entityId, op.key, op.before)
+            is UndoOp.Pick -> ProjectPictureRepository(database, clock).restoreSettled(step.entityId, op.key, op.before)
         }
     }
 
@@ -430,9 +430,11 @@ class ChangeApplier(
                 val project = liveProject(change.projectId)
                 val picture = ProjectPictureRepository(database, clock)
                 val fact = picture.fact(project.id, change.fact) ?: skip("The project has no fact called ${change.fact}.")
-                val before = picture.pickOf(project.id, fact.key)
-                if (!picture.pickValue(project.id, fact, change.value)) skip("${change.value} is not one of the values in your notes.")
-                log("FACT", project.id, null, ItemEventType.TEXT_CHANGED, JSONObject().put("value", before ?: JSONObject.NULL),
+                val was = fact.current.value
+                val before = picture.settledOf(project.id, fact.key)
+                // A value no note gives is the person's own word on it.
+                if (!picture.pickValue(project.id, fact, change.value)) picture.setFact(project.id, fact.label, change.value)
+                log("FACT", project.id, null, ItemEventType.TEXT_CHANGED, JSONObject().put("value", was),
                     sourced(change).put("fact", fact.label).put("value", change.value))
                 listOf(UndoStep("FACT", project.id, null, ItemEventType.TEXT_CHANGED, UndoOp.Pick(fact.key, before)))
             }

@@ -22,8 +22,15 @@ data class RoomProject(
     val toDecide: Int = 0,
     val risks: Int = 0,
     val news: Int = 0,
-    val notes: Int = 0
-)
+    val notes: Int = 0,
+    /** Open tasks with a date on them, and the soonest of those still ahead. */
+    val dated: Int = 0,
+    val nextDue: Long? = null,
+    /** Days since anything in it moved: a note, a task made or finished. */
+    val quiet: Int = 0
+) {
+    val open: Int get() = total - done
+}
 
 /** A calendar meeting still ahead. */
 data class RoomMeeting(val key: String, val title: String, val begin: Long, val end: Long, val people: List<String> = emptyList())
@@ -43,6 +50,7 @@ data class Need(val kind: Kind, val id: String, val title: String, val sub: Stri
 internal object RoomRules {
     /** The rest are on the Questions page. */
     private const val MAX_QUESTIONS = 3
+    const val QUIET_DAYS = 14
 
     fun lineOf(s: ProjectState, now: Long, colour: Int = 0): RoomProject {
         val name = s.project.name
@@ -57,7 +65,10 @@ internal object RoomRules {
             toDecide = s.picture.disagreements,
             risks = s.rows.count { it.kind == RowKind.RISK && !it.done },
             news = s.news?.takeIf { !it.seen }?.lines?.size ?: 0,
-            notes = s.notes.size
+            notes = s.notes.size,
+            dated = tasks.count { !it.done && it.dueAt != null },
+            nextDue = tasks.filter { !it.done && it.dueAt != null && it.dueAt >= start }.minOfOrNull { it.dueAt!! },
+            quiet = (s.notes.map { it.updatedAt } + s.rows.flatMap { listOfNotNull(it.createdAt.takeIf { at -> at > 0 }, it.doneAt) }).maxOrNull()?.let { days(it, now).coerceAtLeast(0) } ?: 0
         )
     }
 
@@ -66,8 +77,21 @@ internal object RoomRules {
         p.locked -> "Locked" to Tone.PLAIN
         p.late > 0 -> "Late" to Tone.BAD
         p.toDecide > 0 -> "To decide" to Tone.WARN
-        p.total > 0 -> "On track" to Tone.OK
+        p.total > 0 && p.open == 0 -> "All done" to Tone.OK
+        p.open > 0 && p.quiet >= QUIET_DAYS -> "Quiet" to Tone.WARN
+        p.open > 0 && p.dated == 0 -> "No dates" to Tone.PLAIN
+        p.open > 0 -> "On track" to Tone.OK
         else -> null
+    }
+
+    /** What the word rests on, counted. */
+    fun statusWhy(p: RoomProject, now: Long): String? = when {
+        p.locked || p.total == 0 -> null
+        p.late > 0 -> "${count(p.late, "thing")} past due, ${p.open} open"
+        p.open == 0 -> "All ${p.total} done"
+        p.quiet >= QUIET_DAYS -> "${count(p.open, "thing")} open, and nothing has moved in ${p.quiet} days"
+        p.dated == 0 -> "${count(p.open, "thing")} open, none with a date"
+        else -> "${p.done} of ${p.total} done, nothing late" + (p.nextDue?.let { ", next ${dueWords(it, now)}" } ?: "")
     }
 
     fun projectSub(p: RoomProject): String = when {

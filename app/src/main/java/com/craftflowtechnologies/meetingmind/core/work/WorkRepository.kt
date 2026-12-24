@@ -448,6 +448,18 @@ class WorkRepository(private val database: MeetMindDatabase) {
         ItemRepository(database).setStatus(itemId, ItemStatus.REVERSED)
     }
 
+    /** Something the person wrote down for a project themselves. */
+    suspend fun addItem(projectId: String, kind: ItemKind, text: String): String? {
+        val words = text.trim().ifEmpty { return null }
+        return ItemRepository(database).create(
+            ItemEntity(id = "", kind = kind.name, status = ItemStatus.allowedFor(kind).first().name, text = words, projectId = projectId, reviewed = true, source = ItemSource.USER, createdAt = 0, updatedAt = 0)
+        ).id
+    }
+
+    /** A risk that has passed or a requirement that is met. Kept, with its history. */
+    suspend fun closeItem(id: String) { ItemRepository(database).setStatus(id, ItemStatus.CLOSED) }
+    suspend fun setItemText(id: String, text: String) = ItemRepository(database).setText(id, text)
+
     /** A decision the person has agreed to: PROPOSED becomes ACTIVE (In force). */
     suspend fun confirmDecision(itemId: String) {
         ItemRepository(database).setStatus(itemId, ItemStatus.ACTIVE)

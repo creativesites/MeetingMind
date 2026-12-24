@@ -37,6 +37,7 @@ internal sealed interface UndoOp {
     data class DropBlocks(val blockIds: List<String>) : UndoOp
 
     /** A fact's chosen value; [before] is null when none was chosen. */
+    /** What the person had settled about a fact, as ProjectPictureRepository.settledOf stores it. */
     data class Pick(val key: String, val before: String?) : UndoOp
 }
 

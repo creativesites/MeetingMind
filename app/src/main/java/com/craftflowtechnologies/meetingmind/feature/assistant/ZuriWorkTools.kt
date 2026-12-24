@@ -67,6 +67,8 @@ internal class ZuriWorkTools(
     private val calendar: (suspend (from: Long, to: Long) -> List<UpcomingMeeting>?)? = null,
     /** True for a recording that must stay on this phone. Its words are kept out of cloud turns. */
     private val staysOnPhone: suspend (meetingId: String) -> Boolean = { false },
+    /** Writes and saves a page about a project from a request, and returns its id and title. Null when it can't. */
+    private val pageMaker: (suspend (projectId: String, request: String) -> Pair<String, String>?)? = null,
     /** Runs after Zuri writes: reminders are set again. */
     private val onApplied: suspend () -> Unit = {}
 ) {
@@ -494,6 +496,9 @@ internal class ZuriWorkTools(
             AssistantTool.ADD_ITEM -> addItem(actionId, call, scope)
             AssistantTool.UPDATE_ITEM -> updateItem(actionId, call, scope)
             AssistantTool.CHOOSE_FACT -> chooseFact(actionId, call, scope)
+            AssistantTool.CHANGE_PAGE -> changePage(actionId, call, scope)
+            AssistantTool.MAKE_PAGE -> makePage(actionId, call, scope)
+            AssistantTool.ORGANISE_NOTE -> organiseNote(actionId, call)
             else -> null
         }
     }
@@ -618,6 +623,75 @@ internal class ZuriWorkTools(
         val project = resolveProject(call.str("project_id") ?: scope.projectId) ?: return fail(actionId, "choose_fact needs a project; ask which one")
         val change = Change.PickFact(actionId, "Settled $fact", source(scope), projectId = project.id, fact = fact, value = value)
         return applyNow(actionId, change, "Settled $fact", "$fact is now $value", "$fact: $value")
+    }
+
+    private val pictures = com.craftflowtechnologies.meetingmind.core.work.picture.ProjectPictureRepository(db, clock)
+
+    /** How a page is arranged is the person's own view of it, so it changes as they ask, with Undo. */
+    private suspend fun changePage(actionId: String, call: ToolCall, scope: AssistantScope): ZuriWrite {
+        val name = call.str("part") ?: return fail(actionId, "change_page needs a part")
+        val project = resolveProject(call.str("project_id") ?: scope.projectId) ?: return fail(actionId, "change_page needs a project; ask which one")
+        val state = pictures.page(project.id) ?: return fail(actionId, "no such project")
+        val before = state.layout
+        val parts = state.picture.parts
+        fun plain(s: String) = s.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+        fun same(title: String) = plain(title) == plain(name) || plain(name).length > 3 && (plain(name) in plain(title) || plain(title) in plain(name))
+        val action = call.str("action")?.lowercase()
+        val addable = com.craftflowtechnologies.meetingmind.feature.work.room.AddableParts
+        val key = before.added.firstOrNull { same(it.title) }?.let { com.craftflowtechnologies.meetingmind.core.work.picture.PageLayout.keyOf(it) }
+            ?: parts.firstOrNull { same(it.title) || plain(it.key) == plain(name) }?.key
+        val keys = com.craftflowtechnologies.meetingmind.feature.work.room.pageParts(state).map { it.key }
+        fun move(to: com.craftflowtechnologies.meetingmind.core.work.picture.PageLayout.Move) = key?.let { before.move(keys, it, to) }
+        val after = when (action) {
+            "add" -> addable.firstOrNull { same(it.title) }?.let { before.add(it) } ?: key?.let { before.show(it) }
+            "hide" -> key?.let { before.hide(it) }
+            "remove" -> key?.let { before.remove(it) }
+            "show" -> key?.let { before.show(it) }
+            "pin" -> key?.let { before.pin(it, true) }
+            "unpin" -> key?.let { before.pin(it, false) }
+            "top" -> move(com.craftflowtechnologies.meetingmind.core.work.picture.PageLayout.Move.TOP)
+            "up" -> move(com.craftflowtechnologies.meetingmind.core.work.picture.PageLayout.Move.UP)
+            "down" -> move(com.craftflowtechnologies.meetingmind.core.work.picture.PageLayout.Move.DOWN)
+            "bottom" -> move(com.craftflowtechnologies.meetingmind.core.work.picture.PageLayout.Move.BOTTOM)
+            else -> return fail(actionId, "action must be hide, show, top, up, down, bottom, pin, unpin, add or remove")
+        } ?: return fail(actionId, "the page has no part called $name; it has " + parts.filter { it.key in keys }.joinToString { it.title } + "; it can add " + addable.joinToString { it.title })
+        pictures.arrange(project.id) { after }
+        return ZuriWrite(
+            result = ToolResult("Changed the page", "the page of ${project.name} was changed: $action $name"),
+            action = AssistantAction(actionId, "${project.name} page: $action ${name.lowercase()}"),
+            undo = { pictures.arrange(project.id) { before } }
+        )
+    }
+
+    private suspend fun makePage(actionId: String, call: ToolCall, scope: AssistantScope): ZuriWrite {
+        val request = call.str("request") ?: return fail(actionId, "make_page needs a request")
+        val project = resolveProject(call.str("project_id") ?: scope.projectId) ?: return fail(actionId, "make_page needs a project; ask which one")
+        if (confidentialJson(project.propertiesJson)) return fail(actionId, "that project is locked")
+        val (id, title) = pageMaker?.invoke(project.id, request) ?: return fail(actionId, "the page could not be made just now")
+        return ZuriWrite(
+            result = ToolResult("Made a page", "made the page '$title'; it is on the project under Page, Pages you made"),
+            action = AssistantAction(actionId, "New page: $title"),
+            undo = { db.projectPageDao().delete(id) }
+        )
+    }
+
+    private suspend fun organiseNote(actionId: String, call: ToolCall): ZuriWrite {
+        val noteId = call.str("note_id") ?: return fail(actionId, "organise_note needs note_id")
+        val note = db.noteDao().getById(noteId)?.takeIf { it.deletedAt == null } ?: return fail(actionId, "no note with id $noteId")
+        if (inLockedJournal(noteId)) return fail(actionId, com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.LOCKED_LINE)
+        val project = note.notebookId?.let { pictures.state(it) } ?: return fail(actionId, "that note is not in a project; file it first")
+        val id = project.project.id
+        val heading = call.str("heading")
+        val old = if (call.args.has("out_of_date") && !call.args.isNull("out_of_date")) call.args.optBoolean("out_of_date") else null
+        if (heading == null && old == null) return fail(actionId, "organise_note needs a heading or out_of_date")
+        heading?.let { pictures.setGroup(id, noteId, it.takeIf { h -> !h.isNone() }) }
+        old?.let { pictures.setOld(id, noteId, it) }
+        val what = listOfNotNull(heading?.let { if (it.isNone()) "out of its heading" else "under “$it”" }, old?.let { if (it) "may be out of date" else "still right" }).joinToString(", ")
+        return ZuriWrite(
+            result = ToolResult("Sorted a note", "note $noteId: $what"),
+            action = AssistantAction(actionId, "“${note.title.ifBlank { "Untitled" }.take(50)}”: $what", openNoteId = noteId),
+            undo = { pictures.setGroup(id, noteId, project.groups[noteId]); pictures.setOld(id, noteId, noteId in project.old) }
+        )
     }
 
     private fun severity(call: ToolCall): String? = call.str("severity")?.uppercase()?.takeIf { it in setOf("LOW", "MEDIUM", "HIGH") }

@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.core.work.picture
 
+import org.json.JSONArray
 import com.craftflowtechnologies.meetingmind.ai.llm.LanguageModel
 import com.craftflowtechnologies.meetingmind.ai.work.KnowledgeReader
 import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
@@ -29,7 +30,14 @@ data class ProjectState(
     val news: ProjectNews?,
     val locked: Boolean,
     /** Notes whose words have changed since they were last read. */
-    val unread: Int
+    val unread: Int,
+    val layout: PageLayout = PageLayout(),
+    /** Notes the person marked as possibly out of date. */
+    val old: Set<String> = emptySet(),
+    /** The heading each note is put under, by note id. */
+    val groups: Map<String, String> = emptyMap(),
+    /** Web links kept on the project: name and address. */
+    val links: List<Pair<String, String>> = emptyList()
 )
 
 /** Why a project's notes were or were not read. */
@@ -53,17 +61,104 @@ class ProjectPictureRepository(
             .filter { it.deletedAt == null && !it.isDraft }
             .sortedBy { it.createdAt }
         val stored = database.noteKnowledgeDao().forNotes(notes.map { it.id }).associateBy { it.noteId }
-        val sources = notes.mapNotNull { n -> stored[n.id]?.let { SourceNote(n.id, title(n), n.createdAt, KnowledgeJson.decode(it.json)) } }
+        val old = strings(props.optJSONArray(OLD)).toSet()
+        val sources = notes.mapNotNull { n -> stored[n.id]?.let { SourceNote(n.id, title(n), n.createdAt, KnowledgeJson.decode(it.json), n.id in old) } }
         val rows = rows(projectId)
         val news = ProjectNews.fromJson(props.optJSONObject(NEWS)?.toString())?.takeIf { n -> notes.any { it.id == n.noteId } }
         val picks = props.optJSONObject(PICKS)?.let { o -> o.keys().asSequence().associateWith { o.optString(it) } }.orEmpty()
         ProjectState(
             project, notes, rows,
-            ProjectPicture.build(sources, rows, picks, news?.takeIf { !it.seen }),
+            ProjectPicture.build(sources, rows, picks, news?.takeIf { !it.seen }, fixes(props)),
             news,
             locked = props.optBoolean("confidential"),
-            unread = notes.count { readable(it) && stored[it.id]?.contentHash != hash(it) }
+            unread = notes.count { readable(it) && stored[it.id]?.contentHash != hash(it) },
+            layout = PageLayout.fromJson(props.optJSONObject(PageLayout.KEY)),
+            old = old,
+            groups = props.optJSONObject(GROUPS)?.let { o -> o.keys().asSequence().associateWith { o.optString(it) }.filterValues { it.isNotBlank() } }.orEmpty(),
+            links = props.optJSONArray(LINKS)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { it.optString("name") to it.optString("url") } }.orEmpty()
         )
+    }
+
+    /** [state] with the tables and code of the notes as parts too. Only the project's own page needs them. */
+    suspend fun page(projectId: String): ProjectState? = withContext(Dispatchers.IO) {
+        val s = state(projectId) ?: return@withContext null
+        val titles = s.notes.associate { it.id to title(it) }
+        val found = database.noteDao().tableAndCodeBlocks(s.notes.filter { it.workflow == null || !com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalVisibility.hides(it.workflow) }.map { it.id })
+            .groupBy { it.noteId }.map { (id, blocks) -> NoteParts.of(id, titles[id].orEmpty(), blocks.sortedBy { it.position }.map { with(com.craftflowtechnologies.meetingmind.core.repository.NoteCodec) { it.toDomain() } }) }
+        val tables = found.flatMap { it.first }.takeLast(NoteParts.MAX_EACH)
+        val code = found.flatMap { it.second }.takeLast(NoteParts.MAX_EACH)
+        val more = listOfNotNull(tables.takeIf { it.isNotEmpty() }?.let { PagePart.Tables(it) }, code.takeIf { it.isNotEmpty() }?.let { PagePart.Code(it) })
+        s.copy(picture = s.picture.copy(parts = s.picture.parts + more))
+    }
+
+    /** Keeps how the person arranged the page. */
+    suspend fun arrange(projectId: String, change: (PageLayout) -> PageLayout) = withContext(Dispatchers.IO) {
+        edit(projectId) { props -> props.put(PageLayout.KEY, change(PageLayout.fromJson(props.optJSONObject(PageLayout.KEY))).toJson()) }
+    }
+
+    /** The page was on screen with [parts] on it. */
+    suspend fun looked(projectId: String, parts: List<String>) = withContext(Dispatchers.IO) {
+        val had = PageLayout.fromJson(props(database.notebookDao().getById(projectId)?.propertiesJson).optJSONObject(PageLayout.KEY))
+        if (parts.isNotEmpty() && had.looked(parts) != had) arrange(projectId) { it.looked(parts) }
+    }
+
+    /** The person's own value for a fact, which stands until a later note says otherwise. */
+    suspend fun setFact(projectId: String, label: String, value: String) = withContext(Dispatchers.IO) {
+        val key = ProjectPicture.factKey(label)
+        edit(projectId) { props ->
+            val all = props.optJSONObject(FIXES) ?: JSONObject()
+            all.put(key, JSONObject().put("label", label.trim()).put("value", value.trim()).put("at", clock()))
+            props.put(FIXES, all)
+            // The new word on it settles an earlier choice too.
+            props.optJSONObject(PICKS)?.let { it.remove(key); it.remove(ProjectPicture.seenKey(key)) }
+        }
+    }
+
+    suspend fun clearFact(projectId: String, key: String) = withContext(Dispatchers.IO) { edit(projectId) { it.optJSONObject(FIXES)?.remove(key) } }
+
+    /** What the person settled about a fact, as it is stored: a choice, a value of their own, or neither. */
+    suspend fun settledOf(projectId: String, key: String): String = withContext(Dispatchers.IO) {
+        val props = props(database.notebookDao().getById(projectId)?.propertiesJson)
+        JSONObject().putOpt("pick", props.optJSONObject(PICKS)?.opt(key)).putOpt("count", props.optJSONObject(PICKS)?.opt(ProjectPicture.seenKey(key)))
+            .putOpt("fix", props.optJSONObject(FIXES)?.optJSONObject(key)).toString()
+    }
+
+    /** Puts back what [settledOf] gave. */
+    suspend fun restoreSettled(projectId: String, key: String, was: String?) = withContext(Dispatchers.IO) {
+        val o = props(was)
+        edit(projectId) { props ->
+            val picks = props.optJSONObject(PICKS) ?: JSONObject()
+            picks.remove(key); picks.remove(ProjectPicture.seenKey(key))
+            o.opt("pick")?.let { picks.put(key, it) }
+            o.opt("count")?.let { picks.put(ProjectPicture.seenKey(key), it) }
+            props.put(PICKS, picks)
+            val fixes = props.optJSONObject(FIXES) ?: JSONObject()
+            fixes.remove(key)
+            o.optJSONObject("fix")?.let { fixes.put(key, it) }
+            props.put(FIXES, fixes)
+        }
+    }
+
+    suspend fun setOld(projectId: String, noteId: String, old: Boolean) = withContext(Dispatchers.IO) {
+        edit(projectId) { props -> props.put(OLD, JSONArray(strings(props.optJSONArray(OLD)).filter { it != noteId } + listOfNotNull(noteId.takeIf { old }))) }
+    }
+
+    /** Puts a note under a heading on the project's page; a blank one takes it out. */
+    suspend fun setGroup(projectId: String, noteId: String, heading: String?) = withContext(Dispatchers.IO) {
+        edit(projectId) { props ->
+            val all = props.optJSONObject(GROUPS) ?: JSONObject()
+            if (heading.isNullOrBlank()) all.remove(noteId) else all.put(noteId, heading.trim().take(60))
+            props.put(GROUPS, all)
+        }
+    }
+
+    suspend fun setLinks(projectId: String, links: List<Pair<String, String>>) = withContext(Dispatchers.IO) {
+        edit(projectId) { it.put(LINKS, JSONArray(links.map { (name, url) -> JSONObject().put("name", name).put("url", url) })) }
+    }
+
+    /** Who the project is for: an organisation in the people list, or nobody. */
+    suspend fun setClient(projectId: String, orgId: String?) = withContext(Dispatchers.IO) {
+        edit(projectId) { if (orgId == null) it.remove("orgId") else it.put("orgId", orgId) }
     }
 
     /**
@@ -172,7 +267,7 @@ class ProjectPictureRepository(
         val tasks = database.workDao().tasksIn(projectId)
         val taskIds = tasks.map { it.id }.toSet()
         val fromTasks = tasks.map { t ->
-            PictureRow(t.id, RowKind.TASK, t.title, done = t.doneAt != null, dueAt = t.dueAt, owner = if (t.waitingOn) t.personId?.let { people[it] } ?: "someone" else null, isTask = true)
+            PictureRow(t.id, RowKind.TASK, t.title, done = t.doneAt != null, dueAt = t.dueAt, owner = if (t.waitingOn) t.personId?.let { people[it] } ?: "someone" else null, isTask = true, createdAt = t.createdAt, doneAt = t.doneAt)
         }
         val fromItems = database.itemDao().allLive()
             // "Not decided" leaves the page; its record stays so it is not offered again.
@@ -183,11 +278,13 @@ class ProjectPictureRepository(
                     ItemKind.DECISION, ItemKind.APPROVAL, ItemKind.SCOPE_CHANGE -> RowKind.DECISION
                     ItemKind.COMMITMENT, ItemKind.DEADLINE -> RowKind.PROMISE
                     ItemKind.QUESTION -> RowKind.QUESTION
-                    ItemKind.RISK, ItemKind.CONSTRAINT, ItemKind.DEPENDENCY, ItemKind.OBJECTION -> RowKind.RISK
-                    ItemKind.REQUIREMENT, ItemKind.ASSUMPTION, ItemKind.METRIC -> return@mapNotNull null
+                    ItemKind.RISK, ItemKind.CONSTRAINT, ItemKind.DEPENDENCY, ItemKind.OBJECTION, ItemKind.ASSUMPTION -> RowKind.RISK
+                    ItemKind.REQUIREMENT -> RowKind.REQUIREMENT
+                    ItemKind.METRIC -> return@mapNotNull null
                 }
                 PictureRow(item.id, kind, item.text, done = item.itemStatus.isEnd, dueAt = item.dueAt, owner = item.ownerPersonId?.let { people[it] }.takeIf { item.itemDirection != Direction.MINE },
-                    toConfirm = kind == RowKind.DECISION && item.itemStatus == ItemStatus.PROPOSED)
+                    toConfirm = kind == RowKind.DECISION && item.itemStatus == ItemStatus.PROPOSED,
+                    createdAt = item.createdAt, doneAt = if (item.itemStatus.isEnd) item.closedAt ?: item.answeredAt ?: item.updatedAt else null)
             }
         return fromTasks + fromItems
     }
@@ -195,9 +292,19 @@ class ProjectPictureRepository(
     companion object {
         const val NEWS = "townNews"
         const val PICKS = "factPicks"
+        const val FIXES = "factFixes"
+        const val OLD = "oldNotes"
+        const val GROUPS = "noteGroups"
+        const val LINKS = "links"
         const val MAX_PER_REFRESH = 8
 
         private fun props(json: String?): JSONObject = runCatching { JSONObject(json.orEmpty().ifBlank { "{}" }) }.getOrDefault(JSONObject())
+
+        private fun strings(a: JSONArray?): List<String> = a?.let { (0 until it.length()).map { i -> it.optString(i) }.filter { s -> s.isNotBlank() } }.orEmpty()
+
+        private fun fixes(props: JSONObject): Map<String, FactFix> = props.optJSONObject(FIXES)?.let { o ->
+            o.keys().asSequence().toList().mapNotNull { key -> o.optJSONObject(key)?.let { key to FactFix(it.optString("label"), it.optString("value"), it.optLong("at")) } }.toMap()
+        }.orEmpty()
 
         fun title(note: NoteEntity): String = note.title.ifBlank { note.plainText.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(60) ?: "Untitled" }
 
@@ -231,6 +338,7 @@ object News {
                 RowKind.DECISION -> if (it.toConfirm) "To confirm" else "Decided"
                 RowKind.RISK -> "Watch out"
                 RowKind.QUESTION -> "New question"
+                RowKind.REQUIREMENT -> "Needed"
             }
             lines += "$what: ${it.text}"
         }

@@ -157,4 +157,40 @@ class ZuriActsTest {
         assertEquals(WorkAiStatus.NOT_CONNECTED, WorkAiStatus.of(onDeviceMode = false, online = true, connected = false))
         assertNull(WorkAiStatus.of(onDeviceMode = false, online = true, connected = true).line)
     }
+
+    @Test fun `the page is rearranged in words, and Undo puts it back`() = runBlocking {
+        val pictures = com.craftflowtechnologies.meetingmind.core.work.picture.ProjectPictureRepository(db)
+        val done = write(AssistantTool.CHANGE_PAGE, """{"part":"Tasks by state","action":"add"}""")
+        assertTrue(done.result.text, done.result.ok)
+        assertEquals(listOf("by-state"), pictures.state("cafe")!!.layout.added.map { it.id })
+        done.undo!!()
+        assertTrue(pictures.state("cafe")!!.layout.added.isEmpty())
+        val wrong = write(AssistantTool.CHANGE_PAGE, """{"part":"Weather","action":"hide"}""")
+        assertTrue("it says what the page does have", !wrong.result.ok && "Figures" in wrong.result.text)
+    }
+
+    @Test fun `a note goes under a heading and is marked out of date without its words changing`() = runBlocking {
+        val note = notes.createNote(title = "Old menu", notebookId = "cafe", useTemplate = false)
+        val done = write(AssistantTool.ORGANISE_NOTE, """{"note_id":"${note.id}","heading":"Menus","out_of_date":true}""")
+        assertTrue(done.result.text, done.result.ok)
+        val pictures = com.craftflowtechnologies.meetingmind.core.work.picture.ProjectPictureRepository(db)
+        pictures.state("cafe")!!.let { assertEquals("Menus", it.groups[note.id]); assertTrue(note.id in it.old) }
+        done.undo!!()
+        pictures.state("cafe")!!.let { assertEquals(null, it.groups[note.id]); assertTrue(it.old.isEmpty()) }
+    }
+
+    @Test fun `a page is not made for a locked project`() = runBlocking {
+        db.notebookDao().upsert(db.notebookDao().getById("cafe")!!.copy(propertiesJson = "{\"confidential\":true}"))
+        assertTrue(!write(AssistantTool.MAKE_PAGE, """{"request":"an update for the client"}""").result.ok)
+    }
+
+    @Test fun `a fact the person corrects is kept as their own word, and Undo takes it back`() = runBlocking {
+        val pictures = com.craftflowtechnologies.meetingmind.core.work.picture.ProjectPictureRepository(db) { now }
+        pictures.setFact("cafe", "Opening day", "1 March")
+        val done = write(AssistantTool.CHOOSE_FACT, """{"fact":"Opening day","value":"8 March"}""")
+        assertTrue(done.result.text, done.result.ok)
+        assertEquals("8 March", pictures.fact("cafe", "Opening day")!!.current.value)
+        done.undo!!()
+        assertEquals("1 March", pictures.fact("cafe", "Opening day")!!.current.value)
+    }
 }
