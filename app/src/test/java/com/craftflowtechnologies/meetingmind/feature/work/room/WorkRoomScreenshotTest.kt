@@ -264,7 +264,7 @@ class WorkRoomScreenshotTest {
     @Test fun wrapUpLoading() = shoot("wrapup") {
         RoomWrapUp(
             com.craftflowtechnologies.meetingmind.feature.work.WrapUpPage(
-                "Kickoff", 0, "Yesterday · 42 min", "Project", "Atlas booking app", emptyList(), emptyList(), 2, 0, false, false,
+                "Kickoff", 0, "Yesterday · 42 min", "Project", "Atlas booking app", null, emptyList(), emptyList(), 2, 0, false, false,
                 listOf(com.craftflowtechnologies.meetingmind.core.work.Finding("d", "m", com.craftflowtechnologies.meetingmind.core.work.FindingKind.DECISION, "Deposits are paid up front")),
                 emptyList(), emptyList(), emptyList(), emptyList(), emptySet(), emptyList(), emptyList(), emptySet(), 0, 1, null
             ),

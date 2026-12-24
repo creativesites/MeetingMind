@@ -107,7 +107,7 @@ object WorkNotices {
      * and only if [WorkSettings.notifyPrep] is on. [override] is the person's switch for this one event (null: none).
      */
     fun prep(s: WorkSettings, now: LocalDateTime, event: PulseEvent, line: PulseDayLine?, zone: ZoneId = ZoneId.systemDefault(), override: Boolean? = null): WorkNotice? {
-        if (override != true && !WorkWindow.open(s, now)) return null
+        if (!WorkWindow.open(s, now)) return null
         val known = line != null && !line.firstMeeting
         if (!PrepReminders.shouldPrep(override, s.notifyPrep, known)) return null
         val begin = LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(event.begin), zone)

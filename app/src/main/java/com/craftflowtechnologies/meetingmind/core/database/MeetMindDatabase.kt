@@ -1109,9 +1109,11 @@ abstract class MeetMindDatabase : RoomDatabase() {
          * like [com.craftflowtechnologies.meetingmind.ai.pipeline.AiToolWorker] and [com.craftflowtechnologies.meetingmind.ai.pipeline.MeetingProcessingWorker],
          * must resolve [getInstance] internally (WorkManager instantiates Workers itself, so there
          * is no constructor to inject a database into). Never called from production code.
+         * Under the lock, so background work left over from an earlier test that is still opening the
+         * real database can't finish afterwards and take this one's place.
          */
         @androidx.annotation.VisibleForTesting
-        fun setInstanceForTest(database: MeetMindDatabase?) {
+        fun setInstanceForTest(database: MeetMindDatabase?) = synchronized(this) {
             INSTANCE = database
         }
     }
