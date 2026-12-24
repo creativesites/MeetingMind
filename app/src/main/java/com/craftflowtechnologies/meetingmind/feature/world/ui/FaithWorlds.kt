@@ -132,7 +132,7 @@ internal fun faithCard(place: FaithPlace, data: FaithWorldData, onOpen: (FaithDo
         FaithPlace.FAITH -> Triple("Faith", data.verse?.let { "Verse of the day: $it" } ?: "Where today begins.",
             listOf(action("Open Faith home", FaithDoor.HOME), action("Today’s devotional", FaithDoor.DEVOTIONAL, false)))
         FaithPlace.BIBLE -> Triple("Bible", data.reading?.let { "Continue at $it." } ?: "Read, and stay a while.",
-            listOf(action("Open the Bible", FaithDoor.BIBLE)))
+            listOf(action("Open the Bible", FaithDoor.BIBLE), action("Study", FaithDoor.STUDY, false)))
         FaithPlace.DEVOTIONAL -> Triple(data.devotional ?: "Today’s devotional", "A few quiet minutes.",
             listOf(action("Open today’s devotional", FaithDoor.DEVOTIONAL), action("Pray with me", FaithDoor.PRAY, false)))
         FaithPlace.PRAYER -> Triple("Pray with me", "Out loud, your way.",

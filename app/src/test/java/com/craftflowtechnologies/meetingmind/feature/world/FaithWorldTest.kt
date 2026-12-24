@@ -111,6 +111,15 @@ class FaithWorldTest {
         assertEquals(setOf("2", "3", "4"), tapped)
     }
 
+    @Test fun `every tag on the study tree and the making line can be tapped`() {
+        for (stand in com.craftflowtechnologies.meetingmind.feature.world.scene.faith.TagStand.entries) {
+            val tags = (1..4).map { com.craftflowtechnologies.meetingmind.feature.world.scene.faith.Tag("$it", "Tag $it") }
+            val tapped = reached(com.craftflowtechnologies.meetingmind.feature.world.scene.faith.TagScene("faith_$stand", stand, tags, "tags"))
+                .filter { it.kind == WorldTap.Kind.PAGE }.map { it.id }.toSet()
+            assertEquals("$stand", setOf("1", "2", "3", "4"), tapped)
+        }
+    }
+
     @Test fun `the map reaches every place`() {
         val places = reached(FaithMapScene(FaithPlace.FAITH)).filter { it.kind == WorldTap.Kind.FAITH_PLACE }.map { it.id }.toSet()
         assertEquals(FaithPlace.entries.map { it.name }.toSet(), places)

@@ -1114,6 +1114,8 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                                     com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.SETTINGS -> Routes.settingsGroupRoute("faith")
                                     com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.STILL -> Routes.STILL
                                     com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.VERSE -> Routes.VERSE
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.STUDY -> Routes.FAITH_STUDY
+                                    com.craftflowtechnologies.meetingmind.feature.world.scene.faith.FaithDoor.MAKE -> Routes.FAITH_MAKE
                                     else -> Routes.FELLOWSHIP
                                 }
                             )
@@ -1128,6 +1130,32 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             com.craftflowtechnologies.meetingmind.feature.faith.VerseBoardScreen(
                 verse, onRead = { navController.navigate(Routes.bibleRoute(it.passageId())) },
                 onPray = { navController.navigate(Routes.prayRoute()) }, onBack = { navController.popBackStack() }
+            )
+        }
+        composable(Routes.FAITH_STUDY) {
+            val bibleVm: com.craftflowtechnologies.meetingmind.feature.bible.BibleHomeViewModel = viewModel()
+            val faithVm: com.craftflowtechnologies.meetingmind.feature.faith.FaithViewModel = viewModel()
+            val bible by bibleVm.state.collectAsState()
+            val verse by faithVm.verseOfTheDay.collectAsState()
+            // Where they are reading, else today's verse, else the vine and the branches.
+            val passage = bible.place ?: verse?.reference ?: com.craftflowtechnologies.meetingmind.core.scripture.ScriptureReferenceParser.parse("John 15")!!
+            com.craftflowtechnologies.meetingmind.feature.faith.StudyTreeScreen(
+                passage.display(),
+                onSession = { navController.navigate(Routes.bibleSessionRoute(passage.passageId(), it)) },
+                onNeed = { need ->
+                    val pick = com.craftflowtechnologies.meetingmind.core.biblestudy.NeedPassages.pick(need, java.time.LocalDate.now().toEpochDay())
+                    navController.navigate(Routes.bibleSessionRoute(pick.reference.passageId(), "need", need = need.key))
+                },
+                onJournal = { navController.navigate(Routes.BIBLE_JOURNAL) }, onBack = { navController.popBackStack() }
+            )
+        }
+        composable(Routes.FAITH_MAKE) {
+            val faithVm: com.craftflowtechnologies.meetingmind.feature.faith.FaithViewModel = viewModel()
+            val verse by faithVm.verseOfTheDay.collectAsState()
+            com.craftflowtechnologies.meetingmind.feature.faith.MakeScreen(
+                verse?.reference?.display(),
+                onTestimony = { navController.navigate(Routes.TESTIMONIES) }, onRequest = { navController.navigate(Routes.PRAYER_LIST) },
+                onJournal = { navController.navigate(Routes.BIBLE_JOURNAL) }, onBack = { navController.popBackStack() }
             )
         }
         composable(Routes.STILL) {

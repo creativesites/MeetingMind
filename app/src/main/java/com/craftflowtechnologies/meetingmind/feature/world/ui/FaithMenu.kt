@@ -33,6 +33,7 @@ internal val FAITH_MENU = listOf(
     FaithMenuItem("Read", "Bible", "Read, study and guided sessions", FaithDoor.BIBLE),
     FaithMenuItem("Read", "Today’s devotional", "A few quiet minutes", FaithDoor.DEVOTIONAL),
     FaithMenuItem("Read", "Reading plans", "One day at a time", FaithDoor.PLANS),
+    FaithMenuItem("Read", "Study", "Guided, SOAP, verse by verse", FaithDoor.STUDY),
     FaithMenuItem("Read", "Study journal", "Highlights, notes and questions", FaithDoor.JOURNAL),
     FaithMenuItem("Pray", "Pray with me", "Out loud, your way", FaithDoor.PRAY),
     FaithMenuItem("Pray", "Prayer list", "The people and things you carry", FaithDoor.PRAYER_LIST),
@@ -40,6 +41,7 @@ internal val FAITH_MENU = listOf(
     FaithMenuItem("Sermons", "Past sermons", "Each one a window", FaithDoor.SERMONS),
     FaithMenuItem("Sermons", "Record a sermon", "Start before the first song", FaithDoor.SERMON),
     FaithMenuItem("Remember", "Testimonies and remembrance", "What God has done", FaithDoor.REMEMBRANCE),
+    FaithMenuItem("Make", "Make something", "A card, a testimony, a request", FaithDoor.MAKE),
     FaithMenuItem("Together", "Circles", "Pray, study and share", FaithDoor.CIRCLES),
     FaithMenuItem("More", "Faith home", "The list view of Faith", FaithDoor.HOME),
     FaithMenuItem("More", "Faith settings", "Translation, devotional, reminders", FaithDoor.SETTINGS)

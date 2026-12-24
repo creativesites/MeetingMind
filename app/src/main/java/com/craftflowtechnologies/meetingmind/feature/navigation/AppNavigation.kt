@@ -126,6 +126,8 @@ object Routes {
     const val SERMONS = "faith/sermons"
     const val STILL = "faith/still"
     const val VERSE = "faith/verse"
+    const val FAITH_STUDY = "faith/study"
+    const val FAITH_MAKE = "faith/make"
     const val SERMON_PAGE = "faith/sermon/{noteId}"
     fun sermonPageRoute(noteId: String) = "faith/sermon/$noteId"
     const val PRAYER_LIST = "prayer_list"
