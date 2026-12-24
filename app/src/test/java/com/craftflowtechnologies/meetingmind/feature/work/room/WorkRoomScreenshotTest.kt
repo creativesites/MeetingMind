@@ -8,6 +8,16 @@ import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantAction
 import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantMessage
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import com.craftflowtechnologies.meetingmind.core.database.ZuriMemoryEntity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.craftflowtechnologies.meetingmind.core.database.ItemEntity
@@ -46,6 +56,8 @@ import com.craftflowtechnologies.meetingmind.feature.calendar.SchedulerState
 import com.craftflowtechnologies.meetingmind.feature.work.WorkRecent
 import com.craftflowtechnologies.meetingmind.feature.work.drop.DropItInState
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,8 +68,9 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /**
- * Every page of Work, as words. The worlds are drawn with OpenGL, which these tests have none of,
- * so this also holds what a phone without it would be shown on the pages that have no older screen.
+ * Every page of Work in both views. The 3D scenes are drawn with OpenGL, which these tests have none of, so the 3D view
+ * is shown here without its window. Each page must offer exactly the same things to do in both views: that is the rule
+ * that keeps them one app (docs/planning/WORK_MASTER_PLAN_2026-12-24.md, section 3).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -67,12 +80,33 @@ class WorkRoomScreenshotTest {
 
     private fun at(day: Int, hour: Int = 12) = LocalDateTime.of(2026, 10, day, hour, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     private val now = at(14, 13)
-    private val nav = RoomNav({}, {}, {}, late = true)
+    private val nav = RoomNav({}, {}, late = true)
 
     private fun shoot(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
-        rule.setContent { MMPreviewFrame(dark) { content() } }
-        rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/work/room_${name}_${if (dark) "dark" else "light"}.png")
+        WorkViews.setTold(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        var view by mutableStateOf(WorkView.PROFESSIONAL)
+        rule.setContent { CompositionLocalProvider(LocalWorkView provides view) { key(view) { MMPreviewFrame(dark) { content() } } } }
+        val offers = WorkView.entries.reversed().associateWith { v ->
+            view = v
+            rule.waitForIdle()
+            val file = "src/test/screenshots/work/${if (v == WorkView.WORLD) "room" else "pro"}_${name}_${if (dark) "dark" else "light"}.png"
+            rule.onRoot().captureRoboImage(filePath = file)
+            offered()
+        }
+        val pro = offers.getValue(WorkView.PROFESSIONAL)
+        val world = offers.getValue(WorkView.WORLD)
+        assertTrue("$name offers something to do", pro.isNotEmpty())
+        assertEquals("Only in Professional: ${pro - world}. Only in 3D: ${world - pro}", world, pro)
     }
+
+    /** What the page on show lets a person do, in its own words, as many times as it offers it. Something to type in goes by its tag. */
+    private fun offered(): List<String> =
+        rule.onAllNodes(hasClickAction() or hasSetTextAction()).fetchSemanticsNodes().map { n ->
+            val tag = n.config.getOrNull(SemanticsProperties.TestTag)
+            if (n.config.contains(androidx.compose.ui.semantics.SemanticsActions.SetText)) tag ?: "a field"
+            else n.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()
+                ?: n.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text ?: tag ?: "unnamed"
+        }.sorted()
 
     private fun task(id: String, title: String, due: Long?, theirs: Boolean = false, done: Long? = null) =
         WorkTask(id, title, due, done, theirs, if (theirs) "Ann Phiri" else null, if (theirs) "ann" else null, null, null, null, TaskKind.entries.first())
@@ -259,7 +293,7 @@ class WorkRoomScreenshotTest {
     }
 
     @Test fun schedule() = shoot("schedule") { SchedulePage(SchedulerState(canReadCalendar = false), ScheduleActions()) }
-    @Test fun settings() = shoot("settings") { SettingsPage(WorkSettings(), listOf(DialLine("p", "Atlas booking app", "Propose")), false, SettingsActions(), nav) }
+    @Test fun settings() = shoot("settings") { SettingsPage(WorkSettings(), listOf(DialLine("p", "Atlas booking app", "Propose")), SettingsActions(), nav) }
 
     @Test fun wrapUpLoading() = shoot("wrapup") {
         RoomWrapUp(
@@ -275,5 +309,42 @@ class WorkRoomScreenshotTest {
             ),
             SnackbarHostState(), nav
         )
+    }
+
+    // ---- on a wide screen: the places down the side, and room for tables
+
+    @Test @Config(qualifiers = "w1180dp-h860dp-land-mdpi") fun homeWide() = shoot("home_wide") { home(homeState)() }
+    @Test @Config(qualifiers = "w1180dp-h860dp-land-mdpi") fun projectsWide() = shoot("projects_wide") { ProjectsPage(projects, false, {}, {}, {}, nav) }
+    @Test @Config(qualifiers = "w1180dp-h860dp-land-mdpi") fun projectWide() = shoot("project_wide") { ProjectPage(pageState(), ProjectActions(), nav) }
+    @Test @Config(qualifiers = "w1180dp-h860dp-land-mdpi") fun boardWide() = shoot("board_wide") { BoardPage(promises, PromisesActions(), nav) }
+    @Test fun promisesDark() = shoot("promises", dark = true) { PromisesPage(promises, PromisesActions(), nav) }
+
+    @Test fun more() = shoot("more") {
+        MorePage(listOf(MorePlace("inbox", "Inbox", "3 to sort"), MorePlace("meetings", "Meetings", "What is next"), MorePlace("people", "People", "Everyone in your work")), {}, {}, nav)
+    }
+
+    @Test fun memory() = shoot("memory") {
+        MemoryPage(
+            listOf(ZuriMemoryEntity("1", null, "Call me Tj in messages", now, now), ZuriMemoryEntity("2", "p", "Prices in kwacha", now, now)),
+            mapOf("p" to "Atlas booking app"), { _, _ -> }, {}, {}, nav
+        )
+    }
+
+    @Test fun risks() = shoot("risks") {
+        RisksPage(listOf(RiskLine("p", "Atlas booking app", "The payment provider takes two weeks to approve", requirement = false, done = false),
+            RiskLine("p", "Atlas booking app", "Customers can pay by phone", requirement = true, done = false), RiskLine("q", "Website refresh", "No photos yet", requirement = false, done = true)), {}, {}, nav)
+    }
+
+    @Test fun projectAbout() = shoot("project_about") {
+        RoomTheme { androidx.compose.foundation.layout.Column {
+            AboutView(projectState(), ProjectAbout("Phiri Foods", listOf(Triple("ann", "Ann Phiri", "Client lead")), start = "2026-10-01", end = "2026-11-30", details = listOf("Budget" to "K12,000")), AboutActions()) {}
+        } }
+    }
+
+    @Test fun aDayIsKeptOnlyWhenItIsOne() {
+        assertEquals("2026-10-01", ProjectAbout.day(" 2026-10-01 "))
+        assertEquals("", ProjectAbout.day(""))
+        assertEquals(null, ProjectAbout.day("next week"))
+        assertEquals(listOf("Budget" to "K12,000", "Site" to "a: b"), ProjectAbout.details("Budget: K12,000\nnothing\n: x\nSite: a: b"))
     }
 }

@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.work.room
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -74,7 +75,21 @@ private fun Tone.colour(): Color = when (this) {
 
 /** Where things stand, in one sentence, under a few words that say what this is. */
 @Composable
-internal fun Lead(kicker: String, lede: String, under: String? = null, tone: Tone = Tone.PLAIN) {
+internal fun Lead(
+    kicker: String, lede: String, under: String? = null, tone: Tone = Tone.PLAIN,
+    /** Said only beside the 3D scene, because it explains the scene. */
+    scenery: String? = null,
+    /** What Professional marks above the words, when the kicker is only a count. Blank for no mark. */
+    mark: String = kicker
+) {
+    if (room.pro) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+            if (tone != Tone.PLAIN && mark.isNotBlank()) { Pill(mark, tone); Spacer(Modifier.height(8.dp)) }
+            Text(lede, style = inter(16), color = room.ink, modifier = Modifier.testTag("room_lede"))
+            if (!under.isNullOrBlank()) Text(under, style = inter(14), color = room.soft, modifier = Modifier.padding(top = 4.dp))
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, bottom = 16.dp)) {
         Text(kicker.uppercase(), style = inter(12, FontWeight.SemiBold).copy(letterSpacing = 1.sp), color = tone.colour())
         Spacer(Modifier.height(6.dp))
@@ -83,7 +98,7 @@ internal fun Lead(kicker: String, lede: String, under: String? = null, tone: Ton
             style = androidx.compose.ui.text.TextStyle(fontFamily = FrauncesFamily, fontWeight = FontWeight.SemiBold, fontSize = 25.sp, lineHeight = 31.sp),
             modifier = Modifier.semantics { heading() }.testTag("room_lede")
         )
-        if (!under.isNullOrBlank()) Text(under, style = inter(15), color = room.soft, modifier = Modifier.padding(top = 8.dp))
+        listOfNotNull(under, scenery).filter { it.isNotBlank() }.forEach { Text(it, style = inter(15), color = room.soft, modifier = Modifier.padding(top = 8.dp)) }
     }
 }
 
@@ -100,14 +115,14 @@ internal fun RoomButton(
     enabled: Boolean = true
 ) {
     val c = room
-    val shape = RoundedCornerShape(23.dp)
+    val shape = RoundedCornerShape(if (c.pro) 9.dp else 23.dp)
     val ink = when (kind) { Button.PRIMARY -> c.onPrimary; Button.QUIET -> c.ink; Button.TEXT -> c.accent }
     Row(
         modifier.heightIn(min = 48.dp).clip(shape)
             .background(if (kind == Button.PRIMARY) c.primary.copy(alpha = if (enabled) 1f else .45f) else Color.Transparent)
             .then(if (kind == Button.QUIET) Modifier.border(BorderStroke(1.5.dp, c.line), shape) else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = if (kind == Button.TEXT) 8.dp else 20.dp),
+            .padding(horizontal = if (kind == Button.TEXT) 8.dp else if (c.pro) 16.dp else 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
@@ -133,11 +148,13 @@ internal fun Cta(modifier: Modifier = Modifier, content: @Composable RowScope.()
 @Composable
 internal fun Section(title: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth().padding(top = 22.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = outfit(17), color = room.ink, modifier = Modifier.weight(1f).semantics { heading() })
+        val pro = room.pro
+        Row(Modifier.fillMaxWidth().padding(horizontal = if (pro) 0.dp else 4.dp).heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = if (pro) inter(16, FontWeight.SemiBold) else outfit(17), color = room.ink, modifier = Modifier.weight(1f).semantics { heading() })
             if (action != null) RoomLink(action, onAction)
         }
-        Spacer(Modifier.height(6.dp))
+        if (pro) HorizontalDivider(color = room.line)
+        Spacer(Modifier.height(if (pro) 2.dp else 6.dp))
         content()
     }
 }
@@ -147,11 +164,11 @@ internal enum class CardTone { PLAIN, HERO, ALERT }
 @Composable
 internal fun RoomCard(modifier: Modifier = Modifier, tone: CardTone = CardTone.PLAIN, padding: androidx.compose.ui.unit.Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
     val c = room
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(if (c.pro) 10.dp else 20.dp)
     Column(
-        modifier.fillMaxWidth().shadow(3.dp, shape).clip(shape)
+        modifier.fillMaxWidth().then(if (c.pro) Modifier else Modifier.shadow(3.dp, shape)).clip(shape)
             .background(if (tone == CardTone.ALERT) c.warnBg else c.card)
-            .then(if (tone == CardTone.HERO) Modifier.border(1.5.dp, c.accent, shape) else Modifier)
+            .then(if (tone == CardTone.HERO) Modifier.border(1.5.dp, c.accent, shape) else if (c.pro) Modifier.border(1.dp, c.line, shape) else Modifier)
             .padding(padding),
         content = content
     )
@@ -160,6 +177,15 @@ internal fun RoomCard(modifier: Modifier = Modifier, tone: CardTone = CardTone.P
 /** Rows on one card, a hairline between each. */
 @Composable
 internal fun <T> RowList(items: List<T>, modifier: Modifier = Modifier, row: @Composable (T) -> Unit) {
+    if (room.pro) {
+        Column(modifier.fillMaxWidth()) {
+            items.forEachIndexed { i, item ->
+                if (i > 0) HorizontalDivider(color = room.line)
+                row(item)
+            }
+        }
+        return
+    }
     RoomCard(modifier, padding = 0.dp) {
         Column(Modifier.padding(horizontal = 12.dp)) {
             items.forEachIndexed { i, item ->
@@ -188,7 +214,9 @@ internal fun LineRow(
     trailing: (@Composable () -> Unit)? = null
 ) {
     val c = room
-    Row(modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Professional shows more at once: shorter rows, and the second line beside the first where there is room.
+    val beside = c.pro && LocalWide.current && !sub.isNullOrBlank()
+    Row(modifier.fillMaxWidth().heightIn(min = if (c.pro) 50.dp else 60.dp), verticalAlignment = Alignment.CenterVertically) {
         when {
             onTick != null -> Box(
                 Modifier.offset(x = (-8).dp).size(44.dp).clip(CircleShape)
@@ -196,7 +224,8 @@ internal fun LineRow(
                     .semantics { contentDescription = if (done) "Done: $title" else "Mark done: $title" },
                 contentAlignment = Alignment.Center
             ) {
-                Box(Modifier.size(26.dp).clip(CircleShape).background(if (done) c.ok else Color.Transparent).then(if (done) Modifier else Modifier.border(2.dp, c.soft, CircleShape)), contentAlignment = Alignment.Center) {
+                val mark = if (c.pro) RoundedCornerShape(7.dp) else CircleShape
+                Box(Modifier.size(if (c.pro) 22.dp else 26.dp).clip(mark).background(if (done) c.ok else Color.Transparent).then(if (done) Modifier else Modifier.border(if (c.pro) 1.5.dp else 2.dp, c.soft, mark)), contentAlignment = Alignment.Center) {
                     if (done) Icon(Icons.Outlined.Check, null, tint = c.card, modifier = Modifier.size(16.dp))
                 }
             }
@@ -205,14 +234,15 @@ internal fun LineRow(
         }
         Column(
             Modifier.weight(1f).then(if (onClick != null) Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick) else Modifier)
-                .padding(vertical = 10.dp)
+                .padding(vertical = if (c.pro) 7.dp else 10.dp)
         ) {
             Text(
                 title, style = inter(15, FontWeight.Medium).copy(lineHeight = 20.sp, textDecoration = if (done) TextDecoration.LineThrough else null),
                 color = if (done) c.soft else c.ink, maxLines = 3, overflow = TextOverflow.Ellipsis
             )
-            if (!sub.isNullOrBlank()) Text(sub, style = inter(13, if (late) FontWeight.SemiBold else FontWeight.Normal), color = if (late) c.bad else c.soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (!sub.isNullOrBlank() && !beside) Text(sub, style = inter(13, if (late) FontWeight.SemiBold else FontWeight.Normal), color = if (late) c.bad else c.soft, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+        if (beside) Text(sub.orEmpty(), style = inter(14, if (late) FontWeight.SemiBold else FontWeight.Normal), color = if (late) c.bad else c.soft, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 16.dp).widthIn(max = 280.dp))
         if (trailing != null) { Spacer(Modifier.width(6.dp)); trailing() }
     }
 }
@@ -227,7 +257,7 @@ internal fun Face(name: String, colour: Color, size: androidx.compose.ui.unit.Dp
 @Composable
 internal fun Pill(text: String, tone: Tone) {
     val colour = tone.colour()
-    Text(text, style = inter(12, FontWeight.SemiBold), color = colour, maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(colour.copy(alpha = .13f)).padding(horizontal = 10.dp, vertical = 4.dp))
+    Text(text, style = inter(12, FontWeight.SemiBold), color = colour, maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(if (room.pro) 6.dp else 12.dp)).background(colour.copy(alpha = .13f)).padding(horizontal = 10.dp, vertical = 4.dp))
 }
 
 @Composable
@@ -236,7 +266,7 @@ internal fun <K> Chips(options: List<Pair<K, String>>, selected: K?, onSelect: (
     Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 2.dp).testTag(tag), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { (key, label) ->
             val on = key == selected
-            val shape = RoundedCornerShape(20.dp)
+            val shape = RoundedCornerShape(if (c.pro) 9.dp else 20.dp)
             Box(
                 Modifier.heightIn(min = 44.dp).clip(shape).background(if (on) c.ink else Color.Transparent)
                     .then(if (on) Modifier else Modifier.border(1.5.dp, c.line, shape))
@@ -288,10 +318,15 @@ internal data class Tile(val key: String, val title: String, val sub: String, va
 @Composable
 internal fun Tiles(tiles: List<Tile>, onClick: (String) -> Unit, modifier: Modifier = Modifier) {
     val c = room
-    Column(modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(2).forEach { pair ->
+    Column(modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(if (c.pro) 0.dp else 10.dp)) {
+        val across = if (c.pro) 1 else 2
+        tiles.chunked(across).forEach { pair ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { tile ->
+                    if (c.pro) {
+                        LineRow(tile.title, tile.sub, Modifier.weight(1f).testTag("tile_${tile.key}"), onClick = { onClick(tile.key) }, trailing = { Icon(tile.icon, null, tint = c.soft, modifier = Modifier.size(20.dp)) })
+                        return@forEach
+                    }
                     val shape = RoundedCornerShape(18.dp)
                     Column(
                         Modifier.weight(1f).fillMaxHeight().shadow(3.dp, shape).clip(shape).background(c.card)
@@ -304,7 +339,7 @@ internal fun Tiles(tiles: List<Tile>, onClick: (String) -> Unit, modifier: Modif
                         if (tile.sub.isNotBlank()) Text(tile.sub, style = inter(12), color = c.soft)
                     }
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                if (pair.size < across) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -328,7 +363,7 @@ internal fun RoomField(
     OutlinedTextField(
         value = value, onValueChange = onValue, modifier = modifier.fillMaxWidth(), minLines = minLines, maxLines = maxLines, singleLine = maxLines == 1,
         placeholder = { Text(placeholder, style = inter(15), color = c.soft) },
-        textStyle = inter(15).copy(color = c.ink), shape = RoundedCornerShape(14.dp),
+        textStyle = inter(15).copy(color = c.ink), shape = RoundedCornerShape(if (c.pro) 9.dp else 14.dp),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, unfocusedBorderColor = c.line, cursorColor = c.accent)
     )
 }

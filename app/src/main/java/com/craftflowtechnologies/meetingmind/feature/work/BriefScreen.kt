@@ -149,7 +149,7 @@ fun BriefScreen(
 
     // On a page of its own where the phone can draw it; "more" opens the full brief with tone, language and files.
     var classic by remember(target) { mutableStateOf(false) }
-    if (com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable() && !classic) {
+    if (com.craftflowtechnologies.meetingmind.feature.work.room.workRooms() && !classic) {
         com.craftflowtechnologies.meetingmind.feature.work.room.BriefPage(
             brief = brief, audience = options.audience, writing = writing, options = options,
             actions = com.craftflowtechnologies.meetingmind.feature.work.room.BriefRoomActions(

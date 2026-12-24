@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.world.scene.work
 
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Zone
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Thing
 import com.craftflowtechnologies.meetingmind.feature.world.engine.M
 import com.craftflowtechnologies.meetingmind.feature.world.engine.PI
 import com.craftflowtechnologies.meetingmind.feature.world.engine.Pool
@@ -73,11 +75,6 @@ class PromisesWorld(
     override fun draw(s: Stage) = with(s) {
         tag(-1.45f, .95f, .3f, 1.3f, "YOU OWE  $mineCount", 96f, bg = 0xffd15c)
         tag(1.45f, 1.05f, -1.95f, 1.6f, "OWED TO YOU  $theirCount", 88f, bg = 0xcfe4ff)
-        mine.take(5).forEachIndexed { i, p ->
-            val (x, z) = mineSpot(i)
-            parcel(x, 0f, z, p.colour, 1f, i * .3f)
-            if (p.late) gem(x, .55f, z)
-        }
         theirs.take(4).forEachIndexed { i, p ->
             val (x, z) = theirSpot(i)
             parcel(x, 0f, z, p.colour, .9f, -i * .2f)
@@ -89,6 +86,7 @@ class PromisesWorld(
 
     override fun shown(s: Stage, previous: WorldScene?) {
         val before = previous as? PromisesWorld ?: return
+        if (s.byHand()) return
         before.mine.forEachIndexed { i, p ->
             if (i < 5 && mine.none { it.id == p.id } && mineCount < before.mineCount) {
                 val (x, z) = mineSpot(i)
@@ -98,8 +96,12 @@ class PromisesWorld(
     }
 
     override fun hits(s: Stage): List<Hit> =
-        mine.take(5).mapIndexed { i, p -> open(mineSpot(i).first, .2f, mineSpot(i).second, "promise:${p.id}", 30f) } +
-            theirs.take(4).mapIndexed { i, p -> open(theirSpot(i).first, .2f, theirSpot(i).second, "promise:${p.id}", 30f) }
+        theirs.take(4).mapIndexed { i, p -> open(theirSpot(i).first, .2f, theirSpot(i).second, "task:${p.id}", 30f) }
+
+    override fun things(s: Stage): List<Thing> = mine.take(5).mapIndexed { i, p -> carried(p, mineSpot(i).first, mineSpot(i).second, 1f, i * .3f) }
+
+    /** Over the bridge is done; along the bank is another day. */
+    override fun zones(s: Stage, thing: String): List<Zone> = listOf(Zone("done", v(0f, .2f, -1.95f), "Done", 78f), Zone("tomorrow", v(2.2f, .1f, .75f), "Tomorrow", 70f))
 }
 
 /** One promise: its parcel on the table, or a green tick once it is kept. */

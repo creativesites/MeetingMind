@@ -1,5 +1,8 @@
 package com.craftflowtechnologies.meetingmind.feature.world.scene.work
 
+import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldTap
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Zone
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Thing
 import com.craftflowtechnologies.meetingmind.feature.world.engine.M
 import com.craftflowtechnologies.meetingmind.feature.world.engine.PI
 import com.craftflowtechnologies.meetingmind.feature.world.engine.Shapes
@@ -61,7 +64,12 @@ class AddWorld(private val reading: Boolean, private val found: Int = 0) : WorkS
 }
 
 /** The mailbox: an envelope over it for each thing still to sort. */
-class InboxWorld(private val count: Int) : WorkScene("inbox") {
+class InboxWorld(
+    private val count: Int,
+    private val letters: List<ParcelItem> = emptyList(),
+    /** Project id, name and colour: a box for each, up to three. */
+    private val boxes: List<Triple<String, String, Int>> = emptyList()
+) : WorkScene("inbox") {
     override val pose = pose(7.6f, .4f, .9f, -.2f)
     override val start = 1.15f to .8f
     override val ground = meadowGround(paved(0f, 0f, 1.9f, 1.5f, 0xd6b488))
@@ -74,11 +82,28 @@ class InboxWorld(private val count: Int) : WorkScene("inbox") {
         D(Shapes.box, M(null, -.3f, 1.05f, -.4f, sx = .55f, sy = .34f, sz = .4f), 0xd9453b, gloss = .7f)
         D(Shapes.cylinder, M(null, -.3f, 1.38f, -.8f, PI / 2, 0f, 0f, .55f, .8f, .55f), 0xd9453b, gloss = .7f)
         D(Shapes.box, M(null, -.3f, 1.2f, .02f, sx = .3f, sy = .035f, sz = .01f), 0x3a1a1a)
-        for (i in 0 until count.coerceAtMost(3)) envelope(-.62f + i * .34f, 1.62f + if (reduced) 0f else sin(t * 2f + i) * .05f, -.15f + i * .04f, (i - 1) * -.3f, -.15f, .8f)
+        if (letters.isEmpty()) for (i in 0 until count.coerceAtMost(3)) envelope(-.62f + i * .34f, 1.62f + if (reduced) 0f else sin(t * 2f + i) * .05f, -.15f + i * .04f, (i - 1) * -.3f, -.15f, .8f)
         rod(null, v(.28f, 1.2f, -.4f), v(.28f, 1.8f, -.4f), .02f, 0xf2bc55)
         if (count > 0) D(Shapes.box, M(null, .42f, 1.72f, -.4f, sx = .14f, sy = .09f, sz = .01f), 0xf2bc55, em = .5f)
+        boxes.take(BOXES.size).forEachIndexed { i, (_, name, colour) ->
+            val (x, z) = BOXES[i]
+            D(Shapes.box, M(null, x, .3f, z, sx = .4f, sy = .3f, sz = .26f), colour, rim = .3f)
+            D(Shapes.box, M(null, x, .61f, z, sx = .3f, sy = .012f, sz = .06f), 0x2a1f1a)
+            tag(x, .3f, z + .28f, .74f, name.substringBefore(' ').take(9).uppercase(), 96f, .22f)
+        }
     }
+
+    override fun things(s: Stage): List<Thing> = letters.take(3).mapIndexed { i, l ->
+        Thing(l.id, v(-.62f + i * .34f, 1.62f, -.1f + i * .05f), WorldTap(WorldTap.Kind.OPEN, "item:${l.id}")) { at, held ->
+            envelope(at.x, at.y + if (reduced || held) 0f else sin(t * 2f + i) * .05f, at.z, if (held) 0f else (i - 1) * -.3f, -.15f, if (held) 1f else .8f)
+        }
+    }
+
+    /** Dropping a letter in a project's box files it there. */
+    override fun zones(s: Stage, thing: String): List<Zone> = boxes.take(BOXES.size).mapIndexed { i, b -> Zone(b.first, v(BOXES[i].first, .62f, BOXES[i].second), b.second.take(14), 66f) }
 }
+
+private val BOXES = listOf(-1.75f to .35f, 1.5f to -.5f, 1.9f to .75f)
 
 /** Two bookcases, a shelf for each of up to three projects. */
 class LibraryWorld(private val shelves: List<Pair<String, Int>>) : WorkScene("library") {

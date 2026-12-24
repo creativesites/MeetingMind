@@ -33,7 +33,7 @@ class RoomRoutesTest {
         rule.waitForIdle()
         // Keys and labels carry slashes, spaces and question marks: they have to survive the trip.
         val routes = listOf(
-            RoomRoutes.PROJECTS, RoomRoutes.PROMISES, RoomRoutes.BOARD, RoomRoutes.MEETINGS, RoomRoutes.LIBRARY, RoomRoutes.PEOPLE, RoomRoutes.DECISIONS,
+            RoomRoutes.PROJECTS, RoomRoutes.PROMISES, RoomRoutes.BOARD, RoomRoutes.MEETINGS, RoomRoutes.LIBRARY, RoomRoutes.PEOPLE, RoomRoutes.DECISIONS, RoomRoutes.QUESTIONS, RoomRoutes.DID, RoomRoutes.MORE, RoomRoutes.RISKS, RoomRoutes.SEARCH, RoomRoutes.map("p 1"), RoomRoutes.MEMORY,
             RoomRoutes.promise("task_1"), RoomRoutes.note("note_1"), RoomRoutes.share("p1"),
             RoomRoutes.prepareEvent("cal/12@9:00 ?x"), RoomRoutes.prepare(ContextType.PROJECT, "p1"),
             RoomRoutes.ask(), RoomRoutes.ask(ContextType.PERSON, "ann", "Ann & Tom?")

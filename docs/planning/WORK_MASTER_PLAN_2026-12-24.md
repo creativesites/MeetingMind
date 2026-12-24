@@ -127,6 +127,22 @@ Ask "What is happening with Atlas?" and get, each with its source: where it stan
 
 **Stage** is when it's finished: F0 to F7 in section 5. Everything also gets its design in both views in Part 2.
 
+**Built 2026-12-24, waiting for the phone check.** The State column below is how things stood before the work. Everything here is written and passes its automated tests; section 7 still asks for a phone before any of it counts as finished.
+
+| Stage | Lines built | Not done in it |
+|---|---|---|
+| F0 | C13, J1, J3 | J2, C14, J4: need a real AI key and the servers put live |
+| F1 | A2, A3, A5 to A7, A13, B7, B18, B20, C7, D1 to D5, D12, E7, E14, Q1, G2, H1, J5 | |
+| F2 | B12, B19, C1 to C6, C9, C12, E12, Q4, Q5 | |
+| F3 | A4, A8, A9, A11, A15, B1 to B6, B9, B10, B13, B17, E11, G3, J6 | |
+| F4 | D6 to D10, D14, D15, E17, G10 | |
+| F5 | B8, B11, B14, B15, C8, E2 to E6, E9, E16, E19 to E21, I7 | E8 in part: the project page and saved pages share parts and layout, but a saved page made for someone else stays its own page |
+| F6 | A12, C10, C11, G6, G8, G9, H2 to H5, I1 to I3, I6, Q3 | |
+| F7 | A10, B16, C15, E10, E18, G11, G12, I5, I9 | I8: phone check only |
+| U2 | Professional view, the switch, tablet layout; a test draws the main pages in both views and fails if one offers an action the other doesn't | The check with someone new to the app |
+| U3 | Pick up and drop on Today, Tasks, a project, Wrap-up and the Inbox; each has a button that does the same | Speed and battery on the S20+; the five-person try |
+| U4 | Every link inside Work, and the old addresses, open the new pages | The old screens' code stays until the phone check passes |
+
 ### A. Putting things in
 
 | ID | Feature | State | What's needed | Stage |

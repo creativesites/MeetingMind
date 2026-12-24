@@ -1,5 +1,8 @@
 package com.craftflowtechnologies.meetingmind.feature.world.ui
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -113,6 +116,7 @@ fun WorldView(
     val saver = rememberPowerSaver()
     val minute = rememberMinuteOfDay()
     val latestTap by rememberUpdatedState(onTap)
+    val haptics = LocalHapticFeedback.current
     var view by remember { mutableStateOf<WorldTextureView?>(null) }
 
     LaunchedEffect(view, reduced, saver, cardShare, minute) { view?.configure(reduced, saver, cardShare, minute) }
@@ -132,12 +136,15 @@ fun WorldView(
                     handle?.view = it
                 }
             },
-            update = { it.onTap = { tap -> latestTap(tap) } },
+            update = {
+                it.onTap = { tap -> latestTap(tap) }
+                it.onLift = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+            },
             modifier = Modifier.fillMaxSize()
         )
         Box(
             Modifier.fillMaxSize()
-                .pointerInput(Unit) { detectTapGestures { view?.tap(it.x, it.y) } }
+                .pointerInput(Unit) { detectTapGestures(onLongPress = {}) { view?.tap(it.x, it.y) } }
                 .pointerInput(gestures) {
                     var moved = Offset.Zero
                     val end = { moved = Offset.Zero; view?.release(); Unit }
@@ -146,6 +153,12 @@ fun WorldView(
                     } else detectHorizontalDragGestures(onDragEnd = end, onDragCancel = end) { change, amount ->
                         change.consume(); moved += Offset(amount, 0f); view?.drag(moved.x, 0f)
                     }
+                }
+                // Press and hold picks a thing up. Last, so it sees the finger before the page and the turning do.
+                .pointerInput(Unit) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { view?.lift(it.x, it.y) }, onDragEnd = { view?.drop() }, onDragCancel = { view?.cancelCarry() }
+                    ) { change, _ -> change.consume(); view?.carry(change.position.x, change.position.y) }
                 }
         )
     }

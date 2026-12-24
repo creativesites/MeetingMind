@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.world.scene.work
 
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Zone
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Thing
 import com.craftflowtechnologies.meetingmind.feature.world.engine.M
 import com.craftflowtechnologies.meetingmind.feature.world.engine.PI
 import com.craftflowtechnologies.meetingmind.feature.world.engine.Shapes
@@ -25,8 +27,13 @@ private val TOWN_LOTS = listOf(-1.2f to -2.55f, 1.2f to -2.55f, -2.05f to 0f, 2.
 class TownWorld(
     private val houses: List<HouseItem>,
     private val next: String? = null,
-    private val inbox: Int = 0
+    private val inbox: Int = 0,
+    /** What is due today or late, as parcels in the square. */
+    private val due: List<ParcelItem> = emptyList(),
+    /** Zuri says how to pick things up, until the person has done it once. */
+    hint: Boolean = false
 ) : WorkScene("town") {
+    override val greeting = if (hint && due.isNotEmpty()) "Hold a parcel. Drop it on the clock when it's done." else null
     override val pose = pose(14.8f, .62f, .5f, -.7f, near = .6f)
     override val start = .1f to 1.55f
     override val ground = meadowGround(paved(0f, -.4f, 2.1f, 2f, 0xd9bd8c))
@@ -34,6 +41,7 @@ class TownWorld(
         append(if (houses.isEmpty()) "A town with no houses yet" else "A town: " + houses.joinToString(", ") { it.name })
         next?.let { append(". Next meeting $it") }
         if (inbox > 0) append(". $inbox in the postbox")
+        if (due.isNotEmpty()) append(". ${due.size} to do in the square")
     }
 
     override fun build(s: Stage) = with(s) {
@@ -85,6 +93,11 @@ class TownWorld(
         add(open(-.95f, .6f, 1.3f, "inbox", 36f))
         add(open(1.05f, .9f, 1.15f, "add", 34f))
     }
+
+    override fun things(s: Stage): List<Thing> = due.take(3).mapIndexed { i, p -> carried(p, -.42f + i * .42f, .5f + (i % 2) * .16f, .8f, i * .4f) }
+
+    /** The clock keeps what is finished. */
+    override fun zones(s: Stage, thing: String): List<Zone> = listOf(Zone("done", v(0f, .5f, -2.6f), "Done", 80f))
 }
 
 private val STREET = listOf(-1.75f to -.2f, 0f to -.9f, 1.75f to -.2f)
@@ -116,7 +129,12 @@ class ProjectsWorld(private val houses: List<HouseItem>) : WorkScene("projects")
  * One project: its house with a crane beside it, and a signpost while the notes disagree. A new
  * floor drops in when something gets done. A locked project is a house behind a rail.
  */
-class ProjectWorld(private val project: HouseItem, private val clash: ClashSign? = null) : WorkScene("project_${project.id}") {
+class ProjectWorld(
+    private val project: HouseItem,
+    private val clash: ClashSign? = null,
+    /** Open tasks, as blocks waiting beside the house. */
+    private val blocks: List<ParcelItem> = emptyList()
+) : WorkScene("project_${project.id}") {
     override val pose = pose(11.4f, .36f, 1.4f, -.4f)
     override val start = 1.4f to .55f
     override val ground = meadowGround(paved(-.2f, -.4f, 2.3f, 1.8f, 0xd6bb8d))
@@ -139,7 +157,6 @@ class ProjectWorld(private val project: HouseItem, private val clash: ClashSign?
         val hook = 2.95f + if (reduced) 0f else sin(t * 1.3f) * .08f
         rod(null, v(.35f, 3.4f, -1.4f), v(.35f, hook, -1.4f), .01f, 0x3a2a1a)
         D(Shapes.box, M(null, .35f, hook - .1f, -1.4f, sx = .22f, sy = .12f, sz = .16f), project.colour, em = .2f)
-        for (i in 0 until 4) D(Shapes.box, M(null, 1.55f + (i % 2) * .34f, .13f + (i / 2) * .24f, .35f, 0f, .1f * i, 0f, .15f, .11f, .2f), project.colour, rim = .3f)
         when {
             project.locked -> {
                 D(Shapes.box, M(null, 0f, .5f, 1.1f, sx = 1.6f, sy = .05f, sz = .03f), 0xf2bc55, em = .4f)
@@ -153,11 +170,17 @@ class ProjectWorld(private val project: HouseItem, private val clash: ClashSign?
 
     override fun shown(s: Stage, previous: com.craftflowtechnologies.meetingmind.feature.world.scene.WorldScene?) {
         val before = (previous as? ProjectWorld)?.project ?: return
-        if (project.done > before.done) s.fly("block", v(1.6f, 1f, .35f), v(-.35f, 2.6f, -.6f), project.colour)
+        if (project.done > before.done && !s.byHand()) s.fly("block", v(1.6f, 1f, .35f), v(-.35f, 2.6f, -.6f), project.colour)
     }
 
     override fun hits(s: Stage): List<Hit> =
         if (clash != null && clash.picked == null && !project.locked) listOf(open(-1.6f, 1.2f, .55f, "clash", 48f)) else emptyList()
+
+    override fun things(s: Stage): List<Thing> =
+        if (project.locked) emptyList() else blocks.take(4).mapIndexed { i, p -> carried(p, 1.15f + (i % 2) * .58f, .15f + (i / 2) * .55f, 1f, .1f * i, block = true) }
+
+    /** A block set on the house is a task done: the house grows a floor. */
+    override fun zones(s: Stage, thing: String): List<Zone> = listOf(Zone("done", v(-.35f, 1f, .1f), "Done", 95f))
 }
 
 /** A bare plot: nothing has been made yet, and the sign says so. */

@@ -23,10 +23,12 @@ class WorldTextureView(context: Context) : TextureView(context), TextureView.Sur
 
     var onTap: (WorldTap) -> Unit = {}
     var onFailure: () -> Unit = {}
+    var onLift: () -> Unit = {}
 
     init {
         surfaceTextureListener = this
         surface.controller.onTap = { tap -> main.post { onTap(tap) } }
+        surface.controller.onLift = { main.post { onLift() } }
         surface.onFailure = { onFailure() }
     }
 
@@ -62,6 +64,10 @@ class WorldTextureView(context: Context) : TextureView(context), TextureView.Sur
     fun tap(x: Float, y: Float) = WorldThread.post { surface.controller.tap(x, y); surface.dirty = true }
     fun drag(dx: Float, dy: Float) = WorldThread.post { surface.controller.drag(dx, dy); surface.dirty = true }
     fun release() = WorldThread.post { surface.controller.release(); surface.dirty = true }
+    fun lift(x: Float, y: Float) = WorldThread.post { surface.controller.lift(x, y); surface.dirty = true }
+    fun carry(x: Float, y: Float) = WorldThread.post { surface.controller.carry(x, y); surface.dirty = true }
+    fun drop() = WorldThread.post { surface.controller.drop(); surface.dirty = true }
+    fun cancelCarry() = WorldThread.post { surface.controller.cancelCarry(); surface.dirty = true }
     /** A card button that moves something in the world. */
     fun act(action: String) = WorldThread.post { surface.controller.act(action); surface.dirty = true }
 

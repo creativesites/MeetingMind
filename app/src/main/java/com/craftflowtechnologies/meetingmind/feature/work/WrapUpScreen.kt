@@ -281,7 +281,7 @@ fun WrapUpScreen(
             )
         }
         // The same wrap-up, one card at a time, where the phone can draw its small world.
-        if (com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable()) {
+        if (com.craftflowtechnologies.meetingmind.feature.work.room.workRooms()) {
             com.craftflowtechnologies.meetingmind.feature.work.room.RoomWrapUp(page, actions, snackbar, status = status)
         } else {
             WrapUpContent(

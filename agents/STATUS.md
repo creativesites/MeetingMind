@@ -6,10 +6,14 @@ Updated: 2026-12-23. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
-## Work: the master plan is being built (approved 2026-12-24, branch `claude/dreamy-goodall-ipauk3`)
-- Plan and checklist: `docs/planning/WORK_MASTER_PLAN_2026-12-24.md`. Audit behind it: `docs/planning/WORK_AUDIT_2026-12-24.md`. Decisions: `agents/PRODUCT.md`.
+## Work: the master plan, built and waiting for a phone (approved 2026-12-24, branch `claude/dreamy-goodall-ipauk3`, not merged)
+- Plan, with what is built and what is not at the top of section 4: `docs/planning/WORK_MASTER_PLAN_2026-12-24.md`. Audit: `docs/planning/WORK_AUDIT_2026-12-24.md`. Decisions: `agents/PRODUCT.md`.
 - Includes `claude/admiring-heisenberg-daf60a` (merged here 2026-12-24).
-- Prototype of both views, 3D and Professional: `design/work-two-views/` (artifact `84afa6d2-df40-446a-bf6d-da97d3f3ab86`), approved 2026-12-24. Checked in headless Chromium only, not on a phone.
+- **In the app:** Zuri reads notes in the background, adds what is new (marked New, Undo kept 90 days) and asks before changing anything (`core/agent`, `ai/work`). One Work in two views, 3D (default) and Professional, from the same pages (`feature/work/room`; the choice is in `WorkViews`). Old Work addresses open the new pages; the old screens' code stays until the phone check. Room schema 38.
+- **Deploy first:** `server/gemini-proxy` and `server/deepseek-proxy`. Until then, reading notes uses up the monthly allowance.
+- **Not verified:** a phone, the live cloud model (answers, cost, the 45 requests), and the servers.
+- **Checked here:** the full test run and build are being finished; see the last commit.
+- Prototype: `design/work-two-views/` (artifact `84afa6d2-df40-446a-bf6d-da97d3f3ab86`).
 
 ## Work, redesigned: built (approved and built 2026-12-24, branch `claude/admiring-heisenberg-daf60a`, not merged)
 - **In the app:** the Work home and every inner page from `design/work-next/`, each with its own small world (`feature/world/scene/work`, pages in `feature/work/room`). The WebView town is removed. Phones that cannot draw the worlds keep the older screens where one exists. What differs from the design is listed in its README.

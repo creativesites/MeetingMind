@@ -184,13 +184,17 @@ internal object RoomRules {
         return out
     }
 
+    /** What is waiting behind More. */
+    fun moreLine(inbox: Int, toConfirm: Int): String =
+        listOfNotNull(if (inbox > 0) "$inbox to sort" else null, if (toConfirm > 0) "$toConfirm to confirm" else null).joinToString(" · ").ifBlank { "Inbox, decisions, this week" }
+
     fun needsTitle(n: Int): String = when (n) {
         0 -> "You’re clear"
         1 -> "1 thing needs you"
         else -> "$n things need you"
     }
 
-    /** Open things grouped as the Promises page lists them. Done ones are newest first, a few. */
+    /** Open things grouped as the Tasks page lists them. Done ones are newest first, a few. */
     fun promiseGroups(tasks: List<WorkTask>, now: Long): List<Pair<String, List<WorkTask>>> {
         val open = tasks.filter { !it.done }
         val start = DueDates.startOfDay(now)

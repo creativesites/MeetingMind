@@ -64,7 +64,7 @@ internal fun BriefPage(
                 brief.risks.isNotEmpty() -> "${RoomRules.count(brief.risks.size, "risk")} to watch."
                 else -> "Where things stand."
             },
-            brief?.let { b -> b.progress?.let { "${it.first} of ${it.second} promises done" } }
+            brief?.let { b -> b.progress?.let { "${it.first} of ${it.second} tasks done" } }
         )
         Chips(
             listOf(BriefAudience.CLIENT_SPONSOR to "For a client", BriefAudience.INTERNAL_TEAM to "For your team", BriefAudience.EXECUTIVE to "Executive", BriefAudience.JUST_ME to "For you"),
@@ -329,7 +329,6 @@ class SettingsActions(
     val profile: (com.craftflowtechnologies.meetingmind.core.work.WorkProfile) -> Unit = {},
     val terms: (Terms?) -> Unit = {},
     val dial: (String) -> Unit = {},
-    val asList: (Boolean) -> Unit = {},
     val everything: () -> Unit = {},
     val memory: () -> Unit = {},
     /** The steps to do after a kind of meeting. */
@@ -345,7 +344,7 @@ private fun audioWords(days: Int) = if (days == 0) "For good" else "$days days"
 data class DialLine(val projectId: String, val name: String, val dial: String)
 
 @Composable
-internal fun SettingsPage(settings: WorkSettings, dials: List<DialLine>, asList: Boolean, actions: SettingsActions, nav: RoomNav? = null) {
+internal fun SettingsPage(settings: WorkSettings, dials: List<DialLine>, actions: SettingsActions, nav: RoomNav? = null) {
     val scene = remember { SettingsWorld() }
     var choosing by remember { mutableStateOf(false) }
     var afterFor by remember { mutableStateOf<com.craftflowtechnologies.meetingmind.core.model.RecordingType?>(null) }
@@ -355,6 +354,10 @@ internal fun SettingsPage(settings: WorkSettings, dials: List<DialLine>, asList:
     var person by rememberSaveable(settings.terms.person) { mutableStateOf(settings.terms.person) }
     RoomPage("Work settings", "room_settings_page", scene, null, nav, actions.back, windowShare = .28f) {
         Lead("Settings", "Set up for ${settings.profile.label.lowercase()}.", settings.profile.description)
+        Section("How Work looks") {
+            ViewSwitch(Modifier.padding(vertical = 8.dp))
+            Quiet("The same pages and actions in both. 3D adds a living scene to each page.")
+        }
         Section("Your words") {
             RoomCard {
                 LineRow("Kind of work", settings.profile.label, onClick = { choosing = true }, trailing = { RoomLink("Change", { choosing = true }, Modifier.testTag("room_profile")) })
@@ -389,17 +392,6 @@ internal fun SettingsPage(settings: WorkSettings, dials: List<DialLine>, asList:
         Section("The sound of your meetings") {
             RowList(listOf(Unit)) { LineRow("Keep the sound", audioWords(settings.keepAudioDays), Modifier.testTag("room_keep_audio"), onClick = { audio = true }) }
             Quiet("Transcripts, notes and everything made from them always stay.")
-        }
-        Section("The town") {
-            RoomCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Open Work as a list", style = inter(15), color = room.ink)
-                        Text("For quiet days or slow phones. The town is one tap away.", style = inter(13), color = room.soft)
-                    }
-                    RoomSwitch(asList, actions.asList, "Open Work as a list")
-                }
-            }
         }
         Section("Everything else") {
             RowList(listOf("Meetings, quiet hours and nudges" to "When they arrive", "Voices, privacy and outputs" to "Sign-off, channel, on this phone only")) { (t, sub) ->

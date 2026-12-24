@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.work.room
 
+import com.craftflowtechnologies.meetingmind.feature.world.scene.work.ParcelItem
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import com.craftflowtechnologies.meetingmind.core.work.picture.SinceVisit
@@ -62,6 +64,7 @@ internal fun ProjectsPage(
     idea: @Composable () -> Unit = {}
 ) {
     val sorted = RoomRules.worstFirst(projects)
+    var sort by rememberSaveable { mutableStateOf(ProjectSort.NEEDS) }
     val worst = sorted.firstOrNull { !it.locked && (it.late > 0 || it.toDecide > 0) }
     val scene = remember(projects) { ProjectsWorld(projects.map { houseOf(it) }) }
     RoomPage("Projects", "room_projects", scene, RoomTab.PROJECTS, nav, back, onSceneTap = { if (it.startsWith("project:")) open(it.substringAfter(':')) }) {
@@ -76,15 +79,20 @@ internal fun ProjectsPage(
                 decide > 0 -> "$decide ${if (decide == 1) "has" else "have"} something to decide."
                 else -> "Nothing is late."
             },
-            if (projects.isEmpty()) "A project keeps its notes, promises and decisions together." else "Each house is a project. It grows as things get done.",
-            tone = if (late > 0) Tone.BAD else if (decide > 0) Tone.WARN else Tone.PLAIN
+            if (projects.isEmpty()) "A project keeps its notes, tasks and decisions together." else null, mark = "",
+            tone = if (late > 0) Tone.BAD else if (decide > 0) Tone.WARN else Tone.PLAIN,
+            scenery = if (projects.isEmpty()) null else "Each building is a project. It grows as things get done."
         )
         Cta {
             if (worst != null) RoomButton("Open ${worst.name}", { open(worst.id) })
             RoomButton("New project", newProject, Modifier.testTag("room_new_project"), kind = if (worst != null) Button.QUIET else Button.PRIMARY)
         }
         idea()
-        if (sorted.isNotEmpty()) Section("All projects") { RowList(sorted) { ProjectRow(it, open) } }
+        if (sorted.isNotEmpty()) Section("All projects") {
+            if (sorted.size > 3) Chips(ProjectSort.entries.map { it to it.label }, sort, { sort = it }, tag = "room_project_sort")
+            val rows = when (sort) { ProjectSort.NEEDS -> sorted; ProjectSort.NAME -> sorted.sortedBy { it.name.lowercase() }; ProjectSort.QUIET -> sorted.sortedByDescending { it.quiet } }
+            if (room.pro && LocalWide.current) ProjectTable(rows, open) else RowList(rows) { ProjectRow(it, open) }
+        }
         if (putAway.isNotEmpty()) Section("Put away") {
             RowList(putAway) { (id, name, trashed) ->
                 LineRow(name, if (trashed) "In the Trash" else "Archived", trailing = { RoomLink("Bring back", { bringBack(id) }, Modifier.testTag("room_bring_back")) })
@@ -93,9 +101,42 @@ internal fun ProjectsPage(
     }
 }
 
+internal enum class ProjectSort(val label: String) { NEEDS("Needs you first"), NAME("A to Z"), QUIET("Quiet longest") }
+
+/** Every project at a glance, where there is room for columns. */
+@Composable
+private fun ProjectTable(rows: List<RoomProject>, open: (String) -> Unit) {
+    val c = room
+    val dark = MM.colors.isDark
+    Column(Modifier.fillMaxWidth().testTag("room_project_table")) {
+        Row(Modifier.padding(vertical = 8.dp)) {
+            listOf("Project" to 2f, "Next" to 1.2f, "Done" to 1.2f, "Status" to 1f).forEach { (t, w) -> Text(t, style = inter(13), color = c.soft, modifier = Modifier.weight(w)) }
+        }
+        rows.forEach { p ->
+            androidx.compose.material3.HorizontalDivider(color = c.line)
+            Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open(p.id) }.padding(vertical = 12.dp).testTag("room_project"), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(2f), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.layout.Box(Modifier.padding(end = 10.dp).size(10.dp).background(com.craftflowtechnologies.meetingmind.core.ui.work.projectColor(p.id, dark), androidx.compose.foundation.shape.CircleShape))
+                    Text(p.name, style = inter(15, FontWeight.SemiBold), color = c.ink)
+                }
+                Text(if (p.locked) "Locked" else p.nextDue?.let { RoomRules.format("EEE d MMM", it) } ?: "Nothing dated", style = inter(14), color = c.soft, modifier = Modifier.weight(1.2f))
+                Row(Modifier.weight(1.2f), verticalAlignment = Alignment.CenterVertically) {
+                    if (p.total > 0) {
+                        androidx.compose.foundation.layout.Box(Modifier.width(72.dp).height(6.dp).background(c.line, androidx.compose.foundation.shape.CircleShape)) {
+                            androidx.compose.foundation.layout.Box(Modifier.width((72 * p.done / p.total).dp).height(6.dp).background(c.accent, androidx.compose.foundation.shape.CircleShape))
+                        }
+                        Text("${p.done} of ${p.total}", style = inter(13), color = c.soft, modifier = Modifier.padding(start = 8.dp))
+                    } else Text("No tasks", style = inter(13), color = c.soft)
+                }
+                Row(Modifier.weight(1f)) { RoomRules.statusWord(p)?.let { (word, tone) -> Pill(word, tone) } ?: Text("Fine", style = inter(13), color = c.soft) }
+            }
+        }
+    }
+}
+
 // ------------------------------------------------------------------ one project
 
-internal enum class ProjectView(val label: String) { NOW("Now"), PAGE("Page"), NOTES("Notes & meetings"), HISTORY("History"), ABOUT("People & files") }
+internal enum class ProjectView(val label: String) { OVERVIEW("Overview"), TASKS("Tasks"), NOTES("Notes"), HISTORY("History"), ABOUT("People & files") }
 
 class ProjectActions(
     val back: () -> Unit = {},
@@ -114,7 +155,6 @@ class ProjectActions(
     val dial: () -> Unit = {},
     val makePage: () -> Unit = {},
     val board: () -> Unit = {},
-    val everything: () -> Unit = {},
     val lock: (Boolean) -> Unit = {},
     val rename: () -> Unit = {},
     val unlock: () -> Unit = {},
@@ -213,18 +253,21 @@ internal fun ProjectPage(state: ProjectPageState, actions: ProjectActions, nav: 
     val scene = remember(line, clash, state.settled) {
         val sign = clash?.let { ClashSign(it.values.first().value, it.values.last().value) }
             ?: state.settled.lastOrNull()?.let { ClashSign(it.values.first().value, it.values.last().value, picked = if (it.picked == 0) 0 else 1) }
-        ProjectWorld(houseOf(line), sign.takeIf { !line.locked })
+        ProjectWorld(houseOf(line), sign.takeIf { !line.locked }, if (line.locked) emptyList() else todo(s).take(4).map { ParcelItem(it.id, worldColour(s.project.id), it.dueAt?.let { d -> d < com.craftflowtechnologies.meetingmind.core.work.DueDates.startOfDay(state.now) } == true) })
     }
-    var view by rememberSaveable { mutableStateOf(ProjectView.NOW) }
+    var view by rememberSaveable { mutableStateOf(ProjectView.OVERVIEW) }
     var more by remember { mutableStateOf(false) }
 
     RoomPage(
         s.project.name, "room_project_page", scene, RoomTab.PROJECTS, nav, actions.back,
+        onSceneTap = { id ->
+            s.rows.firstOrNull { id.endsWith(":${it.id}") }?.let { row -> if (id.startsWith("drop:done:")) actions.tick(row) else actions.openRow(row) }
+        },
         askLabel = if (line.locked) "Ask Zuri anything" else "Ask about ${s.project.name}",
         topEnd = { RoundButton(Icons.Outlined.MoreHoriz, "More", { more = true }, Modifier.testTag("room_more")) }
     ) {
         if (line.locked) {
-            Lead("Locked project", "You locked this project.", "Nothing in it is read by Zuri or shown in the town until you unlock it.")
+            Lead("Locked project", "You locked this project.", "Nothing in it is read by Zuri or shown outside it until you unlock it.")
             Cta { RoomButton("Unlock with your phone", actions.unlock, Modifier.testTag("room_unlock"), icon = Icons.Outlined.Lock) }
             Section("Still yours to open") {
                 if (s.notes.isEmpty()) Quiet("No notes in it yet.")
@@ -240,7 +283,7 @@ internal fun ProjectPage(state: ProjectPageState, actions: ProjectActions, nav: 
             }
             Lead(
                 kicker, standsSentence(s, line),
-                listOfNotNull(RoomRules.statusWhy(line, state.now), "made from ${RoomRules.count(s.notes.size, "note")}").joinToString(" · ").replaceFirstChar { it.uppercase() },
+                listOfNotNull(RoomRules.statusWhy(line, state.now), s.notes.size.takeIf { it > 0 }?.let { "made from ${RoomRules.count(it, "note")}" }).joinToString(" · ").replaceFirstChar { it.uppercase() },
                 tone
             )
             Cta {
@@ -252,8 +295,9 @@ internal fun ProjectPage(state: ProjectPageState, actions: ProjectActions, nav: 
             if (state.reading) Quiet("Zuri is reading your newest notes…")
             Chips(ProjectView.entries.map { it to it.label }, view, { view = it }, tag = "room_project_views")
             when (view) {
-                ProjectView.NOW -> NowPart(s, state, actions)
-                ProjectView.PAGE -> {
+                ProjectView.TASKS -> TasksPart(s, state, actions)
+                ProjectView.OVERVIEW -> {
+                    NowPart(s, state, actions) { view = ProjectView.TASKS }
                     val keys = androidx.compose.runtime.rememberUpdatedState(pageParts(s).map { it.key })
                     androidx.compose.runtime.DisposableEffect(s.project.id) { onDispose { actions.looked(keys.value) } }
                     PageView(s, state, actions)
@@ -283,7 +327,6 @@ internal fun ProjectPage(state: ProjectPageState, actions: ProjectActions, nav: 
             "How much Zuri does here" to actions.dial,
             "Lock this project" to { actions.lock(true) },
             "Board" to actions.board,
-            "The full record" to actions.everything,
             "Rename" to actions.rename,
             if (state.status == "Paused") "Start it again" to { actions.status("Active") } else "Pause it" to { actions.status("Paused") },
             if (state.status == "Done") "Not finished after all" to { actions.status("Active") } else "Mark it finished" to { actions.status("Done") },
@@ -295,7 +338,7 @@ internal fun ProjectPage(state: ProjectPageState, actions: ProjectActions, nav: 
 }
 
 @Composable
-private fun NowPart(s: ProjectState, state: ProjectPageState, actions: ProjectActions) {
+private fun NowPart(s: ProjectState, state: ProjectPageState, actions: ProjectActions, allTasks: () -> Unit) {
     if (state.since.isNotEmpty()) Section("Since you were last here", Modifier.testTag("room_since")) {
         RoomCard {
             state.since.take(SinceVisit.MAX_LINES).forEach { Text("• $it", style = inter(14), color = room.ink, modifier = Modifier.padding(vertical = 2.dp)) }
@@ -365,15 +408,36 @@ private fun NowPart(s: ProjectState, state: ProjectPageState, actions: ProjectAc
     }
     val mine = todo(s).filter { it.owner == null }
     val waiting = todo(s).filter { it.owner != null }
-    Section("You owe", action = "Add", onAction = actions.addTask) {
-        if (mine.isEmpty()) Quiet("Nothing on you here.") else RowList(mine) { PictureLine(it, state.now, actions) }
+    Section("On you", action = "Add", onAction = actions.addTask) {
+        if (mine.isEmpty()) Quiet("Nothing on you here.") else RowList(mine.take(FEW_TASKS)) { PictureLine(it, state.now, actions) }
     }
-    if (waiting.isNotEmpty()) Section("Waiting on") { RowList(waiting) { PictureLine(it, state.now, actions) } }
+    if (waiting.isNotEmpty()) Section("Waiting on") { RowList(waiting.take(FEW_TASKS)) { PictureLine(it, state.now, actions) } }
+    if (mine.size > FEW_TASKS || waiting.size > FEW_TASKS) RoomLink("All ${mine.size + waiting.size} tasks", allTasks, Modifier.testTag("room_all_tasks"))
     val questions = s.rows.filter { it.kind == RowKind.QUESTION && !it.done }
     if (questions.isNotEmpty()) Section("Needs an answer") {
         RowList(questions) { q -> LineRow(q.text, q.owner?.let { "Asked $it" } ?: "Tap to answer", Modifier.testTag("room_project_question"), onClick = { actions.openRow(q) }) }
     }
     if (mine.size + waiting.size >= 5) Cta(Modifier.padding(top = 14.dp)) { RoomButton("Tidy up this list", actions.tidy, Modifier.testTag("room_tidy"), kind = Button.TEXT) }
+}
+
+private const val FEW_TASKS = 5
+
+/** Every task of the project, and what is done. */
+@Composable
+private fun TasksPart(s: ProjectState, state: ProjectPageState, actions: ProjectActions) {
+    val mine = todo(s).filter { it.owner == null }
+    val waiting = todo(s).filter { it.owner != null }
+    val done = s.rows.filter { it.done && (it.kind == RowKind.TASK || it.kind == RowKind.PROMISE) }
+    Halves({
+        Section("On you · ${mine.size}", action = "Add", onAction = actions.addTask) { if (mine.isEmpty()) Quiet("Nothing on you here.") else RowList(mine) { PictureLine(it, state.now, actions) } }
+    }) {
+        Section("Waiting on · ${waiting.size}") { if (waiting.isEmpty()) Quiet("Nobody owes this project anything.") else RowList(waiting) { PictureLine(it, state.now, actions) } }
+        if (done.isNotEmpty()) Section("Done · ${done.size}") { RowList(done.takeLast(20).asReversed()) { PictureLine(it, state.now, actions) } }
+    }
+    Cta(Modifier.padding(top = 14.dp)) {
+        RoomButton("Board", actions.board, Modifier.testTag("room_project_board"), kind = Button.QUIET)
+        if (mine.isNotEmpty() || waiting.isNotEmpty()) RoomButton("Tidy up this list", actions.tidy, kind = Button.TEXT)
+    }
 }
 
 private fun kindWord(row: PictureRow): String = when (row.kind) {
@@ -484,7 +548,7 @@ internal fun NotePage(kicker: String, title: String, passages: List<Passage>, lo
     LaunchedEffect(tidy.clean != null, tidy.asked) { if (tidy.clean != null && tidy.asked) asWritten = false }
     val scene = remember(title, passages.any { it.mark != null }) { NoteWorld(passages.any { it.mark != null }, title) }
     RoomPage(title, "room_note", scene, null, nav, back, askLabel = "Ask about this note", windowShare = .28f) {
-        Lead(kicker, title.ifBlank { "Untitled" })
+        if (room.pro) { if (kicker.isNotBlank()) Quiet(kicker) } else Lead(kicker, title.ifBlank { "Untitled" })
         Cta {
             RoomButton("Edit", edit, Modifier.testTag("room_note_edit"))
             RoomButton("Ask about this", ask, kind = Button.QUIET)

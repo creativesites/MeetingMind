@@ -136,7 +136,7 @@ fun WeeklyReviewScreen(
     }
 
     var tidying by remember { mutableStateOf<String?>(null) }
-    if (com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable()) {
+    if (com.craftflowtechnologies.meetingmind.feature.work.room.workRooms()) {
         tidying?.let { id ->
             val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
             TidySheet(

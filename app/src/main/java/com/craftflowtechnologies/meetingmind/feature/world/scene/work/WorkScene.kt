@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.world.scene.work
 
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Thing
 import com.craftflowtechnologies.meetingmind.feature.world.engine.M
 import com.craftflowtechnologies.meetingmind.feature.world.engine.Mat
 import com.craftflowtechnologies.meetingmind.feature.world.engine.PI
@@ -102,6 +103,24 @@ abstract class WorkScene(name: String) : WorldScene() {
             D(Shapes.cylinder, M(null, x + a * (sx - .12f), 0f, z + b * (sz - .1f), sx = .07f, sy = y, sz = .07f), 0x6e4a33)
         D(Shapes.box, M(null, x, y + .05f, z, sx = sx, sy = .055f, sz = sz), colour, gloss = .25f)
     }
+
+    /** What the page is asked when [thing] is put down on [zone]: `drop:zone:thing`. The page does it, or refuses. */
+    override fun dropped(zone: String, thing: String): WorldTap? = WorldTap(WorldTap.Kind.OPEN, "drop:$zone:$thing")
+
+    /** A parcel that can be picked up; tapping it opens the task. */
+    protected fun carried(p: ParcelItem, x: Float, z: Float, size: Float, turn: Float, block: Boolean = false) =
+        Thing(p.id, v(x, .2f, z), WorldTap(WorldTap.Kind.OPEN, "task:${p.id}")) { at, held ->
+            val spin = if (held && !reduced) t * 1.4f else turn
+            if (block) {
+                val m = M(null, at.x, at.y - .04f, at.z, 0f, spin, 0f)
+                D(Shapes.box, M(m, sx = .24f, sy = .15f, sz = .2f), p.colour, rim = .35f, em = if (held) .25f else 0f)
+                D(Shapes.box, M(m, 0f, .02f, .202f, sx = .07f, sy = .05f, sz = .004f), 0xffeeb0, em = .5f)
+            } else parcel(at.x, at.y - .2f, at.z, p.colour, size, spin)
+            if (p.late && !held) gem(at.x, at.y + .36f, at.z)
+        }
+
+    /** True just after something was put down here by hand, so it isn't sent across a second time. */
+    protected fun Stage.byHand(): Boolean = (since("drop") ?: 9f) < 3f
 
     /** A written page lying flat. */
     protected fun Stage.paper(x: Float, y: Float, z: Float, ry: Float, colour: Int = 0xfbf6ec, s: Float = 1f) {

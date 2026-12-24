@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.work.room
 
+import com.craftflowtechnologies.meetingmind.feature.world.scene.work.ParcelItem
 import androidx.compose.ui.Alignment
 import com.craftflowtechnologies.meetingmind.ai.assistant.AskSource
 import com.craftflowtechnologies.meetingmind.ai.assistant.AssistantAction
@@ -187,6 +188,8 @@ class InboxRoomActions(
     val back: () -> Unit = {},
     val file: (String) -> Unit = {},
     val elsewhere: (String) -> Unit = {},
+    /** Files one thing in the project it was dropped on. */
+    val fileIn: (String, String) -> Unit = { _, _ -> },
     val dismiss: (String) -> Unit = {},
     val open: (String) -> Unit = {},
     val fileAll: () -> Unit = {},
@@ -201,13 +204,19 @@ class InboxRoomActions(
 )
 
 @Composable
-internal fun InboxPage(rows: List<InboxRow>, actions: InboxRoomActions, nav: RoomNav, loose: List<InboxRow> = emptyList(), filed: List<InboxRow> = emptyList()) {
+internal fun InboxPage(rows: List<InboxRow>, actions: InboxRoomActions, nav: RoomNav, loose: List<InboxRow> = emptyList(), filed: List<InboxRow> = emptyList(), boxes: List<Triple<String, String, Int>> = emptyList()) {
     var query by rememberSaveable { mutableStateOf("") }
     val all = rows
     fun List<InboxRow>.found() = if (query.isBlank()) this else filter { r -> query.trim() in r.words || r.words.contains(query.trim(), true) }
-    val scene = remember(rows.size) { InboxWorld(rows.size) }
+    val scene = remember(rows, boxes) { InboxWorld(rows.size, rows.take(3).map { ParcelItem(it.id, worldColour(it.id)) }, boxes) }
     val guessed = rows.count { it.guess != null }
-    RoomPage("Inbox", "room_inbox", scene, null, nav, actions.back, windowShare = .3f) {
+    RoomPage(
+        "Inbox", "room_inbox", scene, null, nav, actions.back, windowShare = .34f,
+        onSceneTap = { id ->
+            val row = rows.firstOrNull { id.endsWith(":${it.id}") }
+            if (row != null) boxes.firstOrNull { id == "drop:${it.first}:${row.id}" }?.let { actions.fileIn(row.id, it.first) } ?: actions.open(row.id)
+        }
+    ) {
         Lead(
             "${rows.size} to sort",
             if (rows.isEmpty()) "Nothing to sort." else "Zuri has a guess for each.",
@@ -251,15 +260,42 @@ internal fun PeoplePage(
     people: List<PersonLine>, organisations: List<WorkPerson>, open: (String) -> Unit, add: (String) -> Unit, back: () -> Unit, nav: RoomNav,
     /** Something is open with them and nobody has met: id, name and how long. */
     quiet: List<Triple<String, String, String>> = emptyList(),
-    addOrganisation: (String) -> Unit = {}
+    addOrganisation: (String) -> Unit = {},
+    /** Two entries that look like one person. */
+    twins: List<Pair<WorkPerson, WorkPerson>> = emptyList(),
+    same: (WorkPerson, WorkPerson) -> Unit = { _, _ -> },
+    different: (WorkPerson, WorkPerson) -> Unit = { _, _ -> }
 ) {
     var addingOrg by remember { mutableStateOf(false) }
+    var joining by remember { mutableStateOf<Pair<WorkPerson, WorkPerson>?>(null) }
+    joining?.let { (a, b) ->
+        RoomTheme {
+            RoomSheet("Join ${a.name} and ${b.name}?", { joining = null }) {
+                Quiet("Everything about ${a.name} moves to ${b.name}. This can't be undone.")
+                Cta(Modifier.padding(top = 10.dp)) {
+                    RoomButton("Join them", { joining = null; same(a, b) }, Modifier.testTag("room_join_people"))
+                    RoomButton("Cancel", { joining = null }, kind = Button.QUIET)
+                }
+            }
+        }
+    }
     var adding by remember { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
     val scene = remember(people) { PeopleWorld(people.take(4).map { personSpot(it.person.id, it.person.name, it.youOwe + it.owesYou) }) }
     RoomPage("People", "room_people", scene, null, nav, back, onSceneTap = { if (it.startsWith("person:")) open(it.substringAfter(':')) }) {
         Lead(RoomRules.count(people.size, "person", "people"), "Who you work with.", "What you owe them, and what they owe you.")
         Cta { RoomButton("Add a person", { adding = true }, Modifier.testTag("room_add_person")) }
+        if (twins.isNotEmpty()) Section("Same person?") {
+            twins.take(3).forEach { (a, b) ->
+                RoomCard(Modifier.padding(bottom = 8.dp).testTag("room_twins")) {
+                    Text("${a.name} and ${b.name}", style = inter(15), color = room.ink)
+                    Row {
+                        RoomLink("Yes, join them", { joining = a to b }, Modifier.testTag("room_same_person"))
+                        RoomLink("No", { different(a, b) }, Modifier.testTag("room_different_people"))
+                    }
+                }
+            }
+        }
         if (quiet.isNotEmpty()) Section("Gone quiet") {
             RowList(quiet) { (id, who, why) -> LineRow(who, why, Modifier.testTag("room_quiet_person"), onClick = { open(id) }) }
         }
@@ -444,7 +480,7 @@ internal fun AskPage(state: AskRoomState, actions: AskActions, nav: RoomNav) {
     var q by rememberSaveable { mutableStateOf("") }
     val scene = remember(state.working != null) { AskWorld(state.working != null) }
     fun send(text: String) { val t = text.trim(); if (t.isNotEmpty()) { q = ""; actions.ask(t) } }
-    RoomPage("Zuri", "room_ask_page", scene, null, nav, actions.back, windowShare = .3f, askLabel = "Ask ${state.scope}") {
+    RoomPage("Zuri", "room_ask_page", scene, RoomTab.ZURI, nav, actions.back, windowShare = .3f, askLabel = "Ask ${state.scope}") {
         if (state.turns.isEmpty()) Lead("Zuri · ${state.scope}", "What do you need?", "Ask, or say what to change. Answers show where they came from, and changes can be undone.")
         else Lead("Zuri · ${state.scope}", state.turns.last { it.fromUser || it === state.turns.first() }.text)
         state.off?.let { RoomCard(Modifier.padding(top = 10.dp).testTag("room_ai_off"), tone = CardTone.ALERT) { Text(it, style = inter(14), color = room.ink) } }
@@ -549,7 +585,7 @@ internal fun QuestionsPage(
         )
         if (open.isNotEmpty()) Section("Open") { RowList(open) { q -> LineRow(q.text, q.sub, Modifier.testTag("room_question"), onClick = { act(q) }) } }
         if (answered.isNotEmpty()) Section("Answered") { RowList(answered) { q -> LineRow(q.text, q.sub, done = true, onClick = { source(q.id) }) } }
-        Cta(Modifier.padding(top = 16.dp)) { RoomButton("Risks and requirements", everything, kind = Button.TEXT) }
+        Cta(Modifier.padding(top = 16.dp)) { RoomButton("Risks and requirements", everything, Modifier.testTag("room_open_risks"), kind = Button.TEXT) }
     }
 }
 
@@ -601,6 +637,23 @@ internal fun DidPage(deeds: List<ZuriDeed>, projects: Map<String, String>, now: 
                     )
                 }
             }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ risks and requirements
+
+data class RiskLine(val projectId: String, val project: String, val text: String, val requirement: Boolean, val done: Boolean)
+
+/** What could go wrong and what has to be true, across every project that is not locked. */
+@Composable
+internal fun RisksPage(rows: List<RiskLine>, open: (String) -> Unit, back: () -> Unit, nav: RoomNav) {
+    RoomPage("Risks and requirements", "room_risks", null, null, nav, back) {
+        val risks = rows.filter { !it.requirement && !it.done }
+        val needs = rows.filter { it.requirement && !it.done }
+        Lead(RoomRules.count(risks.size, "open risk"), if (rows.isEmpty()) "Nothing is written down." else "What could go wrong, and what it must do.", "Tap one to open its project.")
+        listOf("Risks" to risks, "Requirements" to needs, "Dealt with" to rows.filter { it.done }.take(20)).filter { it.second.isNotEmpty() }.forEach { (title, list) ->
+            Section(title) { RowList(list) { r -> LineRow(r.text, r.project, Modifier.testTag("room_risk"), done = r.done, onClick = { open(r.projectId) }) } }
         }
     }
 }

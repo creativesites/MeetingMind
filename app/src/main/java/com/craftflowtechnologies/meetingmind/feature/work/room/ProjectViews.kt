@@ -53,8 +53,24 @@ data class ProjectAbout(
     val files: List<Triple<String, String, String>> = emptyList(),
     /** People and organisations to choose from. */
     val everyone: List<String> = emptyList(),
-    val organisations: List<String> = emptyList()
-)
+    val organisations: List<String> = emptyList(),
+    /** yyyy-MM-dd, or blank. */
+    val start: String = "",
+    val end: String = "",
+    /** The person's own details: name and value. */
+    val details: List<Pair<String, String>> = emptyList()
+) {
+    companion object {
+        /** A day as it is kept, blank for none, null when the words are not a day. */
+        fun day(words: String): String? = words.trim().let { w ->
+            if (w.isEmpty()) "" else runCatching { java.time.LocalDate.parse(w).toString() }.getOrNull()
+        }
+
+        /** "Budget: K12,000", one on each line. A line with no name is left out. */
+        fun details(lines: String): List<Pair<String, String>> =
+            lines.lines().map { it.substringBefore(':').trim() to it.substringAfter(':', "").trim() }.filter { it.first.isNotEmpty() && it.second.isNotEmpty() }
+    }
+}
 
 class AboutActions(
     val client: (String?) -> Unit = {},
@@ -63,7 +79,8 @@ class AboutActions(
     val openPerson: (String) -> Unit = {},
     val addLink: (String, String) -> Unit = { _, _ -> },
     val removeLink: (Pair<String, String>) -> Unit = {},
-    val openLink: (String) -> Unit = {}
+    val openLink: (String) -> Unit = {},
+    val details: (start: String, end: String, details: List<Pair<String, String>>) -> Unit = { _, _, _ -> }
 )
 
 /** Parts shown on the Now view, or above the page, so not again among the page's own. */
@@ -101,6 +118,7 @@ internal fun PageView(s: ProjectState, state: ProjectPageState, actions: Project
     var adding by remember { mutableStateOf(false) }
     var fact by remember { mutableStateOf<String?>(null) }
 
+    Section("Project page") {}
     if (state.pages.isNotEmpty()) Section("Pages you made") {
         RowList(state.pages) { (id, title) -> LineRow(title.ifBlank { "Untitled page" }, onClick = { actions.openPage(id) }, modifier = Modifier.testTag("room_saved_page")) }
     }
@@ -110,7 +128,7 @@ internal fun PageView(s: ProjectState, state: ProjectPageState, actions: Project
         RoomButton("Add a part", { adding = true }, Modifier.testTag("room_add_part"), kind = Button.QUIET)
         RoomButton("Say what to change", actions.askPage, Modifier.testTag("room_ask_page"), kind = Button.TEXT)
     }
-    shown.forEach { key ->
+    val one: @Composable (String) -> Unit = { key ->
         val part = byKey[key]
         val mine = added[key]
         val title = part?.let { if (it is PagePart.Missing) "Not said yet" else it.title } ?: mine?.title.orEmpty()
@@ -128,6 +146,10 @@ internal fun PageView(s: ProjectState, state: ProjectPageState, actions: Project
             }
         }
     }
+    // Side by side where there is room; in one line while they are being moved, so up and down mean what they say.
+    if (LocalWide.current && !arranging) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+        (0..1).forEach { side -> Column(Modifier.weight(1f)) { shown.filterIndexed { i, _ -> i % 2 == side }.forEach { one(it) } } }
+    } else shown.forEach { one(it) }
     Cta(Modifier.padding(top = 18.dp)) {
         RoomButton("Share this page", actions.share)
         RoomButton("Make a page from it", actions.makePage, kind = Button.QUIET)
@@ -347,11 +369,33 @@ internal fun AboutView(s: ProjectState, about: ProjectAbout, actions: AboutActio
         if (s.links.isEmpty()) Quiet("Keep the project's web addresses here.")
         else RowList(s.links) { link -> LineRow(link.first.ifBlank { link.second }, link.second, onClick = { actions.openLink(link.second) }, trailing = { RoomLink("Remove", { actions.removeLink(link) }) }) }
     }
+    Section("Dates and details", action = if (about.start.isBlank() && about.end.isBlank() && about.details.isEmpty()) "Add" else "Change", onAction = { asking = "details" }) {
+        val lines = listOfNotNull(about.start.ifBlank { null }?.let { "Starts" to it }, about.end.ifBlank { null }?.let { "Ends" to it }) + about.details
+        if (lines.isEmpty()) Quiet("When it starts and ends, and anything else worth keeping, like a budget or a reference.")
+        else RowList(lines) { (name, value) -> LineRow(name, value) }
+    }
+    if (asking == "details") {
+        var start by remember { mutableStateOf(about.start) }
+        var end by remember { mutableStateOf(about.end) }
+        var more by remember { mutableStateOf(about.details.joinToString("\n") { "${it.first}: ${it.second}" }) }
+        val from = ProjectAbout.day(start); val to = ProjectAbout.day(end)
+        RoomSheet("Dates and details", { asking = null }) {
+            RoomField(start, { start = it }, "Starts, like 2026-10-01", Modifier.testTag("room_details_start"))
+            RoomField(end, { end = it }, "Ends", Modifier.padding(top = 8.dp).testTag("room_details_end"))
+            RoomField(more, { more = it }, "Budget: K12,000 (one on each line)", Modifier.padding(top = 8.dp).testTag("room_details_more"), minLines = 3)
+            if (from == null || to == null) Quiet("Write a day as 2026-10-01.")
+            else if (from.isNotEmpty() && to.isNotEmpty() && to < from) Quiet("It ends before it starts.")
+            Cta(Modifier.padding(top = 10.dp)) {
+                RoomButton("Save", { asking = null; actions.details(from.orEmpty(), to.orEmpty(), ProjectAbout.details(more)) }, Modifier.testTag("room_details_save"),
+                    enabled = from != null && to != null && (from.isEmpty() || to.isEmpty() || to >= from))
+            }
+        }
+    }
     Section("Files") {
         if (about.files.isEmpty()) Quiet("Files and pictures in the project's notes appear here.")
         else RowList(about.files) { (noteId, name, note) -> LineRow(name, "In $note", onClick = { openNote(noteId) }, modifier = Modifier.testTag("room_file")) }
     }
-    asking?.let { what ->
+    asking?.takeIf { it != "details" }?.let { what ->
         var first by remember(what) { mutableStateOf("") }
         var second by remember(what) { mutableStateOf("") }
         RoomSheet(when (what) { "client" -> "Who is it for?"; "person" -> "Who is on it?"; else -> "Add a link" }, { asking = null }) {

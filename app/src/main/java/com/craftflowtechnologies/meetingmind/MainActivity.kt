@@ -1565,23 +1565,19 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         }
         // WORK (docs/PLAN_PROFESSIONAL.md §6–7)
         composable(Routes.WORK) {
-            var asList by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.craftflowtechnologies.meetingmind.feature.work.town.TownPreference.asList(context)) }
-            androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                asList = com.craftflowtechnologies.meetingmind.feature.work.town.TownPreference.asList(context)
-            }
-            if (asList || !com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable()) workList()
+            // One Work, two looks: 3D and Professional are the same pages (feature/work/room/WorkViews).
+            if (!com.craftflowtechnologies.meetingmind.feature.work.room.workRooms()) workList()
             else com.craftflowtechnologies.meetingmind.feature.work.room.RoomHome(
                 navController,
                 onRecord = { navController.navigate(Routes.recordTypeRoute(com.craftflowtechnologies.meetingmind.core.model.RecordingType.MEETING)) },
                 onWrite = { navController.navigate(Routes.noteRoute(it)) },
-                onShowList = { navController.navigate(Routes.WORK_LIST) },
                 onSearch = openSearch
             )
         }
         roomPages(navController)
                 composable(Routes.PROJECT_PICTURE, arguments = listOf(navArgument("projectId") { type = NavType.StringType })) { entry ->
             val projectId = entry.arguments?.getString("projectId").orEmpty()
-            if (com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable()) {
+            if (com.craftflowtechnologies.meetingmind.feature.work.room.workRooms()) {
                 com.craftflowtechnologies.meetingmind.feature.work.room.RoomProject(navController, projectId)
                 return@composable
             }
@@ -1598,7 +1594,10 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
                 )
             )
         }
-        composable(Routes.WORK_LIST) { workList() }
+        composable(Routes.WORK_LIST) {
+            if (!com.craftflowtechnologies.meetingmind.feature.work.room.workRooms()) workList()
+            else LaunchedEffect(Unit) { navController.navigate(Routes.WORK) { popUpTo(Routes.WORK_LIST) { inclusive = true }; launchSingleTop = true } }
+        }
         composable(Routes.WEEKLY_REVIEW) {
             val vm = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController)
             com.craftflowtechnologies.meetingmind.feature.work.WeeklyReviewScreen(
@@ -1633,7 +1632,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             )
         }
         composable(Routes.WORK_INBOX) {
-            if (com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable()) {
+            if (com.craftflowtechnologies.meetingmind.feature.work.room.workRooms()) {
                 com.craftflowtechnologies.meetingmind.feature.work.room.RoomInbox(navController, onImportAudio = { path -> navController.navigate(Routes.importFileRoute(path)) }, onOpenProcessing = openProcessing)
                 return@composable
             }
@@ -1709,6 +1708,10 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             )
         }
         composable(Routes.WORK_ALL, arguments = listOf(navArgument("tab") { type = NavType.StringType; defaultValue = "MINE" })) { entry ->
+            if (com.craftflowtechnologies.meetingmind.feature.work.room.workRooms()) {
+                com.craftflowtechnologies.meetingmind.feature.work.room.RoomWorkAll(navController, entry.arguments?.getString("tab").orEmpty())
+                return@composable
+            }
             val vm = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController)
             com.craftflowtechnologies.meetingmind.feature.work.WorkAllScreen(
                 viewModel = vm,
@@ -1722,7 +1725,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
         composable(Routes.WORK_PERSON, arguments = listOf(navArgument("personId") { type = NavType.StringType })) { entry ->
             val vm = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController)
             // A person or an organisation: the context page picks up whichever it is.
-            if (com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable()) {
+            if (com.craftflowtechnologies.meetingmind.feature.work.room.workRooms()) {
                 com.craftflowtechnologies.meetingmind.feature.work.room.RoomPerson(navController, entry.arguments?.getString("personId").orEmpty())
                 return@composable
             }
@@ -1736,6 +1739,10 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             )
         }
         composable(Routes.PROJECT, arguments = listOf(navArgument("projectId") { type = NavType.StringType })) { entry ->
+            if (com.craftflowtechnologies.meetingmind.feature.work.room.workRooms()) {
+                com.craftflowtechnologies.meetingmind.feature.work.room.RoomProject(navController, entry.arguments?.getString("projectId").orEmpty())
+                return@composable
+            }
             val vm = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController)
             com.craftflowtechnologies.meetingmind.feature.work.ContextScreen(
                 type = com.craftflowtechnologies.meetingmind.core.work.ContextType.PROJECT, id = entry.arguments?.getString("projectId").orEmpty(), viewModel = vm,
@@ -1785,6 +1792,11 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             val vm = com.craftflowtechnologies.meetingmind.feature.work.workViewModel(navController)
             val type = runCatching { com.craftflowtechnologies.meetingmind.core.work.ContextType.valueOf(entry.arguments?.getString("type").orEmpty()) }
                 .getOrDefault(com.craftflowtechnologies.meetingmind.core.work.ContextType.PERSON)
+            if (com.craftflowtechnologies.meetingmind.feature.work.room.workRooms()) {
+                val id = entry.arguments?.getString("id").orEmpty()
+                if (type == com.craftflowtechnologies.meetingmind.core.work.ContextType.PROJECT) com.craftflowtechnologies.meetingmind.feature.work.room.RoomProject(navController, id) else com.craftflowtechnologies.meetingmind.feature.work.room.RoomPerson(navController, id)
+                return@composable
+            }
             com.craftflowtechnologies.meetingmind.feature.work.ContextScreen(
                 type = type, id = entry.arguments?.getString("id").orEmpty(), viewModel = vm,
                 onNavigateBack = { navController.popBackStack() },
@@ -1822,7 +1834,7 @@ private fun MeetMindAppBody(navController: NavHostController, tabSlot: com.craft
             )
         }
         composable(Routes.DROP_IT_IN, arguments = listOf(navArgument("project") { type = NavType.StringType; nullable = true; defaultValue = null })) { entry ->
-            if (com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable()) {
+            if (com.craftflowtechnologies.meetingmind.feature.work.room.workRooms()) {
                 com.craftflowtechnologies.meetingmind.feature.work.room.RoomAdd(navController, entry.arguments?.getString("project"))
                 return@composable
             }

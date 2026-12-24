@@ -160,7 +160,7 @@ class KeepingThingsTest {
         val inProject = db.noteDao().getAll().filter { it.notebookId == "atlas" && it.deletedAt == null }.map { it.title }
         assertTrue(inProject.toString(), "Minutes: Kickoff" in inProject && "Follow-up: Kickoff" in inProject)
         assertEquals(java.time.DayOfWeek.FRIDAY, java.time.Instant.ofEpochMilli(db.workDao().tasksIn("atlas").single().dueAt!!).atZone(java.time.ZoneOffset.UTC).dayOfWeek)
-        applier.undoBatch("after_m")
+        applier.undoBatch(db.zuriDao().batchesAt("atlas", listOf(now)).single())
         assertTrue(db.workDao().tasksIn("atlas").none { it.deletedAt == null })
         assertEquals("not again after an Undo", 0, after.run("m", chosen))
     }

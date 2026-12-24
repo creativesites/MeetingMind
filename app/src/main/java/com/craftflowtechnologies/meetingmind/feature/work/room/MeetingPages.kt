@@ -64,7 +64,7 @@ internal fun MeetingsPage(state: MeetingsState, actions: MeetingsActions, nav: R
         MeetingsWorld(state.upcoming.take(3).mapIndexed { i, m -> MeetingSpot(m.key, RoomRules.timeWords(m.begin, state.now), i == 0) })
     }
     RoomPage(
-        "Meetings", "room_meetings", scene, RoomTab.MEETINGS, nav, actions.back,
+        "Meetings", "room_meetings", scene, RoomTab.TODAY, nav, actions.back,
         onSceneTap = { id -> state.upcoming.firstOrNull { "meeting:${it.key}" == id }?.let(actions.prepare) }
     ) {
         Lead(
@@ -135,7 +135,7 @@ internal fun PreparePage(state: PrepareState, actions: PrepareActions, nav: Room
     val lines = (pack?.agenda?.size ?: 0) + state.own.size
     val scene = remember(state.title, lines, state.people) { PrepareWorld(lines, state.people.take(3).map { personSpot(it.first, it.second) }, state.title) }
     var adding by rememberSaveable { mutableStateOf("") }
-    RoomPage("Prepare", "room_prepare", scene, RoomTab.MEETINGS, nav, actions.back) {
+    RoomPage("Prepare", "room_prepare", scene, RoomTab.TODAY, nav, actions.back) {
         val open = pack?.stillOpen ?: 0
         Lead(
             listOfNotNull(state.whenWords, state.people.take(3).joinToString(", ") { it.second }.ifBlank { null }).joinToString(" · ").ifBlank { "Prepare" },
@@ -215,15 +215,19 @@ internal fun RoomWrapUp(
     val total = (page.decided.keys + queue.map { it.id }).size
     var last by remember { mutableStateOf<Pair<WrapCard, Boolean>?>(null) }
     var adding by rememberSaveable { mutableStateOf("") }
-    val scene = remember(kept, dropped, queue.size) {
-        WrapUpWorld(page.decisions.size, page.myTasks.size, page.theirTasks.size, queue.size, page.title)
+    val hand = card?.takeIf { it.kind != WrapKind.UNCLEAR || it.signal == null }?.id
+    val scene = remember(kept, dropped, queue.size, hand) {
+        WrapUpWorld(page.decisions.size, page.myTasks.size, page.theirTasks.size, queue.size, page.title, hand.takeIf { page.finished == null })
     }
     fun decide(c: WrapCard, keep: Boolean) {
         last = c to keep
         if (keep) actions.onKeepCard(c) else actions.onDropCard(c)
     }
     Box {
-        RoomPage(page.title, "room_wrapup", scene, null, nav, actions.onBack, windowShare = .3f) {
+        RoomPage(
+            page.title, "room_wrapup", scene, null, nav, actions.onBack, windowShare = .34f,
+            onSceneTap = { id -> card?.takeIf { id.endsWith(":${it.id}") }?.let { decide(it, id.startsWith("drop:keep:")) } }
+        ) {
             status()
             if (page.finished != null) {
                 Lead("${page.title} · sorted", "$kept kept, $dropped dropped.", page.projectName?.let { "$it is up to date." }, Tone.OK)

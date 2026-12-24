@@ -34,7 +34,7 @@ class AfterMeeting(private val database: MeetMindDatabase, private val applier: 
         val steps = settings.afterMeeting[meeting.recordingType].orEmpty()
         val batch = "after_$meetingId"
         // Once for each meeting, however often it is read again, and not again after an Undo.
-        if (steps.isEmpty() || database.zuriDao().batch(batch) != null) return@withContext 0
+        if (steps.isEmpty() || database.zuriDao().readOf(batch) != null) return@withContext 0
         val note = meeting.noteId?.let { database.noteDao().getById(it) }
         val project = note?.notebookId?.let { database.notebookDao().getById(it) }?.takeIf { it.kind == "PROJECT" && it.deletedAt == null }
         val found = WorkRepository(database).findings(meetingId)
@@ -53,6 +53,7 @@ class AfterMeeting(private val database: MeetMindDatabase, private val applier: 
             }
         }
         val done = applier.apply(ChangeSet(batch, title, changes, clock()), unasked = true)
+        if (done.applied.isNotEmpty()) database.zuriDao().upsertRead(ZuriReadEntity(batch, "done", "", clock()))
         // Made from what the meeting already gave, so reading them would only find the same things again.
         done.applied.filter { it.change is Change.CreateNote }.mapNotNull { it.madeId }.mapNotNull { database.noteDao().getById(it) }.forEach { n ->
             database.zuriDao().upsertRead(ZuriReadEntity(n.id, "made", NewWords.encode(NewWords.units(n.plainText)), n.updatedAt))

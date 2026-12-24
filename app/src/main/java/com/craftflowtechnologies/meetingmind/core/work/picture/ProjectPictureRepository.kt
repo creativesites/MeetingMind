@@ -162,6 +162,15 @@ class ProjectPictureRepository(
         edit(projectId) { it.put(LINKS, JSONArray(links.map { (name, url) -> JSONObject().put("name", name).put("url", url) })) }
     }
 
+    /** When it starts and ends (yyyy-MM-dd, or blank) and any details of the person's own, by name. */
+    suspend fun setDetails(projectId: String, start: String, end: String, details: List<Pair<String, String>>) = withContext(Dispatchers.IO) {
+        edit(projectId) { o ->
+            if (start.isBlank()) o.remove("start") else o.put("start", start)
+            if (end.isBlank()) o.remove("end") else o.put("end", end)
+            if (details.isEmpty()) o.remove("custom") else o.put("custom", JSONObject().apply { details.forEach { (k, v) -> put(k, v) } })
+        }
+    }
+
     /** Who the project is for: an organisation in the people list, or nobody. */
     suspend fun setClient(projectId: String, orgId: String?) = withContext(Dispatchers.IO) {
         edit(projectId) { if (orgId == null) it.remove("orgId") else it.put("orgId", orgId) }

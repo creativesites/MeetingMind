@@ -69,25 +69,20 @@ import java.util.Calendar
 fun WorkSettingsScreen(viewModel: WorkViewModel, onNavigateBack: () -> Unit, onOpenPaywall: () -> Unit = {}, onOpenMemory: () -> Unit = {}) {
     val s by viewModel.settings.collectAsState()
     val context = androidx.compose.ui.platform.LocalContext.current
-    var asTown by remember { mutableStateOf(!com.craftflowtechnologies.meetingmind.feature.work.town.TownPreference.asList(context)) }
+    val view = com.craftflowtechnologies.meetingmind.feature.work.room.workView()
     // The short page first, where the phone can draw it; every other setting is one tap further.
     var everything by remember { mutableStateOf(false) }
-    if (com.craftflowtechnologies.meetingmind.feature.world.ui.worldAvailable() && !everything) {
+    if (com.craftflowtechnologies.meetingmind.feature.work.room.workRooms() && !everything) {
         val projects by viewModel.projects.collectAsState()
         var dialFor by remember { mutableStateOf<String?>(null) }
         com.craftflowtechnologies.meetingmind.feature.work.room.SettingsPage(
             settings = s,
             dials = projects.map { p -> com.craftflowtechnologies.meetingmind.feature.work.room.DialLine(p.notebook.id, p.notebook.name, com.craftflowtechnologies.meetingmind.core.work.ZuriDials.of(p.notebook.propertiesJson).label) },
-            asList = !asTown,
             actions = com.craftflowtechnologies.meetingmind.feature.work.room.SettingsActions(
                 back = onNavigateBack,
                 profile = { profile -> viewModel.updateSettings { it.copy(profile = profile) } },
                 terms = { terms -> viewModel.updateSettings { it.copy(termsOverride = terms) } },
                 dial = { dialFor = it },
-                asList = { on ->
-                    asTown = !on
-                    com.craftflowtechnologies.meetingmind.feature.work.town.TownPreference.setAsList(context, on)
-                },
                 everything = { everything = true },
                 memory = onOpenMemory,
                 after = { type, steps -> viewModel.updateSettings { it.copy(afterMeeting = it.afterMeeting + (type to steps)) } },
@@ -111,10 +106,9 @@ fun WorkSettingsScreen(viewModel: WorkViewModel, onNavigateBack: () -> Unit, onO
     }
     WorkSettingsContent(
         s, { if (everything) everything = false else onNavigateBack() },
-        asTown = asTown,
-        setAsTown = {
-            asTown = it
-            com.craftflowtechnologies.meetingmind.feature.work.town.TownPreference.setAsList(context, !it)
+        asTown = view == com.craftflowtechnologies.meetingmind.feature.work.room.WorkView.WORLD,
+        setAsTown = { on ->
+            com.craftflowtechnologies.meetingmind.feature.work.room.WorkViews.set(context, if (on) com.craftflowtechnologies.meetingmind.feature.work.room.WorkView.WORLD else com.craftflowtechnologies.meetingmind.feature.work.room.WorkView.PROFESSIONAL)
         }
     ) { change -> viewModel.updateSettings(change) }
 }

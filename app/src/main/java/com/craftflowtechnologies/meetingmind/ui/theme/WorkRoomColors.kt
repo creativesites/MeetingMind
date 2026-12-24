@@ -22,7 +22,11 @@ data class WorkRoom(
     val warn: Color,
     val warnBg: Color,
     val ok: Color,
-    val scrim: Color
+    val scrim: Color,
+    /** The Professional view: white pages, hairlines, no shadows. */
+    val pro: Boolean = false,
+    /** Behind a side menu or a quiet block. */
+    val fill: Color = paper
 )
 
 object WorkRoomColors {
@@ -41,7 +45,20 @@ object WorkRoomColors {
         scrim = Color(0x8C04021A)
     )
 
-    fun of(dark: Boolean): WorkRoom = if (dark) Night else Day
+    private val ProDay = Day.copy(
+        pro = true, paper = Color(0xFFFFFFFF), ink = Color(0xFF17171F), soft = Color(0xFF60606D), line = Color(0xFFE4E4EA),
+        primary = Color(0xFF4B46C4), warnBg = Color(0xFFFFF6E0), fill = Color(0xFFF5F5F8)
+    )
+    private val ProNight = Night.copy(
+        pro = true, paper = Color(0xFF131318), card = Color(0xFF1A1A21), ink = Color(0xFFF0F0F5), soft = Color(0xFFA5A5B3), line = Color(0xFF2C2C36),
+        accent = Color(0xFFB9B6FF), primary = Color(0xFFB9B6FF), onPrimary = Color(0xFF16143A), fill = Color(0xFF1F1F28)
+    )
+
+    fun of(dark: Boolean, pro: Boolean = false): WorkRoom = when {
+        pro -> if (dark) ProNight else ProDay
+        dark -> Night
+        else -> Day
+    }
 
     /** People keep one of these clothes, in the world and on their face in a list. */
     val People: List<Color> = listOf(

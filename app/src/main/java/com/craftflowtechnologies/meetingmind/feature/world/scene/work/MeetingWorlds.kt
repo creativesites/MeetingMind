@@ -1,5 +1,7 @@
 package com.craftflowtechnologies.meetingmind.feature.world.scene.work
 
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Zone
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Thing
 import com.craftflowtechnologies.meetingmind.feature.world.engine.M
 import com.craftflowtechnologies.meetingmind.feature.world.engine.PI
 import com.craftflowtechnologies.meetingmind.feature.world.engine.Shapes
@@ -105,7 +107,9 @@ class WrapUpWorld(
     private val todo: Int,
     private val owed: Int,
     private val left: Int,
-    private val id: String = ""
+    private val id: String = "",
+    /** The card in hand, when it can simply be kept or left out. */
+    private val card: String? = null
 ) : WorkScene("wrapup_$id") {
     override val pose = pose(10f, .62f, .6f, -.3f)
     override val start = -2.25f to .6f
@@ -126,13 +130,23 @@ class WrapUpWorld(
             for (j in 0 until counts[i].coerceAtMost(8)) paper(x, .82f + j * .03f, z, sin(j * 7f) * .2f, s = 1.1f)
             tag(x, .45f, .42f, 1.1f, if (counts[i] > 0) "$label  ${counts[i]}" else label, if (label.length > 7) 78f else 96f)
         }
-        if (left > 0) paper(0f, .83f + if (reduced) 0f else sin(t * 3f) * .05f, .12f, sin(tm) * .1f, 0xffffff, 1.35f)
+        D(Shapes.cylinder, M(null, 2.35f, 0f, .45f, sx = .3f, sy = .5f, sz = .3f), 0x8a8f9c, gloss = .4f)
+        D(Shapes.ring, M(null, 2.35f, .5f, .45f, PI / 2, 0f, 0f, .31f, .31f, .5f), 0x5f6470)
+        if (left > 0 && card == null) paper(0f, .83f + if (reduced) 0f else sin(t * 3f) * .05f, .12f, sin(tm) * .1f, 0xffffff, 1.35f)
         drawFlights()
     }
 
     override fun shown(s: Stage, previous: WorldScene?) {
         val before = previous as? WrapUpWorld ?: return
         val grown = listOf(decided to before.decided, todo to before.todo, owed to before.owed).indexOfFirst { (now, was) -> now > was }
-        if (grown >= 0) s.fly("paper", v(0f, .9f, .12f), v(CRATES[grown].third, .95f, -.6f), 0xfbf6ec, .7f, 1f)
+        if (grown >= 0 && !s.byHand()) s.fly("paper", v(0f, .9f, .12f), v(CRATES[grown].third, .95f, -.6f), 0xfbf6ec, .7f, 1f)
     }
+
+    override fun things(s: Stage): List<Thing> = listOfNotNull(card?.let { c ->
+        Thing(c, v(0f, .85f, .12f), radius = 60f) { at, held ->
+            paper(at.x, at.y + if (reduced || held) 0f else sin(t * 3f) * .05f, at.z, if (held) 0f else sin(tm) * .1f, 0xffffff, if (held) 1.6f else 1.35f)
+        }
+    })
+
+    override fun zones(s: Stage, thing: String): List<Zone> = listOf(Zone("keep", v(0f, .95f, -.75f), "Keep", 85f), Zone("drop", v(2.35f, .55f, .45f), "Drop", 75f))
 }
