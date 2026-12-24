@@ -55,6 +55,8 @@ fun MeetingOptionsSheet(
     onRetrySermonNotes: (() -> Unit)? = null,
     /** Shown only for sermons: packages key points, scripture and discussion guide for church circles. */
     onShareSermonPack: (() -> Unit)? = null,
+    /** Shown only for sermons with notes: shares the sermon itself, to be heard and kept, with a circle. */
+    onShareSermon: (() -> Unit)? = null,
     onCopyMarkdownSummary: () -> Unit,
     onShareSummary: () -> Unit,
     onShareTranscript: () -> Unit,
@@ -94,6 +96,9 @@ fun MeetingOptionsSheet(
             }
             onRetrySermonNotes?.let { retry ->
                 OptionRow(icon = Icons.Default.Refresh, label = "Retry sermon notes", onClick = { onDismiss(); retry() })
+            }
+            onShareSermon?.let { share ->
+                OptionRow(icon = Icons.Default.Share, label = "Share sermon to a circle…", onClick = { onDismiss(); share() })
             }
             onShareSermonPack?.let { sharePack ->
                 OptionRow(icon = Icons.Default.Share, label = "Share Sermon Pack to Circle…", onClick = { onDismiss(); sharePack() })

@@ -56,7 +56,12 @@ suspend fun CirclesRepository.share(
             } else null
             val req = CreatePostRequest(
                 circleId = circle.id, type = PostType.Shared, body = text,
-                verseRef = (thing as? SharedThing.Devotional)?.scripture?.firstOrNull() ?: (thing as? SharedThing.Written)?.verseRef,
+                verseRef = when (thing) {
+                    is SharedThing.Devotional -> thing.scripture.firstOrNull()
+                    is SharedThing.Sermon -> thing.scripture.firstOrNull()
+                    is SharedThing.Written -> thing.verseRef
+                    is SharedThing.Meeting -> null
+                },
                 attachments = listOfNotNull(file, voice), requestId = requestId,
                 meta = PostMeta(share = info)
             )
@@ -95,6 +100,6 @@ suspend fun CirclesRepository.openShared(circleId: String, file: MediaAttachment
  */
 internal fun comingSoonOr(f: CirclesFailure): CirclesFailure {
     val m = f.message.lowercase()
-    val old = f.kind == FailureKind.Rejected && (("kind must be" in m && "share" !in m) || "unknown post type" in m)
+    val old = f.kind == FailureKind.Rejected && (("kind must be" in m && "share" !in m) || "unknown post type" in m || "unknown share kind" in m)
     return if (old) CirclesFailure(FailureKind.Rejected, "Sharing to circles is coming soon. It turns on when Circles is updated.", "coming_soon") else f
 }

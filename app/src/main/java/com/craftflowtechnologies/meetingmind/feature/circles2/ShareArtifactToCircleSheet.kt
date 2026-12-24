@@ -33,6 +33,7 @@ import com.craftflowtechnologies.meetingmind.core.circles2.Circles2
 import com.craftflowtechnologies.meetingmind.core.circles2.CirclesListState
 import com.craftflowtechnologies.meetingmind.core.circles2.CirclesResult
 import com.craftflowtechnologies.meetingmind.core.circles2.MeetingParts
+import com.craftflowtechnologies.meetingmind.core.circles2.SermonParts
 import com.craftflowtechnologies.meetingmind.core.circles2.ShareBridge
 import com.craftflowtechnologies.meetingmind.core.circles2.ShareKind
 import com.craftflowtechnologies.meetingmind.core.circles2.SharePayload
@@ -81,6 +82,16 @@ fun ShareToCirclesSheet(
     val circlesState by repo.circles().collectAsState(CirclesListState.Loading)
     val scope = rememberCoroutineScope()
 
+    // A daily devotional picked from the notes list is shared as a devotional, with a devotional's choices.
+    if (source is ShareSource.FromNote && shareKindOf(source.note) == ShareKind.Devotional) {
+        var daily by remember(source.note.id) { mutableStateOf<DailyDevotional?>(null) }
+        LaunchedEffect(source.note.id) {
+            daily = com.craftflowtechnologies.meetingmind.core.devotional.DevotionalRepository(context).byId(source.note.id)
+        }
+        daily?.let { ShareToCirclesSheet(ShareSource.Devotional(it), onDismiss, onNavigateCreateCircle, onShared, preselectCircleId) }
+        return
+    }
+
     val kind: ShareKind? = when (source) {
         is ShareSource.Devotional -> ShareKind.Devotional
         is ShareSource.FromNote -> shareKindOf(source.note)
@@ -95,6 +106,7 @@ fun ShareToCirclesSheet(
     var withRecording by remember { mutableStateOf(false) }
     var withVoice by remember { mutableStateOf(true) }
     var parts by remember { mutableStateOf(MeetingParts()) }
+    var sermonParts by remember { mutableStateOf(SermonParts()) }
     var target by remember { mutableStateOf(ShareTarget.Updates) }
     var note by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
@@ -106,7 +118,7 @@ fun ShareToCirclesSheet(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(MM.space.xs)) {
                 Text(
-                    when (kind) { ShareKind.Devotional -> "Share a devotional"; ShareKind.Meeting -> "Share a meeting"; null -> "Can't share this"; else -> "Share with circles" },
+                    when (kind) { ShareKind.Devotional -> "Share a devotional"; ShareKind.Meeting -> "Share a meeting"; ShareKind.Sermon -> "Share a sermon"; null -> "Can't share this"; else -> "Share with circles" },
                     style = MM.type.title.copy(fontWeight = FontWeight.Bold), color = c.ink
                 )
                 Text(title, style = MM.type.secondary, color = c.inkSecondary, maxLines = 1)
@@ -158,6 +170,12 @@ fun ShareToCirclesSheet(
                             ) { withRecording = it }
                             SwitchRow("My voice settings", "Their phone reads it in the voice you chose", withVoice) { withVoice = it }
                         }
+                        ShareKind.Sermon -> {
+                            Text("The passage, the main message, key points, quotes, application, prayer points and questions.", style = MM.type.secondary, color = c.inkSecondary)
+                            SwitchRow("My own notes", "What you wrote under it", sermonParts.myNotes) { sermonParts = sermonParts.copy(myNotes = it) }
+                            SwitchRow("Transcript", "Every word that was preached", sermonParts.transcript) { sermonParts = sermonParts.copy(transcript = it) }
+                            Text("Your response and your prayer are never shared, and the recording stays on your phone.", style = MM.type.caption, color = c.inkMuted)
+                        }
                         ShareKind.Meeting -> {
                             SwitchRow("Summary", null, parts.summary) { parts = parts.copy(summary = it) }
                             SwitchRow("Actions", null, parts.actions) { parts = parts.copy(actions = it) }
@@ -190,9 +208,12 @@ fun ShareToCirclesSheet(
                         scope.launch {
                             val thing: SharedThing? = when (source) {
                                 is ShareSource.Devotional -> bridge.fromDevotional(source.daily, whole, withVoice)
-                                is ShareSource.FromNote -> bridge.fromNote(source.note.id, parts)
+                                is ShareSource.FromNote -> bridge.fromNote(source.note.id, parts, sermonParts)
                             }
                             if (thing == null) { errors = listOf("Couldn't read it to share. Please try again."); sending = false; return@launch }
+                            if (thing is SharedThing.Sermon && thing.isEmpty) {
+                                errors = listOf("This sermon has no notes to share yet."); sending = false; return@launch
+                            }
                             if (thing is SharedThing.Meeting && thing.summary.isEmpty() && thing.actions.isEmpty() && thing.transcript == null) {
                                 errors = listOf("Choose at least one part to share."); sending = false; return@launch
                             }

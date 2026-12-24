@@ -144,6 +144,21 @@ class DevotionalVoice(
         notes.updateNote(fresh.copy(metadata = fresh.metadata + (META_AUDIO to attachment.id) + (META_AUDIO_VOICE to "Recorded by $by")))
     }
 
+    /**
+     * Reads [segments] aloud into [target] in the voice of [settings], without saving anything to the person's
+     * devotionals: how something shared in a circle is heard before (or without) keeping it. Null if no voice could.
+     */
+    suspend fun readToFile(segments: List<SpeechSegment>, settings: VoiceSettings, target: File, onProgress: (Float) -> Unit = {}): File? {
+        val (pcm, _) = synthesize(segments, settings, onProgress) ?: return null
+        target.parentFile?.mkdirs()
+        val part = File(target.path + ".part")
+        val encoded = AacEncoder.encode(pcm, part)
+        if (!encoded) Wav.write(pcm, part)
+        // The name says what is inside: a phone without an AAC encoder gets a .wav beside the .m4a name.
+        val out = if (encoded) target else File(target.parentFile, target.nameWithoutExtension + ".wav")
+        return if (part.renameTo(out)) out else null
+    }
+
     /** A few seconds in the chosen voice, for the settings sheet's "Hear it". */
     suspend fun preview(settings: VoiceSettings): File? {
         val segments = listOf(SpeechSegment(SpeechSegment.Kind.INTRO, "Grace and peace to you. This is how I'll read your devotional each morning.", 0))

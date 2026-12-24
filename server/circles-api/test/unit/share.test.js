@@ -85,3 +85,19 @@ test("sharing in chat goes through sendMessage with the share kind", async () =>
   assert.equal(m.kind, "share");
   assert.equal(m.attachment.mime, "application/json");
 });
+
+test("a sermon is shared in a faith circle and in a family circle, not in a work circle", async () => {
+  const sermon = { kind: "sermon", title: "Whose house you are in", summary: "Psalm 27:4", count: 3 };
+  for (const [template, ok] of [["small_group", true], ["family", true], ["project_team", false]]) {
+    const W = world();
+    const id = await circle(W, template);
+    const file = await upload(W, id, "share", "application/json", json({ v: 1, kind: "sermon", title: "Whose house you are in" }));
+    const body = { circleId: id, type: "shared", body: "", anonymous: false, meta: { share: sermon }, attachments: [{ path: file }] };
+    if (ok) {
+      const { postId } = await W.call("owner", "createPost", body);
+      assert.equal(W.db.dump(`circles/${id}/posts/${postId}`).meta.share.kind, "sermon");
+    } else {
+      assert.equal((await W.err("owner", "createPost", body)).code, "type_not_allowed");
+    }
+  }
+});

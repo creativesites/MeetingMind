@@ -78,7 +78,7 @@ async function notifyUsers(ctx, circleId, uids, cat, message) {
   });
 }
 
-const SHARE_LABEL = { devotional: "a devotional", prayer: "a prayer request", plan: "a reading plan", verse: "a verse", meeting: "a meeting", cards: "practice cards", lesson: "a lesson", note: "a note" };
+const SHARE_LABEL = { devotional: "a devotional", sermon: "a sermon", prayer: "a prayer request", plan: "a reading plan", verse: "a verse", meeting: "a meeting", cards: "practice cards", lesson: "a lesson", note: "a note" };
 function postNotificationBody(post) {
   if (post.anonymous) return "Someone shared a prayer request";
   const who = post.authorName || "Someone";

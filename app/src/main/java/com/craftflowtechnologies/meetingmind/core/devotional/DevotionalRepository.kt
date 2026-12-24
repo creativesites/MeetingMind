@@ -47,7 +47,9 @@ data class ArchiveItem(
     val origin: DevotionalOrigin?,
     val text: String,
     /** What the person wrote under this devotional's question (its journal entry), if anything. */
-    val reflection: String? = null
+    val reflection: String? = null,
+    /** "Ruth · Tuesday group" when it was kept from a circle. */
+    val sharedFrom: String? = null
 ) {
     val hasReflection: Boolean get() = !reflection.isNullOrBlank()
 
@@ -183,7 +185,8 @@ class DevotionalRepository(
                 evening = m[DevotionalNotes.META_EVENING] == "1",
                 origin = runCatching { DevotionalOrigin.valueOf(m[DevotionalNotes.META_ORIGIN].orEmpty()) }.getOrNull(),
                 text = n.plainText,
-                reflection = reflections[n.id]
+                reflection = reflections[n.id],
+                sharedFrom = m[META_SHARED_FROM]
             )
         }.sortedWith(compareByDescending<ArchiveItem> { it.day }.thenByDescending { it.evening })
     }

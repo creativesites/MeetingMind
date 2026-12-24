@@ -1,6 +1,12 @@
 package com.craftflowtechnologies.meetingmind.core.circles2
 
 import android.content.Context
+import com.craftflowtechnologies.meetingmind.ai.faith.SermonNoteBuilder
+import com.craftflowtechnologies.meetingmind.core.devotional.DevotionalNotes
+import com.craftflowtechnologies.meetingmind.core.model.ScriptureOrigin
+import com.craftflowtechnologies.meetingmind.core.model.ScriptureRef
+import com.craftflowtechnologies.meetingmind.core.model.Workflows
+import com.craftflowtechnologies.meetingmind.core.scripture.ScriptureReference
 import com.craftflowtechnologies.meetingmind.core.database.MeetMindDatabase
 import com.craftflowtechnologies.meetingmind.core.devotional.DailyDevotional
 import com.craftflowtechnologies.meetingmind.core.devotional.Devotional
@@ -29,8 +35,9 @@ import org.json.JSONObject
 import java.io.File
 
 /** Which kind of share a note makes; null for a note that is never shared (a journal page). */
-fun shareKindOf(note: Note): ShareKind? = when (note.workflow) {
+fun shareKindOf(note: Note): ShareKind? = if (note.metadata[DevotionalNotes.META_DAY] != null) ShareKind.Devotional else when (note.workflow) {
     RecordingType.JOURNAL -> null
+    RecordingType.SERMON -> ShareKind.Sermon
     RecordingType.MEETING, RecordingType.INTERVIEW, RecordingType.CLIENT_CALL, RecordingType.ONE_ON_ONE, RecordingType.STANDUP,
     RecordingType.CONSULTATION, RecordingType.CONVERSATION, RecordingType.LECTURE -> ShareKind.Meeting
     RecordingType.PRAYER, RecordingType.PRAYER_REQUEST -> ShareKind.Prayer
@@ -39,6 +46,46 @@ fun shareKindOf(note: Note): ShareKind? = when (note.workflow) {
 
 /** What the person chose to send with a meeting. The recording itself never leaves the phone. */
 data class MeetingParts(val summary: Boolean = true, val actions: Boolean = true, val transcript: Boolean = false)
+
+/** What the person chose to send with a sermon, besides the sermon's own notes. Both are off unless asked for. */
+data class SermonParts(val myNotes: Boolean = false, val transcript: Boolean = false)
+
+/** A sermon's sections that are the sharer's own and private: they are never read for sharing. */
+private val SERMON_PRIVATE = setOf("my_response", "my_prayer", SermonNoteBuilder.KEY_STATUS)
+
+/** The sermon note's [blocks] as a shared sermon: section by section, leaving out what is private. */
+internal fun sharedSermon(title: String, date: Long?, blocks: List<NoteBlock>, parts: SermonParts): SharedThing.Sermon {
+    val ordered = blocks.sortedBy { it.position }.filter {
+        it.sectionKey !in SERMON_PRIVATE && it.type != NoteBlockType.HEADING_2 && it.type != NoteBlockType.DIVIDER
+    }
+    fun of(key: String) = ordered.filter { it.sectionKey == key }.map { it.content.text.trim() }.filter { it.isNotEmpty() }
+    val main = of("main_scripture")
+    val scripture = main.ifEmpty { of(SermonNoteBuilder.KEY_ALL_SCRIPTURE).take(3) }
+    val outline = ordered.filter { it.sectionKey == SermonNoteBuilder.KEY_POLISHED }.mapNotNull { b ->
+        val text = b.content.text.trim()
+        if (text.isEmpty()) return@mapNotNull null
+        SharedBlock(
+            when (b.type) {
+                NoteBlockType.HEADING_1, NoteBlockType.HEADING_3 -> "h"
+                NoteBlockType.BULLET, NoteBlockType.NUMBERED, NoteBlockType.CHECKLIST -> "bullet"
+                NoteBlockType.QUOTE, NoteBlockType.SCRIPTURE -> "quote"
+                else -> "p"
+            }, text
+        )
+    }
+    // Anything the person typed outside the sermon's own sections is theirs too: it goes only with their notes.
+    val known = setOf("main_scripture", "key_message", "key_points", "quotes", "application", "prayer_points", "reflection_questions", SermonNoteBuilder.KEY_ALL_SCRIPTURE, SermonNoteBuilder.KEY_TRANSCRIPT, SermonNoteBuilder.KEY_POLISHED)
+    val mine = if (parts.myNotes) ordered.filter { it.sectionKey !in known && it.type.isText }.map { it.content.text.trim() }.filter { it.isNotEmpty() } else emptyList()
+    val transcript = if (parts.transcript) of(SermonNoteBuilder.KEY_TRANSCRIPT).joinToString("\n\n").take(SharePayload.MAX_TRANSCRIPT).ifBlank { null } else null
+    return SharedThing.Sermon(
+        title = title, date = date, scripture = scripture,
+        mainMessage = of("key_message").joinToString(" ").ifBlank { null },
+        keyPoints = of("key_points"), quotes = of("quotes"),
+        application = of("application").joinToString(" ").ifBlank { null },
+        prayerPoints = of("prayer_points"), questions = of("reflection_questions"),
+        outline = outline, notes = mine, transcript = transcript
+    )
+}
 
 /**
  * Turns the app's own things into shared files and back. Builds a [SharedThing] from a devotional or a note, and
@@ -94,12 +141,18 @@ class ShareBridge(private val context: Context) {
     }
 
     /** A note as a shared thing. Null for a note that is never shared. Only the words go: no audio, no photos. */
-    suspend fun fromNote(noteId: String, parts: MeetingParts = MeetingParts()): SharedThing? = withContext(Dispatchers.IO) {
+    suspend fun fromNote(noteId: String, parts: MeetingParts = MeetingParts(), sermon: SermonParts = SermonParts()): SharedThing? = withContext(Dispatchers.IO) {
         val doc = notes.getDocument(noteId) ?: return@withContext null
         val note = doc.note
         val kind = shareKindOf(note) ?: return@withContext null
         val title = note.title.ifBlank { note.workflow.displayName }
         val blocks = doc.blocks.sortedBy { it.position }
+        // A daily devotional shared from the notes list goes as a devotional, so others can hear it and keep it.
+        if (kind == ShareKind.Devotional) {
+            val read = DevotionalNotes.read(doc) ?: return@withContext null
+            return@withContext fromDevotional(DailyDevotional(note, read, doc), whole = true, withVoiceSettings = true)
+        }
+        if (kind == ShareKind.Sermon) return@withContext sharedSermon(title, note.eventDate, blocks, sermon)
         if (kind == ShareKind.Meeting) {
             val textBlocks = blocks.filter { it.type.isText && it.type != NoteBlockType.CHECKLIST && it.sectionKey?.contains("transcript") != true }
             val summary = if (parts.summary) textBlocks.map { it.content.text.trim() }.filter { it.isNotEmpty() } else emptyList()
@@ -143,6 +196,7 @@ class ShareBridge(private val context: Context) {
     suspend fun keep(thing: SharedThing, from: String, recording: SharedRecording? = null): String? = withContext(Dispatchers.IO) {
         when (thing) {
             is SharedThing.Devotional -> keepDevotional(thing, from, recording)
+            is SharedThing.Sermon -> keepSermon(thing, from)
             is SharedThing.Meeting -> keepMeeting(thing, from)
             is SharedThing.Written -> keepWritten(thing, from)
         }
@@ -183,6 +237,70 @@ class ShareBridge(private val context: Context) {
 
     private fun block(type: NoteBlockType, text: String, section: String? = null, checked: Boolean = false) =
         NoteBlock(NoteRepository.newId("blk"), "", 0, type, RichText.plain(text), sectionKey = section, checked = checked)
+
+    /**
+     * A kept sermon is a sermon note of the person's own, in the same sections as one they recorded, with their own
+     * empty notes, response and prayer to fill in. Its passages are indexed like any sermon's.
+     */
+    private suspend fun keepSermon(t: SharedThing.Sermon, from: String): String {
+        val titles = Workflows.template(RecordingType.SERMON).sections.associate { it.key to it.title }
+        val blocks = mutableListOf<NoteBlock>()
+        val refs = mutableListOf<Pair<String, ScriptureReference>>()
+        fun heading(key: String, title: String = titles[key] ?: key) { blocks += block(NoteBlockType.HEADING_2, title, key) }
+        fun add(key: String, type: NoteBlockType, text: String, payload: Map<String, String> = emptyMap()) {
+            blocks += block(type, text, key).copy(payload = payload)
+        }
+        add("shared_from", NoteBlockType.PARAGRAPH, "Shared by $from")
+        if (t.scripture.isNotEmpty()) {
+            heading("main_scripture")
+            t.scripture.forEach { line ->
+                val ref = ScriptureReferenceParser.parse(line)
+                if (ref == null) add("main_scripture", NoteBlockType.PARAGRAPH, line)
+                else {
+                    val refId = NoteRepository.newId("scripture")
+                    add("main_scripture", NoteBlockType.SCRIPTURE, ref.display(), mapOf(NoteBlock.PAYLOAD_SCRIPTURE_REF_ID to refId, "reference" to ref.display()))
+                    refs += refId to ref
+                }
+            }
+        }
+        t.mainMessage?.let {
+            heading("key_message")
+            add("key_message", NoteBlockType.CALLOUT, it, mapOf(NoteBlock.PAYLOAD_CALLOUT_KIND to "KEY_TAKEAWAY", NoteBlock.PAYLOAD_CALLOUT_TITLE to "Main message"))
+        }
+        if (t.keyPoints.isNotEmpty()) { heading("key_points"); t.keyPoints.forEach { add("key_points", NoteBlockType.NUMBERED, it) } }
+        if (t.quotes.isNotEmpty()) { heading("quotes"); t.quotes.forEach { add("quotes", NoteBlockType.QUOTE, it) } }
+        t.application?.let {
+            heading("application")
+            add("application", NoteBlockType.CALLOUT, it, mapOf(NoteBlock.PAYLOAD_CALLOUT_KIND to "APPLICATION", NoteBlock.PAYLOAD_CALLOUT_TITLE to "Application"))
+        }
+        if (t.prayerPoints.isNotEmpty()) { heading("prayer_points"); t.prayerPoints.forEach { add("prayer_points", NoteBlockType.BULLET, it) } }
+        if (t.questions.isNotEmpty()) { heading("reflection_questions"); t.questions.forEach { add("reflection_questions", NoteBlockType.BULLET, it) } }
+        if (t.outline.isNotEmpty()) {
+            heading(SermonNoteBuilder.KEY_POLISHED, "Outline")
+            t.outline.forEach { b ->
+                add(SermonNoteBuilder.KEY_POLISHED, when (b.type) { "h" -> NoteBlockType.HEADING_3; "bullet" -> NoteBlockType.BULLET; "quote" -> NoteBlockType.QUOTE; else -> NoteBlockType.PARAGRAPH }, b.text)
+            }
+        }
+        if (t.notes.isNotEmpty()) { heading("shared_notes", "Their notes"); t.notes.forEach { add("shared_notes", NoteBlockType.PARAGRAPH, it) } }
+        // Room for the person's own: what stood out, what they will do, what they pray.
+        listOf("my_notes" to NoteBlockType.PARAGRAPH, "my_response" to NoteBlockType.CHECKLIST, "my_prayer" to NoteBlockType.PARAGRAPH).forEach { (key, type) ->
+            heading(key); add(key, type, "")
+        }
+        t.transcript?.let { tr ->
+            heading(SermonNoteBuilder.KEY_TRANSCRIPT, "Transcript")
+            tr.split("\n\n").map { it.trim() }.filter { it.isNotEmpty() }.forEach { add(SermonNoteBuilder.KEY_TRANSCRIPT, NoteBlockType.PARAGRAPH, it) }
+        }
+        val saved = notes.createNote(
+            workflow = RecordingType.SERMON, title = t.title.ifBlank { "Shared sermon" }, eventDate = t.date,
+            metadata = mapOf("sharedFrom" to from), initialBlocks = blocks, useTemplate = false
+        )
+        val now = System.currentTimeMillis()
+        notes.addScriptureRefs(refs.mapNotNull { (refId, ref) ->
+            val blockId = blocks.firstOrNull { it.payload[NoteBlock.PAYLOAD_SCRIPTURE_REF_ID] == refId }?.id ?: return@mapNotNull null
+            ScriptureRef(refId, saved.id, blockId, ref.usfm, ref.chapter, ref.verseStart, ref.verseEnd, null, ScriptureOrigin.USER, createdAt = now)
+        })
+        return saved.id
+    }
 
     private suspend fun keepMeeting(t: SharedThing.Meeting, from: String): String {
         val blocks = buildList {
