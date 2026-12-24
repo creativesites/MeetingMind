@@ -14,12 +14,14 @@ import com.craftflowtechnologies.meetingmind.feature.world.engine.argb
 import com.craftflowtechnologies.meetingmind.feature.world.engine.clamp
 import com.craftflowtechnologies.meetingmind.feature.world.engine.cos
 import com.craftflowtechnologies.meetingmind.feature.world.engine.identity
+import com.craftflowtechnologies.meetingmind.feature.world.engine.lerp
 import com.craftflowtechnologies.meetingmind.feature.world.engine.mix
 import com.craftflowtechnologies.meetingmind.feature.world.engine.rgb
 import com.craftflowtechnologies.meetingmind.feature.world.engine.sin
 import com.craftflowtechnologies.meetingmind.feature.world.engine.v
 import com.craftflowtechnologies.meetingmind.feature.world.engine.wrap
 import com.craftflowtechnologies.meetingmind.feature.world.kit.DayTime
+import com.craftflowtechnologies.meetingmind.feature.world.kit.Feeling
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Mood
 import com.craftflowtechnologies.meetingmind.feature.world.kit.Prop
 import com.craftflowtechnologies.meetingmind.feature.world.kit.clouds
@@ -99,7 +101,7 @@ class WorldController(reduced: Boolean = false) {
         }
         stage.step(dt)
         s.update(stage, dt)
-        val landed = stage.companion.update(dt, stage.rnd())
+        val landed = stage.companion.update(dt, stage.rnd()) { x, z -> s.ground?.height?.invoke(x, z) ?: 0f }
         if (landed != null) stage.puff(landed + v(0f, .05f, 0f), 8, 1f, .8f, life = .5f, colour = 0xe9c89a, size = .18f)
         s.ground?.let { g ->
             val w = g.water
@@ -112,7 +114,9 @@ class WorldController(reduced: Boolean = false) {
     }
 
     /** True while something is still moving, so a still (reduced motion) view knows when it can stop. */
-    val busy: Boolean get() = stage.particles.isNotEmpty() || stage.companion.hopping || stage.bubble != null || greetAt > 0f
+    val busy: Boolean
+        get() = stage.particles.isNotEmpty() || stage.companion.hopping || stage.companion.falling ||
+            stage.companion.held || stage.bubble != null || greetAt > 0f
 
     fun frame(): Frame {
         val f = Frame()
@@ -160,6 +164,7 @@ class WorldController(reduced: Boolean = false) {
             val c = stage.companion
             val base = M(null, c.x, c.y, c.z, 0f, c.yaw + if (c.hopping) 0f else camera.yaw.x, 0f, s.companionScale)
             stage.companion(c, base)
+            if (g != null && !c.held && !c.falling) f.foot = v(c.x, c.y, c.z)
         }
         s.overlay(stage)
         bubble(stage)
@@ -278,10 +283,63 @@ class WorldController(reduced: Boolean = false) {
 
     private var dragFrom: Pair<Float, Float>? = null
     private var dragged = 0f to 0f
+    private var grabbedAt: Pair<Float, Float>? = null
+    private var carriedX = 0f
+    private var carriedAt = 0f
+    private var sideways = 0f
+
+    private fun onCompanion(x: Float, y: Float): Boolean {
+        val s = scene ?: return false
+        if (!s.hasCompanion) return false
+        val c = stage.companion
+        val at = stage.camera.project(v(c.x, c.y + .55f * s.companionScale, c.z), width, height) ?: return false
+        return hypot(at.first - x, at.second - y) < 40f * density
+    }
+
+    /** The eyes follow the finger. */
+    private fun watch(x: Float, y: Float) {
+        val c = stage.companion
+        val at = stage.camera.project(v(c.x, c.y + .6f, c.z), width, height) ?: return
+        c.lookAt((x - at.first) / (120f * density), (at.second - y) / (120f * density))
+    }
+
+    /** A drag began at [x], [y]: on the companion it picks it up, elsewhere it looks around. */
+    fun grab(x: Float, y: Float) {
+        val c = stage.companion
+        grabbedAt = if (onCompanion(x, y) && !c.hopping) x to y else null
+        watch(x, y)
+        if (grabbedAt != null) {
+            c.lift()
+            c.feel(Feeling.GASP, 1f)
+            stage.say("Up! Up up up.", seconds = 1.4f)
+            carriedX = x; carriedAt = stage.t; sideways = 0f
+        }
+    }
+
+    /** Where a finger points on the upright plane facing the camera through [p]. */
+    private fun onCard(x: Float, y: Float, p: V3): V3 {
+        val camera = stage.camera
+        val dir = camera.ray(x, y, width, height)
+        val n = v(camera.forward.x, 0f, camera.forward.z)
+        val along = dir.x * n.x + dir.z * n.z
+        if (kotlin.math.abs(along) < 1e-4f) return p
+        return camera.eye + dir * (((p.x - camera.eye.x) * n.x + (p.z - camera.eye.z) * n.z) / along)
+    }
 
     fun drag(dx: Float, dy: Float) {
         val s = scene ?: return
         val camera = stage.camera
+        grabbedAt?.let { (sx, sy) ->
+            val x = sx + dx; val y = sy + dy
+            val c = stage.companion
+            val at = onCard(x, y, v(c.x, 1f, c.z))
+            val elapsed = maxOf(.016f, stage.t - carriedAt)
+            sideways = lerp(sideways, (x - carriedX) / density / elapsed * .006f, .4f)
+            c.carry(clamp(at.x, -3.2f, 3.2f), clamp(at.y - .6f, 0f, 2.7f), c.z, (x - carriedX) / density * -.05f)
+            carriedX = x; carriedAt = stage.t
+            watch(x, y)
+            return
+        }
         if (dragFrom == null) dragFrom = camera.yaw.t to camera.pitch.t
         val (yaw, pitch) = dragFrom!!
         dragged = dx to dy
@@ -291,6 +349,14 @@ class WorldController(reduced: Boolean = false) {
     }
 
     fun release() {
+        if (grabbedAt != null) {
+            grabbedAt = null
+            stage.companion.drop(if (stage.reduced) 0f else sideways)
+            stage.companion.feel(Feeling.GIGGLE, 1.6f)
+            if (stage.reduced) stage.companion.let { c -> c.place(c.x, scene?.ground?.height?.invoke(c.x, c.z) ?: 0f, c.z) }
+            dragged = 0f to 0f
+            return
+        }
         val (dx, dy) = dragged
         dragFrom = null
         dragged = 0f to 0f
@@ -306,10 +372,13 @@ class WorldController(reduced: Boolean = false) {
             return hypot(at.first - x, at.second - y) < radius * density
         }
         val c = stage.companion
+        watch(x, y)
         if (s.hasCompanion && near(v(c.x, c.y + .55f * s.companionScale, c.z), 38f)) {
             c.tickled()
+            val (feeling, line) = POKES[pokes++ % POKES.size]
+            c.feel(feeling)
             stage.puff(c.above(), 12, .9f, 1.6f, -1f, .9f, 0xff9ecb, .18f, 2)
-            stage.say(stage.rnd.pick(listOf("That tickles!", "Hello you.", "Where to next?")), seconds = 2f)
+            stage.say(line, seconds = 2f)
             return
         }
         // The nearest thing under the finger wins.
@@ -355,10 +424,15 @@ class WorldController(reduced: Boolean = false) {
     }
 
     private val sayCount = HashMap<String, Int>()
+    private var pokes = 0
 
     fun act(action: String) { scene?.act(stage, action) }
 
     private companion object {
         val FLECKS = intArrayOf(0xffffff, 0xffe15c, 0xffb3d1, 0xc9b0ff)
+        val POKES = listOf(
+            Feeling.GIGGLE to "That tickles!", Feeling.GIGGLE to "Again. No, don't. Again.",
+            Feeling.GASP to "Rude! Do it again.", Feeling.SIDE to "I felt that."
+        )
     }
 }

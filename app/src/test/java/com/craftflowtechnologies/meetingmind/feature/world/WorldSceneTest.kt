@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.world
 
+import com.craftflowtechnologies.meetingmind.feature.world.engine.v
 import com.craftflowtechnologies.meetingmind.feature.world.kit.DayTime
 import com.craftflowtechnologies.meetingmind.feature.world.kit.motifsIn
 import com.craftflowtechnologies.meetingmind.feature.world.scene.BookItem
@@ -42,6 +43,7 @@ import com.craftflowtechnologies.meetingmind.feature.world.scene.places.PrivacyS
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.SeedsScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.SkyScene
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -161,5 +163,31 @@ class WorldSceneTest {
             ParagraphVignette(ParagraphVignette.choose(listOf("We had tea in the rain.", "Then work.")).getValue(0), "p1-0", PageScene.skyOf(page))
         )
         (empty + small).forEach { assertTrue(it.key, world(it).frame().cmds.isNotEmpty()) }
+    }
+
+    @Test
+    fun `the companion can be picked up and put down`() {
+        val w = world(GardenScene(GardenData(plants)))
+        val c = w.stage.companion
+        val (x, y) = w.stage.camera.project(v(c.x, c.y + .55f * .95f, c.z), 780f, 1560f)!!
+        w.grab(x, y)
+        assertTrue(c.held)
+        w.drag(0f, -260f)
+        w.advance(1f / 30)
+        assertTrue("lifted off the ground", c.y > .4f)
+        w.release()
+        repeat(90) { w.advance(1f / 30); w.frame() }
+        assertFalse(c.held)
+        assertFalse(c.falling)
+        assertEquals(GardenScene(GardenData()).ground!!.height(c.x, c.z), c.y, .05f)
+    }
+
+    @Test
+    fun `a drag that starts elsewhere looks around and leaves the companion alone`() {
+        val w = world(GardenScene(GardenData(plants)))
+        w.grab(30f, 200f)
+        w.drag(200f, 0f)
+        w.release()
+        assertFalse(w.stage.companion.held)
     }
 }

@@ -1,5 +1,7 @@
 package preview
 
+import com.craftflowtechnologies.meetingmind.feature.world.kit.Feeling
+import com.craftflowtechnologies.meetingmind.feature.world.kit.Prop
 import com.craftflowtechnologies.meetingmind.feature.world.kit.motifsIn
 import com.craftflowtechnologies.meetingmind.feature.world.scene.*
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.*
@@ -72,7 +74,24 @@ private fun isles(n: Int) = SeaData(
         .take(n).mapIndexed { i, (name, kind) -> IsleItem("$i", name, kind, unread = if (i % 3 == 0) 4 else 0) }
 )
 
-fun allShots(): List<Shot> = shots() + workShots()
+/** The companion close up, once for each face it can pull. */
+private fun zuriShots(): List<Shot> {
+    fun shot(name: String, set: (WorldController) -> Unit) = Shot("zuri-$name", GardenScene(GardenData(plants)), height = 780, cardShare = 0f, then = { w ->
+        val c = w.stage.companion
+        w.stage.camera.closer(c.x, c.z, 4.2f)
+        repeat(120) { w.advance(1f / 30); w.frame() }
+        set(w)
+        repeat(3) { w.advance(1f / 30); w.frame() }
+    })
+    return Feeling.entries.map { f -> shot(f.name.lowercase()) { it.stage.companion.feel(f, 3f) } } + listOf(
+        shot("talk") { it.stage.companion.talkFor = 2f },
+        shot("tea") { it.stage.companion.cup = true },
+        shot("umbrella") { it.stage.companion.prop = Prop.UMBRELLA },
+        shot("held") { w -> w.stage.companion.lift(); w.stage.companion.carry(w.stage.companion.x, .9f, w.stage.companion.z, .2f) }
+    )
+}
+
+fun allShots(): List<Shot> = shots() + zuriShots() + workShots()
 
 private fun circleShots(): List<Shot> = CircleKind.entries.flatMap { kind ->
     CircleSpot.entries.map { spot -> Shot("circle-${kind.name.lowercase()}-${spot.name.lowercase()}", CircleScene(circle(kind, spot), look(spot)), cardShare = .36f, frames = 150) }

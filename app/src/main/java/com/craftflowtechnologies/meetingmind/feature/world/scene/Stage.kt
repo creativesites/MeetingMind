@@ -66,7 +66,10 @@ class Stage : Draw() {
         companion.squash.v += 6f
     }
 
-    fun say(text: String, at: V3 = companion.above(), seconds: Float = 3f) { bubble = Bubble(text, at, t + seconds, t) }
+    fun say(text: String, at: V3 = companion.above(), seconds: Float = 3f) {
+        bubble = Bubble(text, at, t + seconds, t)
+        if (!reduced) companion.talkFor = minOf(2.6f, text.length * .04f)
+    }
 
     fun ripple(x: Float, z: Float) {
         val i = rippleIndex * 4

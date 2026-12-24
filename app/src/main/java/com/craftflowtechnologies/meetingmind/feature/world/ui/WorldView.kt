@@ -141,7 +141,9 @@ fun WorldView(
                 .pointerInput(gestures) {
                     var moved = Offset.Zero
                     val end = { moved = Offset.Zero; view?.release(); Unit }
-                    if (gestures == WorldGestures.PLACE) detectDragGestures(onDragEnd = end, onDragCancel = end) { change, amount ->
+                    if (gestures == WorldGestures.PLACE) detectDragGestures(
+                        onDragStart = { view?.grab(it.x, it.y) }, onDragEnd = end, onDragCancel = end
+                    ) { change, amount ->
                         change.consume(); moved += amount; view?.drag(moved.x, moved.y)
                     } else detectHorizontalDragGestures(onDragEnd = end, onDragCancel = end) { change, amount ->
                         change.consume(); moved += Offset(amount, 0f); view?.drag(moved.x, 0f)

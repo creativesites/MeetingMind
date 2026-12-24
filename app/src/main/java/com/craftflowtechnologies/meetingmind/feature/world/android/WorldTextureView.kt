@@ -60,6 +60,7 @@ class WorldTextureView(context: Context) : TextureView(context), TextureView.Sur
     }
 
     fun tap(x: Float, y: Float) = WorldThread.post { surface.controller.tap(x, y); surface.dirty = true }
+    fun grab(x: Float, y: Float) = WorldThread.post { surface.controller.grab(x, y); surface.dirty = true }
     fun drag(dx: Float, dy: Float) = WorldThread.post { surface.controller.drag(dx, dy); surface.dirty = true }
     fun release() = WorldThread.post { surface.controller.release(); surface.dirty = true }
     /** A card button that moves something in the world. */

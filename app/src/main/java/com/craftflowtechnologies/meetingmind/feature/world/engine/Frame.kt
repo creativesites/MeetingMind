@@ -35,6 +35,8 @@ class Frame {
     /** position, alpha, kind, 0, colour, size: 10 floats a point, the mesh layout. */
     val points = Floats(1024)
     val ripples = FloatArray(16) { -99f }
+    /** Where the companion's feet are, so grass parts round them; far below when there are none. */
+    var foot = v(0f, -9f, 0f)
 
     lateinit var env: Env
     var viewProjection: Mat = identity()
