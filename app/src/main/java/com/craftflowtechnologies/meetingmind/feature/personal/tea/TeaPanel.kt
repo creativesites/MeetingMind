@@ -77,10 +77,20 @@ data class TeaActions(
     val allow: (String) -> Unit
 )
 
+/** This week's paper: offered once there are pages to print from. */
+data class TeaWeek(
+    val offered: Boolean = false,
+    val heavy: Boolean = false,
+    val state: PaperState = PaperState(),
+    val print: (PaperKind) -> Unit = {},
+    val keep: (() -> Unit)? = null
+)
+
 @Composable
-fun TeaPanel(view: TeaView, settings: TeaViewModel.Settings, locked: Boolean, actions: TeaActions, modifier: Modifier = Modifier) {
+fun TeaPanel(view: TeaView, settings: TeaViewModel.Settings, locked: Boolean, actions: TeaActions, modifier: Modifier = Modifier, week: TeaWeek = TeaWeek()) {
     val colors = MM.colors
     var knows by rememberSaveable { mutableStateOf(false) }
+    var reading by rememberSaveable { mutableStateOf(false) }
     val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
     Column(
         modifier.fillMaxWidth().shadow(12.dp, shape).clip(shape).background(colors.surface)
@@ -88,20 +98,23 @@ fun TeaPanel(view: TeaView, settings: TeaViewModel.Settings, locked: Boolean, ac
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (knows) Round(Icons.AutoMirrored.Rounded.ArrowBack, "Back to tea", "tea_back") { knows = false }
+            val away = knows || reading
+            if (away) Round(Icons.AutoMirrored.Rounded.ArrowBack, "Back to tea", "tea_back") { knows = false; reading = false }
             Text(
-                if (knows) "What Zuri knows" else "Tea with Zuri", color = colors.ink, fontFamily = OutfitFamily,
-                fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f).padding(start = if (knows) 8.dp else 2.dp).semantics { heading() }
+                if (knows) "What Zuri knows" else if (reading) "Your week" else "Tea with Zuri", color = colors.ink, fontFamily = OutfitFamily,
+                fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f).padding(start = if (away) 8.dp else 2.dp).semantics { heading() }
             )
             Round(Icons.Rounded.Close, "Finish tea", "tea_close", actions.shut)
         }
-        if (knows) Knows(settings, locked, actions) else Talk(view, actions, onKnows = { knows = true })
+        if (knows) Knows(settings, locked, actions)
+        else if (reading && week.offered) Week(week)
+        else Talk(view, actions, onWeek = if (week.offered && !view.care && !view.heavy) ({ reading = true }) else null, onKnows = { knows = true })
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Talk(view: TeaView, actions: TeaActions, onKnows: () -> Unit) {
+private fun Talk(view: TeaView, actions: TeaActions, onWeek: (() -> Unit)?, onKnows: () -> Unit) {
     val colors = MM.colors
     val scroll = rememberScrollState()
     LaunchedEffect(view.lines.size, scroll.maxValue) { scroll.animateScrollTo(scroll.maxValue) }
@@ -129,7 +142,40 @@ private fun Talk(view: TeaView, actions: TeaActions, onKnows: () -> Unit) {
         val long = view.lines.any { it.mine && it.text.split(Regex("\\s+")).size > 4 }
         val keep = actions.keep
         if (long && keep != null) Quiet("Keep what I said", "tea_keep", keep) else Box(Modifier)
+        if (onWeek != null) Quiet("Your week", "tea_week", onWeek)
         Quiet("What Zuri knows", "tea_knows", onKnows)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Week(week: TeaWeek) {
+    val colors = MM.colors
+    @Composable fun soft(text: String) = Text(text, color = colors.inkSecondary, fontFamily = InterFamily, fontSize = 13.sp)
+    Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (week.heavy) soft("It’s been a heavy week, so no paper. Zuri can write you a plain letter.")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (!week.heavy) Chip("The Tea paper", "tea_paper") { week.print(PaperKind.PAPER) }
+            Chip("A plain letter", "tea_letter") { week.print(PaperKind.LETTER) }
+        }
+        if (week.state.busy) soft("Zuri is writing…")
+        week.state.problem?.let { soft(it) }
+        week.state.paper?.let { paper ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.background).padding(14.dp).testTag("tea_printed"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    if (paper.kind == PaperKind.PAPER) "The Tea" else "From Zuri", color = colors.ink, fontFamily = OutfitFamily,
+                    fontWeight = FontWeight.SemiBold, fontSize = 22.sp, modifier = Modifier.semantics { heading() }
+                )
+                if (paper.kind == PaperKind.PAPER) soft("One reader. No other copies.")
+                paper.stories.forEach { story ->
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(story.headline, color = colors.ink, fontFamily = InterFamily, fontWeight = if (paper.kind == PaperKind.PAPER) FontWeight.SemiBold else FontWeight.Normal, fontSize = 15.sp)
+                        if (story.quote.isNotEmpty()) soft("“${story.quote}”")
+                    }
+                }
+            }
+            week.keep?.let { Chip("Keep it in my journal", "tea_paper_keep", onClick = it) }
+        }
     }
 }
 

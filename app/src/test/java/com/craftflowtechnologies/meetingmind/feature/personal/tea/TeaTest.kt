@@ -127,4 +127,16 @@ class TeaTest {
         talk.send("I walked to the river after work today")
         assertEquals("I walked to the river after work today", talk.mine())
     }
+
+    @Test
+    fun `the paper prints only what is on the pages, and a heavy week gets no paper`() {
+        val week = listOf(TeaPage("a", "Walk", "Ten minutes outside changed the afternoon.", "light"), TeaPage("b", "Bake", "She chose cinnamon. Saturday works.", "okay"))
+        val reply = """{"stories":[{"headline":"Walk declared a success","quote":"changed the afternoon"},{"headline":"Resigns at dawn","quote":"I quit my job"}]}"""
+        val paper = TeaPapers.parse(reply, PaperKind.PAPER, week, emptyList())!!
+        assertEquals(listOf("Walk declared a success"), paper.stories.map { it.headline })
+        assertTrue(TeaPapers.parse(reply, PaperKind.PAPER, week, listOf("walk")) == null)
+        assertFalse(TeaPapers.heavyWeek(week))
+        assertTrue(TeaPapers.heavyWeek(week.map { it.copy(mood = "heavy") }))
+        assertTrue(TeaPapers.heavyWeek(week + TeaPage("c", "Night", "I want to die.")))
+    }
 }

@@ -26,8 +26,13 @@ data class TeaMaterial(
     val pages: List<TeaPage> = emptyList(),
     val garden: List<String> = emptyList(),
     val locked: Boolean = false,
-    val heavyLately: Boolean = false
+    val heavyLately: Boolean = false,
+    /** The open pages of the last seven days, for the weekly paper. */
+    val week: List<TeaPage> = emptyList()
 )
+
+/** This week's paper or letter: being written, ready, or why not. */
+data class PaperState(val busy: Boolean = false, val paper: Paper? = null, val problem: String? = null)
 
 /** Short live replies: the quickest cloud model, streamed. */
 private const val TEA_MODEL = "gemini-3.5-flash-lite"
@@ -51,6 +56,47 @@ class TeaViewModel(app: Application) : AndroidViewModel(app), TeaPantry {
     val settings: StateFlow<Settings> = _settings.asStateFlow()
 
     data class Settings(val reads: TeaReads, val voice: TeaVoice, val off: List<String>, val pack: List<TeaItem>)
+
+    private val _paper = MutableStateFlow(PaperState())
+    val paper: StateFlow<PaperState> = _paper.asStateFlow()
+
+    /** Pages the paper may use: none before a yes or while locked, none that touch something off limits. */
+    private fun week(): List<TeaPage> =
+        if (material.locked || store.reads != TeaReads.JOURNAL) emptyList()
+        else material.week.filterNot { Tea.offLimits(it.title + " " + it.text, store.off) }
+
+    val canPrint: Boolean get() = week().size >= TeaPapers.MIN_PAGES
+    val heavyWeek: Boolean get() = TeaPapers.heavyWeek(week())
+
+    /** Writes this week's paper or letter, when asked. One AI action; a heavy week is always a letter. */
+    fun print(wanted: PaperKind) {
+        val week = week()
+        if (week.size < TeaPapers.MIN_PAGES || _paper.value.busy) return
+        val heavy = TeaPapers.heavyWeek(week)
+        val kind = if (heavy) PaperKind.LETTER else wanted
+        if (_paper.value.paper?.kind == kind) return
+        _paper.value = PaperState(busy = true)
+        viewModelScope.launch {
+            if (!cloudAllowed()) {
+                _paper.value = PaperState(problem = "This needs Internet mode, and Journal helpers allowed to use the cloud.")
+                return@launch
+            }
+            val request = GeminiRequest(
+                modelId = DefaultAiModelRouter.GEMINI_FAST_MODEL, systemInstruction = "You write JSON only.",
+                prompt = TeaPapers.prompt(week, kind, store.voice, store.off, heavy), temperature = .9f,
+                maxOutputTokens = PACK_TOKENS, jsonOutput = true, thinkingLevel = ThinkingLevel.LOW
+            )
+            var reply = ""
+            var problem: String? = null
+            transport.stream(request).collect {
+                if (it is AiStreamEvent.Completed) reply = it.text
+                if (it is AiStreamEvent.Failed) problem = it.error.describeFailure()
+            }
+            // The journal may have been locked or a yes taken back while it was being written.
+            val printed = if (week().isEmpty()) null else TeaPapers.parse(reply, kind, week, store.off)
+            _paper.value = if (printed != null) PaperState(paper = printed) else PaperState(problem = problem ?: "It didn’t come out right. Try again.")
+        }
+    }
 
     private fun refresh() {
         _settings.value = Settings(store.reads, store.voice, store.off, store.pack)
@@ -76,6 +122,8 @@ class TeaViewModel(app: Application) : AndroidViewModel(app), TeaPantry {
     /* ---------- the tea ---------- */
 
     fun stock(to: TeaMaterial) {
+        // Nothing printed from pages stays up once they may not be read.
+        if (to.locked || to.week != material.week) _paper.value = PaperState()
         material = to
         writeAhead()
     }
@@ -112,7 +160,7 @@ class TeaViewModel(app: Application) : AndroidViewModel(app), TeaPantry {
 
     fun chooseReads(value: TeaReads) {
         reads = value
-        if (value != TeaReads.JOURNAL) store.pack = emptyList()
+        if (value != TeaReads.JOURNAL) { store.pack = emptyList(); _paper.value = PaperState() }
         refresh()
         writeAhead()
     }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalEntry
 import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalLock
 import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalMood
 import com.craftflowtechnologies.meetingmind.feature.personal.journal.JournalPageDraft
@@ -35,6 +36,7 @@ fun rememberTeaTable(garden: List<String>): TeaTable {
     val view by tea.view.collectAsStateWithLifecycle()
     val settings by tea.settings.collectAsStateWithLifecycle()
     val locked by JournalLock.hidesJournal.collectAsStateWithLifecycle()
+    val printed by tea.paper.collectAsStateWithLifecycle()
     // The journal needs Android 8; before it there are no pages to read or keep.
     val journal: JournalViewModel? = if (Build.VERSION.SDK_INT >= 26) viewModel() else null
     val pages: JournalUiState? = journal?.let { val state by it.state.collectAsStateWithLifecycle(); state }
@@ -44,8 +46,10 @@ fun rememberTeaTable(garden: List<String>): TeaTable {
             val today = LocalDate.now()
             val open = JournalQuestions.open(pages.entries, today)
             val day = DateTimeFormatter.ofPattern("EEE d MMM")
+            fun page(it: JournalEntry) = TeaPage(it.date.format(day), it.title, it.text, it.shownMood?.name?.lowercase())
             TeaMaterial(
-                pages = open.take(8).map { TeaPage(it.date.format(day), it.title, it.text, it.shownMood?.name?.lowercase()) },
+                pages = open.take(8).map(::page),
+                week = open.filter { it.date.isAfter(today.minusDays(7)) }.map(::page),
                 garden = garden,
                 heavyLately = open.firstOrNull()?.let { !it.date.isBefore(today.minusDays(1)) && it.shownMood == JournalMood.HEAVY } == true
             )
@@ -61,18 +65,26 @@ fun rememberTeaTable(garden: List<String>): TeaTable {
     val panel: (@Composable () -> Unit)? = if (shown == null) null else {
         {
             BackHandler { tea.shut() }
-            val keep: (() -> Unit)? = journal?.let { vm ->
+            fun keeper(words: () -> String, done: String): (() -> Unit)? = journal?.let { vm ->
                 {
-                    val words = tea.mine()
+                    val words = words()
                     val page = pages?.nextPage ?: 1
                     if (words.isNotBlank() && Build.VERSION.SDK_INT >= 26) scope.launch {
                         val kept = runCatching { vm.keep(JournalPageDraft(text = words), page) }.getOrNull()
-                        Toast.makeText(context, if (kept != null) "Kept in your journal, in your words" else "That page wasn’t saved", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, if (kept != null) done else "That page wasn’t saved", Toast.LENGTH_SHORT).show()
                         if (kept != null) tea.shut()
                     }
                 }
             }
-            TeaPanel(shown, settings, locked, TeaActions(tea::pick, tea::send, tea::shut, keep, tea::chooseReads, tea::setVoice, tea::keepOff, tea::allow))
+            val week = TeaWeek(
+                offered = !locked && tea.canPrint, heavy = tea.heavyWeek, state = printed, print = tea::print,
+                keep = keeper({ printed.paper?.asPage().orEmpty() }, "Kept in your journal")
+            )
+            TeaPanel(
+                shown, settings, locked,
+                TeaActions(tea::pick, tea::send, tea::shut, keeper(tea::mine, "Kept in your journal, in your words"), tea::chooseReads, tea::setVoice, tea::keepOff, tea::allow),
+                week = week
+            )
         }
     }
     return TeaTable({ tea.open() }, view, panel)
