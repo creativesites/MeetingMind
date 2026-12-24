@@ -32,6 +32,8 @@ import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.Happeni
 import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.ScreenCard
 import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.happenings
 import com.craftflowtechnologies.meetingmind.feature.world.ui.homeSlides
+import com.craftflowtechnologies.meetingmind.feature.world.ui.talkLines
+import com.craftflowtechnologies.meetingmind.feature.world.ui.typingLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -195,5 +197,15 @@ class CircleWorldTest {
         val d = data(CircleTab.Home)
         val card = ScreenCard("p2", "Testimony", "Good news", "Ben")
         assertEquals(setOf("p2"), taps(CircleScene(d, CircleLook(screen = card, atScreen = true))).ids(WorldTap.Kind.SCREEN))
+    }
+
+    @Test fun `the big screen carries the last three messages, mine marked, and who is typing`() {
+        val talk = (1..5).map { ChatMessage("m$it", if (it == 5) "me" else "owner", "Olive Adeyemi", MessageKind.Text, "Line $it", createdAt = now + it) }
+        val lines = talkLines(talk, talk.lastIndex, "me")
+        assertEquals(listOf("Line 3", "Line 4", "Line 5"), lines.map { it.line })
+        assertEquals(listOf(false, false, true), lines.map { it.mine })
+        assertTrue(talkLines(talk, -1, "me").isEmpty())
+        assertEquals("Grace is typing…", typingLine(listOf("Grace Phiri")))
+        assertEquals("", typingLine(emptyList()))
     }
 }

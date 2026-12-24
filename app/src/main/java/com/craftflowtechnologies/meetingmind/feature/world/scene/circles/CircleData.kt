@@ -46,8 +46,17 @@ data class ScreenCard(
     val poll: List<Pair<String, Int>> = emptyList(),
     /** A prayer chain's hours, taken or not. */
     val hours: List<Boolean> = emptyList(),
-    val mine: Boolean = false
+    val mine: Boolean = false,
+    /** The messages leading up to this one, oldest first, so the screen shows a conversation and not one line. */
+    val talk: List<TalkLine> = emptyList(),
+    /** What I have typed and not sent. Only my own screen ever shows it. */
+    val draft: String = "",
+    /** A quiet line under the talk, such as who is typing. */
+    val note: String = ""
 )
+
+/** One bubble of the conversation on the big screen. */
+data class TalkLine(val who: String, val line: String, val colour: Int, val mine: Boolean = false)
 
 /** What the person has chosen to look at. */
 data class CircleLook(

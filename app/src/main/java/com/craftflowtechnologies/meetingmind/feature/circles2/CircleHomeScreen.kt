@@ -692,7 +692,8 @@ fun CircleHomeContent(
                 keyboardUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0,
                 onBack = onBack, onSearch = onSearch, onInvite = if (canInvite) onInvite else null, menu = menu,
                 dock = { pick -> dock(circle, pick) },
-                page = { pick -> page(circle, pick) }
+                page = { pick -> page(circle, pick) },
+                draft = draft
             )
         }
         // Edge to edge: the top and the sides clear the status bar and cutouts here; the bottom is cleared by the dock

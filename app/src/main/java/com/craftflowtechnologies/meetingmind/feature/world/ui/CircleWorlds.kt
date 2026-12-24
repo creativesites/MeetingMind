@@ -179,7 +179,9 @@ fun CircleWorld(
     onInvite: (() -> Unit)?,
     menu: @Composable (tint: Color) -> Unit,
     dock: @Composable (onTab: (CircleTab) -> Unit) -> Unit,
-    page: @Composable ColumnScope.(onTab: (CircleTab) -> Unit) -> Unit
+    page: @Composable ColumnScope.(onTab: (CircleTab) -> Unit) -> Unit,
+    /** The words in the message box, shown only on my own big screen. */
+    draft: String = ""
 ) {
     val circle = state.circle ?: return
     val handle = rememberWorldHandle()
@@ -244,9 +246,17 @@ fun CircleWorld(
         if (tab != CircleTab.Chat || open || at >= talk.lastIndex) playing = false else speak(at + 1)
     }
 
+    // The screen is repainted when typing pauses, not on every letter.
+    var shownDraft by remember(circle.id) { mutableStateOf("") }
+    LaunchedEffect(draft) { if (draft.isNotBlank() && !reduced) delay(300); shownDraft = draft.trim() }
+
     val data = circleSceneData(state, chat, tab, now, chain, dayOf) ?: return
     val screen = when {
-        tab == CircleTab.Chat && said != null -> messageCard(said, at, talk.size, said.authorUid == state.myUid, ago(said.createdAt), poll, chain)
+        tab == CircleTab.Chat && said != null -> messageCard(said, at, talk.size, said.authorUid == state.myUid, ago(said.createdAt), poll, chain).copy(
+            talk = talkLines(talk, at, state.myUid),
+            draft = if (at == talk.lastIndex) shownDraft else "",
+            note = if (at == talk.lastIndex) typingLine(chat.typing) else ""
+        )
         else -> slide.card
     }
     val board = post?.takeIf { tab == CircleTab.Updates }?.let { postCard(it, postAt.mod(posts.size), posts.size, ago(it.post.createdAt)) }

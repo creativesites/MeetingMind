@@ -10,6 +10,7 @@ import com.craftflowtechnologies.meetingmind.core.circles2.PostType
 import com.craftflowtechnologies.meetingmind.feature.circles2.CircleHomeUiState
 import com.craftflowtechnologies.meetingmind.feature.circles2.FeedPost
 import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.ScreenCard
+import com.craftflowtechnologies.meetingmind.feature.world.scene.circles.TalkLine
 
 /*
  * What the big screen and the board say. Pure, so what they show (and keep back) is unit tested.
@@ -71,6 +72,19 @@ fun saidLine(m: ChatMessage): String = when (m.kind) {
     MessageKind.Chain -> m.text.ifBlank { "A prayer chain" }
     MessageKind.Celebration -> m.text.ifBlank { "🎉 Celebrating" }
     else -> m.text.ifBlank { "Shared something" }
+}
+
+/** The message at [at] and the two before it, as bubbles for the big screen. */
+fun talkLines(talk: List<ChatMessage>, at: Int, myUid: String?): List<TalkLine> =
+    if (at !in talk.indices) emptyList() else talk.subList(maxOf(0, at - 2), at + 1).map {
+        TalkLine(it.authorName.substringBefore(' '), saidLine(it), dress(it.authorUid), it.authorUid == myUid)
+    }
+
+/** "Grace is typing…", or how many are. */
+fun typingLine(names: List<String>): String = when (names.size) {
+    0 -> ""
+    1 -> "${names[0].substringBefore(' ')} is typing…"
+    else -> "${names.size} people are typing…"
 }
 
 /** A message as the big screen shows it, with the poll's bars or the chain's hours when it is one of those. */

@@ -60,8 +60,51 @@ private fun Paint2D.fit(text: String, w: Float, h: Float, max: Float, min: Float
     }
 }
 
+/** The conversation itself: the last few bubbles, mine on the right, then my unsent words dashed underneath. */
+private fun Paint2D.talkFace(card: ScreenCard) {
+    val left = com.craftflowtechnologies.meetingmind.feature.world.engine.Align.LEFT
+    val right = com.craftflowtechnologies.meetingmind.feature.world.engine.Align.RIGHT
+    text("Chat", 44f, 62f, 40f, argb(0xffd98a), Face.SANS_BOLD, left)
+    if (card.count > 1) text("${card.index + 1} of ${card.count}", width - 44f, 62f, 32f, argb(0xffffff, .55f), Face.SANS, right)
+    var bottom = height - 24f
+    // Who is typing sits beside the title, so it costs the talk no room.
+    if (card.note.isNotEmpty()) text(card.note, 160f, 60f, 30f, argb(0xffffff, .75f), Face.SANS, left)
+    if (card.draft.isNotEmpty()) {
+        val line = wrap(card.draft, 36f, Face.SANS_BOLD, width - 180f, 1).firstOrNull().orEmpty()
+        roundRect(60f, bottom - 100f, width - 104f, 96f, 30f, argb(0xffd15c, .2f))
+        text("Only you can see this until you send", 92f, bottom - 66f, 26f, argb(0xffd98a), Face.SANS, left)
+        text(line, 92f, bottom - 24f, 36f, argb(0xffffff), Face.SANS_BOLD, left)
+        bottom -= 116f
+    }
+    // Newest at the bottom; older ones drop off the top when there is no room for them.
+    for (i in card.talk.indices.reversed()) {
+        val t = card.talk[i]
+        val newest = i == card.talk.lastIndex
+        val size = if (newest) 42f else 32f
+        var lines = wrap(t.line, size, Face.SANS_BOLD, width - 300f, if (newest && card.talk.size < 3) 3 else 2)
+        val named = if (t.mine) 0f else 32f
+        // An older message is cut to one line before it is left out altogether.
+        if (!newest && bottom - (named + lines.size * size * 1.22f + 26f) < 84f) lines = wrap(t.line, size, Face.SANS_BOLD, width - 300f, 1)
+        val h = named + lines.size * size * 1.22f + 26f
+        if (bottom - h < 84f) break
+        val w = minOf(width - 200f, maxOf(lines.maxOfOrNull { measure(it, size, Face.SANS_BOLD) } ?: 0f, if (t.mine) 0f else measure(t.who, 28f, Face.SANS_BOLD)) + 64f)
+        val x = if (t.mine) width - 44f - w else 140f
+        val top = bottom - h
+        val ground = if (t.mine) argb(0xffd15c) else argb(0xffffff, if (newest) 1f else .9f)
+        roundRect(x, top, w, h, 34f, ground)
+        if (!t.mine) {
+            portrait(t.colour, 80f, bottom - 46f, 44f)
+            text(t.who, x + 32f, top + 36f, 28f, argb(0x8a5a12), Face.SANS_BOLD, left)
+        }
+        var y = top + 13f + named + size
+        for (l in lines) { text(l, x + 32f, y, size, argb(if (t.mine) 0x2a1f0e else 0x201c16), Face.SANS_BOLD, left); y += size * 1.22f }
+        bottom = top - 12f
+    }
+}
+
 internal fun Paint2D.screenFace(card: ScreenCard) {
     gradient(0f, 0f, width, height, intArrayOf(argb(0x2b2f5e), argb(0x1b1d3d)))
+    if ((card.talk.isNotEmpty() || card.draft.isNotEmpty()) && card.poll.isEmpty() && card.hours.isEmpty()) return talkFace(card)
     var x = 44f
     if (card.colour != null) { portrait(card.colour, 118f, 128f, 78f); x = 224f }
     text(card.by.ifEmpty { card.kicker }, x, 120f, 62f, argb(0xffffff), Face.SANS_BOLD, com.craftflowtechnologies.meetingmind.feature.world.engine.Align.LEFT)
