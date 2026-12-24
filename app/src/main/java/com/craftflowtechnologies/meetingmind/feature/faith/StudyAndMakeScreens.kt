@@ -33,7 +33,7 @@ import com.craftflowtechnologies.meetingmind.feature.world.ui.WorldPlace
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
 
 internal val STUDY_WAYS = listOf(Tag("today", "Guided"), Tag("soap", "SOAP"), Tag("verses", "Verse by verse"), Tag("journal", "Journal"))
-internal val MAKE_WAYS = listOf(Tag("card", "Verse card"), Tag("testimony", "Testimony"), Tag("request", "Prayer request"), Tag("journal", "Journal"))
+internal val MAKE_WAYS = listOf(Tag("write", "Write"), Tag("card", "Verse card"), Tag("testimony", "Testimony"), Tag("request", "Prayer request"), Tag("journal", "Journal"))
 
 /** The same ways as a plain list: what a phone that can't draw the world shows. */
 @Composable
@@ -72,11 +72,12 @@ fun StudyTreeScreen(passage: String, onSession: (kind: String) -> Unit, onNeed: 
 
 /** The making place: a card from today's verse, a testimony, a request or a journal page. */
 @Composable
-fun MakeScreen(verse: String?, onTestimony: () -> Unit, onRequest: () -> Unit, onJournal: () -> Unit, onBack: () -> Unit) {
+fun MakeScreen(verse: String?, onTestimony: () -> Unit, onRequest: () -> Unit, onJournal: () -> Unit, onBack: () -> Unit, onWrite: () -> Unit = {}) {
     val create = com.craftflowtechnologies.meetingmind.feature.create.rememberCreateController()
     com.craftflowtechnologies.meetingmind.feature.create.CreateHost(create)
     fun pick(id: String) = when (id) {
         "card" -> create.open(verse?.let { CreateSeed(CreateSourceKind.VERSE, reference = it) } ?: CreateSeed())
+        "write" -> onWrite()
         "testimony" -> onTestimony()
         "request" -> onRequest()
         else -> onJournal()

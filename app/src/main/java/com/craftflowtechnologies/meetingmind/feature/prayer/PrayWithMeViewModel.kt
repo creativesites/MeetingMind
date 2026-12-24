@@ -225,6 +225,10 @@ class PrayWithMeViewModel(app: Application) : AndroidViewModel(app) {
         }
         notes.saveBlocks(note.id, blocks)
         _ui.value = _ui.value.copy(savedNoteId = note.id)
+        // A kept prayer gets a flower in the garden, named for what was brought.
+        if (mode != PrayMode.TALK_IT_THROUGH) com.craftflowtechnologies.meetingmind.core.prayer.PrayerGarden
+            .inFilesDir(getApplication<Application>().filesDir)
+            .add(current?.requests?.firstOrNull() ?: "Time together", mode.label)
     }
 
     fun reset() {

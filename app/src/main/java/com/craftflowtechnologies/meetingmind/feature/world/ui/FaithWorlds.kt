@@ -136,7 +136,7 @@ internal fun faithCard(place: FaithPlace, data: FaithWorldData, onOpen: (FaithDo
         FaithPlace.DEVOTIONAL -> Triple(data.devotional ?: "Today’s devotional", "A few quiet minutes.",
             listOf(action("Open today’s devotional", FaithDoor.DEVOTIONAL), action("Pray with me", FaithDoor.PRAY, false)))
         FaithPlace.PRAYER -> Triple("Pray with me", "Out loud, your way.",
-            listOf(action("Come and pray", FaithDoor.PRAY), action("Praying for", FaithDoor.PRAYER_LIST, false)))
+            listOf(action("Come and pray", FaithDoor.PRAY), action("Short ways", FaithDoor.WAYS, false), action("Praying for", FaithDoor.PRAYER_LIST, false)))
         FaithPlace.PLANS -> Triple(data.plan ?: "Reading plans", if (data.plan != null) "${data.planPercent}% read." else "Start when you’re ready.",
             listOf(action("Open reading plans", FaithDoor.PLANS)))
         FaithPlace.REMEMBRANCE -> Triple("Wall of Remembrance",

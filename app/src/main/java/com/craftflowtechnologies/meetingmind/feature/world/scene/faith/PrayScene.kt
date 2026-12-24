@@ -97,6 +97,11 @@ class PrayScene(private val data: PrayData, private val levels: PrayLevels = Pra
             }
             else -> Unit
         }
+        // Beyond the clearing: the lake, and a hill with a cross, for the morning to come up behind.
+        D(Shapes.box, M(null, 0f, .02f, -5.6f, sx = 7f, sy = .02f, sz = 1.7f), 0x3f5f9a, em = .12f, gloss = .8f)
+        D(Shapes.puff, M(null, .6f, -.3f, -9.4f, sx = 2.4f, sy = 1.2f, sz = 1.2f), 0x35506a, rim = .3f)
+        D(Shapes.box, M(null, .6f, 1.3f, -9.1f, sx = .05f, sy = .45f, sz = .05f), 0x5a4632)
+        D(Shapes.box, M(null, .6f, 1.45f, -9.1f, sx = .24f, sy = .05f, sz = .05f), 0x5a4632)
         // Where the devotional and the heart's page rest.
         for (x in floatArrayOf(-1.7f, 1.7f)) D(Shapes.cylinder, M(null, x, 0f, -.15f, sx = .2f, sy = .5f, sz = .2f), 0x8b6a4e)
     }
@@ -125,6 +130,13 @@ class PrayScene(private val data: PrayData, private val levels: PrayLevels = Pra
                 glow(v(x, h + .08f, z), 0xffb347, .5f, .4f)
             }
             else -> Unit
+        }
+
+        val morning = spring("dawn", data.dawn, from = 0f, k = 1.2f, d = 2.2f)
+        if (morning > .03f) {
+            val sun = v(-1.2f, -.4f + morning * 2.4f, -11f)
+            D(Shapes.sphere, M(null, sun.x, sun.y, sun.z, sx = .7f, sy = .7f, sz = .7f), if (morning < .6f) 0xff9a5a else 0xfff0b8, em = 1f, noCast = true, noRecv = true)
+            glow(v(sun.x, sun.y, sun.z + .5f), 0xffd08a, .2f + .35f * morning, 2.5f + 2f * morning)
         }
 
         // The companion's light: a glowing core with the voice as a ring around it.

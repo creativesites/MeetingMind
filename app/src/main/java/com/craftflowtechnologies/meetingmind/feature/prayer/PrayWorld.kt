@@ -118,7 +118,7 @@ private enum class PrayTab(val label: String) { HOW("How"), WHERE("Where"), BRIN
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PrayWorldSetup(ui: PrayUi, startMode: PrayMode?, onNavigateBack: () -> Unit, onOpenSettings: () -> Unit, onStart: (PraySetup, String) -> Unit) {
+fun PrayWorldSetup(ui: PrayUi, startMode: PrayMode?, onNavigateBack: () -> Unit, onOpenSettings: () -> Unit, onShortWays: () -> Unit = {}, onGarden: () -> Unit = {}, onStart: (PraySetup, String) -> Unit) {
     val context = LocalContext.current
     var mode by rememberSaveable { mutableStateOf(startMode ?: PrayMode.TOGETHER) }
     var style by rememberSaveable { mutableStateOf(PrayerStyle.CONVERSATIONAL) }
@@ -188,6 +188,10 @@ fun PrayWorldSetup(ui: PrayUi, startMode: PrayMode?, onNavigateBack: () -> Unit,
                         Text("Open Settings", color = Gold, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onOpenSettings).padding(vertical = 10.dp))
                     }
                 }
+            }
+            Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DarkChip("Ten short ways", false, onShortWays)
+                DarkChip("Prayers you’ve prayed", false, onGarden)
             }
             Surface(shape = RoundedCornerShape(24.dp), color = PrayRoomColors.Sheet) {
                 Column {

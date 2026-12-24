@@ -120,6 +120,13 @@ class FaithWorldTest {
         }
     }
 
+    @Test fun `every flower in the prayer garden can be tapped`() {
+        val flowers = (1..8).map { com.craftflowtechnologies.meetingmind.feature.world.scene.faith.Flower("$it", it % 2 == 0) }
+        val tapped = reached(com.craftflowtechnologies.meetingmind.feature.world.scene.faith.LakeScene(1f, flowers))
+            .filter { it.kind == WorldTap.Kind.PAGE }.map { it.id }.toSet()
+        assertEquals(flowers.map { it.id }.toSet(), tapped)
+    }
+
     @Test fun `the map reaches every place`() {
         val places = reached(FaithMapScene(FaithPlace.FAITH)).filter { it.kind == WorldTap.Kind.FAITH_PLACE }.map { it.id }.toSet()
         assertEquals(FaithPlace.entries.map { it.name }.toSet(), places)

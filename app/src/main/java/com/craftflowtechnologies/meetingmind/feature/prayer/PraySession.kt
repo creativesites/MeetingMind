@@ -287,7 +287,8 @@ internal fun sessionPrayData(ui: PrayUi): PrayData {
         light = lightOf(moodOf(ui)),
         lanterns = setup?.requests.orEmpty().take(4).mapIndexed { i, t -> PrayLantern(i.toString(), t, true) },
         devotional = if (setup?.devotional != null) true else null,
-        heart = setup?.about.orEmpty()
+        heart = setup?.about.orEmpty(),
+        dawn = if (moodOf(ui) == Mood.ENDED) 1f else (ui.lines.size / 14f).coerceAtMost(.8f)
     )
 }
 
