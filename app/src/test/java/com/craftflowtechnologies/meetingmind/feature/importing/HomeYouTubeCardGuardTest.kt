@@ -31,10 +31,26 @@ class HomeYouTubeCardGuardTest {
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 
+    @Test fun `the Learning and Personal homes carry the shared card too`() {
+        val more = mapOf(
+            "feature/learn/mainhome/MainHomeScreen.kt" to "learn_youtube",
+            "feature/learn/ui/home/LearningHomeScreen.kt" to "learn_youtube",
+            "feature/personal/PersonalHomeScreen.kt" to "personal_youtube"
+        )
+        more.forEach { (path, tag) ->
+            val text = source(path)
+            assertTrue("$path doesn't draw YouTubeNotesCard", "YouTubeNotesCard(" in text && "\"$tag\"" in text)
+        }
+    }
+
+    @Test fun `the shared card shows a copied video itself, so every home offers it`() {
+        val card = source("core/ui/YouTubeNotesCard.kt")
+        assertTrue("rememberCopiedVideo()" in card && "CopiedVideoCard(" in card)
+    }
+
     @Test fun `Horizon, the default home, offers notes from a YouTube video`() {
         val horizon = source("feature/today/horizon/HorizonHome.kt")
         assertTrue("Horizon should show YouTubeHomeCard", "YouTubeHomeCard(" in horizon)
-        assertTrue("Horizon should offer a copied link", "YouTubeClipboardBanner(" in horizon)
     }
 
     @Test fun `Today's card is the shared card too`() {

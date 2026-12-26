@@ -19,6 +19,10 @@ interface MeetingDao {
     @Query("SELECT * FROM meetings WHERE id = :id")
     suspend fun getMeetingById(id: String): MeetingEntity?
 
+    /** The newest finished recording made from [path] that has a note, e.g. a video already watched. */
+    @Query("SELECT * FROM meetings WHERE audioFilePath = :path AND noteId IS NOT NULL AND status IN ('READY','COMPLETED') ORDER BY createdAt DESC LIMIT 1")
+    suspend fun getFinishedByAudioPath(path: String): MeetingEntity?
+
     @Query("SELECT * FROM meetings WHERE title LIKE '%' || :query || '%' ORDER BY createdAt DESC")
     fun searchMeetingsByTitle(query: String): Flow<List<MeetingEntity>>
 

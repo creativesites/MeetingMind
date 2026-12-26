@@ -35,6 +35,10 @@ object YouTubeSource {
     const val META_CHANNEL = "youtubeChannel"
     const val META_TITLE = "youtubeTitle"
     const val META_IMPORTED_AT = "youtubeImportedAt"
+    /** The moments worth keeping ([YouTubeMoments.encode]), what to try, and whether the end was not read. */
+    const val META_MOMENTS = "youtubeMoments"
+    const val META_TRY = "youtubeThingsToTry"
+    const val META_PARTIAL = "youtubePartial"
 
     /** Section key of the source line, so it can be found and kept at the bottom. */
     const val SECTION_KEY = "youtube_source"
