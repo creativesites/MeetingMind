@@ -6,6 +6,10 @@ Updated: 2026-12-24. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
+## Dev build v67 (2026-12-27, `claude/jolly-wright-q0iuzx`, `bb5bce45`): start the next build from here
+- Everything: `serene-goodall-pco2g2`, `affectionate-knuth-mumo09`, `dreamy-goodall-ipauk3`, `main`, `zealous-carson-cykjeq` (Circles, `c0a01f60`). Not `project-thread-nzq517` (iPhone trial).
+- 6,344 tests, 11 fail: 10 of the known `main` failures and `BibleScreenshotTest`, which passes alone. Built with `GEMINI_PROXY_URL`; key scan shows only the Firebase key. Sent in chat, not published to `apk-downloads`. **Not tried on a phone.**
+
 ## Latest dev build (2026-12-24, branch `claude/serene-goodall-pco2g2`, not merged to `main`)
 - APK from `72d7343a`, Room schema 38. Merged: `dreamy-goodall-ipauk3` (Work, two views; replaces the Work town), `affectionate-knuth-mumo09` (Personal), `jolly-wright-q0iuzx` (Faith), `zealous-carson-cykjeq` (Circles). The sections below describe each.
 - `assembleDebug` passes. 6,342 tests, 14 fail: the 11 that fail on `main`, and `BibleScreenshotTest`, `PersonalHomeStyleTest`, `RoomRoutesTest` that pass when run alone. Gemini proxy tests: 43 pass. **Not tried on a phone.**
