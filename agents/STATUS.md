@@ -20,6 +20,10 @@ Updated: 2026-12-24. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 - **Not verified:** a phone, the live cloud model (answers, cost, the 45 requests), and the servers.
 - **Checked here:** the full test run and build are being finished; see the last commit.
 - Prototype: `design/work-two-views/` (artifact `84afa6d2-df40-446a-bf6d-da97d3f3ab86`).
+
+## Dev build v66 (2026-12-24, `claude/affectionate-knuth-mumo09`, `3700293c`)
+- Personal polish with Zuri and tea. Built with `GEMINI_PROXY_URL` set; key scan shows only the Firebase key. Sent to the founder in chat, not published to `apk-downloads`. **Not tried on a phone.**
+
 ## Personal polish: approved 2026-12-24, building (branch `claude/affectionate-knuth-mumo09`)
 - Design and plan: `design/playable-world/personal-next/`.
 - **Founder decisions:** one tea (up to 20 replies) counts as one AI action; build now. Not answered, so using the design's picks: best-friend voice, offer paper or letter, poured flowers stay.
