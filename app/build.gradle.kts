@@ -192,7 +192,8 @@ android {
     abi {
       isEnable = !buildingBundle
       reset()
-      include("arm64-v8a", "armeabi-v7a")
+      // -Pmeetingmind.sim=true builds for apksim on an x86_64 computer (agents/SIMULATOR.md).
+      if (providers.gradleProperty("meetingmind.sim").orNull == "true") include("x86_64") else include("arm64-v8a", "armeabi-v7a")
       isUniversalApk = false
     }
   }
