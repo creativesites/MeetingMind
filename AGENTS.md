@@ -30,7 +30,7 @@ These rules apply to every agent working in this repository, human or AI. Keep t
 
 ## See your change running (founder decision, 2026-12-28)
 
-- After changing anything a person sees, run it with `tools/sim/sim.sh` and look at the screenshots before you report it done. How: `agents/SIMULATOR.md`.
+- After changing anything a person sees, run it with `tools/sim/sim.sh` and look at the screenshots before you report it done. Environment setup and use: `agents/SIMULATOR.md`.
 - Report what you opened and what you saw. A simulator pass does not count as a phone check.
 - If the simulator cannot run or cannot show your change, say so and say why.
 
