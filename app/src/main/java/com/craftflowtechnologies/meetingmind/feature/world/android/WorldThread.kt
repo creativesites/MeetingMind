@@ -19,6 +19,8 @@ import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldController
 internal class WorldSurface(val controller: WorldController) {
     var texture: SurfaceTexture? = null
     var egl: EGLSurface? = null
+    /** Set only under apksim, where [egl] is off screen. */
+    var mirror: SimulatorMirror? = null
     var width = 0
     var height = 0
     /** The window is showing, and the view is on the part of the page being looked at. */
@@ -66,9 +68,8 @@ internal object WorldThread {
             handler.removeCallbacks(release)
             ensureContext(app)
             surface.texture = texture
-            surface.egl = EGL14.eglCreateWindowSurface(display, config, texture, intArrayOf(EGL14.EGL_NONE), 0)
-                .also { check(it != null && it != EGL14.EGL_NO_SURFACE) { "no surface: ${EGL14.eglGetError()}" } }
             surface.width = width; surface.height = height; surface.dirty = true; surface.lastFrame = 0L
+            open(surface)
             surface.controller.resize(width, height, density)
             if (surface !in surfaces) surfaces.add(surface)
         }
@@ -76,7 +77,32 @@ internal object WorldThread {
 
     fun resize(surface: WorldSurface, width: Int, height: Int, density: Float) = post {
         surface.width = width; surface.height = height; surface.dirty = true
+        // A window surface follows its texture; the simulator's off-screen one has to be made again.
+        if (surface.mirror != null) guard(surface) { close(surface); open(surface) }
         surface.controller.resize(width, height, density)
+    }
+
+    private fun open(surface: WorldSurface) {
+        val texture = checkNotNull(surface.texture)
+        val made = if (SimulatorMirror.needed) {
+            surface.mirror = SimulatorMirror(texture, surface.width, surface.height)
+            val size = intArrayOf(EGL14.EGL_WIDTH, surface.width, EGL14.EGL_HEIGHT, surface.height, EGL14.EGL_NONE)
+            EGL14.eglCreatePbufferSurface(display, config, size, 0)
+        } else {
+            EGL14.eglCreateWindowSurface(display, config, texture, intArrayOf(EGL14.EGL_NONE), 0)
+        }
+        check(made != null && made != EGL14.EGL_NO_SURFACE) { "no surface: ${EGL14.eglGetError()}" }
+        surface.egl = made
+    }
+
+    private fun close(surface: WorldSurface) {
+        surface.egl?.let { egl ->
+            EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+            EGL14.eglDestroySurface(display, egl)
+        }
+        surface.egl = null
+        surface.mirror?.release()
+        surface.mirror = null
     }
 
     /** Stops drawing and frees the surface. The texture is released here, once EGL has let go of it. */
@@ -88,11 +114,7 @@ internal object WorldThread {
 
     private fun drop(surface: WorldSurface) {
         surfaces.remove(surface)
-        surface.egl?.let { egl ->
-            EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-            EGL14.eglDestroySurface(display, egl)
-        }
-        surface.egl = null
+        close(surface)
         surface.texture = null
     }
 
@@ -110,7 +132,8 @@ internal object WorldThread {
             val version = IntArray(2)
             check(EGL14.eglInitialize(display, version, 0, version, 1)) { "no EGL" }
             // Smooth edges where the GPU offers them.
-            config = choose(samples = 4, depth = 24) ?: choose(samples = 0, depth = 24) ?: choose(samples = 0, depth = 16)
+            // Not under the simulator: a multisampled off-screen surface can't be read back.
+            config = choose(samples = if (SimulatorMirror.needed) 0 else 4, depth = 24) ?: choose(samples = 0, depth = 24) ?: choose(samples = 0, depth = 16)
             checkNotNull(config) { "no EGL config" }
             context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
                 .takeUnless { it == EGL14.EGL_NO_CONTEXT }
@@ -125,7 +148,7 @@ internal object WorldThread {
     private fun choose(samples: Int, depth: Int): EGLConfig? {
         val wanted = intArrayOf(
             EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
-            EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT,
+            EGL14.EGL_SURFACE_TYPE, if (SimulatorMirror.needed) EGL14.EGL_PBUFFER_BIT else EGL14.EGL_WINDOW_BIT,
             EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
             EGL14.EGL_DEPTH_SIZE, depth,
             EGL14.EGL_SAMPLE_BUFFERS, if (samples > 0) 1 else 0,
@@ -164,7 +187,7 @@ internal object WorldThread {
         surface.dirty = false
         r.render(surface.controller.frame(), surface.width, surface.height)
         if (!surface.saver && !surface.reduced && surfaces.size == 1) r.watchSpeed(dt)
-        EGL14.eglSwapBuffers(display, egl)
+        surface.mirror?.present() ?: EGL14.eglSwapBuffers(display, egl)
     }
 
     /** A GPU that can't run the world must never take the app down: the screen falls back to the classic one. */

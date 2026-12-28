@@ -6,6 +6,10 @@ Updated: 2026-12-23. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
+## Agents can test in a simulator (2026-12-28, `claude/affectionate-knuth-mumo09`)
+- `tools/sim/sim.sh` and `agents/SIMULATOR.md`: run, tap and screenshot the app, 3D worlds included, with no emulator. Rule added to `AGENTS.md`. Other branches get it when they merge this one.
+- Found there, not fixed: system Back closes the app during onboarding.
+
 ## Dev build v66 (2026-12-24, `claude/affectionate-knuth-mumo09`, `3700293c`)
 - Personal polish with Zuri and tea. Built with `GEMINI_PROXY_URL` set; key scan shows only the Firebase key. Sent to the founder in chat, not published to `apk-downloads`. **Not tried on a phone.**
 
