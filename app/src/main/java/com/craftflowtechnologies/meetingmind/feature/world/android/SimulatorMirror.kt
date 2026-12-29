@@ -2,6 +2,7 @@ package com.craftflowtechnologies.meetingmind.feature.world.android
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
@@ -22,7 +23,18 @@ internal class SimulatorMirror(texture: SurfaceTexture, private val width: Int, 
     private val target = Surface(texture)
     private val pixels = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.nativeOrder())
     private val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    private val copy = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC) }
+    // apksim keeps bitmaps blue first, unlike a phone, so red and blue change places on the way out.
+    private val copy = Paint().apply {
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC)
+        colorFilter = ColorMatrixColorFilter(
+            floatArrayOf(
+                0f, 0f, 1f, 0f, 0f,
+                0f, 1f, 0f, 0f, 0f,
+                1f, 0f, 0f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f
+            )
+        )
+    }
 
     /** Call with the off-screen surface current, after the frame is drawn. */
     fun present() {

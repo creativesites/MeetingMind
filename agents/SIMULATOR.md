@@ -29,8 +29,8 @@ tools/sim/sim.sh stop
 - `key BACK` on a screen with nothing to go back to closes the app. `log` shows why it exited.
 - Useful places from Home: Personal (868, 2304). Inside Personal: Home (105, 2298), Journal
   (405, 2298), Seeds (981, 2298), the map (100, 100). Work (376, 2304).
-- Cloud AI is off unless you build with `GEMINI_PROXY_URL` set. Set it only to test AI: the calls
-  are real and count against an allowance.
+- The app has no network in the simulator, so live AI cannot be tested there, even when built with
+  `GEMINI_PROXY_URL`. Calls fail with a socket error. Test AI in unit tests or on a phone.
 
 ## What it can and cannot show
 | Can | Cannot |
