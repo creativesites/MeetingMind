@@ -61,6 +61,12 @@ class WorldController(reduced: Boolean = false) {
 
     init { stage.report = { onTap(it) } }
 
+    /** Where the scene's [Mark]s now are on screen; called only when they move. */
+    var onPins: ((List<Pin>) -> Unit)? = null
+    private var pins: List<Pin> = emptyList()
+
+    private fun skies(): Env = scene?.light?.env?.invoke(time) ?: time.env()
+
     private class Static(val land: Mesh?, val grass: Mesh?, val scenery: List<Baked>)
     private val statics = LinkedHashMap<String, Static>(8, .75f, true)
 
@@ -80,7 +86,8 @@ class WorldController(reduced: Boolean = false) {
         if (previous?.key == next.key) { next.shown(stage, previous); return }
         stage.leave()
         timeOverride = null
-        stage.env = time.env()
+        stage.env = skies()
+        stage.camera.sway = if (next.light == null) 1f else 0f
         stage.camera.snap(next.poseFor(width / height))
         stage.camera.shift.snap(shiftTarget())
         if (arriving && !stage.reduced) stage.camera.arrive()
@@ -99,7 +106,7 @@ class WorldController(reduced: Boolean = false) {
         val s = scene ?: return
         stage.t += dt
         weather(s, dt)
-        stage.env.blend(underCloud(time.env()), if (stage.reduced) 1f else 1f - kotlin.math.exp(-dt * 2.4f))
+        stage.env.blend(underCloud(skies()), if (stage.reduced) 1f else 1f - kotlin.math.exp(-dt * 2.4f))
         stage.camera.shift.t = shiftTarget()
         stage.camera.update(dt, stage.t, stage.reduced, width / height)
         if (greetAt > 0f && stage.t > greetAt) {
@@ -124,10 +131,12 @@ class WorldController(reduced: Boolean = false) {
     private fun weather(s: WorldScene, dt: Float) {
         val target = if (raining && s.ground != null && !s.lookingUp) 1f else 0f
         wet = if (stage.reduced) target else wet + (target - wet) * minOf(1f, dt * 1.2f)
+        stage.wet = wet
         val c = stage.companion
         if (target > 0f && !c.held) c.prop = Prop.UMBRELLA else if (target == 0f && c.prop == Prop.UMBRELLA) c.prop = s.prop
         if (wet < .4f || stage.reduced) return
-        repeat(3) {
+        // A quiet place draws its own rain.
+        if (s.light == null) repeat(3) {
             if (stage.rnd() < dt * 26f) stage.emit(v(stage.rnd(-3.6f, 3.6f), stage.rnd(2.6f, 3.6f), stage.rnd(-2.5f, 3.6f)), v(-.25f, -4.2f, 0f), -2f, .7f, 0xbfe0ff, .055f, 1)
         }
         s.ground?.pools?.firstOrNull()?.let { p -> if (stage.rnd() < dt * 6f) stage.ripple(p.x + stage.rnd(-.8f, .8f), p.z + stage.rnd(-.7f, .7f)) }
@@ -156,6 +165,8 @@ class WorldController(reduced: Boolean = false) {
         f.finishing = s.finishing
         val camera = stage.camera
         camera.update(0f, stage.t, stage.reduced, width / height)
+        s.light?.grade?.let { f.grade = floatArrayOf(it.saturation, it.exposure, it.contrast, it.pivot, it.vignette) }
+        pin(s)
         f.viewProjection = camera.viewProjection
         f.eye = camera.eye; f.forward = camera.forward; f.right = camera.right; f.up = camera.up
         f.fov = camera.fov.x; f.shift = camera.shift.x; f.time = stage.t
@@ -179,7 +190,7 @@ class WorldController(reduced: Boolean = false) {
         built.grass?.let { stage.D(it, identity(), 0xffffff, wind = .05f, rim = 0f, noCast = true) }
         stage.stamp(built.scenery, identity())
         if (g != null) {
-            stage.clouds(); stage.birds()
+            if (s.light?.extras != false) { stage.clouds(); stage.birds() }
             g.water?.let { f.pools.add(it.pool()) }
             f.pools.addAll(g.pools)
             stage.ripples.copyInto(f.ripples)
@@ -196,17 +207,18 @@ class WorldController(reduced: Boolean = false) {
             if (g != null && !c.held && !c.falling) f.foot = v(c.x, c.y, c.z)
         }
         s.overlay(stage)
-        bubble(stage)
+        // A quiet place keeps its words on the card, not floating in the scene.
+        if (s.light?.extras != false) bubble(stage)
 
         // glows
         s.flame(stage)?.let { flame ->
             val flicker = if (stage.reduced) 1f else 1 + .1f * sin(stage.t * 9) + .06f * sin(stage.t * 23)
             f.lightAt = flame.at
-            val k = .25f + night
+            val k = (.25f + night) * flame.light
             f.lightColor = v(3f * flicker * k, 1.7f * flicker * k, .6f * k)
-            stage.glow(flame.at, flame.glow, flame.glowAlpha + .35f * night, flame.size * flicker)
+            stage.glow(flame.at, flame.glow, flame.glowAlpha + .35f * night * flame.light, flame.size * flicker)
         }
-        if (night > .05f && g != null) {
+        if (night > .05f && g != null && s.light?.extras != false) {
             for (i in 0 until 46) {
                 val x = sin(i * 12.9f + stage.tm * .2f) * 5; val z = cos(i * 7.7f + stage.tm * .17f) * 4.5f - .5f
                 val y = .4f + ((i * .37f) % 2.4f) + sin(stage.tm + i) * .2f
@@ -219,6 +231,16 @@ class WorldController(reduced: Boolean = false) {
         return f
     }
 
+    private fun pin(s: WorldScene) {
+        val report = onPins ?: return
+        val now = s.marks(stage).mapNotNull { m ->
+            stage.camera.project(m.at, width, height)?.let { (x, y) -> Pin(m.id, m.text, x.toInt(), y.toInt()) }
+        }
+        if (now == pins) return
+        pins = now
+        report(now)
+    }
+
     private fun buildStatic(s: WorldScene): Static {
         val g = s.ground
         val seed = stage.rnd.seed
@@ -226,7 +248,7 @@ class WorldController(reduced: Boolean = false) {
         val scenery = stage.bake {
             if (g != null) {
                 hills(g.hills, z0 = g.hillsAt)
-                meadow(g.height, g.colour, g.water?.level, 170, FLECKS) { x, z -> !g.avoid(x, z) }
+                if (s.light?.extras != false) meadow(g.height, g.colour, g.water?.level, 170, FLECKS) { x, z -> !g.avoid(x, z) }
             }
             s.build(stage)
         }
@@ -477,6 +499,7 @@ class WorldController(reduced: Boolean = false) {
                     stage.puff(v(p.x, level + .1f, p.z), 14, .5f, 1.2f, -4f, .6f, 0xbfe8ff, .11f, 1)
                     return
                 }
+                if (s.walkTo(stage, p.x, p.z)) return
                 if (!s.hasCompanion || p.z < -2.2f || kotlin.math.abs(p.x) > 4f || p.z > 4.5f || g.avoid(p.x, p.z)) return
                 c.prop = if (s.prop == Prop.BOOK) Prop.BOOK else Prop.NONE
                 c.hopTo(p.x, h, p.z, stage.reduced)

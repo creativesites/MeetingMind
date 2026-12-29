@@ -140,4 +140,51 @@ class WorldPlaceTest {
         rule.onNodeWithTag("zuri_button").performClick()
         assertEquals(1, opened)
     }
+
+    @Test fun `a paper card has its title over the sky and Zuri as a small light`() {
+        var opened = 0
+        show {
+            WorldPlace(
+                "test", JournalGladeScene(),
+                WorldCard(
+                    "What are you grateful for from today?", "Tap the ground to walk.",
+                    listOf(
+                        WorldAction("Answer aloud", "t_answer", primary = true) {}, WorldAction("Write", "t_write") {},
+                        WorldAction("Plant", "t_plant") {}, WorldAction("Water", "t_water") {}, WorldAction("Sky", "t_sky") {}
+                    ),
+                    paper = true, heading = "Garden", subheading = "1 of 1 plant tended today"
+                ),
+                onTap = {}, zuri = TeaTable(open = { opened++ }, view = null, panel = null, badge = null)
+            ) { Text("The classic screen") }
+        }
+        rule.onNodeWithText("Garden").assertIsDisplayed()
+        rule.onNodeWithTag("t_answer").assertIsDisplayed()
+        rule.onNodeWithTag("t_sky").assertIsDisplayed()
+        rule.onNodeWithTag("world_everything").assertIsDisplayed()
+        rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/personal/world_paper_card.png")
+        rule.onNodeWithTag("zuri_button").performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 1.5f) fun `the paper card still works on a small phone with large text`() {
+        var tapped = ""
+        fun a(label: String, tag: String, primary: Boolean = false) = WorldAction(label, tag, androidx.compose.material.icons.Icons.Rounded.Spa, primary) { tapped = tag }
+        show {
+            WorldPlace(
+                "test", JournalGladeScene(),
+                com.craftflowtechnologies.meetingmind.feature.world.ui.gardenCard(
+                    com.craftflowtechnologies.meetingmind.feature.world.scene.places.GardenStop.GATE, false,
+                    "What took more energy today than it should have?", false, "1 of 4 plants tended today", false, null,
+                    {}, { tapped = "answer" }, {}, {}, {}, {}, {}, {}, a("Look up", "t_up")
+                ),
+                onTap = {}
+            ) { Text("The classic screen") }
+        }
+        rule.onRoot().captureRoboImage(filePath = "src/test/screenshots/personal/world_paper_small.png")
+        rule.onNodeWithTag("world_answer").assertIsDisplayed().performClick()
+        assertEquals("answer", tapped)
+        rule.onNodeWithTag("world_plant").assertIsDisplayed()
+        rule.onNodeWithTag("garden_stop_bench").assertIsDisplayed()
+        rule.onNodeWithTag("world_everything").assertIsDisplayed()
+    }
 }

@@ -197,6 +197,8 @@ class Renderer(private val gl: Gl, private val platform: Platform) {
         gl.bindFramebuffer(gl.screen); gl.viewport(width, height)
         gl.useProgram(grade.id); gl.bindTexture(2, full); gl.uniform1i(grade["uTex"], 2); gl.bindTexture(3, b.texture); gl.uniform1i(grade["uSoft"], 3)
         gl.uniform1f(grade["uFocus"], f.focus); gl.uniform1f(grade["uTilt"], f.tilt)
+        gl.uniform1f(grade["uSat"], f.grade[0]); gl.uniform1f(grade["uExp"], f.grade[1]); gl.uniform1f(grade["uCon"], f.grade[2])
+        gl.uniform1f(grade["uPivot"], f.grade[3]); gl.uniform1f(grade["uVig"], f.grade[4])
         draw(Shapes.quad)
         gl.depthTest(true)
     }

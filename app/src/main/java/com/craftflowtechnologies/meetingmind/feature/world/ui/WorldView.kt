@@ -32,6 +32,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.craftflowtechnologies.meetingmind.core.ui.mm.companion.LocalCompanionReducedMotion
 import com.craftflowtechnologies.meetingmind.feature.world.android.WorldTextureView
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Pin
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldTap
 import com.craftflowtechnologies.meetingmind.ui.theme.MM
@@ -109,12 +110,15 @@ fun WorldView(
     handle: WorldHandle? = null,
     /** A heavy day: it rains in the world. */
     rain: Boolean = false,
+    /** Where the scene's labels are now. */
+    onPins: (List<Pin>) -> Unit = {},
     onTap: (WorldTap) -> Unit = {}
 ) {
     val reduced = LocalCompanionReducedMotion.current ?: (MM.motion.reduced || rememberSystemAnimationScale() == 0f)
     val saver = rememberPowerSaver()
     val minute = rememberMinuteOfDay()
     val latestTap by rememberUpdatedState(onTap)
+    val latestPins by rememberUpdatedState(onPins)
     var view by remember { mutableStateOf<WorldTextureView?>(null) }
 
     LaunchedEffect(view, reduced, saver, cardShare, minute) { view?.configure(reduced, saver, cardShare, minute) }
@@ -135,7 +139,7 @@ fun WorldView(
                     handle?.view = it
                 }
             },
-            update = { it.onTap = { tap -> latestTap(tap) } },
+            update = { it.onTap = { tap -> latestTap(tap) }; it.onPins = { pins -> latestPins(pins) } },
             modifier = Modifier.fillMaxSize()
         )
         Box(

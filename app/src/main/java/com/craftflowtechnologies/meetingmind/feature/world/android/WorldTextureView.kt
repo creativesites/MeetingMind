@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.TextureView
 import android.view.View
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Pin
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldController
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldTap
@@ -23,10 +24,12 @@ class WorldTextureView(context: Context) : TextureView(context), TextureView.Sur
 
     var onTap: (WorldTap) -> Unit = {}
     var onFailure: () -> Unit = {}
+    var onPins: (List<Pin>) -> Unit = {}
 
     init {
         surfaceTextureListener = this
         surface.controller.onTap = { tap -> main.post { onTap(tap) } }
+        surface.controller.onPins = { pins -> main.post { onPins(pins) } }
         surface.onFailure = { onFailure() }
     }
 

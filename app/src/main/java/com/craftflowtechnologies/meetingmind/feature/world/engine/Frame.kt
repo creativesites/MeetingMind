@@ -58,6 +58,8 @@ class Frame {
     var lightColor = v(0f, 0f, 0f)
     var glowAdditive = false
     var focus = .54f
+    /** Saturation, exposure, contrast, contrast pivot, vignette. */
+    var grade = floatArrayOf(1.13f, 1f, 1.05f, .3f, .3f)
     var tilt = .85f
     var finishing = true
 

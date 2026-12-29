@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.craftflowtechnologies.meetingmind.feature.world.scene.Pin
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldTap
 import com.craftflowtechnologies.meetingmind.ui.theme.GardenColors
@@ -84,7 +85,11 @@ class WorldCard(
     /** Something of the place's own above the buttons: tabs, a pager. */
     val extra: (@Composable () -> Unit)? = null,
     /** A smaller card: the main thing beside the title, the rest as a row of small tools. */
-    val slim: Boolean = false
+    val slim: Boolean = false,
+    /** The quiet places' floating paper card, with their own title over the sky. */
+    val paper: Boolean = false,
+    val heading: String? = null,
+    val subheading: String = ""
 )
 
 /** Whether a place is showing its world or its classic screen. */
@@ -123,6 +128,8 @@ fun WorldPlace(
     state: WorldPlaceState = rememberWorldPlaceState(name),
     /** Zuri's button, remarks, weather and tea, in the places of the garden. */
     zuri: TeaTable? = null,
+    /** A name pinned in the world was chosen. */
+    onPin: (String) -> Unit = {},
     classic: @Composable () -> Unit
 ) {
     if (!worldAvailable()) {
@@ -160,10 +167,15 @@ fun WorldPlace(
     }
     var height by remember { mutableStateOf(1) }
     var cardHeight by remember { mutableStateOf(0) }
+    var pins by remember { mutableStateOf(emptyList<Pin>()) }
     Box(modifier.fillMaxSize().onSizeChanged { height = maxOf(1, it.height) }.testTag("world_place_$name")) {
-        WorldView(scene, Modifier.fillMaxSize(), cardShare = cardHeight.toFloat() / height, handle = moving, rain = zuri?.rain == true) { tap ->
+        WorldView(scene, Modifier.fillMaxSize(), cardShare = cardHeight.toFloat() / height, handle = moving, rain = zuri?.rain == true, onPins = { pins = it }) { tap ->
             // Looking up belongs to the slim (Personal) places; the others ignore a long drag down.
-            if (tap.kind == WorldTap.Kind.LOOK_UP) { if (card.slim && !scene.lookingUp) lookUp?.invoke() } else onTap(tap)
+            if (tap.kind == WorldTap.Kind.LOOK_UP) { if ((card.slim || card.paper) && !scene.lookingUp) lookUp?.invoke() } else onTap(tap)
+        }
+        if (card.paper && panel == null) {
+            PaperHeading(card.heading, card.subheading)
+            WorldPins(pins, bottom = height - cardHeight, onPin = onPin)
         }
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (onBack != null) Glass(Icons.AutoMirrored.Rounded.ArrowBack, "Back", "world_back", onBack)
@@ -174,15 +186,20 @@ fun WorldPlace(
             }
         }
         if (panel != null) Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { cardHeight = it.height }) { panel() }
+        else if (card.paper) PaperCard(
+            card, onOpen = state::openClassic,
+            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { cardHeight = it.height },
+            aboveBar = aboveBar
+        )
         else WorldCardSheet(
             card, onOpen = state::openClassic,
             modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { cardHeight = it.height },
             aboveBar = aboveBar
         )
-        if (zuri != null && panel == null) ZuriButton(
-            zuri.badge, zuri.open,
-            Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = with(LocalDensity.current) { cardHeight.toDp() } + 10.dp)
-        )
+        if (zuri != null && panel == null) {
+            val above = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = with(LocalDensity.current) { cardHeight.toDp() } + 8.dp)
+            if (card.paper) ZuriLight(zuri.badge, zuri.open, above) else ZuriButton(zuri.badge, zuri.open, above)
+        }
     }
 }
 

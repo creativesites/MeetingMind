@@ -130,7 +130,7 @@ private fun toyShots(): List<Shot> = listOf(
     })
 )
 
-fun allShots(): List<Shot> = shots() + toyShots() + zuriShots() + workShots()
+fun allShots(): List<Shot> = shots() + toyShots() + zuriShots() + workShots() + gardenShots() + gardenActionShots()
 
 private fun circleShots(): List<Shot> = CircleKind.entries.flatMap { kind ->
     CircleSpot.entries.map { spot -> Shot("circle-${kind.name.lowercase()}-${spot.name.lowercase()}", CircleScene(circle(kind, spot), look(spot)), cardShare = .36f, frames = 150) }

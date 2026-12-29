@@ -31,6 +31,9 @@ class Camera {
     /** Moves the picture up, so a card over the bottom doesn't cover the scene. */
     val shift = Spring(0f, 30f, 10f)
 
+    /** How much the view breathes from side to side. */
+    var sway = 1f
+
     var eye = v(0f, 4f, 12f)
         private set
     var forward = v(0f, 0f, -1f)
@@ -55,7 +58,7 @@ class Camera {
 
     fun update(dt: Float, time: Float, reduced: Boolean, aspect: Float) {
         if (dt > 0f) for (s in all) if (reduced) s.snap() else s.step(dt)
-        val y = yaw.x + if (reduced) 0f else sin(time * .22f) * .03f
+        val y = yaw.x + if (reduced) 0f else sin(time * .22f) * .03f * sway
         val p = pitch.x; val d = dist.x
         val target = v(tx.x, ty.x, tz.x)
         val k = clamp((.15f - p) / .8f, 0f, 1f)

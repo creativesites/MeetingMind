@@ -6,6 +6,12 @@ Updated: 2026-12-23. **Live on Google Play: v60**; **v64** (`1.0-v64`) bundle bu
 
 **Founder decisions (2026-12-10):** changing a Work page in words counts against the monthly AI allowance (one AI action per change through the managed service; the person's own key is not metered), on every plan.
 
+## Personal garden, quiet direction: step 1 built (2026-12-28, `claude/affectionate-knuth-mumo09`)
+- Founder chose "Overcast" (study: `tools/worldpreview/studies/overcast/`). Garden only: `QuietGardenScene` and `ui/QuietPlace.kt`. Other places keep the old look.
+- Walk by tapping the ground, a name in the world, or the Gate/Beds/Water/Bench row. Zuri is a small light. Every old garden action is still there; the old `GardenScene` is kept in the code.
+- **Checked:** simulator and desktop preview. **Not tried on a phone** (frame rate, battery, touch, TalkBack).
+- Next: tending and sitting to write (step 2), connected grounds (step 3).
+
 ## Agents can test in a simulator (2026-12-28, `claude/affectionate-knuth-mumo09`)
 - `tools/sim/sim.sh` and `agents/SIMULATOR.md`: run, tap and screenshot the app, 3D worlds included, with no emulator. Rule added to `AGENTS.md`. Other branches get it when they merge this one.
 - Found there, not fixed: system Back closes the app during onboarding.

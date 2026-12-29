@@ -85,8 +85,8 @@ void main(){gl_Position=uVP*vec4(aP,1.);gl_PointSize=clamp(aS*uH/gl_Position.w,1
  c+=(texture2D(uTex,v+uStep*1.385).rgb+texture2D(uTex,v-uStep*1.385).rgb)*.316;c+=(texture2D(uTex,v+uStep*3.23).rgb+texture2D(uTex,v-uStep*3.23).rgb)*.07;gl_FragColor=vec4(c,1.);}"""
 
     /** Soft focus above and below the focus line (the miniature look), a gentle glow and warmer colour. */
-    val GRADE_F = PRECISION + """varying vec2 v;uniform sampler2D uTex,uSoft;uniform float uFocus,uTilt;void main(){
+    val GRADE_F = PRECISION + """varying vec2 v;uniform sampler2D uTex,uSoft;uniform float uFocus,uTilt,uSat,uExp,uCon,uPivot,uVig;void main(){
  vec3 s=texture2D(uTex,v).rgb,b=texture2D(uSoft,v).rgb;float far=smoothstep(.17,.42,abs(v.y-uFocus));
- vec3 c=mix(s,b,far*uTilt);c+=max(b-.72,0.)*.55;float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.13);c=(c-.5)*1.05+.51;
- vec2 q=v-.5;c*=1.-dot(q,q)*.3;gl_FragColor=vec4(c,1.);}"""
+ vec3 c=mix(s,b,far*uTilt);c+=max(b-.72,0.)*.55;float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,uSat)*uExp;c=(c-uPivot)*uCon+uPivot;
+ vec2 q=v-.5;c*=1.-dot(q,q)*uVig;gl_FragColor=vec4(c,1.);}"""
 }

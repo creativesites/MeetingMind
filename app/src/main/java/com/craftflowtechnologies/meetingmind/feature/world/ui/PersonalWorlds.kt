@@ -44,10 +44,11 @@ import com.craftflowtechnologies.meetingmind.feature.personal.sky.SkyUiState
 import com.craftflowtechnologies.meetingmind.feature.world.scene.PlaceId
 import com.craftflowtechnologies.meetingmind.feature.world.scene.PrivacyData
 import com.craftflowtechnologies.meetingmind.feature.world.scene.WorldTap
-import com.craftflowtechnologies.meetingmind.feature.world.scene.places.GardenScene
+import com.craftflowtechnologies.meetingmind.feature.world.scene.places.GardenStop
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.KeepsakesScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.PracticesScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.PrivacyScene
+import com.craftflowtechnologies.meetingmind.feature.world.scene.places.QuietGardenScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.SeedsScene
 import com.craftflowtechnologies.meetingmind.feature.world.scene.places.SkyScene
 import java.time.Instant
@@ -75,42 +76,33 @@ fun GardenWorld(
     val context = LocalContext.current
     var wild by remember { mutableStateOf(WorldToys.wild(context)) }
     var pouring by remember { mutableStateOf(false) }
+    var stop by rememberSaveable { mutableStateOf(GardenStop.GATE) }
+    var wandering by remember { mutableStateOf(false) }
     val handle = rememberWorldHandle()
+    fun walk(to: GardenStop) { stop = to; wandering = false; handle.act("walk:${to.name}") }
     if (pouring) androidx.activity.compose.BackHandler { pouring = false; handle.act("pour-done") }
+    else if (stop != GardenStop.GATE || wandering) androidx.activity.compose.BackHandler { walk(GardenStop.GATE) }
     val facts = remember(state.plants) { state.plants.map { "Small practice: ${it.title}" + if (it.tendedToday) " (done today)" else "" } }
     val tea = rememberTeaTable(TeaHere(facts, garden = true))
     val data = remember(state.plants, state.lights, state.ideas, wild, tea.paperWaiting) { gardenData(state, wild).copy(paperWaiting = tea.paperWaiting) }
-    val scene = remember(data, state.answeredToday) { GardenScene(data, state.answeredToday) }
+    val scene = remember(data, state.answeredToday, stop) { QuietGardenScene(data, state.answeredToday, stop) }
     val tended = state.plants.count { it.tendedToday }
     val summary = when {
         !state.loaded -> ""
         state.plants.isEmpty() -> "Nothing planted yet."
+        state.plants.size > QuietGardenScene.MAX_PLANTS -> "$tended of ${state.plants.size} tended today. The beds hold ${QuietGardenScene.MAX_PLANTS}."
         else -> "$tended of ${count(state.plants.size, "plant")} tended today"
     }
-    val lookUp = lookUpAction()
+    val card = gardenCard(
+        stop = stop, pouring = pouring, question = state.question, answered = state.answeredToday,
+        summary = summary, empty = state.plants.isEmpty(), aside = tea.aside?.line,
+        onWalk = ::walk, onAnswerAloud = onAnswerAloud, onWrite = onWrite, onPlant = onPlant,
+        onPour = { pouring = true; stop = GardenStop.GATE; wandering = false; handle.act("pour") },
+        onPourDone = { pouring = false; handle.act("pour-done") },
+        onPlantOne = { handle.act("plant-one") }, onFeed = { handle.act("feed") }, lookUp = lookUpAction(), wandering = wandering
+    )
     WorldPlace(
-        name = "garden", scene = scene, menu = menu, handle = handle, zuri = tea,
-        card = if (pouring) WorldCard(
-            slim = true,
-            title = "Drag to pour",
-            line = "Flowers come up where the water lands.",
-            actions = listOf(
-                WorldAction("Done", "world_pour_done", Icons.Rounded.Check, primary = true) { pouring = false; handle.act("pour-done") },
-                WorldAction("Plant one here", "world_plant_one", Icons.Rounded.LocalFlorist) { handle.act("plant-one") }
-            ),
-            everything = null
-        ) else WorldCard(
-            slim = true,
-            title = state.question.ifBlank { "Your garden" },
-            line = summary,
-            actions = listOf(
-                WorldAction("Answer aloud", "world_answer", Icons.Rounded.Mic, primary = true, onClick = onAnswerAloud),
-                WorldAction("Write", "world_write", Icons.Rounded.EditNote, onClick = onWrite),
-                WorldAction("Plant", "world_plant", Icons.Rounded.LocalFlorist, onClick = onPlant),
-                WorldAction("Pour water", "world_pour", Icons.Rounded.WaterDrop) { pouring = true; handle.act("pour") },
-                lookUp
-            ).filterNotNull()
-        ),
+        name = "garden", scene = scene, menu = menu, handle = handle, zuri = tea, card = card,
         onTap = { tap ->
             when (tap.kind) {
                 WorldTap.Kind.PLANT -> onOpenPlant(tap.id)
@@ -119,7 +111,20 @@ fun GardenWorld(
                 WorldTap.Kind.WILD -> { WorldToys.saveWild(context, tap.id); wild = WorldToys.wild(context) }
                 WorldTap.Kind.TEA -> tea.open()
                 WorldTap.Kind.PAPER -> tea.openPaper()
+                WorldTap.Kind.SPOT -> {
+                    wandering = tap.id == QuietGardenScene.WANDERING
+                    stop = GardenStop.entries.firstOrNull { it.name == tap.id } ?: GardenStop.GATE
+                }
                 else -> Unit
+            }
+        },
+        onPin = { id ->
+            when {
+                id.startsWith("go:") -> GardenStop.entries.firstOrNull { it.name == id.removePrefix("go:") }?.let(::walk)
+                id.startsWith("plant:") -> onOpenPlant(id.removePrefix("plant:"))
+                id == "new" -> onPlant()
+                id == "lantern" -> onAnswerAloud()
+                id == "tea" -> if (tea.paperWaiting) tea.openPaper() else tea.open()
             }
         },
         classic = classic

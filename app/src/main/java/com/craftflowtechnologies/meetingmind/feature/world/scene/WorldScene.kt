@@ -1,5 +1,6 @@
 package com.craftflowtechnologies.meetingmind.feature.world.scene
 
+import com.craftflowtechnologies.meetingmind.feature.world.engine.Env
 import com.craftflowtechnologies.meetingmind.feature.world.engine.Pool
 import com.craftflowtechnologies.meetingmind.feature.world.engine.V3
 import com.craftflowtechnologies.meetingmind.feature.world.kit.DayTime
@@ -33,7 +34,27 @@ class Hit(
     val says: List<String> = emptyList()
 )
 
-class Flame(val at: V3, val glow: Int, val glowAlpha: Float, val size: Float)
+class Flame(val at: V3, val glow: Int, val glowAlpha: Float, val size: Float, /** How much it lights what is round it. */ val light: Float = 1f)
+
+/** How the finishing pass colours a picture. The defaults are the bright look most places have. */
+class Grade(
+    val saturation: Float = 1.13f, val exposure: Float = 1f, val contrast: Float = 1.05f,
+    val pivot: Float = .3f, val vignette: Float = .3f
+)
+
+/** A place's own light: its skies through the day, its finish, and whether the storybook extras show. */
+class Look(
+    val env: (DayTime) -> Env,
+    val grade: Grade = Grade(),
+    /** Clouds, birds, meadow flowers and fireflies. */
+    val extras: Boolean = false
+)
+
+/** A name pinned to a point in the world. */
+class Mark(val id: String, val text: String, val at: V3)
+
+/** A [Mark] as it lands on the screen, in pixels. */
+data class Pin(val id: String, val text: String, val x: Int, val y: Int)
 
 /** One scene: a place, a journal view, the map or a vignette. It draws data and reports taps; it never navigates. */
 abstract class WorldScene {
@@ -64,6 +85,12 @@ abstract class WorldScene {
     /** What the scene shows, for screen readers. */
     abstract val description: String
 
+    /** This place's own light; null is the shared bright one. */
+    open val light: Look? = null
+    /** Names to pin over things, read each frame. */
+    open fun marks(s: Stage): List<Mark> = emptyList()
+    /** A tap on open ground at [x], [z]. True when the scene walks there itself. */
+    open fun walkTo(s: Stage, x: Float, z: Float): Boolean = false
     /** Scenery that never moves; merged into a few meshes and built once. */
     open fun build(s: Stage) {}
     abstract fun draw(s: Stage)

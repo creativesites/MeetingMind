@@ -35,6 +35,9 @@ class Stage : Draw() {
     /** Tells the app what was done, as a tap does. */
     var report: (WorldTap) -> Unit = {}
     /** Things the person is playing with: kept while they stay in one place. */
+    /** How hard it is raining, 0..1. */
+    var wet = 0f
+
     private val toys = HashMap<String, Any>()
 
     @Suppress("UNCHECKED_CAST")
