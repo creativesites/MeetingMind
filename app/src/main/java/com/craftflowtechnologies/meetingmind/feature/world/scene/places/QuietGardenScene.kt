@@ -652,7 +652,7 @@ class QuietGardenScene(
         val w = walk(this)
         val bob = if (reduced) 0f else sin(t * 1.3f) * .05f
         val side = when (w.stop) {
-            GardenStop.BEDS -> .5f
+            GardenStop.BEDS -> -.2f
             GardenStop.BENCH -> 1.15f
             else -> -.55f
         }
